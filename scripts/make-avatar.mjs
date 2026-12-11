@@ -311,11 +311,34 @@ export function ico(entries) {
   });
   return Buffer.concat([head, ...entries.map((e) => e[1])]);
 }
-// favicon: the head of the 32x48 sprite (16x16 window) at 1x/2x/3x
+// favicon: the head of the 32x48 sprite at 1x/2x/3x, from the top of the hair down to the mouth and as wide as the hair
+// (ears left out). When that is over 16 px (a tall quiff, wide hair) rows are dropped from inside the hair and columns
+// in mirrored pairs, the most alike first, so no hair is cut off and the face stays whole and symmetric
 export function faviconHead(P) {
-  const r = SE.renderCharacter(P, { size: 'L', pose: 'idle', dir: 'down', frame: 0 });
+  const r = SE.renderCharacter(P, { size: 'L', pose: 'idle', dir: 'down', frame: 0 }), M = SE.METRICS.L;
+  const px = (x, y) => (x < 0 || y < 0 || x >= r.w || y >= r.h ? [0, 0, 0, 0] : r.data.subarray((y * r.w + x) * 4, (y * r.w + x) * 4 + 4));
+  let top = 0; while (top < M.browY && !Array.from({ length: r.w }, (_, x) => px(x, top)[3]).some(Boolean)) top++;
+  let x0 = M.cx, x1 = M.cx - 1;
+  for (let y = top; y < M.browY - 1; y++) for (let x = 0; x < r.w; x++) if (px(x, y)[3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
+  const h = Math.max(16, M.mouthY - top + 1), w = Math.max(16, x1 - x0 + 1);
+  const rows = Array.from({ length: h }, (_, i) => M.mouthY - h + 1 + i);
+  const cols = Array.from({ length: w }, (_, i) => Math.round((x0 + x1 + 1 - w) / 2) + i);
+  const line = (a, b, other, at) => other.reduce((s, o) => s + at(a, o).reduce((t, v, k) => t + Math.abs(v - at(b, o)[k]), 0), 0);
+  const rowDiff = (i) => line(rows[i], rows[i + 1], cols, (y, x) => px(x, y));
+  const colDiff = (i) => line(cols[i], cols[i + 1], rows, (x, y) => px(x, y));
+  const best = (from, to, cost) => { let b = from; for (let i = from; i <= to; i++) if (cost(i) < cost(b)) b = i; return b; };
+  while (rows.length > 16) {  // inside the hair only: between its outline row and the brows
+    const last = rows.indexOf(M.browY) - 2;
+    rows.splice(best(1, Math.max(1, last), rowDiff) + 1, 1);
+  }
+  while (cols.length > 16) {
+    const n = cols.length;
+    if (n - 16 === 1) { cols.splice(best(1, n - 3, colDiff) + 1, 1); continue; }
+    const k = best(1, Math.floor(n / 2) - 2, (i) => colDiff(i) + colDiff(n - 2 - i));  // drop col i+1 and its mirror n-2-i
+    cols.splice(n - 2 - k, 1); cols.splice(k + 1, 1);
+  }
   const out = new Image(16, 16);
-  out.blit(r.data, r.w, r.h, -8, -3, 1);  // rows 3-18: hair top to mouth
+  rows.forEach((y, j) => cols.forEach((x, i) => out.data.set(px(x, y), (j * 16 + i) * 4)));
   return out;
 }
 

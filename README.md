@@ -86,7 +86,7 @@ export/
 | `team`, `teamName` | no | grouping written to the manifest (default `custom` / `Custom`) |
 | `lashes`, `blush`, `smile` | no | booleans (`smile`: smiling mouth wherever a pose would keep it closed) |
 
-Colours accept hex (`#3f78c0`) or a palette key from `skills/pixel-sprite-lab/engine/palette.js`. Some keys are Indonesian words (`hitam` black, `cokelat` brown, `cokelatTua` dark brown, `pirang` blond, `merah` red, `abu` grey, `biru` blue, `ungu` purple). See `skills/pixel-sprite-lab/examples/characters.json` and `examples/farhan.json` (three variants of one character in a flannel shirt, plus variant C with three more haircuts).
+Colours accept hex (`#3f78c0`) or a palette key from `skills/pixel-sprite-lab/engine/palette.js`. Some keys are Indonesian words (`hitam` black, `cokelat` brown, `cokelatTua` dark brown, `pirang` blond, `merah` red, `abu` grey, `biru` blue, `ungu` purple). See `skills/pixel-sprite-lab/examples/characters.json` and `examples/farhan.json` (the author's mascot `farhan`: flannel over a white tee, rolled sleeves, quiff; plus the earlier variants A, B and C and two more haircuts on C).
 
 ## Manifest format
 
@@ -153,7 +153,7 @@ Everything the exporter needs lives in `skills/pixel-sprite-lab/` (the folder an
 | `index.html`, `lab.css`, `lab.js` | the browser page |
 | `skills/pixel-sprite-lab/export-sheet.mjs` | CLI exporter |
 | `skills/pixel-sprite-lab/examples/characters.json` | two-character `--chars` example |
-| `skills/pixel-sprite-lab/examples/farhan.json` | `--chars` example: three variants (A, B, C) of the author's mascot, and C with the `frenchcrop`, `quiff` and `comma` haircuts |
+| `skills/pixel-sprite-lab/examples/farhan.json` | `--chars` example: the author's mascot `farhan` (variant C with the `quiff` haircut), the earlier variants A, B and C, and C with the `frenchcrop` and `comma` haircuts |
 | `scripts/make-avatar.mjs` | `node scripts/make-avatar.mjs --chars <file> --out <dir>`: a larger bust portrait (avatar, logo, favicons) for characters in `flannel` or `tee`; hair `textured`, `crop`, `frenchcrop`, `quiff` or `comma` |
 | `selfcheck.mjs` | `npm test` |
 | `scripts/make-assets.mjs` | `npm run assets`: renders `favicon.ico` and `assets/` (favicon, apple-touch-icon, 1200×630 social preview) with the engine |

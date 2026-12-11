@@ -107,6 +107,18 @@ for (const [what, all, got] of [['hair', SE.Hair.list, used((p) => [p.hair.style
   need(CUTS.every((s) => AV.BUST_HAIR_STYLES.includes(s)), 'bust: a haircut falls back to crop');
   const busts = new Set(CUTS.map((style) => Buffer.from(AV.renderBust({ ...C, hair: { ...C.hair, style } }).data).toString('base64')));
   need(busts.size === CUTS.length, `bust: only ${busts.size} of ${CUTS.length} haircuts look different`);
+  // favicon 16x16: hair reaches the top row and both side columns (nothing cut off), the mouth is still in
+  for (const style of CUTS) {
+    const f = AV.faviconHead({ ...C, hair: { ...C.hair, style } }), A = (x, y) => f.data[(y * 16 + x) * 4 + 3];
+    const has = (pts) => pts.some(([x, y]) => A(x, y)), span = [...Array(16).keys()];
+    need(f.w === 16 && f.h === 16, `favicon ${style}: ${f.w}x${f.h}`);
+    const r = SE.renderCharacter({ ...C, hair: { ...C.hair, style } }, { size: 'L', pose: 'idle', dir: 'down', frame: 0 });
+    const opaque = (row) => row.filter(Boolean).length, sRows = [...Array(r.h).keys()].map((y) => [...Array(r.w).keys()].map((x) => r.data[(y * r.w + x) * 4 + 3]));
+    need(Math.abs(opaque(span.map((x) => A(x, 0))) - opaque(sRows.find((row) => opaque(row)))) <= 2, `favicon ${style}: top of the hair cut off`);
+    need(has(span.map((x) => [x, 0])) && has(span.map((y) => [0, y])) && has(span.map((y) => [15, y])), `favicon ${style}: hair cut off or window too big`);
+    const isMouth = (i) => f.data[i * 4 + 3] && SE.color.hex2rgb('#a5474a').every((v, k) => Math.abs(v - f.data[i * 4 + k]) < 60);
+    need(span.some((x) => [13, 14, 15].some((y) => isMouth(y * 16 + x))), `favicon ${style}: no mouth in the bottom rows`);
+  }
 }
 
 // environment kit
