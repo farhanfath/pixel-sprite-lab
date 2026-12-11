@@ -10,6 +10,8 @@ Each character is assembled from layers (body, hair, top, bottom, shoes, accesso
 
 ## Use it in the browser
 
+Live: <https://pixel-sprite-lab.farhanfath.com/>
+
 Open `index.html` directly (`file://` works: classic scripts, no modules, no fetch, no build). Or serve the folder:
 
 ```bash
@@ -152,6 +154,7 @@ Everything the exporter needs lives in `skills/pixel-sprite-lab/` (the folder an
 | `skills/pixel-sprite-lab/export-sheet.mjs` | CLI exporter |
 | `skills/pixel-sprite-lab/examples/characters.json` | two-character `--chars` example |
 | `selfcheck.mjs` | `npm test` |
+| `scripts/make-assets.mjs` | `npm run assets`: renders `favicon.ico` and `assets/` (favicon, apple-touch-icon, 1200×630 social preview) with the engine |
 | `skills/pixel-sprite-lab/SKILL.md` | instructions for coding agents |
 
 Engine comments and some palette keys are in Indonesian.

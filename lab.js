@@ -368,3 +368,31 @@
   requestAnimationFrame(tick);
   window.__labReady = true;
 })();
+
+/* Copy buttons (install / CLI): clipboard API, then execCommand, then leave the text selected for Ctrl+C. */
+(function () {
+  'use strict';
+  var status = document.getElementById('copyStatus');
+  function selectText(el) { var r = document.createRange(); r.selectNodeContents(el); var s = window.getSelection(); s.removeAllRanges(); s.addRange(r); }
+  function legacyCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+  function done(btn, ok, el) {
+    if (!ok) { selectText(el); status.textContent = 'Could not copy automatically: the text is selected, press Ctrl+C (Cmd+C on Mac).'; return; }
+    status.textContent = 'Copied to clipboard.';
+    btn.textContent = 'Copied'; btn.setAttribute('data-done', '');
+    clearTimeout(btn._t); btn._t = setTimeout(function () { btn.textContent = 'Copy'; btn.removeAttribute('data-done'); }, 1600);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('button[data-copy]'), function (btn) {
+    btn.addEventListener('click', function () {
+      var el = document.getElementById(btn.getAttribute('data-copy')), text = el.textContent;
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function () { done(btn, true, el); }, function () { done(btn, legacyCopy(text), el); });
+      else done(btn, legacyCopy(text), el);
+    });
+  });
+})();

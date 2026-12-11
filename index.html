@@ -3,8 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pixel Sprite Lab</title>
-<link rel="icon" href="data:,">
+<title>Pixel Sprite Lab: pixel-art characters and sprite sheets from JSON</title>
+<meta name="description" content="A dependency-free engine that builds layered, animated pixel-art characters and exports them as sprite sheets with a JSON manifest. Try it in the browser, use the CLI, or install it as an agent skill.">
+<link rel="canonical" href="https://pixel-sprite-lab.farhanfath.com/">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta name="theme-color" content="#1d191e">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Pixel Sprite Lab">
+<meta property="og:title" content="Pixel Sprite Lab: pixel-art characters and sprite sheets from JSON">
+<meta property="og:description" content="Layered, animated pixel-art characters (13 poses, 4 directions, 2 sizes) exported as sprite sheets with a JSON manifest. No dependencies. Runs in the browser, from the CLI or as an agent skill.">
+<meta property="og:url" content="https://pixel-sprite-lab.farhanfath.com/">
+<meta property="og:image" content="https://pixel-sprite-lab.farhanfath.com/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Seven pixel-art characters rendered by Pixel Sprite Lab standing on a wooden floor under the title.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Pixel Sprite Lab: pixel-art characters and sprite sheets from JSON">
+<meta name="twitter:description" content="Layered, animated pixel-art characters exported as sprite sheets with a JSON manifest. No dependencies.">
+<meta name="twitter:image" content="https://pixel-sprite-lab.farhanfath.com/assets/og.png">
+<meta name="twitter:image:alt" content="Seven pixel-art characters rendered by Pixel Sprite Lab standing on a wooden floor under the title.">
 <link rel="stylesheet" href="lab.css">
 </head>
 <body>
@@ -12,7 +31,13 @@
   <div class="wrap">
     <p class="eyebrow">Procedural pixel-art characters · no dependencies</p>
     <h1>Pixel Sprite Lab</h1>
-    <p class="lede">Every character is built from layers (body, hair, top, bottom, shoes, accessories), shaded automatically, and animated in several poses and 4 directions. Everything on this page is rendered live by the engine in <code>skills/pixel-sprite-lab/engine/</code>.</p>
+    <p class="lede">Describe a character in JSON and get a shaded, animated pixel-art sprite sheet with a manifest your game can load.</p>
+    <div class="actions">
+      <a class="btn btn-gold" href="https://github.com/farhanfath/pixel-sprite-lab">View on GitHub</a>
+      <a class="btn" href="#get">Install as an agent skill</a>
+      <a class="badge" href="https://github.com/farhanfath/pixel-sprite-lab/blob/main/LICENSE">MIT licence</a>
+    </div>
+    <p class="note">Everything on this page is rendered live in your browser by the engine in <code>skills/pixel-sprite-lab/engine/</code>: try the stage below.</p>
     <ul class="facts" id="facts"></ul>
   </div>
 </header>
@@ -73,6 +98,53 @@
     <div class="kit" id="kitList"></div>
   </section>
 
+  <section id="get" class="card get">
+    <div class="get-col">
+      <h2>Install as an agent skill</h2>
+      <div class="cmd">
+        <pre><code id="cmdSkill">npx skills add farhanfath/pixel-sprite-lab</code></pre>
+        <button type="button" class="copy" data-copy="cmdSkill" aria-label="Copy install command">Copy</button>
+      </div>
+      <p>Adds the skill to your coding agent (Claude Code, Codex, Cursor and other agents that read skills). Then ask for characters in plain words, for example <i>“a barista with a green apron and a bun, and a night guard with a cap”</i>, and the agent will:</p>
+      <ul>
+        <li>write the character definitions as JSON (hair, clothes, colours, accessories, held prop),</li>
+        <li>run the exporter, which needs only Node.js 18+ and no <code>npm install</code>,</li>
+        <li>hand back PNG sprite sheets at 32×48 and 24×32 (13 poses × 4 directions) plus <code>manifest.json</code> with frame rects, durations and foot anchors.</li>
+      </ul>
+    </div>
+    <div class="get-col">
+      <h2>Use the CLI</h2>
+      <p>A characters file is a JSON array; one entry from <code>examples/characters.json</code>:</p>
+      <div class="cmd">
+        <pre><code id="cmdJson">[
+  {
+    "name": "Robin",
+    "accent": "#3f78c0",
+    "skin": "terang",
+    "eye": "biru",
+    "hair": { "style": "ponytail", "color": "merah" },
+    "top": { "style": "hoodie", "color": "#3f78c0", "color2": "#eeeae2" },
+    "bottom": { "style": "jeans", "color": "#33384a" },
+    "shoes": { "style": "sneakers", "color": "#eeeae2" },
+    "acc": ["headset", "watch"],
+    "prop": "tablet",
+    "blush": true
+  }
+]</code></pre>
+        <button type="button" class="copy" data-copy="cmdJson" aria-label="Copy example characters JSON">Copy</button>
+      </div>
+      <p>Export sheets and a manifest (no install step):</p>
+      <div class="cmd">
+        <pre><code id="cmdCli">git clone https://github.com/farhanfath/pixel-sprite-lab.git
+cd pixel-sprite-lab
+node skills/pixel-sprite-lab/export-sheet.mjs --chars skills/pixel-sprite-lab/examples/characters.json --out out</code></pre>
+        <button type="button" class="copy" data-copy="cmdCli" aria-label="Copy CLI commands">Copy</button>
+      </div>
+      <p>Writes one sheet per character per size (<code>out/chars-32x48/robin.png</code>, <code>out/chars-24x32/robin.png</code>, …), the environment atlas <code>out/env.png</code> and <code>out/manifest.json</code>. Every field and style name is in the <a href="https://github.com/farhanfath/pixel-sprite-lab#readme">README</a>.</p>
+    </div>
+    <p class="copy-status" id="copyStatus" role="status" aria-live="polite"></p>
+  </section>
+
   <section id="notes" class="card prose">
     <h2>What you can change</h2>
     <ul>
@@ -113,7 +185,8 @@
 </main>
 
 <footer class="wrap foot">
-  <p>Code: MIT licence. Sprites you generate are yours. Self-check: <code>npm test</code>.</p>
+  <p><a href="https://github.com/farhanfath/pixel-sprite-lab/blob/main/LICENSE">MIT licence</a> · <a href="https://github.com/farhanfath/pixel-sprite-lab">GitHub</a> · made by <a href="https://github.com/farhanfath">farhanfath</a></p>
+  <p>Sprites you generate are yours. Self-check: <code>npm test</code>.</p>
   <p id="err" class="err" hidden></p>
 </footer>
 
