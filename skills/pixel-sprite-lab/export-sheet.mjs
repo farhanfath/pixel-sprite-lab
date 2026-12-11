@@ -2,7 +2,7 @@
 // Writes one PNG sheet per character per size, an environment atlas and manifest.json.
 // No dependencies: the engine is loaded through engine/node-load.cjs, PNGs are written by the engine's
 // own encoder with Node's built-in zlib.
-// Usage: node export-sheet.mjs [--chars characters.json] [--out dir]
+// Usage: node export-sheet.mjs [--chars characters.json] [--out dir] [--vfx fire,ice,...]
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -14,9 +14,25 @@ const SE = require('./engine/node-load.cjs');
 
 export const SIZES = { L: '32x48', S: '24x32' };
 
-const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>]
+export const DEFAULT_VFX = Object.keys(SE.Vfx.ELEMENTS);
+
+const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] [--vfx <list>]
   --chars  JSON array of character definitions (same fields as presets.js). Default: the built-in presets.
-  --out    output folder. Default: ./export in the current directory.`;
+  --out    output folder. Default: ./export in the current directory.
+  --vfx    comma-separated effect colours: ${DEFAULT_VFX.join(', ')} or name=#hex (e.g. arcane=#9a6ae0); "none" skips.
+           Default: ${DEFAULT_VFX.join(',')}. Each writes vfx-32x48/<name>.png and vfx-24x32/<name>.png (fireball + explosion).`;
+
+// "fire,arcane=#9a6ae0" -> [{ name: 'fire', element: 'fire' }, { name: 'arcane', element: '#9a6ae0' }]
+export function parseVfx(list) {
+  if (list === 'none') return [];
+  return list.split(',').map((t) => t.trim()).filter(Boolean).map((t) => {
+    const [name, color] = t.split('=');
+    if (!/^[a-z0-9-]+$/i.test(name)) throw new Error(`--vfx: bad name "${name}"`);
+    const element = color || name;
+    SE.Vfx.element(element);  // throws on an unknown name or bad hex
+    return { name: name.toLowerCase(), element };
+  });
+}
 
 function png(img) { return Buffer.from(SE.Atlas.encodePNG(img.w, img.h, img.data, (b) => zlib.deflateSync(b, { level: 9 }))); }
 
@@ -70,17 +86,20 @@ function buildEnv() {
   return { img, items };
 }
 
-export function buildAll(presets = SE.PRESETS) {
+export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join(','))) {
   const files = {};
+  // minorVersion 1 adds only optional fields (frame hitbox/events, the cast pose, vfx); version-1 readers can ignore them
   const manifest = {
-    format: 'pixel-sprite-atlas', version: 1, generator: 'export-sheet.mjs',
+    format: 'pixel-sprite-atlas', version: 1, minorVersion: 1, generator: 'export-sheet.mjs',
     conventions: {
       directions: SE.Poses.DIRS,
       poses: SE.Poses.list,
       animationName: '<pose>_<dir>',
       sheetLayout: 'row = pose x direction (poses order, then directions order), column = frame',
       anchor: 'foot point (bottom centre of the feet) from the frame top-left; place it on the floor and use its y for depth sorting',
-      durationUnit: 'ms', tile: SE.Env.TILE
+      durationUnit: 'ms', tile: SE.Env.TILE,
+      hitbox: 'frames[i].hitbox: { x, y, w, h } from the frame top-left; characters: opaque pixels without the ground shadow; vfx: damage area, absent when the frame does no damage',
+      events: 'frames[i].events: [{ type, x, y }] from the frame top-left; "release" = spawn the projectile with its anchor on (x, y) when this frame starts'
     },
     teams: {},
     characters: {},
@@ -100,22 +119,31 @@ export function buildAll(presets = SE.PRESETS) {
   const env = buildEnv();
   files['env.png'] = env.img;
   manifest.env = { sheet: 'env.png', sheetW: env.img.w, sheetH: env.img.h, tile: SE.Env.TILE, items: env.items };
+  if (vfx.length) manifest.vfx = {};
+  for (const v of vfx) {
+    const E = SE.Vfx.element(v.element), entry = manifest.vfx[v.name] = { base: E.base, core: E.core, sizes: {} };
+    for (const [k, label] of Object.entries(SIZES)) {
+      const sh = SE.Vfx.buildSheet(v.element, k), rel = `vfx-${label}/${v.name}.png`;
+      files[rel] = sh.image;
+      entry.sizes[label] = { sheet: rel, sheetW: sh.image.w, sheetH: sh.image.h, animations: sh.animations };
+    }
+  }
   return { manifest, files };
 }
 
 function main(argv) {
-  let out = path.resolve('export'), chars = null;
+  let out = path.resolve('export'), chars = null, vfxArg = DEFAULT_VFX.join(',');
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--help' || a === '-h') { console.log(USAGE); return 0; }
-    if ((a === '--out' || a === '--chars') && argv[i + 1] && !argv[i + 1].startsWith('--')) {
-      if (a === '--out') out = path.resolve(argv[++i]); else chars = path.resolve(argv[++i]);
+    if ((a === '--out' || a === '--chars' || a === '--vfx') && argv[i + 1] && !argv[i + 1].startsWith('--')) {
+      if (a === '--out') out = path.resolve(argv[++i]); else if (a === '--vfx') vfxArg = argv[++i]; else chars = path.resolve(argv[++i]);
     } else { console.error(`Unknown or incomplete argument: ${a}\n${USAGE}`); return 2; }
   }
-  let presets;
-  try { presets = chars ? loadChars(chars) : SE.PRESETS; }
+  let presets, vfx;
+  try { presets = chars ? loadChars(chars) : SE.PRESETS; vfx = parseVfx(vfxArg); }
   catch (e) { console.error(`Error: ${e.message}`); return 1; }
-  const { manifest, files } = buildAll(presets);
+  const { manifest, files } = buildAll(presets, vfx);
   let n = 0, bytes = 0;
   for (const [rel, img] of Object.entries(files)) {
     const p = path.join(out, rel);
@@ -123,7 +151,7 @@ function main(argv) {
     const b = png(img); fs.writeFileSync(p, b); n++; bytes += b.length;
   }
   fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 1));
-  console.log(`exported ${presets.length} characters: ${n} PNG (${(bytes / 1024).toFixed(0)} KB) + manifest.json -> ${path.relative(process.cwd(), out) || out}`);
+  console.log(`exported ${presets.length} characters, ${vfx.length} VFX: ${n} PNG (${(bytes / 1024).toFixed(0)} KB) + manifest.json -> ${path.relative(process.cwd(), out) || out}`);
   return 0;
 }
 

@@ -134,6 +134,7 @@ button:disabled, button[aria-disabled="true"] { opacity: .5; cursor: not-allowed
 
 /* sample room */
 .room-box { width: fit-content; max-width: 100%; margin: 0 auto; overflow: auto; border: 2px solid var(--edge); background: var(--well); }
+.arena-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; margin: 14px 0 0; color: var(--muted); font-size: 14px; }
 .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin: 14px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 13px; }
 .legend b { color: var(--ink); font-weight: 600; }
 

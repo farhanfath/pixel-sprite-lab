@@ -1,6 +1,6 @@
 ---
 name: pixel-sprite-lab
-description: Generate pixel-art character sprite sheets (32x48 and 24x32, 13 poses x 4 directions) plus a JSON manifest with Pixel Sprite Lab's dependency-free Node CLI. Use when someone wants game-ready pixel characters, walk cycles or a sprite atlas built from a description of hair, clothes, colours and accessories.
+description: Generate pixel-art character sprite sheets (32x48 and 24x32, 14 poses x 4 directions, including a spell-cast action) plus fireball/explosion effect sheets in any element colour and a JSON manifest with frame hitboxes and events, using Pixel Sprite Lab's dependency-free Node CLI. Use when someone wants game-ready pixel characters, walk cycles, spell effects or a sprite atlas built from a description of hair, clothes, colours and accessories.
 ---
 
 # Pixel Sprite Lab
@@ -52,20 +52,38 @@ Allowed values (exact strings):
 node <skill-dir>/export-sheet.mjs --chars <skill-dir>/examples/characters.json --out out/custom
 ```
 
-Prints `exported 2 characters: 5 PNG (116 KB) + manifest.json -> out/custom` (path separator depends on the OS) and exits 0. `--chars` and `--out` are relative to the current directory. Without `--chars` it exports the 27 built-in example characters; without `--out` it writes to `./export` in the current directory.
+Prints `exported 2 characters, 4 VFX: 13 PNG (137 KB) + manifest.json -> out/custom` (path separator depends on the OS) and exits 0. `--chars` and `--out` are relative to the current directory. Without `--chars` it exports the 27 built-in example characters; without `--out` it writes to `./export` in the current directory.
+
+Effects (fireball + explosion) come in the colours given by `--vfx`: built-in elements `fire`, `ice`, `electric`, `poison`, or `name=#hex` for any colour. Default: all four elements. `--vfx none` skips effects.
+
+```bash
+node <skill-dir>/export-sheet.mjs --chars sprites/characters.json --out out/game --vfx fire,ice,arcane=#9a6ae0
+```
+
+An unknown element fails with `Error: unknown element: lava (one of: fire, ice, electric, poison, or a hex colour)` before anything is written.
 
 ## 3. Output
 
 ```
 <out>/manifest.json
 <out>/env.png                 # environment atlas (floors, walls, furniture)
-<out>/chars-32x48/<id>.png    # 128x2496: 4 frame columns x 52 rows (13 poses x 4 directions)
-<out>/chars-24x32/<id>.png    # 96x1664
+<out>/chars-32x48/<id>.png    # 128x2688: 4 frame columns x 56 rows (14 poses x 4 directions)
+<out>/chars-24x32/<id>.png    # 96x1792
+<out>/vfx-32x48/<name>.png    # 192x96: fireball 16x16 (rows down, up, left, right; 4 frames) + explosion 32x32 (6 frames)
+<out>/vfx-24x32/<name>.png    # 144x72: fireball 12x12 + explosion 24x24
 ```
 
 Read frame rects from the manifest instead of computing them:
 `manifest.characters[id].sizes["32x48"].animations["walk_left"].frames` -> `[{ x, y, w, h, duration }]` (duration in ms).
-Anchor (feet) is `sizes[...].anchor`: `{16, 46}` at 32x48, `{12, 30}` at 24x32. Poses: idle, walk, sit, type, talk, read, run, cheer, stretch, play, game, use, sleep. Directions: down (front), up (back), left, right. `manifest.conventions` restates the layout, anchor and duration unit; `manifest.env` describes the environment atlas (`items[id].frames`, `anchor`, `footprint`, `seats`).
+Anchor (feet) is `sizes[...].anchor`: `{16, 46}` at 32x48, `{12, 30}` at 24x32. Poses: idle, walk, sit, type, talk, read, run, cheer, stretch, play, game, use, sleep, cast. Directions: down (front), up (back), left, right. `manifest.conventions` restates the layout, anchor and duration unit; `manifest.env` describes the environment atlas (`items[id].frames`, `anchor`, `footprint`, `seats`).
+
+Manifest `version: 1, minorVersion: 1`. Additions over 1.0 are optional fields only, and older rects do not move:
+
+- Every character frame has `hitbox: { x, y, w, h }` (opaque pixels, from the frame top-left).
+- `cast_<dir>` (4 frames: 180, 140, 120, 260 ms, `loop: false`) has `events: [{ type: "release", x, y }]` on frame index 2: spawn the projectile with its anchor on that point when the frame starts. Play `cast` once, then return to `idle`.
+- `manifest.vfx[name].sizes["32x48" | "24x32"]` = `{ sheet, sheetW, sheetH, animations }` with `fireball_<dir>` (loop) and `explosion` (one-shot); each animation has `frameW`, `frameH`, `anchor` (ball/blast centre) and frames with `hitbox` (damage area; late explosion frames have none). `base`/`core` give the colours used.
+
+Spell loop for a game: play `cast_right`; at the `release` frame put `vfx.fire...fireball_right` at `characterTopLeft + event`; move it; when its frame `hitbox` overlaps the target's `hitbox`, play `explosion` once at the contact point.
 
 ## 4. Verify
 
@@ -82,7 +100,8 @@ In the source repository, `npm test` additionally checks the engine and built-in
 | `"name" is required` / `"hair.style" is required` | every character needs `name` and the four `style` fields |
 | `expected a non-empty JSON array of characters` | wrap a single object in `[ ... ]` |
 | `duplicate id "x"` | two characters lowercase to the same id; set a distinct `id` |
-| `Unknown or incomplete argument` (exit 2) | `--chars` and `--out` each need a value |
+| `Unknown or incomplete argument` (exit 2) | `--chars`, `--out` and `--vfx` each need a value |
+| `unknown element: ...` / `--vfx: bad name` | use fire, ice, electric, poison or `name=#hex` (name: letters, digits, `-`) |
 | `Cannot find module .../export-sheet.mjs` | `<skill-dir>` is wrong; use the folder that holds this `SKILL.md` |
 | `npm test` (source repo only) reports `export/manifest.json is stale` | `./export` holds an older or custom export; run `npm run export` again or delete `export/` (use `--out` elsewhere for custom exports) |
 

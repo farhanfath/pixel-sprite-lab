@@ -63,29 +63,47 @@
     }
   };
 
+  // kotak pembatas piksel opak penuh (bayangan tanah semi-transparan tidak ikut): {x,y,w,h} atau null
+  function opaqueBox(data, w, h) {
+    var x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] === 255) {
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+  }
+
+  /* Satu animasi persis seperti di manifest (rect di baris `row`), plus frame hasil render.
+     Frame: {x,y,w,h,duration,hitbox} + events bila ada (mis. cast: [{type:'release',x,y}]). */
+  function buildAnimation(preset, size, pose, dir, row) {
+    var M = SE.METRICS[size], PD = SE.Poses.POSES[pose], renders = [];
+    var frames = PD.frames.map(function (dur, f) {
+      var r = SE.renderCharacter(preset, { size: size, pose: pose, dir: dir, frame: f });
+      renders.push(r);
+      var fr = { x: f * M.W, y: (row || 0) * M.H, w: M.W, h: M.H, duration: dur, hitbox: opaqueBox(r.data, r.w, r.h) };
+      if (r.events.length) fr.events = r.events;
+      return fr;
+    });
+    return { anim: { pose: pose, dir: dir, loop: PD.loop, frames: frames }, renders: renders };
+  }
+
   /* ---------- atlas karakter ----------
    Satu sheet per karakter per ukuran. Baris = pose x arah (urutan POSES x DIRS), kolom = frame.
-   Nama animasi: "<pose>_<arah>", mis. "walk_left". */
+   Nama animasi: "<pose>_<arah>", mis. "walk_left". Pose baru ditambah di akhir, jadi rect pose lama tidak bergeser. */
   function buildCharacterSheet(preset, size) {
     var M = SE.METRICS[size], poses = SE.Poses.list, dirs = SE.Poses.DIRS;
     var maxF = 0; poses.forEach(function (p) { maxF = Math.max(maxF, SE.Poses.POSES[p].frames.length); });
     var img = new Image(maxF * M.W, poses.length * dirs.length * M.H);
     var anims = {}, row = 0;
     poses.forEach(function (p) {
-      var PD = SE.Poses.POSES[p];
       dirs.forEach(function (d) {
-        var frames = [];
-        PD.frames.forEach(function (dur, f) {
-          var r = SE.renderCharacter(preset, { size: size, pose: p, dir: d, frame: f });
-          img.blit(r.data, r.w, r.h, f * M.W, row * M.H, 1);
-          frames.push({ x: f * M.W, y: row * M.H, w: M.W, h: M.H, duration: dur });
-        });
-        anims[p + '_' + d] = { pose: p, dir: d, loop: PD.loop, frames: frames };
+        var a = buildAnimation(preset, size, p, d, row);
+        a.renders.forEach(function (r, f) { img.blit(r.data, r.w, r.h, f * M.W, row * M.H, 1); });
+        anims[p + '_' + d] = a.anim;
         row++;
       });
     });
     return { image: img, frameW: M.W, frameH: M.H, anchor: { x: M.cx, y: M.footY + 1 }, animations: anims };
   }
 
-  SE.Atlas = { encodePNG: encodePNG, crc32: crc32, Image: Image, buildCharacterSheet: buildCharacterSheet };
+  SE.Atlas = { encodePNG: encodePNG, crc32: crc32, Image: Image, opaqueBox: opaqueBox, buildAnimation: buildAnimation, buildCharacterSheet: buildCharacterSheet };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

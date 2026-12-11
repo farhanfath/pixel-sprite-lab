@@ -13,7 +13,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Pixel Sprite Lab">
 <meta property="og:title" content="Pixel Sprite Lab: pixel-art characters and sprite sheets from JSON">
-<meta property="og:description" content="Layered, animated pixel-art characters (13 poses, 4 directions, 2 sizes) exported as sprite sheets with a JSON manifest. No dependencies. Runs in the browser, from the CLI or as an agent skill.">
+<meta property="og:description" content="Layered, animated pixel-art characters (14 poses, 4 directions, 2 sizes) exported as sprite sheets with a JSON manifest. No dependencies. Runs in the browser, from the CLI or as an agent skill.">
 <meta property="og:url" content="https://pixel-sprite-lab.farhanfath.com/">
 <meta property="og:image" content="https://pixel-sprite-lab.farhanfath.com/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -76,6 +76,18 @@
     </div>
   </section>
 
+  <section id="arena" class="card">
+    <div class="sec-head">
+      <h2>Arena</h2>
+      <p>The <code>cast</code> pose, a fireball and an explosion from the effects generator. The fireball leaves the hand on the frame the manifest marks with a <code>release</code> event and explodes when its hitbox meets the dummy's.</p>
+    </div>
+    <div class="room-box"><canvas id="arenaCv" role="img" aria-label="Pixel-art mascot casts a fireball at a straw training dummy; it explodes and the dummy shakes, on a loop"></canvas></div>
+    <div class="arena-bar">
+      <span id="elLabel">Element</span><div class="seg" id="segElement" role="group" aria-labelledby="elLabel"></div>
+      <button type="button" id="arenaPlay">Pause</button>
+    </div>
+  </section>
+
   <section id="characters" class="card">
     <div class="sec-head">
       <h2>Example characters</h2>
@@ -112,7 +124,7 @@
       <ul>
         <li>write the character definitions as JSON (hair, clothes, colours, accessories, held prop),</li>
         <li>run the exporter, which needs only Node.js 18+ and no <code>npm install</code>,</li>
-        <li>hand back PNG sprite sheets at 32×48 and 24×32 (13 poses × 4 directions) plus <code>manifest.json</code> with frame rects, durations and foot anchors.</li>
+        <li>hand back PNG sprite sheets at 32×48 and 24×32 (14 poses × 4 directions) plus <code>manifest.json</code> with frame rects, durations and foot anchors.</li>
       </ul>
     </div>
     <div class="get-col">
@@ -182,6 +194,8 @@ node skills/pixel-sprite-lab/export-sheet.mjs --chars skills/pixel-sprite-lab/ex
       <li>Animation name: <code>&lt;pose&gt;_&lt;dir&gt;</code>, for example <code>walk_left</code> (down = facing the viewer, up = back view).</li>
       <li>Anchor = bottom centre of the feet: <code>{x:16, y:46}</code> for 32×48 and <code>{x:12, y:30}</code> for 24×32. Use it to place the character on the floor and for depth sorting.</li>
       <li>One environment atlas, <code>export/env.png</code>, with anchors, footprints, seats and <code>onDesk</code> flags per item.</li>
+      <li>Every frame has a <code>hitbox</code>; the third <code>cast</code> frame carries a <code>release</code> event with the point where the projectile appears.</li>
+      <li>Effect sheets per element (<code>--vfx fire,ice,electric,poison</code> or <code>name=#hex</code>): <code>export/vfx-32x48/fire.png</code> holds a looping fireball in 4 directions and a one-shot explosion, listed under <code>vfx</code> in the manifest.</li>
     </ul>
     <pre><code id="manifestSample"></code></pre>
   </section>
@@ -203,6 +217,7 @@ node skills/pixel-sprite-lab/export-sheet.mjs --chars skills/pixel-sprite-lab/ex
 <script src="skills/pixel-sprite-lab/engine/character.js"></script>
 <script src="skills/pixel-sprite-lab/engine/env-kit.js"></script>
 <script src="skills/pixel-sprite-lab/engine/atlas.js"></script>
+<script src="skills/pixel-sprite-lab/engine/vfx.js"></script>
 <script src="skills/pixel-sprite-lab/presets.js"></script>
 <script src="lab.js"></script>
 </body>

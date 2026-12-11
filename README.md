@@ -6,7 +6,7 @@ A small, dependency-free engine that builds layered pixel-art characters and exp
 
 ![Example characters](docs/screenshot-characters.png)
 
-Each character is assembled from layers (body, hair, top, bottom, shoes, accessories), shaded automatically from one base colour per material, and animated in 13 poses × 4 directions at two sizes (32×48 and 24×32). The same engine draws a 16 px environment kit (floors, walls, desks, chairs, monitors, plants, sofa, shelves).
+Each character is assembled from layers (body, hair, top, bottom, shoes, accessories), shaded automatically from one base colour per material, and animated in 14 poses × 4 directions at two sizes (32×48 and 24×32), including a one-shot `cast` action whose release frame is marked in the manifest. The same engine draws a 16 px environment kit (floors, walls, desks, chairs, monitors, plants, sofa, shelves) and spell effects (a looping fireball in 4 directions and a one-shot explosion) in any element colour.
 
 ## Use it in the browser
 
@@ -18,11 +18,11 @@ Open `index.html` directly (`file://` works: classic scripts, no modules, no fet
 python -m http.server 8000   # then open http://localhost:8000/
 ```
 
-The page has a stage (pick character, pose, direction, size, zoom; mix body parts and clothes; download a sheet PNG), a grid of the example characters, an animated sample room and the environment kit.
+The page has a stage (pick character, pose, direction, size, zoom; mix body parts and clothes; download a sheet PNG), an arena (the mascot casts a fireball at a training dummy; pick the element), a grid of the example characters, an animated sample room and the environment kit. The arena animates only while it is on screen and the tab is visible, has a Pause button, and starts paused on a still frame when the system asks for reduced motion.
 
 Optional URL parameters, handy for repeatable screenshots:
 `?char=nova&pose=walk&dir=left&size=S&zoom=3&view=dirs&grid=walk&focus=scene`
-(`size`: `S` = 24×32, `L` = 32×48; `view`: `single`, `compare`, `dirs`; `focus`: `studio`, `characters`, `scene`, `kit`, `notes`, `format`).
+(`size`: `S` = 24×32, `L` = 32×48; `view`: `single`, `compare`, `dirs`; `focus`: `studio`, `arena`, `characters`, `scene`, `kit`, `notes`, `format`).
 
 ## Install as an agent skill
 
@@ -45,6 +45,7 @@ Requires Node.js 18 or newer. No `npm install` needed.
 ```bash
 node skills/pixel-sprite-lab/export-sheet.mjs     # built-in example characters -> ./export (same as npm run export)
 node skills/pixel-sprite-lab/export-sheet.mjs --chars skills/pixel-sprite-lab/examples/characters.json --out out/custom
+node skills/pixel-sprite-lab/export-sheet.mjs --chars my.json --out out/fx --vfx fire,arcane=#9a6ae0   # effect colours
 node skills/pixel-sprite-lab/export-sheet.mjs --help
 npm test                                          # node selfcheck.mjs
 ```
@@ -52,8 +53,10 @@ npm test                                          # node selfcheck.mjs
 `--chars` and `--out` are relative to the current directory, and `./export` is created in the current directory. Output of the first command:
 
 ```
-exported 27 characters: 55 PNG (1389 KB) + manifest.json -> export
+exported 27 characters, 4 VFX: 63 PNG (1528 KB) + manifest.json -> export
 ```
+
+`--vfx` takes a comma-separated list of effect colours: the built-in elements `fire`, `ice`, `electric`, `poison`, or `name=#hex` for any other colour (`arcane=#9a6ae0`; the name becomes the file name). The default is all four elements; `--vfx none` writes no effects.
 
 Output folder:
 
@@ -61,8 +64,10 @@ Output folder:
 export/
   manifest.json
   env.png                  # environment atlas, 256 px wide
-  chars-32x48/<id>.png     # 128×2496: 4 columns × 52 rows of 32×48 cells
-  chars-24x32/<id>.png     # 96×1664:  4 columns × 52 rows of 24×32 cells
+  chars-32x48/<id>.png     # 128×2688: 4 columns × 56 rows of 32×48 cells
+  chars-24x32/<id>.png     # 96×1792:  4 columns × 56 rows of 24×32 cells
+  vfx-32x48/<name>.png     # 192×96: fireball 16×16 (4 rows: down, up, left, right) + explosion 32×32
+  vfx-24x32/<name>.png     # 144×72: fireball 12×12 + explosion 24×24
 ```
 
 ### Character definition (`--chars`)
@@ -92,10 +97,12 @@ Colours accept hex (`#3f78c0`) or a palette key from `skills/pixel-sprite-lab/en
 
 `manifest.json` as written by `export-sheet.mjs`:
 
-- `format`: `"pixel-sprite-atlas"`; `version`: `1`; `generator`: `"export-sheet.mjs"`.
+- `format`: `"pixel-sprite-atlas"`; `version`: `1`; `minorVersion`: `1`; `generator`: `"export-sheet.mjs"`.
+  Minor version 1 only adds optional fields (`cast` pose, `hitbox`, `events`, `vfx`) and appends the `cast` rows at the end of each sheet, so every rect a 1.0 reader uses is unchanged. A 1.0 manifest has no `minorVersion`; it stays valid (`fixtures/manifest-v1.0.json` is an unchanged 1.0 export that `npm test` validates). Readers should ignore fields they do not know.
 - `conventions`:
   - `directions`: `["down", "up", "left", "right"]` (`down` faces the viewer, `up` is the back view).
-  - `poses`: `["idle", "walk", "sit", "type", "talk", "read", "run", "cheer", "stretch", "play", "game", "use", "sleep"]`.
+  - `poses`: `["idle", "walk", "sit", "type", "talk", "read", "run", "cheer", "stretch", "play", "game", "use", "sleep", "cast"]` (1.0 manifests stop at `sleep`).
+  - `hitbox`, `events`: one-line descriptions of the frame fields below.
   - `animationName`: `"<pose>_<dir>"`, e.g. `walk_left`.
   - `sheetLayout`, `anchor`: one-line descriptions of the layout and anchor below.
   - `durationUnit`: `"ms"`; `tile`: `16` (environment grid in pixels).
@@ -103,7 +110,13 @@ Colours accept hex (`#3f78c0`) or a palette key from `skills/pixel-sprite-lab/en
 - `characters`: `{ <id>: { name, team, teamName, accent, sizes } }`. `sizes` has keys `"32x48"` and `"24x32"`, each:
   - `sheet` (path relative to the manifest), `sheetW`, `sheetH`, `frameW`, `frameH`.
   - `anchor`: `{ x, y }` foot point (bottom centre of the feet) from the frame's top-left: `{16, 46}` for 32×48, `{12, 30}` for 24×32. Put it on the floor position and use its y for depth sorting.
-  - `animations`: 52 entries, `<pose>_<dir>: { pose, dir, loop, frames: [{ x, y, w, h, duration }] }`. Rows follow `poses` order, then `directions` order; columns are frames. Unused cells are transparent.
+  - `animations`: 56 entries, `<pose>_<dir>: { pose, dir, loop, frames: [{ x, y, w, h, duration, hitbox, events? }] }`. Rows follow `poses` order, then `directions` order; columns are frames. Unused cells are transparent. `loop` is `false` for `cast` (play it once, then go back to `idle`).
+  - `hitbox` (1.1): `{ x, y, w, h }` from the frame's top-left, the bounding box of the opaque pixels (the semi-transparent ground shadow is not included).
+  - `events` (1.1, only on frames that have one): `[{ type, x, y }]`, `x, y` from the frame's top-left. `cast` has one `release` event on its third frame (index 2): when that frame starts, spawn the projectile with its anchor on `(x, y)` (in front of the hands; subtract `anchor` for an offset from the feet). Facing `right` is the mirror of `left`: `x_right = frameW - 1 - x_left`.
+- `vfx` (1.1, absent with `--vfx none`): `{ <name>: { base, core, sizes } }`. `base` and `core` are the effect colours (`core` is the bright centre); `sizes` has keys `"32x48"` and `"24x32"` (effects drawn at the scale of that character size), each `{ sheet, sheetW, sheetH, animations }`:
+  - `fireball_down`, `fireball_up`, `fireball_left`, `fireball_right`: 4 frames × 90 ms, `loop: true`, 16×16 (12×12 at 24×32). The ball flies toward `dir` with its tail behind.
+  - `explosion`: 6 frames (60, 80, 90, 110, 130, 150 ms), `loop: false`, 32×32 (24×24). Flash, fireball, ring breaking into smoke, smoke thinning.
+  - Each animation: `{ effect, dir?, loop, frameW, frameH, anchor, frames: [{ x, y, w, h, duration, hitbox? }] }`. `anchor` is the centre of the ball (fireball) or of the blast (explosion). `hitbox` is the damage area; explosion frames after the third have none.
 - `env`: `{ sheet: "env.png", sheetW, sheetH, tile, items }`. Each item:
   - `name` (a human-readable label, currently in Indonesian), `kind` (`"tile"` for floors/walls, drawn without outline so they join; `"prop"` for furniture, with 1 px transparent padding).
   - `frames`: `[{ x, y, w, h, duration }]` in the atlas; `duration` is `260` for animated items, otherwise `0`. `loop`: true when there is more than one frame (e.g. `monitor_front`).
@@ -128,8 +141,21 @@ Frame durations per pose (ms):
 | game | 2 | 150 × 2 |
 | use | 2 | 380 × 2 |
 | sleep | 2 | 1000 × 2 |
+| cast | 4 | 180, 140, 120, 260 (one-shot; `release` on frame 3) |
 
 To play an animation: pick `characters[id].sizes["32x48"].animations["walk_left"]`, choose the frame by summing `duration`, draw that rect with the anchor at the character's floor position, and sort characters and furniture by floor y before drawing.
+
+To throw a spell (what the arena on the page does):
+
+```js
+const ch = manifest.characters.farhan.sizes['32x48'], cast = ch.animations.cast_right;
+const fx = manifest.vfx.fire.sizes['32x48'].animations;
+// play cast once; when a frame with a "release" event starts:
+const ev = frame.events.find((e) => e.type === 'release');
+const spawn = { x: charFootX - ch.anchor.x + ev.x, y: charFootY - ch.anchor.y + ev.y };
+// draw fx.fireball_right with its anchor on spawn and move it right; when its frame hitbox
+// (offset by the same anchor) overlaps the target's hitbox, play fx.explosion once at the contact point
+```
 
 ## Example characters
 
@@ -147,7 +173,8 @@ Everything the exporter needs lives in `skills/pixel-sprite-lab/` (the folder an
 | `skills/pixel-sprite-lab/engine/poses.js` | rig per pose × direction × frame and frame durations |
 | `skills/pixel-sprite-lab/engine/character.js` | `renderCharacter(preset, { size, pose, dir, frame })` |
 | `skills/pixel-sprite-lab/engine/env-kit.js` | 27 environment items |
-| `skills/pixel-sprite-lab/engine/atlas.js` | CRC32, PNG encoder, sheet builder |
+| `skills/pixel-sprite-lab/engine/atlas.js` | CRC32, PNG encoder, sheet builder, per-animation manifest entries (`buildAnimation`: frames with hitbox and events) |
+| `skills/pixel-sprite-lab/engine/vfx.js` | effects: `Vfx.render(effect, { element, size, dir, frame })`, `Vfx.buildSheet(element, size)`; elements `fire`, `ice`, `electric`, `poison` or a hex colour |
 | `skills/pixel-sprite-lab/engine/node-load.cjs` | loads the engine in Node (no DOM) |
 | `skills/pixel-sprite-lab/presets.js` | example characters and team colours |
 | `index.html`, `lab.css`, `lab.js` | the browser page |
@@ -156,6 +183,7 @@ Everything the exporter needs lives in `skills/pixel-sprite-lab/` (the folder an
 | `skills/pixel-sprite-lab/examples/farhan.json` | `--chars` example: the author's mascot `farhan` (variant C with the `quiff` haircut), the earlier variants A, B and C, and C with the `frenchcrop` and `comma` haircuts |
 | `scripts/make-avatar.mjs` | `node scripts/make-avatar.mjs --chars <file> --out <dir>`: a larger bust portrait (avatar, logo, favicons) for characters in `flannel` or `tee`; hair `textured`, `crop`, `frenchcrop`, `quiff` or `comma` |
 | `selfcheck.mjs` | `npm test` |
+| `fixtures/manifest-v1.0.json` | an unchanged manifest from the 1.0 exporter (one character), kept to prove old manifests still validate |
 | `scripts/make-assets.mjs` | `npm run assets`: renders `favicon.ico` and `assets/` (favicon, apple-touch-icon, 1200×630 social preview) with the engine |
 | `skills/pixel-sprite-lab/SKILL.md` | instructions for coding agents |
 
@@ -163,7 +191,7 @@ Engine comments and some palette keys are in Indonesian.
 
 ## Self-check
 
-`npm test` renders every preset and every character in `examples/` × pose × direction × frame at both sizes in Node and checks frame size, empty frames, pixels outside or touching the frame edge, feet on the anchor, that animations actually move, every environment item, and that every style and accessory is drawn by some preset or example, the flannel check (both colours, moves with the body), the sides of the sling bag and the watch, the manifest (in memory, and `export/manifest.json` on disk if it exists). If `export/` holds an older or `--chars` export, the disk check fails as stale: run `npm run export` again or delete `export/`.
+`npm test` renders every preset and every character in `examples/` × pose × direction × frame at both sizes in Node and checks frame size, empty frames, pixels outside or touching the frame edge, feet on the anchor, that animations actually move, every environment item, and that every style and accessory is drawn by some preset or example, the flannel check (both colours, moves with the body), the sides of the sling bag and the watch, the `cast` release event (one per direction, on the release frame, inside the frame, in front of the body from the side, mirrored left/right), every effect frame for every element and size (frame size, not empty, inside the frame, hitbox inside the frame, elements differ), that the arena's copy of the mascot matches `examples/farhan.json`, and the manifest (in memory, the 1.0 fixture, and `export/manifest.json` on disk if it exists; hitboxes and events must lie inside their frames). If `export/` holds an older or `--chars` export, the disk check fails as stale: run `npm run export` again or delete `export/`.
 
 ## Fonts
 

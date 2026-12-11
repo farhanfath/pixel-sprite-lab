@@ -321,17 +321,132 @@
     fig.appendChild(c); fig.appendChild(cap); kitList.appendChild(fig);
   });
 
+  /* ---------- arena: cast -> fireball -> explosion -> dummy reacts, on its own rAF loop ----------
+     Runs only while the section is on screen and the tab is visible; with reduced motion it starts paused on a still frame.
+     The fireball leaves on the frame whose manifest entry carries a "release" event, and explodes when its hitbox meets the dummy's. */
+  var MASCOT = {"name":"Farhan","id":"farhan","team":"farhan","teamName":"Farhan","accent":"#e8b04a","skin":"sawo","eye":"hitam","hair":{"style":"quiff","color":"hitam"},"top":{"style":"flannel","color":"#a3262c","color2":"#25212a","shirt":"#e8e4da","open":true,"sleeve":{"cover":0.55,"roll":true}},"bottom":{"style":"jeans","color":"#2b3042"},"shoes":{"style":"sneakers","color":"#eeeae2"},"acc":["watch","sling"],"colors":{"bag":"#5a5866"},"prop":"tablet","smile":true};  // copy of examples/farhan.json[0]; npm test checks they match
+  var AW = 176, AH = 64, AZ = 3, A_FOOT = 56, A_SPEED = 150;
+  var arenaSec = document.getElementById('arena'), arenaCv = document.getElementById('arenaCv'), actx = arenaCv.getContext('2d');
+  var aScene = document.createElement('canvas'); aScene.width = AW; aScene.height = AH;
+  var asx = aScene.getContext('2d');
+  var arenaBtn = document.getElementById('arenaPlay');
+  var arena = { el: 'fire', playing: !still, visible: false, at: 0, raf: 0, last: 0, plan: null };
+  seg(document.getElementById('segElement'), Object.keys(SE.Vfx.ELEMENTS).map(function (e) { return [e, e]; }), function () { return arena.el; }, function (v) { arena.el = v; if (!arenaRunning()) drawArena(arena.at); });
+  var vfxCache = new Map();
+  function vfxSprite(fx, dir, f) {
+    var key = arena.el + '|' + fx + '|' + dir + '|' + f, c = vfxCache.get(key);
+    if (!c) { var r = SE.Vfx.render(fx, { element: arena.el, size: 'L', dir: dir, frame: f }); c = toCanvas(r); c.meta = r; vfxCache.set(key, c); }
+    return c;
+  }
+  function dummySprite() {
+    var cv = new SE.Canvas(16, 40);  // as tall as a 32x48 character's chest, so the fireball hits the straw body
+    cv.def('wood', SE.PAL.env.kayuTua); cv.def('straw', SE.PAL.env.kayuMuda); cv.def('rope', '#7a5a3e'); cv.def('mark', SE.PAL.cloth.merah);
+    cv.groundShadow(8, 38.3, 6, 1.4, 84);
+    cv.commit(cv.mask().rect(7, 18, 2, 19), 'wood');
+    cv.commit(cv.mask().rect(4, 36, 8, 2), 'wood');
+    cv.commit(cv.mask().ell(8, 15, 5, 6.5), 'straw');
+    cv.commit(cv.mask().ell(8, 5.5, 3.6, 3.6), 'straw');
+    cv.hdots(4, 12, 11, 'rope', 2, true); cv.hdots(4, 12, 19, 'rope', 2, true);
+    cv.dot(8, 15, 'mark', 3, true); cv.dot(7, 15, 'mark', 2, true); cv.dot(9, 15, 'mark', 2, true); cv.dot(8, 14, 'mark', 4, true); cv.dot(8, 16, 'mark', 2, true);
+    var r = { w: 16, h: 40, data: cv.render() }, c = toCanvas(r), fl = toCanvas(r), fx = fl.getContext('2d');
+    fx.globalCompositeOperation = 'source-atop'; fx.fillStyle = 'rgba(255,246,230,0.85)'; fx.fillRect(0, 0, 16, 40);
+    c.flash = fl; c.box = SE.Atlas.opaqueBox(r.data, 16, 40);
+    return c;
+  }
+  // built on first draw: the mascot's idle/cast animations (manifest entries + rendered frames), the dummy and the timing
+  function arenaPlan() {
+    if (arena.plan) return arena.plan;
+    var M = SE.METRICS.L, P = { me: { x: 28, y: A_FOOT }, dummy: { x: 148, y: A_FOOT } };
+    ['idle', 'cast'].forEach(function (pose) {
+      var a = SE.Atlas.buildAnimation(MASCOT, 'L', pose, 'right');
+      P[pose] = a.anim; P[pose].sprites = a.renders.map(toCanvas);
+    });
+    P.dummySpr = dummySprite();
+    P.ox = P.me.x - M.cx; P.oy = P.me.y - (M.footY + 1);  // sprite top-left in the scene
+    P.castAt = 700;
+    var t = P.castAt;
+    P.cast.frames.forEach(function (fr) {
+      (fr.events || []).forEach(function (e) { if (e.type === 'release') { P.releaseAt = t; P.spawn = { x: P.ox + e.x, y: P.oy + e.y }; } });
+      t += fr.duration;
+    });
+    P.castEnd = t;
+    var fb = SE.Vfx.render('fireball', { size: 'L', dir: 'right', frame: 0 }), hb = fb.hitbox, db = P.dummySpr.box;
+    var dLeft = P.dummy.x - 8 + db.x;  // dummy hitbox left edge in the scene
+    // fireball anchor x when its hitbox front edge reaches the dummy
+    P.hitX = dLeft - (hb.x + hb.w - fb.anchor.x);
+    P.boomX = dLeft + 1;  // the explosion centres on the contact point, just inside the dummy
+    P.hitAt = P.releaseAt + (P.hitX - P.spawn.x) / A_SPEED * 1000;
+    P.boomMs = SE.Vfx.EFFECTS.explosion.frames.reduce(function (a, b) { return a + b; }, 0);
+    P.cycle = P.hitAt + P.boomMs + 700;
+    return (arena.plan = P);
+  }
+  function frameIn(anim, t) { for (var i = 0; i < anim.frames.length; i++) { if (t < anim.frames[i].duration) return i; t -= anim.frames[i].duration; } return anim.frames.length - 1; }
+  function drawArena(at) {
+    var P = arenaPlan(), M = SE.METRICS.L, t = at % P.cycle;
+    asx.imageSmoothingEnabled = false;
+    for (var tx = 0; tx < AW; tx += 16) { asx.drawImage(envSprite('wall'), tx, 0); asx.drawImage(envSprite('floor_wood_a'), tx, 32); asx.drawImage(envSprite('floor_wood_a'), tx, 48); }
+    asx.fillStyle = 'rgba(40,24,40,0.22)'; asx.fillRect(0, 32, AW, 3);
+    // mascot: idle, then the one-shot cast, then idle again
+    var me = (t >= P.castAt && t < P.castEnd) ? P.cast.sprites[frameIn(P.cast, t - P.castAt)] : P.idle.sprites[frameAt('idle', t)];
+    asx.drawImage(me, P.ox, P.oy);
+    // dummy: knocked back and flashing for 420 ms after the hit
+    var since = t - P.hitAt, hit = since >= 0 && since < 420, shake = hit ? [3, -2, 2, -1, 1, 0][Math.floor(since / 70)] : 0;
+    asx.drawImage(hit && since < 120 ? P.dummySpr.flash : P.dummySpr, P.dummy.x - 8 + shake, P.dummy.y - 40);
+    if (t >= P.releaseAt && t < P.hitAt) {
+      var fb = vfxSprite('fireball', 'right', Math.floor((t - P.releaseAt) / 90) % 4), x = P.spawn.x + (t - P.releaseAt) / 1000 * A_SPEED;
+      asx.drawImage(fb, Math.round(x - fb.meta.anchor.x), P.spawn.y - fb.meta.anchor.y);
+    } else if (since >= 0 && since < P.boomMs) {
+      var bf = 0, rest = since, fr = SE.Vfx.EFFECTS.explosion.frames;
+      while (bf < fr.length - 1 && rest >= fr[bf]) { rest -= fr[bf]; bf++; }
+      var ex = vfxSprite('explosion', 'down', bf);
+      asx.drawImage(ex, P.boomX - ex.meta.anchor.x, P.spawn.y - ex.meta.anchor.y);
+    }
+    actx.imageSmoothingEnabled = false;
+    actx.drawImage(aScene, 0, 0, AW * AZ, AH * AZ);
+  }
+  function arenaRunning() { return arena.playing && arena.visible && !document.hidden; }
+  function arenaTick(now) {
+    if (!arenaRunning()) { arena.raf = 0; return; }
+    try { arena.at += Math.min(100, now - arena.last); arena.last = now; drawArena(arena.at); }
+    catch (e) { arena.raf = 0; showErr((e && e.stack) || String(e)); return; }
+    arena.raf = requestAnimationFrame(arenaTick);
+  }
+  function arenaUpdate() {
+    arenaBtn.textContent = arena.playing ? 'Pause' : 'Play';
+    if (arenaRunning() && !arena.raf) { arena.last = performance.now(); arena.raf = requestAnimationFrame(arenaTick); }
+  }
+  function fitArena() {
+    var z = Math.max(1, Math.min(3, Math.floor((innerW(arenaSec) - 4) / AW)));
+    if (z !== AZ || arenaCv.width !== AW * z) { AZ = z; arenaCv.width = AW * z; arenaCv.height = AH * z; drawArena(arena.at); }
+  }
+  arenaBtn.addEventListener('click', function () { arena.playing = !arena.playing; arenaUpdate(); });
+  document.addEventListener('visibilitychange', arenaUpdate);
+  if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { arena.visible = es[es.length - 1].isIntersecting; arenaUpdate(); }).observe(arenaSec);
+  else arena.visible = true;
+  window.addEventListener('resize', fitArena);
+
   /* ---------- manifest sample ---------- */
   (function () {
     var M = SE.METRICS.L, p = SE.PRESETS[0], fr = POSES.walk.frames, row = SE.Poses.list.indexOf('walk') * DIRS.length + DIRS.indexOf('left');
+    var castRow = SE.Poses.list.indexOf('cast') * DIRS.length + DIRS.indexOf('right'), cast = SE.Atlas.buildAnimation(p, 'L', 'cast', 'right', castRow).anim;
+    var fb = SE.Vfx.buildSheet('fire', 'L').animations.fireball_right;
     var sample = {
-      format: 'pixel-sprite-atlas', version: 1,
+      format: 'pixel-sprite-atlas', version: 1, minorVersion: 1,
       characters: { [p.id]: { name: p.name, team: p.team, teamName: p.teamName, accent: p.accent, sizes: { '32x48': {
         sheet: 'chars-32x48/' + p.id + '.png', frameW: M.W, frameH: M.H, anchor: { x: M.cx, y: M.footY + 1 },
-        animations: { walk_left: { pose: 'walk', dir: 'left', loop: true, frames: fr.map(function (d, i) { return { x: i * M.W, y: row * M.H, w: M.W, h: M.H, duration: d }; }) }, '…': (SE.Poses.list.length * DIRS.length) + ' animations in total' } }, '24x32': '…' } } },
-      env: { sheet: 'env.png', tile: 16, items: { desk: { kind: 'prop', frames: [{ x: 0, y: 0, w: 50, h: 34, duration: 0 }], anchor: { x: 25, y: 31 }, footprint: { w: 3, h: 1 }, seats: SE.Env.items.desk.seats.map(function (s) { return { id: s.id, dx: s.dx, dy: s.dy, dir: s.dir }; }) } } }
+        animations: { walk_left: { pose: 'walk', dir: 'left', loop: true, frames: fr.map(function (d, i) { return { x: i * M.W, y: row * M.H, w: M.W, h: M.H, duration: d, hitbox: '…' }; }) }, cast_right: cast, '…': (SE.Poses.list.length * DIRS.length) + ' animations in total' } }, '24x32': '…' } } },
+      env: { sheet: 'env.png', tile: 16, items: { desk: { kind: 'prop', frames: [{ x: 0, y: 0, w: 50, h: 34, duration: 0 }], anchor: { x: 25, y: 31 }, footprint: { w: 3, h: 1 }, seats: SE.Env.items.desk.seats.map(function (s) { return { id: s.id, dx: s.dx, dy: s.dy, dir: s.dir }; }) } } },
+      vfx: { fire: { base: SE.Vfx.ELEMENTS.fire.base, core: SE.Vfx.ELEMENTS.fire.core, sizes: { '32x48': { sheet: 'vfx-32x48/fire.png', animations: { fireball_right: fb, explosion: '…' } }, '24x32': '…' } } }
     };
-    document.getElementById('manifestSample').textContent = JSON.stringify(sample, null, 2).replace(/\{\s+"x": (\d+),\s+"y": (\d+),\s+"w": (\d+),\s+"h": (\d+),\s+"duration": (\d+)\s+\}/g, '{ "x": $1, "y": $2, "w": $3, "h": $4, "duration": $5 }');
+    // short objects and arrays on one line, the rest indented
+    function pretty(v, ind) {
+      var one = JSON.stringify(v).replace(/([:,])(?=\S)/g, '$1 ').replace(/\{(?=\S)/g, '{ ').replace(/(\S)(?=\})/g, '$1 ');  // sample strings hold no braces
+      if (v === null || typeof v !== 'object' || one.length + ind.length <= 110) return one;
+      var nx = ind + '  ', arr = Array.isArray(v);
+      var body = (arr ? v : Object.keys(v)).map(function (k) { return nx + (arr ? pretty(k, nx) : JSON.stringify(k) + ': ' + pretty(v[k], nx)); });
+      return (arr ? '[' : '{') + '\n' + body.join(',\n') + '\n' + ind + (arr ? ']' : '}');
+    }
+    document.getElementById('manifestSample').textContent = pretty(sample, '');
   })();
 
   /* ---------- hero line-up ---------- */
@@ -399,6 +514,8 @@
     if (foc && document.getElementById(foc)) Array.prototype.forEach.call(document.querySelectorAll('main > section'), function (sec) { if (sec.id !== foc) sec.hidden = true; });
   })();
   sync();
+  // still frame for reduced motion / before the first tick: the fireball in flight
+  fitArena(); arena.at = arenaPlan().releaseAt + 260; drawArena(arena.at); arenaUpdate();
   if (location.hash === '#scene' || location.hash === '#characters') setTimeout(function () { document.querySelector(location.hash).scrollIntoView(); }, 0);
   requestAnimationFrame(tick);
   window.__labReady = true;
