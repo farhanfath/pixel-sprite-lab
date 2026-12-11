@@ -2,7 +2,7 @@
 // A larger bust portrait (80x80) for avatars, profile pictures and logos, drawn with the engine's own
 // canvas (materials, automatic shading, ambient occlusion, selective outline). Pure pixels, no anti-aliasing.
 // Reads the same character JSON as export-sheet.mjs. Supported: top.style flannel or tee (other tops are drawn
-// as a plain tee), hair.style textured or crop (others fall back to crop), acc watch and sling.
+// as a plain tee), hair.style textured, crop, frenchcrop, quiff or comma (others fall back to crop), acc watch and sling.
 // Usage: node scripts/make-avatar.mjs --chars <file.json> --out <dir> [--bg #rrggbb]
 // Per character it writes, scaled only by whole numbers (nearest neighbour):
 //   <id>/avatar-80.png (native), avatar-400.png (5x), avatar-400-bg.png (5x on a solid colour),
@@ -44,53 +44,90 @@ function defMats(cv, P) {
 }
 
 /* ---------- hair ---------- */
+// Per style: dome [cy, ry] of the volume ellipse, the forehead hairline line(x), extra shapes, faded sides,
+// dark strand strokes [x, y, dx per 3 rows, length], highlight pixels, and an optional after() pass.
+const tidyQuiff = (mk) => mk.ell(36, 10.5, 10, 2.6);
+const BUST_HAIR = {
+  textured: {
+    dome: [24.5, 16.5],
+    line: (x) => 22 + [0, 1, 2, 1, 0, 1, 3, 1][x % 8],
+    // thick clumps standing up along the crown, with small blunt tips
+    extra: (mk) => {
+      [[23, 12, 4, 4], [28, 8.5, 4.2, 4], [34, 6.5, 4.4, 4], [40, 6, 4.4, 4], [46, 6.5, 4.4, 4], [52, 8.5, 4.2, 4], [57, 12, 4, 4]]
+        .forEach(([x, y, rx, ry]) => mk.ell(x, y, rx, ry));
+      [[27, 5.5], [33, 3.5], [39, 3], [45, 3.5], [51, 5.5]].forEach(([x, y]) => mk.poly([[x - 2, y + 3], [x + 0.5, y - 0.5], [x + 2.5, y + 3]]));
+    },
+    strokes: [[25, 11, -1, 5], [31, 6, -1, 7], [37, 5, 0, 7], [43, 5, 1, 7], [49, 6, 1, 7], [55, 10, 1, 5], [28, 16, -1, 4], [34, 13, 0, 5], [40, 12, 0, 5], [46, 13, 1, 5], [52, 16, 1, 4], [31, 20, 0, 3], [43, 19, 0, 3], [49, 20, 1, 3]],
+    hl: [[26, 7], [27, 8], [28, 7], [32, 4], [33, 4], [34, 5], [38, 3], [39, 3], [22, 12], [23, 11], [29, 11], [30, 12], [35, 9], [36, 10], [44, 4], [45, 4]],
+    // fringe strands falling onto the forehead
+    after: (cv) => [[31, 25], [32, 26], [46, 25], [47, 26], [39, 24]].forEach(([x, y]) => cv.dot(x, y, 'hair', 2))
+  },
+  crop: {
+    dome: [25, 15.5], fade: true,
+    line: (x) => (x < 31 || x > 50 ? 23 : 22 + ((x - 31) % 6 === 0 ? 1 : 0)),
+    extra: tidyQuiff,  // a smooth lift at the front-left
+    strokes: [[27, 14, 1, 4], [33, 12, 1, 4], [39, 11, 1, 5], [45, 12, 1, 4], [51, 14, 1, 4], [30, 18, 1, 3], [42, 17, 1, 3], [48, 18, 1, 3]],
+    hl: [[28, 11], [29, 11], [30, 10], [31, 10], [32, 10], [26, 13], [27, 12], [36, 9], [37, 9]]
+  },
+  // flat textured top, blunt fringe low on the forehead, faded sides
+  frenchcrop: {
+    dome: [25.5, 15], fade: true,
+    line: (x) => 25 - [0, 1, 0, 0, 1, 0, 0, 0][x % 8],
+    extra: (mk) => mk.rrect(24, 10, 32, 8, 3),
+    strokes: [27, 30, 33, 36, 39, 42, 45, 48, 51].map((x, i) => [x, 20 + (i % 2), 0, 4]),
+    hl: [[27, 12], [28, 11], [29, 11], [30, 11], [31, 11], [33, 11], [34, 11], [35, 11], [36, 11], [26, 13]],
+    after: (cv) => { for (let y = 12; y < 19; y++) for (let x = 25; x < 56; x++) if ((x * 3 + y * 5) % 7 === 0 && cv.matAt(x, y) === 'hair') cv.shade(x, y, -1, 'hair'); }
+  },
+  // short sides, the front swept up and back into a low quiff, forehead open
+  quiff: {
+    dome: [25, 15.5], fade: true,
+    line: (x) => (x < 30 || x > 50 ? 22 : 21),
+    extra: (mk) => mk.poly([[21, 20], [22.5, 11], [26, 6.5], [31, 3.5], [37, 2.5], [43, 4], [49, 7], [54, 10.5], [58, 15], [59, 20]]),
+    strokes: [[29, 6, -2, 6], [35, 4, -2, 8], [41, 5, -2, 9], [47, 7, -2, 9], [52, 10, -2, 7], [56, 14, -1, 5]],
+    hl: [[25, 9], [26, 8], [27, 7], [28, 6], [30, 5], [31, 5], [32, 5], [34, 4], [35, 4], [36, 4], [24, 11]],
+    // shadow under the front roll
+    after: (cv) => { for (let x = 27; x <= 52; x++) if (cv.matAt(x, 20) === 'hair') cv.shade(x, 20, -1, 'hair'); }
+  },
+  // fringe swept to screen left from a part on the right, its tip curling in like a comma
+  comma: {
+    dome: [24.5, 16], fade: true,
+    line: (x) => (x <= 34 ? 25 : x <= 46 ? 25 - Math.round((x - 34) / 3) : 22),
+    extra: (mk) => mk.path([[47, 15], [38, 18.5], [32, 22], [29.5, 25], [30.5, 27.5], [33, 27.5], [34, 25.5]], 2),
+    strokes: [[44, 12, -2, 7], [38, 12, -2, 8], [33, 14, -2, 7], [52, 14, -1, 5], [42, 18, -2, 4]],
+    hl: [[30, 10], [31, 10], [32, 9], [33, 9], [34, 9], [27, 12], [28, 11], [31, 21], [32, 20], [34, 19], [29, 25], [30, 26]],
+    after: (cv) => { for (let y = 11; y < 22; y++) { cv.shade(48, y, -1, 'hair'); cv.shade(49, y, 1, 'hair'); } }
+  }
+};
+export const BUST_HAIR_STYLES = Object.keys(BUST_HAIR);
+
 function drawHair(cv, P) {
-  const neat = P.hair.style !== 'textured';
+  const st = BUST_HAIR[P.hair.style] || BUST_HAIR.crop;
   const mk = cv.mask();
   // dome (thick volume above the skull)
-  mk.ell(40, neat ? 25 : 24.5, 21, neat ? 15.5 : 16.5);
+  mk.ell(40, st.dome[0], 21, st.dome[1]);
   mk.clipY(-99, 29);
   // short sides above the ears + sideburns
   mk.rect(20, 20, 5, 9).rect(55, 20, 5, 9).rect(21, 29, 3, 4).rect(56, 29, 3, 4);
-  // forehead: cut the face window below a jagged hairline
-  const line = (x) => {
-    if (neat) return x < 31 ? 23 : x > 50 ? 23 : 22 + ((x - 31) % 6 === 0 ? 1 : 0);
-    return 22 + [0, 1, 2, 1, 0, 1, 3, 1][x % 8];
-  };
+  // forehead: cut the face window below the hairline
   mk.cut();
-  for (let x = 25; x <= 55; x++) mk.vline(x, line(x), 40);
+  for (let x = 25; x <= 55; x++) mk.vline(x, st.line(x), 40);
   mk.add();
-  if (!neat) {
-    // standing tufts along the crown: short, thick, slightly leaning
-    // thick clumps standing up along the crown, with small blunt tips
-    [[23, 12, 4, 4], [28, 8.5, 4.2, 4], [34, 6.5, 4.4, 4], [40, 6, 4.4, 4], [46, 6.5, 4.4, 4], [52, 8.5, 4.2, 4], [57, 12, 4, 4]]
-      .forEach(([x, y, rx, ry]) => mk.ell(x, y, rx, ry));
-    [[27, 5.5], [33, 3.5], [39, 3], [45, 3.5], [51, 5.5]].forEach(([x, y]) => mk.poly([[x - 2, y + 3], [x + 0.5, y - 0.5], [x + 2.5, y + 3]]));
-  } else {
-    // tidy quiff: a smooth lift at the front-left
-    mk.ell(36, 10.5, 10, 2.6);
-  }
+  st.extra(mk);
   cv.commit(mk, 'hair', { hi: 'tl', sh: 'br' });
   // short sides sit in the shade of the volume above
   for (let y = 20; y < 33; y++) for (const x of [20, 21, 22, 23, 24, 55, 56, 57, 58, 59]) if (cv.matAt(x, y) === 'hair') cv.shade(x, y, -1, 'hair');
-  if (neat) {
+  if (st.fade) {
     // faded sides: hair and skin tone alternate (dither), shorter than the top
     for (let y = 22; y <= 32; y++) for (const x0 of [20, 55]) for (let x = x0; x < x0 + 5; x++)
       if (cv.matAt(x, y) === 'hair' && ((x + y) % 2 === 0 || y > 28)) cv.dot(x, y, 'fade', y > 28 ? 2 : 3, true);
   }
   // texture: dark strand strokes + light tips, deterministic
-  const strokes = neat
-    ? [[27, 14, 1, 4], [33, 12, 1, 4], [39, 11, 1, 5], [45, 12, 1, 4], [51, 14, 1, 4], [30, 18, 1, 3], [42, 17, 1, 3], [48, 18, 1, 3]]
-    : [[25, 11, -1, 5], [31, 6, -1, 7], [37, 5, 0, 7], [43, 5, 1, 7], [49, 6, 1, 7], [55, 10, 1, 5], [28, 16, -1, 4], [34, 13, 0, 5], [40, 12, 0, 5], [46, 13, 1, 5], [52, 16, 1, 4], [31, 20, 0, 3], [43, 19, 0, 3], [49, 20, 1, 3]];
-  strokes.forEach(([x, y, dx, n]) => {
+  st.strokes.forEach(([x, y, dx, n]) => {
     for (let i = 0; i < n; i++) cv.shade(x + Math.round(dx * i / 3), y + i, -1, 'hair');
   });
   // highlight ring (light from the top left)
-  const hl = neat ? [[28, 11], [29, 11], [30, 10], [31, 10], [32, 10], [26, 13], [27, 12], [36, 9], [37, 9]]
-    : [[26, 7], [27, 8], [28, 7], [32, 4], [33, 4], [34, 5], [38, 3], [39, 3], [22, 12], [23, 11], [29, 11], [30, 12], [35, 9], [36, 10], [44, 4], [45, 4]];
-  hl.forEach(([x, y]) => cv.shade(x, y, 1, 'hair'));
-  // fringe strands falling onto the forehead
-  if (!neat) [[31, 25], [32, 26], [46, 25], [47, 26], [39, 24]].forEach(([x, y]) => cv.dot(x, y, 'hair', 2));
+  st.hl.forEach(([x, y]) => cv.shade(x, y, 1, 'hair'));
+  if (st.after) st.after(cv);
 }
 
 /* ---------- face ---------- */

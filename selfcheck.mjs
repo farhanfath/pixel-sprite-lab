@@ -85,6 +85,30 @@ for (const [what, all, got] of [['hair', SE.Hair.list, used((p) => [p.hair.style
   }
 }
 
+// haircuts on one body (Farhan C): each draws hair above the skull in every direction and size, no two look alike,
+// and the front view keeps the eye row clear of hair; the bust draws each one its own way too
+{
+  const need = (c, m) => { checks++; if (!c) fail(m); };
+  const C = EXAMPLES.find((e) => e.id === 'farhan-c'), CUTS = ['textured', 'crop', 'frenchcrop', 'quiff', 'comma'];
+  const hairSet = new Set(SE.color.ramp(SE.PAL.hair.hitam).slice(1).map((c) => c.join(',')));
+  const isHair = (r, x, y) => { const i = (y * r.w + x) * 4; return r.data[i + 3] === 255 && hairSet.has(`${r.data[i]},${r.data[i + 1]},${r.data[i + 2]}`); };
+  for (const size of Object.keys(SIZES)) for (const dir of SE.Poses.DIRS) {
+    const M = SE.METRICS[size], h = M.head, sigs = new Set();
+    for (const style of CUTS) {
+      const tag = `hair ${style}/${SIZES[size]}/${dir}`, r = SE.renderCharacter({ ...C, hair: { ...C.hair, style } }, { size, pose: 'idle', dir, frame: 0 });
+      let top = 0; for (let x = 0; x < r.w; x++) if (isHair(r, x, h.y - 1)) top++;
+      need(top >= h.w / 2, `${tag}: no hair above the skull (${top} px)`);
+      if (dir === 'down') { let eye = 0; for (let x = h.x + 2; x < h.x + h.w - 2; x++) if (isHair(r, x, M.eyeY)) eye++; need(eye === 0, `${tag}: hair covers the eye row`); }
+      sigs.add(Buffer.from(r.data.subarray(0, (h.y + h.h) * r.w * 4)).toString('base64'));
+    }
+    need(sigs.size === CUTS.length, `hair ${SIZES[size]}/${dir}: only ${sigs.size} of ${CUTS.length} haircuts look different`);
+  }
+  const AV = await import('./scripts/make-avatar.mjs');
+  need(CUTS.every((s) => AV.BUST_HAIR_STYLES.includes(s)), 'bust: a haircut falls back to crop');
+  const busts = new Set(CUTS.map((style) => Buffer.from(AV.renderBust({ ...C, hair: { ...C.hair, style } }).data).toString('base64')));
+  need(busts.size === CUTS.length, `bust: only ${busts.size} of ${CUTS.length} haircuts look different`);
+}
+
 // environment kit
 let envFrames = 0;
 for (const id of SE.Env.list) {

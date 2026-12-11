@@ -33,7 +33,7 @@ A JSON array; one object per character. Required: `name`, `hair.style`, `top.sty
 
 Allowed values (exact strings):
 
-- `hair.style`: crop, sidepart, spiky, bob, long, ponytail, bun, curly, buzz, textured (short, thick, standing up), hijab
+- `hair.style`: crop, sidepart, spiky, bob, long, ponytail, bun, curly, buzz, textured (short, thick, standing up), frenchcrop (flat textured top, blunt fringe), quiff (front swept up), comma (side-swept fringe with a curled tip), hijab
 - `top.style`: tee, kemeja (button shirt), batik, suit, hoodie, cardigan, vest, jacket, flannel (buffalo check: `color` x `color2`, open over a tee in `top.shirt`; `"open": false` buttons it; `"sleeve": { "cover": 0.55, "roll": true }` rolls the sleeves)
 - `bottom.style`: slacks, jeans, cargo, skirt, longskirt, shorts
 - `shoes.style`: sneakers, formal, boots, flats

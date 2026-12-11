@@ -73,7 +73,7 @@ export/
 |---|---|---|
 | `name` | yes | display name; the file id is the lowercased name with non-alphanumerics turned into `-` (`"Sam Lee"` → `sam-lee`) |
 | `id` | no | overrides the file id |
-| `hair` | yes | `{ style, color }`; style: `crop`, `sidepart`, `spiky`, `bob`, `long`, `ponytail`, `bun`, `curly`, `buzz`, `textured` (short, thick, standing up), `hijab` |
+| `hair` | yes | `{ style, color }`; style: `crop`, `sidepart`, `spiky`, `bob`, `long`, `ponytail`, `bun`, `curly`, `buzz`, `textured` (short, thick, standing up), `frenchcrop` (flat textured top, blunt fringe), `quiff` (front swept up, forehead open), `comma` (fringe swept to one side, curled tip), `hijab` |
 | `top` | yes | `{ style, color, color2?, shirt?, sleeve?, open? }`; style: `tee`, `kemeja` (shirt), `batik`, `suit`, `hoodie`, `cardigan`, `vest`, `jacket`, `flannel` (buffalo check of `color` and `color2`, worn open over a tee in `shirt`; `open: false` buttons it) |
 | `bottom` | yes | `{ style, color, leg? }`; style: `slacks`, `jeans`, `cargo`, `skirt`, `longskirt`, `shorts` |
 | `shoes` | yes | `{ style, color }`; style: `sneakers`, `formal`, `boots`, `flats` |
@@ -86,7 +86,7 @@ export/
 | `team`, `teamName` | no | grouping written to the manifest (default `custom` / `Custom`) |
 | `lashes`, `blush`, `smile` | no | booleans (`smile`: smiling mouth wherever a pose would keep it closed) |
 
-Colours accept hex (`#3f78c0`) or a palette key from `skills/pixel-sprite-lab/engine/palette.js`. Some keys are Indonesian words (`hitam` black, `cokelat` brown, `cokelatTua` dark brown, `pirang` blond, `merah` red, `abu` grey, `biru` blue, `ungu` purple). See `skills/pixel-sprite-lab/examples/characters.json` and `examples/farhan.json` (three variants of one character in a flannel shirt).
+Colours accept hex (`#3f78c0`) or a palette key from `skills/pixel-sprite-lab/engine/palette.js`. Some keys are Indonesian words (`hitam` black, `cokelat` brown, `cokelatTua` dark brown, `pirang` blond, `merah` red, `abu` grey, `biru` blue, `ungu` purple). See `skills/pixel-sprite-lab/examples/characters.json` and `examples/farhan.json` (three variants of one character in a flannel shirt, plus variant C with three more haircuts).
 
 ## Manifest format
 
@@ -153,8 +153,8 @@ Everything the exporter needs lives in `skills/pixel-sprite-lab/` (the folder an
 | `index.html`, `lab.css`, `lab.js` | the browser page |
 | `skills/pixel-sprite-lab/export-sheet.mjs` | CLI exporter |
 | `skills/pixel-sprite-lab/examples/characters.json` | two-character `--chars` example |
-| `skills/pixel-sprite-lab/examples/farhan.json` | `--chars` example: three variants (A, B, C) of the author's mascot |
-| `scripts/make-avatar.mjs` | `node scripts/make-avatar.mjs --chars <file> --out <dir>`: a larger bust portrait (avatar, logo, favicons) for characters in `flannel` or `tee` |
+| `skills/pixel-sprite-lab/examples/farhan.json` | `--chars` example: three variants (A, B, C) of the author's mascot, and C with the `frenchcrop`, `quiff` and `comma` haircuts |
+| `scripts/make-avatar.mjs` | `node scripts/make-avatar.mjs --chars <file> --out <dir>`: a larger bust portrait (avatar, logo, favicons) for characters in `flannel` or `tee`; hair `textured`, `crop`, `frenchcrop`, `quiff` or `comma` |
 | `selfcheck.mjs` | `npm test` |
 | `scripts/make-assets.mjs` | `npm run assets`: renders `favicon.ico` and `assets/` (favicon, apple-touch-icon, 1200×630 social preview) with the engine |
 | `skills/pixel-sprite-lab/SKILL.md` | instructions for coding agents |
