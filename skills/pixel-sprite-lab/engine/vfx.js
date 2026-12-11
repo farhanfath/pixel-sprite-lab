@@ -3,7 +3,7 @@
  *  fireball (proyektil, loop, 4 arah) dan explosion (ledakan, sekali jalan).
  * Warna elemen: 'fire' | 'ice' | 'electric' | 'poison', atau hex sembarang ('#9a6ae0').
  * Vfx.render(effect, {element, size:'L'|'S', dir, frame}) -> {w,h,data,anchor,hitbox,oob}
- * Vfx.buildSheet(element, size) -> {image, animations} (format sama dengan sheet karakter).
+ * Vfx.buildSheet(element, size, {hitbox}) -> {image, animations} (format sama dengan sheet karakter; hitbox per frame hanya bila diminta).
  */
 (function (g) {
   'use strict';
@@ -93,7 +93,7 @@
   }
 
   /* Sheet per elemen per ukuran: baris fireball_down/up/left/right, lalu explosion. Kolom = frame. */
-  function buildSheet(el, size) {
+  function buildSheet(el, size, opt) {
     var rows = [];
     Object.keys(EFFECTS).forEach(function (fx) { (EFFECTS[fx].dirs ? SE.Poses.DIRS : [null]).forEach(function (d) { rows.push([fx, d]); }); });
     var W = 0, H = 0;
@@ -105,7 +105,7 @@
         var r = render(fx, { element: el, size: size, dir: row[1] || undefined, frame: f });
         img.blit(r.data, r.w, r.h, f * s, y, 1);
         var fr = { x: f * s, y: y, w: s, h: s, duration: dur };
-        if (r.hitbox) fr.hitbox = r.hitbox;
+        if (opt && opt.hitbox && r.hitbox) fr.hitbox = r.hitbox;
         frames.push(fr); anchor = r.anchor;
       });
       var a = { effect: fx, loop: E.loop, frameW: s, frameH: s, anchor: anchor, frames: frames };

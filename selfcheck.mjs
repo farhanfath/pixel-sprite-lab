@@ -201,7 +201,8 @@ for (const id of SE.Env.list) {
 
 // manifest: version 1.0 (no minorVersion) and 1.1 (optional hitbox, events, vfx); the animation count follows the
 // manifest's own conventions.poses, so a 1.0 file without the cast pose stays valid
-function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length) {
+// hitbox: true = every frame must have one (--hitbox), false = none may (default export), undefined = either (1.0 fixture)
+function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbox) {
   const need = (c, m) => { checks++; if (!c) fail(`${label}: ${m}`); };
   need(man.format === 'pixel-sprite-atlas' && man.version === 1 && [undefined, 1].includes(man.minorVersion), 'format/version');
   const poses = man.conventions.poses;
@@ -220,6 +221,7 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length) {
         need(an === `${a.pose}_${a.dir}` && a.frames.length > 0, `${id}/${an}: name/frames`);
         for (const fr of a.frames) {
           need(fr.x >= 0 && fr.y >= 0 && fr.x + fr.w <= s.sheetW && fr.y + fr.h <= s.sheetH && fr.w === s.frameW && fr.h === s.frameH && fr.duration > 0, `${id}/${an}: rect/duration`);
+          if (hitbox !== undefined) need((fr.hitbox !== undefined) === hitbox, `${id}/${an}: hitbox ${hitbox ? 'missing (--hitbox)' : 'present without --hitbox'}`);
           if (fr.hitbox !== undefined) need(fr.hitbox === null || inFrame(fr.hitbox, fr.w, fr.h), `${id}/${an}: hitbox outside the frame`);
           if (fr.events !== undefined) need(Array.isArray(fr.events) && fr.events.every((e) => typeof e.type === 'string' && e.x >= 0 && e.x < fr.w && e.y >= 0 && e.y < fr.h), `${id}/${an}: event outside the frame`);
         }
@@ -254,6 +256,7 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length) {
       for (const fr of a.frames) {
         need(fr.x + fr.w <= s.sheetW && fr.y + fr.h <= s.sheetH && fr.w === a.frameW && fr.h === a.frameH && fr.duration > 0, `vfx ${name}/${an}: rect/duration`);
         if (fr.hitbox) need(inFrame(fr.hitbox, fr.w, fr.h), `vfx ${name}/${an}: hitbox outside the frame`);
+        if (hitbox === false) need(fr.hitbox === undefined, `vfx ${name}/${an}: hitbox present without --hitbox`);
       }
     }
   }
@@ -268,7 +271,16 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length) {
   validateManifest(v10, (rel) => dims[rel], 'fixtures/manifest-v1.0.json', 1);
 }
 const { manifest, files } = buildAll();
-validateManifest(manifest, (rel) => files[rel] && { w: files[rel].w, h: files[rel].h }, 'manifest (memory)');
+validateManifest(manifest, (rel) => files[rel] && { w: files[rel].w, h: files[rel].h }, 'manifest (memory)', SE.PRESETS.length, false);
+// --hitbox (two characters to keep the run short): every frame has one, and the default manifest is much smaller
+let hitboxRatio = 0;
+{
+  const two = SE.PRESETS.slice(0, 2), hb = buildAll(two, undefined, { hitbox: true }), plain = buildAll(two);
+  validateManifest(hb.manifest, (rel) => hb.files[rel] && { w: hb.files[rel].w, h: hb.files[rel].h }, 'manifest --hitbox (memory)', 2, true);
+  const size = (m) => JSON.stringify(m, null, 1).length;
+  hitboxRatio = size(plain.manifest) / size(hb.manifest);
+  checks++; if (hitboxRatio > 0.75) fail(`default manifest is ${(hitboxRatio * 100).toFixed(0)}% of the --hitbox one: hitboxes should be off by default`);
+}
 JSON.parse(JSON.stringify(manifest));
 
 const outDir = path.join(HERE, 'export'), mf = path.join(outDir, 'manifest.json');
@@ -281,7 +293,7 @@ if (fs.existsSync(mf)) {
     if (b.readUInt32BE(0) !== 0x89504e47) return null;
     return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
   };
-  validateManifest(man, readPng, 'export/manifest.json');
+  validateManifest(man, readPng, 'export/manifest.json', SE.PRESETS.length, man.conventions.hitbox !== undefined);
   checks++; if (JSON.stringify(man) !== JSON.stringify(manifest)) fail('export/manifest.json is stale: run export-sheet.mjs again');
   disk = 'valid';
 }
@@ -291,7 +303,7 @@ console.log(`Pixel Sprite Lab self-check`);
 console.log(`  characters: ${SE.PRESETS.length} presets + ${EXAMPLES.length} examples x ${SE.Poses.list.length} poses x ${SE.Poses.DIRS.length} directions x ${Object.keys(SIZES).length} sizes = ${combos} frames rendered`);
 console.log(`  vfx: ${Object.keys(SE.Vfx.ELEMENTS).length} elements + 1 custom colour x ${SE.Vfx.list.length} effects x 2 sizes = ${vfxFrames} frames rendered`);
 console.log(`  environment: ${SE.Env.list.length} items, ${envFrames} frames`);
-console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/'))}, disk ${disk}`);
+console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/'))}, --hitbox valid=${!fails.some((f) => f.startsWith('manifest --hitbox'))} (default is ${(hitboxRatio * 100).toFixed(0)}% of its size), disk ${disk}`);
 console.log(`  checks: ${checks}, failed: ${fails.length}, time ${ms} ms`);
 console.log(fails.length ? 'RESULT: FAIL' : 'RESULT: PASS');
 process.exit(fails.length ? 1 : 0);

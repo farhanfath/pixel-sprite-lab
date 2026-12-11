@@ -1,6 +1,6 @@
 ---
 name: pixel-sprite-lab
-description: Generate pixel-art character sprite sheets (32x48 and 24x32, 14 poses x 4 directions, including a spell-cast action) plus fireball/explosion effect sheets in any element colour and a JSON manifest with frame hitboxes and events, using Pixel Sprite Lab's dependency-free Node CLI. Use when someone wants game-ready pixel characters, walk cycles, spell effects or a sprite atlas built from a description of hair, clothes, colours and accessories.
+description: Generate pixel-art character sprite sheets (32x48 and 24x32, 14 poses x 4 directions, including a spell-cast action) plus fireball/explosion effect sheets in any element colour and a JSON manifest with frame events (and hitboxes with --hitbox), using Pixel Sprite Lab's dependency-free Node CLI. Use when someone wants game-ready pixel characters, walk cycles, spell effects or a sprite atlas built from a description of hair, clothes, colours and accessories.
 ---
 
 # Pixel Sprite Lab
@@ -60,6 +60,8 @@ Effects (fireball + explosion) come in the colours given by `--vfx`: built-in el
 node <skill-dir>/export-sheet.mjs --chars sprites/characters.json --out out/game --vfx fire,ice,arcane=#9a6ae0
 ```
 
+`--hitbox` adds `hitbox: { x, y, w, h }` to every frame in the manifest (off by default; it makes the manifest about 1.6 times larger). Use it when the game needs collision boxes from the manifest.
+
 An unknown element fails with `Error: unknown element: lava (one of: fire, ice, electric, poison, or a hex colour)` before anything is written.
 
 ## 3. Output
@@ -79,11 +81,11 @@ Anchor (feet) is `sizes[...].anchor`: `{16, 46}` at 32x48, `{12, 30}` at 24x32. 
 
 Manifest `version: 1, minorVersion: 1`. Additions over 1.0 are optional fields only, and older rects do not move:
 
-- Every character frame has `hitbox: { x, y, w, h }` (opaque pixels, from the frame top-left).
+- With `--hitbox`, every character frame has `hitbox: { x, y, w, h }` (opaque pixels, from the frame top-left).
 - `cast_<dir>` (4 frames: 180, 140, 120, 260 ms, `loop: false`) has `events: [{ type: "release", x, y }]` on frame index 2: spawn the projectile with its anchor on that point when the frame starts. Play `cast` once, then return to `idle`.
-- `manifest.vfx[name].sizes["32x48" | "24x32"]` = `{ sheet, sheetW, sheetH, animations }` with `fireball_<dir>` (loop) and `explosion` (one-shot); each animation has `frameW`, `frameH`, `anchor` (ball/blast centre) and frames with `hitbox` (damage area; late explosion frames have none). `base`/`core` give the colours used.
+- `manifest.vfx[name].sizes["32x48" | "24x32"]` = `{ sheet, sheetW, sheetH, animations }` with `fireball_<dir>` (loop) and `explosion` (one-shot); each animation has `frameW`, `frameH`, `anchor` (ball/blast centre) and, with `--hitbox`, frames with `hitbox` (damage area; late explosion frames have none). `base`/`core` give the colours used.
 
-Spell loop for a game: play `cast_right`; at the `release` frame put `vfx.fire...fireball_right` at `characterTopLeft + event`; move it; when its frame `hitbox` overlaps the target's `hitbox`, play `explosion` once at the contact point.
+Spell loop for a game: play `cast_right`; at the `release` frame put `vfx.fire...fireball_right` at `characterTopLeft + event`; move it; when its frame `hitbox` (needs `--hitbox`) overlaps the target's `hitbox`, play `explosion` once at the contact point.
 
 ## 4. Verify
 
