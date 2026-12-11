@@ -1,5 +1,5 @@
 /* Sprite Lab — parts-outfit.js
- * Atasan (8 model), bawahan (6 model), sepatu (4 model).
+ * Atasan (9 model), bawahan (6 model), sepatu (4 model).
  * Atasan dibagi dua fase: base (lapisan dalam) lalu over (jas/rompi/kardigan) agar dasi bisa di antaranya.
  */
 (function (g) {
@@ -234,6 +234,64 @@
         else { if (M.big) mk.rrect(c - 4, y - 2, 8, 3, 1); else mk.rect(c - 2, y - 1, 4, 1); }
         cv.commit(mk, 'top2', { hi: 'top', sh: 'br' });
       }
+    }
+  };
+
+  /* flanel: kotak buffalo top (merah) x top2 (hitam), blok 2 px. Diukur dari badan (y - rig.body) supaya pola
+     ikut naik-turun napas, bukan diam di layar; W genap jadi mirror arah kanan tetap sejajar blok. */
+  function buffalo(cv, M, V, rig) {
+    var oy = rig ? rig.body : 0;
+    cv.patternMat('top', 'top2', function (x, y) { return ((x >> 1) + ((y - oy + 64) >> 1)) % 2 === 1; });
+    // kilau di kotak hitam jadi abu kusam: turunkan satu tingkat
+    var b = cv.mi('top2');
+    for (var i = 0; i < cv.m.length; i++) if (cv.m[i] === b && cv.l[i] === 4) cv.l[i] = 3;
+  }
+  TOPS.flannel = {
+    // top.open (bawaan true): terbuka di atas kaos (warna top.shirt); false = dikancing
+    name: 'Flanel kotak', sleeve: { mat: 'top', cover: 1, cuff: 'top' },
+    base: function (cv, M, V) {
+      commitTorso(cv, M, V, 'shirt');
+      if (V.front) { var c = M.cx, y = M.torso.y; if (M.big) { cv.hdots(c - 2, c + 1, y, 'shirt', 1); cv.hdots(c - 1, c, y + 1, 'shirt', 2); } else cv.hdots(c - 1, c, y, 'shirt', 1); }
+    },
+    over: function (cv, M, V, P) {
+      var t = M.torso, c = M.cx, y = t.y, open = P.open !== false, big = M.big, mk = torsoMask(cv, M, V);
+      if (V.front && open) {
+        if (big) mk.cut().poly([[c - 3.5, y - 0.5], [c + 3.5, y - 0.5], [c + 2, y + t.h + 1], [c - 2, y + t.h + 1]]);
+        else mk.cut().poly([[c - 2, y - 0.5], [c + 2, y - 0.5], [c + 1, y + t.h + 1], [c - 1, y + t.h + 1]]);
+      } else if (V.side && open) mk.cut().rect(M.torsoSide.x, y, 1, t.h);
+      cv.commit(mk, 'top', { hi: 'top', sh: 'br' });
+      if (V.front) {
+        if (open) {
+          // tepi bukaan terang + kerah terlipat keluar
+          var lx = big ? c - 4 : c - 3, rx = big ? c + 3 : c + 2;
+          for (var yy = y + (big ? 3 : 2); yy < y + t.h; yy++) { cv.dot(lx + (big && yy > y + 6 ? 1 : 0), yy, 'top', 4, true); cv.dot(rx - (big && yy > y + 6 ? 1 : 0), yy, 'top', 2, true); }
+          if (big) {
+            [[c - 5, y], [c - 4, y + 1], [c - 4, y + 2], [c - 5, y + 1]].forEach(function (p) { cv.dot(p[0], p[1], 'top', 4, true); });
+            [[c + 4, y], [c + 3, y + 1], [c + 3, y + 2], [c + 4, y + 1]].forEach(function (p) { cv.dot(p[0], p[1], 'top', 2, true); });
+            cv.dot(c - 6, y + 2, 'top', 1, true); cv.dot(c + 5, y + 2, 'top', 1, true);
+          } else { cv.dot(c - 3, y, 'top', 4, true); cv.dot(c + 2, y, 'top', 2, true); }
+        } else {
+          // kerah kemeja + plaket kancing
+          if (big) {
+            cv.dot(c - 3, y, 'top', 4); cv.dot(c - 3, y + 1, 'top', 3); cv.dot(c - 2, y + 1, 'top', 4); cv.dot(c - 1, y + 2, 'top', 2);
+            cv.dot(c + 2, y, 'top', 4); cv.dot(c + 2, y + 1, 'top', 3); cv.dot(c + 1, y + 1, 'top', 4); cv.dot(c, y + 2, 'top', 2);
+            cv.hdots(c - 1, c, y, 'shirt', 1);
+            cv.vdots(c, y + 3, y + t.h - 1, 'top', 1, true);
+            [y + 4, y + 7, y + 10].forEach(function (yy) { cv.dot(c, yy, 'white', 2, true); });
+          } else { cv.dot(c - 2, y, 'top', 4); cv.dot(c + 1, y, 'top', 4); cv.vdots(c, y + 1, y + t.h - 1, 'top', 1, true); }
+        }
+      } else if (V.back) {
+        if (big) { cv.hdots(c - 4, c + 3, y, 'top', 4, true); cv.hdots(t.x + 1, t.x + t.w - 2, y + 3, 'top', 2, true); }
+        else cv.hdots(c - 2, c + 1, y, 'top', 4, true);
+      } else {
+        var sx = M.torsoSide.x;
+        cv.dot(sx + 1, y, 'top', 4, true); cv.dot(sx + 2, y, 'top', 4, true);
+        if (big) cv.vdots(sx + 1, y + 1, y + t.h - 1, 'top', open ? 4 : 1, true);
+      }
+      folds(cv, M, V, 'top');
+    },
+    post: function (cv, M, V, rig) {
+      buffalo(cv, M, V, rig);
     }
   };
 

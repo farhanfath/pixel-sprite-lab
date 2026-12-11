@@ -135,6 +135,32 @@
           if ((x * 3 + y * 2) % 5 === 0 && cv.matAt(x, y) === 'hair') cv.shade(x, y, -1, 'hair');
       }
     },
+    textured: {
+      name: 'Pendek tebal berdiri',
+      L: { vol: [5.9, 0.4, 9.2, 6], front: [0, 7, 6, 5, 4, 4, 4, 5, 4, 4, 5, 4, 4, 4, 5, 5, 7, 0], back: [0, 10, 12, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 12, 10, 0], side: [0, 5, 4, 4, 4, 4, 4, 5, 7, 6, 6, 10, 12, 13, 13, 12, 9, 0], strands: [3, 7, 10, 14] },
+      S: { vol: [4.6, 0.4, 7.0, 4], front: [0, 5, 4, 3, 3, 3, 3, 3, 3, 3, 3, 4, 5, 0], back: [0, 8, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 8, 0], side: [0, 3, 3, 3, 3, 3, 5, 4, 4, 8, 10, 10, 8, 0] },
+      // jambul pendek tegak di puncak (tekstur, bukan runcing seperti jabrik)
+      extra: function (mk, cv, M, V) {
+        var h = M.head, cx = V.side ? M.cx + (M.big ? 1 : 0.5) : M.cx, top = h.y + (M.big ? -2.6 : -1.8);
+        if (M.big) {
+          var tufts = V.side ? [[-5, 0.8], [-2, 0], [1, 0.2], [4, 1]] : [[-5, 1], [-2, 0], [1, -0.2], [4, 0.6]];
+          tufts.forEach(function (t) { mk.ell(cx + t[0] + 0.5, top + t[1] + 1.2, 1.6, 1.4); });
+        } else {
+          [[-3, 0.6], [0, 0], [3, 0.5]].forEach(function (t) { mk.ell(cx + t[0] + (V.side ? 0.5 : 0), top + t[1] + 0.9, 1.3, 1.1); });
+        }
+      },
+      // helai tegak: goresan gelap pendek miring di bagian atas + kilau ujung
+      after: function (cv, M, V) {
+        var h = M.head;
+        if (M.big) {
+          for (var x = h.x; x < h.x + h.w; x += 3) for (var k = 0; k < 2; k++) {
+            var y = h.y - 2 + k;
+            if (cv.matAt(x, y) === 'hair' && cv.matAt(x, y - 1) === 'hair') cv.shade(x + (k ? 1 : 0), y, -1, 'hair');
+          }
+          if (!V.back) for (var x2 = h.x + 1; x2 < h.x + h.w - 1; x2 += 4) if (cv.matAt(x2, h.y + 2) === 'hair') cv.shade(x2, h.y + 2, -1, 'hair');
+        } else if (!V.back) { cv.shade(M.cx - 2, h.y, -1, 'hair'); cv.shade(M.cx + 1, h.y, -1, 'hair'); }
+      }
+    },
     hijab: { name: 'Hijab', custom: true }
   };
 

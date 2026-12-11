@@ -140,7 +140,7 @@
 
   function drawFace(cv, M, V, rig, P) {
     if (V.back) return;
-    var e = rig.eyes, mo = rig.mouth, by = M.browY + (rig.brow || 0);
+    var e = rig.eyes, mo = P.smile && rig.mouth === 'closed' ? 'smile' : rig.mouth, by = M.browY + (rig.brow || 0);
     if (V.front) {
       var xl = M.cx - M.eyeIn - M.eyeW, xr = M.cx + M.eyeIn;
       if (M.big) {

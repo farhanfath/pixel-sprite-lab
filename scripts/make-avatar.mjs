@@ -1,0 +1,322 @@
+// Pixel Sprite Lab: scripts/make-avatar.mjs
+// A larger bust portrait (80x80) for avatars, profile pictures and logos, drawn with the engine's own
+// canvas (materials, automatic shading, ambient occlusion, selective outline). Pure pixels, no anti-aliasing.
+// Reads the same character JSON as export-sheet.mjs. Supported: top.style flannel or tee (other tops are drawn
+// as a plain tee), hair.style textured or crop (others fall back to crop), acc watch and sling.
+// Usage: node scripts/make-avatar.mjs --chars <file.json> --out <dir> [--bg #rrggbb]
+// Per character it writes, scaled only by whole numbers (nearest neighbour):
+//   <id>/avatar-80.png (native), avatar-400.png (5x), avatar-400-bg.png (5x on a solid colour),
+//   avatar-512.png (6x, centred), avatar-256.png (3x, centred), logo.png + logo-8x.png (bust trimmed to its pixels),
+//   wave-80.png (waving pose), favicon-16/32/48.png and favicon.ico (head of the 32x48 sprite at 1x/2x/3x).
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import fs from 'node:fs';
+import zlib from 'node:zlib';
+import assert from 'node:assert/strict';
+import { loadChars } from '../skills/pixel-sprite-lab/export-sheet.mjs';
+
+const require = createRequire(import.meta.url);
+const SE = require('../skills/pixel-sprite-lab/engine/node-load.cjs');
+const { Image, encodePNG } = SE.Atlas;
+export const BUST = 80;
+
+const col = (v, table, fb) => (!v ? fb : table && table[v] ? table[v] : v);
+
+function defMats(cv, P) {
+  const PAL = SE.PAL, c = P.colors || {};
+  const skin = col(P.skin, PAL.skin, PAL.skin.sawo), hair = col(P.hair.color, PAL.hair, PAL.hair.hitam);
+  cv.def('skin', skin, { tint: '#6b2f45', ol: 0.34 });
+  cv.def('blush', SE.mixHex(skin, '#ff6f86', 0.32));
+  cv.def('hair', hair);
+  cv.def('fade', SE.mixHex(hair, skin, 0.45));
+  cv.def('eye', col(P.eye, PAL.eye, PAL.eye.cokelat));
+  cv.def('white', '#f6f1e8');
+  cv.def('mouth', '#7a2f38');
+  cv.def('tongue', '#d0606a');
+  cv.def('top', col(P.top.color, PAL.cloth));
+  cv.def('top2', col(P.top.color2, PAL.cloth, '#25212a'));
+  cv.def('shirt', col(P.top.shirt, PAL.cloth, '#eeeae2'));
+  cv.def('bag', col(c.bag, PAL.cloth, '#5a5866'));
+  cv.def('metal', '#c9c6c0');
+  cv.def('gear', '#3d404b');
+  cv.def('accent', col(P.accent, PAL.team, '#d9a441'));
+}
+
+/* ---------- hair ---------- */
+function drawHair(cv, P) {
+  const neat = P.hair.style !== 'textured';
+  const mk = cv.mask();
+  // dome (thick volume above the skull)
+  mk.ell(40, neat ? 25 : 24.5, 21, neat ? 15.5 : 16.5);
+  mk.clipY(-99, 29);
+  // short sides above the ears + sideburns
+  mk.rect(20, 20, 5, 9).rect(55, 20, 5, 9).rect(21, 29, 3, 4).rect(56, 29, 3, 4);
+  // forehead: cut the face window below a jagged hairline
+  const line = (x) => {
+    if (neat) return x < 31 ? 23 : x > 50 ? 23 : 22 + ((x - 31) % 6 === 0 ? 1 : 0);
+    return 22 + [0, 1, 2, 1, 0, 1, 3, 1][x % 8];
+  };
+  mk.cut();
+  for (let x = 25; x <= 55; x++) mk.vline(x, line(x), 40);
+  mk.add();
+  if (!neat) {
+    // standing tufts along the crown: short, thick, slightly leaning
+    // thick clumps standing up along the crown, with small blunt tips
+    [[23, 12, 4, 4], [28, 8.5, 4.2, 4], [34, 6.5, 4.4, 4], [40, 6, 4.4, 4], [46, 6.5, 4.4, 4], [52, 8.5, 4.2, 4], [57, 12, 4, 4]]
+      .forEach(([x, y, rx, ry]) => mk.ell(x, y, rx, ry));
+    [[27, 5.5], [33, 3.5], [39, 3], [45, 3.5], [51, 5.5]].forEach(([x, y]) => mk.poly([[x - 2, y + 3], [x + 0.5, y - 0.5], [x + 2.5, y + 3]]));
+  } else {
+    // tidy quiff: a smooth lift at the front-left
+    mk.ell(36, 10.5, 10, 2.6);
+  }
+  cv.commit(mk, 'hair', { hi: 'tl', sh: 'br' });
+  // short sides sit in the shade of the volume above
+  for (let y = 20; y < 33; y++) for (const x of [20, 21, 22, 23, 24, 55, 56, 57, 58, 59]) if (cv.matAt(x, y) === 'hair') cv.shade(x, y, -1, 'hair');
+  if (neat) {
+    // faded sides: hair and skin tone alternate (dither), shorter than the top
+    for (let y = 22; y <= 32; y++) for (const x0 of [20, 55]) for (let x = x0; x < x0 + 5; x++)
+      if (cv.matAt(x, y) === 'hair' && ((x + y) % 2 === 0 || y > 28)) cv.dot(x, y, 'fade', y > 28 ? 2 : 3, true);
+  }
+  // texture: dark strand strokes + light tips, deterministic
+  const strokes = neat
+    ? [[27, 14, 1, 4], [33, 12, 1, 4], [39, 11, 1, 5], [45, 12, 1, 4], [51, 14, 1, 4], [30, 18, 1, 3], [42, 17, 1, 3], [48, 18, 1, 3]]
+    : [[25, 11, -1, 5], [31, 6, -1, 7], [37, 5, 0, 7], [43, 5, 1, 7], [49, 6, 1, 7], [55, 10, 1, 5], [28, 16, -1, 4], [34, 13, 0, 5], [40, 12, 0, 5], [46, 13, 1, 5], [52, 16, 1, 4], [31, 20, 0, 3], [43, 19, 0, 3], [49, 20, 1, 3]];
+  strokes.forEach(([x, y, dx, n]) => {
+    for (let i = 0; i < n; i++) cv.shade(x + Math.round(dx * i / 3), y + i, -1, 'hair');
+  });
+  // highlight ring (light from the top left)
+  const hl = neat ? [[28, 11], [29, 11], [30, 10], [31, 10], [32, 10], [26, 13], [27, 12], [36, 9], [37, 9]]
+    : [[26, 7], [27, 8], [28, 7], [32, 4], [33, 4], [34, 5], [38, 3], [39, 3], [22, 12], [23, 11], [29, 11], [30, 12], [35, 9], [36, 10], [44, 4], [45, 4]];
+  hl.forEach(([x, y]) => cv.shade(x, y, 1, 'hair'));
+  // fringe strands falling onto the forehead
+  if (!neat) [[31, 25], [32, 26], [46, 25], [47, 26], [39, 24]].forEach(([x, y]) => cv.dot(x, y, 'hair', 2));
+}
+
+/* ---------- face ---------- */
+function drawFace(cv, P, o) {
+  const blink = o.blink;
+  // brows: thick, hair coloured, slight arch
+  [[27, 27], [28, 26], [29, 26], [30, 26], [31, 26], [32, 26], [33, 27]].forEach(([x, y]) => { cv.dot(x, y, 'hair', 2); cv.dot(x, y + 1, 'hair', 1); });
+  [[47, 27], [48, 26], [49, 26], [50, 26], [51, 26], [52, 26], [53, 27]].forEach(([x, y]) => { cv.dot(x, y, 'hair', 2); cv.dot(x, y + 1, 'hair', 1); });
+  const eye = (x0, outerLeft) => {
+    if (blink) {
+      // happy closed eyes: upward arcs
+      cv.dot(x0, 33, 'eye', 0); cv.hdots(x0 + 1, x0 + 3, 32, 'eye', 0); cv.dot(x0 + 4, 33, 'eye', 0);
+      return;
+    }
+    cv.hdots(x0, x0 + 4, 30, 'eye', 0);
+    cv.dot(outerLeft ? x0 - 1 : x0 + 5, 31, 'eye', 0);
+    const ow = outerLeft ? x0 : x0 + 4, ir = outerLeft ? x0 + 1 : x0;
+    cv.vdots(ow, 31, 33, 'white', 4); cv.dot(ow, 33, 'white', 2);
+    for (let y = 31; y <= 33; y++) for (let x = ir; x < ir + 4; x++) cv.dot(x, y, 'eye', y === 31 ? 1 : y === 32 ? 2 : 3);
+    cv.dot(ir + 1, 31, 'white', 4); cv.dot(ir + 2, 33, 'eye', 4);
+    cv.hdots(x0, x0 + 4, 34, 'skin', 2);  // lower lid, squinting a little from the smile
+  };
+  eye(27, true); eye(48, false);
+  // nose
+  cv.dot(40, 36, 'skin', 2); cv.dot(41, 37, 'skin', 2); cv.dot(39, 38, 'skin', 1); cv.dot(42, 38, 'skin', 1); cv.dot(40, 38, 'skin', 4);
+  // wide smile with teeth
+  cv.dot(33, 40, 'mouth', 1); cv.dot(47, 40, 'mouth', 1);
+  cv.hdots(34, 46, 41, 'mouth', 0);
+  cv.hdots(35, 45, 42, 'white', 4); cv.dot(35, 42, 'white', 3); cv.dot(45, 42, 'white', 3);
+  cv.hdots(36, 44, 43, 'mouth', 1); cv.hdots(38, 42, 43, 'tongue', 3);
+  cv.hdots(37, 43, 44, 'mouth', 0);
+  cv.hdots(38, 42, 45, 'skin', 4);  // lower lip catches the light
+  // cheeks
+  [[26, 38], [27, 38], [28, 39], [52, 39], [53, 38], [54, 38]].forEach(([x, y]) => cv.dot(x, y, 'blush', 3));
+}
+
+/* ---------- clothes ---------- */
+function torsoMask(cv) { return cv.mask().rrect(8, 52, 64, 40, 13); }
+
+function drawClothes(cv, P, o) {
+  const flannel = P.top.style === 'flannel', open = flannel && P.top.open !== false;
+  const shirtMat = flannel ? 'shirt' : 'top';
+  cv.commit(torsoMask(cv), shirtMat, { hi: 'top', sh: 'br' });
+  // crew neck of the tee
+  if (!flannel || open) { cv.hdots(35, 45, 52, shirtMat, 1); cv.hdots(34, 46, 53, shirtMat, 2); cv.dot(34, 52, shirtMat, 1); cv.dot(46, 52, shirtMat, 1); }
+  if (flannel) {
+    const mk = torsoMask(cv);
+    if (open) mk.cut().poly([[32.5, 50], [47.5, 50], [45, 81], [35, 81]]);
+    cv.commit(mk, 'top', { hi: 'top', sh: 'br' });
+    if (open) {
+      // panel edges: left catches the light, right falls into shadow
+      for (let y = 56; y < 80; y++) { const k = (y - 50) * 2.5 / 31; cv.dot(Math.round(32.5 + k), y, 'top', 4, true); cv.dot(Math.round(46.5 - k), y, 'top', 2, true); }
+      // collar lying open
+      const cl = cv.mask().poly([[26, 52], [33, 50], [37, 61], [33, 59], [30, 56]]), cr = cv.mask().poly([[54, 52], [47, 50], [43, 61], [47, 59], [50, 56]]);
+      cv.commit(cl, 'top', { hi: 'tl', sh: 'br' }); cv.commit(cr, 'top', { hi: 'tl', sh: 'br', dl: -1 });
+    } else {
+      // buttoned: shirt collar points + placket and buttons
+      const cl = cv.mask().poly([[31, 50], [40, 53], [37, 60]]), cr = cv.mask().poly([[49, 50], [40, 53], [43, 60]]);
+      cv.commit(cl, 'top', { hi: 'tl', sh: 'br' }); cv.commit(cr, 'top', { hi: 'tl', sh: 'br', dl: -1 });
+      cv.vdots(40, 59, 79, 'top', 1, true);
+      [63, 70, 77].forEach((y) => { cv.dot(41, y, 'white', 3); cv.dot(41, y + 1, 'white', 2); });
+    }
+    // chest pockets with flaps
+    [[18, 63], [50, 63]].forEach(([x, y]) => { cv.hdots(x, x + 9, y, 'top', 1, true); cv.hdots(x + 1, x + 8, y + 1, 'top', 4, true); cv.vdots(x, y + 1, y + 8, 'top', 2, true); cv.vdots(x + 9, y + 1, y + 8, 'top', 2, true); });
+  }
+  // arm seams (arms hang along the sides)
+  for (let y = 60; y < 80; y++) { cv.shade(16, y, -1); cv.shade(63, y, -1); }
+  // fabric folds
+  [[22, 74], [23, 75], [57, 73], [56, 74], [58, 76]].forEach(([x, y]) => cv.shade(x, y, -1));
+}
+
+function drawSling(cv) {
+  // strap from the character's LEFT shoulder (screen right) across the chest, down to the right hip
+  const s = cv.mask().seg(58, 51, 21, 81, 3.4);
+  cv.commit(s, 'bag', { hi: 'tl', sh: 'br' });
+  for (let i = 0; i < 14; i++) cv.dot(56 - i * 2.47, 52.6 + i * 2, 'bag', 4, true);
+  // buckle
+  cv.commit(cv.mask().rect(37, 64, 5, 4), 'metal', { hi: 'tl', sh: 'br' });
+  cv.hdots(38, 40, 65, 'gear', 2);
+}
+
+// arm for the wave: the character's LEFT arm, raised beside the head (screen right)
+const WAVE = [
+  { elbow: [71, 58], wrist: [70, 41], hand: [70, 35] },
+  { elbow: [71, 58], wrist: [73, 42], hand: [74, 36] }
+];
+function drawWaveArm(cv, P, f) {
+  const a = WAVE[f % WAVE.length];
+  const roll = !!(P.top.sleeve && P.top.sleeve.roll);
+  const sleeveMat = 'top';
+  const sh = [61, 64];
+  cv.commit(cv.mask().seg(sh[0], sh[1], a.elbow[0], a.elbow[1], 10).seg(a.elbow[0], a.elbow[1], a.wrist[0], a.wrist[1], 8), 'skin', { hi: 'l', sh: 'br' });
+  // hand: palm towards the viewer, four fingers + thumb
+  const hx = a.hand[0], hy = a.hand[1];
+  const h = cv.mask().rrect(hx - 4, hy - 3, 8, 8, 3)
+    .rect(hx - 4, hy - 7, 2, 5).rect(hx - 2, hy - 8, 2, 6).rect(hx, hy - 8, 2, 6).rect(hx + 2, hy - 7, 2, 5)
+    .rect(hx - 6, hy, 3, 2);
+  cv.commit(h, 'skin', { hi: 'tl', sh: 'br' });
+  // gaps between the fingers + palm crease
+  [[-2, -7], [-2, -6], [-2, -5], [0, -7], [0, -6], [0, -5], [2, -6], [2, -5]].forEach(([dx, dy]) => cv.dot(hx + dx, hy + dy, 'skin', 1));
+  cv.hdots(hx - 2, hx + 1, hy + 1, 'skin', 2);
+  // sleeve: full to the wrist, or rolled to just below the elbow
+  const ex = a.elbow, wx = a.wrist, t = roll ? 0.02 : 0.82;
+  const cuff = [ex[0] + (wx[0] - ex[0]) * t, ex[1] + (wx[1] - ex[1]) * t];
+  cv.commit(cv.mask().seg(sh[0], sh[1], ex[0], ex[1], 11).seg(ex[0], ex[1], cuff[0], cuff[1], 9.4), sleeveMat, { hi: 'l', sh: 'br' });
+  if (roll) {
+    const rb = cv.mask().seg(cuff[0], cuff[1] + 1.5, cuff[0] + (wx[0] - ex[0]) * 0.1, cuff[1] - 1.5, 10.4);
+    cv.commit(rb, sleeveMat, { lv: 3, cast: false });
+    for (let dx = -6; dx <= 6; dx++) cv.shade(Math.round(cuff[0] + dx), Math.round(cuff[1] + 2), -2, sleeveMat);
+  }
+  return a;
+}
+function drawWatch(cv, a) {
+  // watch on the left wrist, just below the hand
+  const x = Math.round(a.wrist[0]), y = Math.round(a.wrist[1]) + 1;
+  cv.commit(cv.mask().rect(x - 4, y, 9, 3), 'gear', { hi: 'top', sh: 'br' });
+  cv.commit(cv.mask().rrect(x - 2, y - 1, 5, 5, 1), 'metal', { hi: 'tl', sh: 'br' });
+  cv.dot(x, y + 1, 'gear', 2); cv.dot(x + 1, y + 1, 'accent', 4);
+}
+
+// block-sized check measured from the body (dy = breathing offset) so it moves with the bust
+function buffalo(cv, block, dy) {
+  cv.patternMat('top', 'top2', (x, y) => (Math.floor(x / block) + Math.floor((y - dy + 80) / block)) % 2 === 1);
+  const b = cv.mi('top2');
+  for (let i = 0; i < cv.m.length; i++) if (cv.m[i] === b && cv.l[i] === 4) cv.l[i] = 3;
+}
+
+// renderBust(preset, { pose: 'idle' | 'wave', frame }) -> { w, h, data }
+export function renderBust(P, o = {}) {
+  const cv = new SE.Canvas(BUST, BUST);
+  defMats(cv, P);
+  const pose = o.pose || 'idle', f = o.frame || 0;
+  const acc = P.acc || [];
+  const bob = pose === 'idle' && f === 1 ? 1 : 0;
+  cv.oy = bob;
+  drawClothes(cv, P, o);
+  if (acc.includes('sling')) drawSling(cv);
+  // neck + head
+  cv.commit(cv.mask().rect(35, 43, 10, 11), 'skin', { lv: 2 });
+  cv.hdots(35, 44, 46, 'skin', 1, true);
+  const ears = cv.mask().rrect(18, 29, 5, 8, 2).rrect(57, 29, 5, 8, 2);
+  cv.commit(ears, 'skin', { hi: 'none', sh: 'b' });
+  cv.vdots(20, 31, 34, 'skin', 2); cv.vdots(59, 31, 34, 'skin', 2);
+  cv.commit(cv.mask().rrect(22, 12, 36, 32, 14).rrect(23, 24, 34, 22, 11), 'skin', { hi: 'tl', sh: 'br' });
+  drawFace(cv, P, { blink: pose === 'idle' && f === 3 });
+  drawHair(cv, P);
+  if (pose === 'wave') {
+    cv.oy = 0;
+    const a = drawWaveArm(cv, P, f);
+    if (acc.includes('watch')) drawWatch(cv, a);
+  }
+  if (P.top.style === 'flannel') buffalo(cv, 4, bob);
+  cv.oy = 0;
+  return { w: BUST, h: BUST, data: cv.render() };
+}
+export const BUST_FRAMES = { idle: [700, 450, 700, 130], wave: [260, 260] };
+
+/* ---------- output helpers ---------- */
+export const png = (img) => Buffer.from(encodePNG(img.w, img.h, img.data, (b) => zlib.deflateSync(b, { level: 9 })));
+export function scaled(r, k, W = r.w * k, H = r.h * k, bg) {
+  const out = new Image(W, H, bg);
+  out.blit(r.data, r.w, r.h, Math.floor((W - r.w * k) / 2), Math.floor((H - r.h * k) / 2), k);
+  return out;
+}
+export function trim(r) {
+  let x0 = r.w, y0 = r.h, x1 = -1, y1 = -1;
+  for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) if (r.data[(y * r.w + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const out = new Image(x1 - x0 + 1, y1 - y0 + 1);
+  out.blit(r.data, r.w, r.h, -x0, -y0, 1);
+  return out;
+}
+// ICO holding PNG entries (one per size)
+export function ico(entries) {
+  const head = Buffer.alloc(6 + 16 * entries.length);
+  head.writeUInt16LE(0, 0); head.writeUInt16LE(1, 2); head.writeUInt16LE(entries.length, 4);
+  let off = head.length;
+  entries.forEach(([size, buf], i) => {
+    const e = 6 + 16 * i;
+    head[e] = size >= 256 ? 0 : size; head[e + 1] = size >= 256 ? 0 : size; head.writeUInt16LE(1, e + 4); head.writeUInt16LE(32, e + 6);
+    head.writeUInt32LE(buf.length, e + 8); head.writeUInt32LE(off, e + 12); off += buf.length;
+  });
+  return Buffer.concat([head, ...entries.map((e) => e[1])]);
+}
+// favicon: the head of the 32x48 sprite (16x16 window) at 1x/2x/3x
+export function faviconHead(P) {
+  const r = SE.renderCharacter(P, { size: 'L', pose: 'idle', dir: 'down', frame: 0 });
+  const out = new Image(16, 16);
+  out.blit(r.data, r.w, r.h, -8, -4, 1);
+  return out;
+}
+
+export function writeAvatar(P, dir, bgHex) {
+  const bg = [...SE.color.hex2rgb(bgHex), 255];
+  const idle = renderBust(P), wave = renderBust(P, { pose: 'wave', frame: 0 }), head = faviconHead(P), logo = trim(idle);
+  const files = {
+    'avatar-80.png': idle, 'avatar-400.png': scaled(idle, 5), 'avatar-400-bg.png': scaled(idle, 5, 400, 400, bg),
+    'avatar-512.png': scaled(idle, 6, 512, 512), 'avatar-256.png': scaled(idle, 3, 256, 256),
+    'logo.png': logo, 'logo-8x.png': scaled(logo, 8), 'wave-80.png': wave, 'wave-400.png': scaled(wave, 5),
+    'favicon-16.png': head, 'favicon-32.png': scaled(head, 2), 'favicon-48.png': scaled(head, 3)
+  };
+  fs.mkdirSync(dir, { recursive: true });
+  const bufs = {};
+  for (const [rel, img] of Object.entries(files)) { bufs[rel] = png(img); fs.writeFileSync(path.join(dir, rel), bufs[rel]); }
+  fs.writeFileSync(path.join(dir, 'favicon.ico'), ico([[16, bufs['favicon-16.png']], [32, bufs['favicon-32.png']], [48, bufs['favicon-48.png']]]));
+  // self-check: sizes on disk and pixels drawn
+  const want = { 'avatar-80.png': 80, 'avatar-400.png': 400, 'avatar-400-bg.png': 400, 'avatar-512.png': 512, 'avatar-256.png': 256, 'favicon-32.png': 32, 'favicon-48.png': 48 };
+  for (const [rel, s] of Object.entries(want)) {
+    const b = fs.readFileSync(path.join(dir, rel));
+    assert.equal(b.readUInt32BE(16), s, rel); assert.equal(b.readUInt32BE(20), s, rel);
+  }
+  assert.ok(idle.data.some((v, i) => i % 4 === 3 && v === 255), 'bust is empty');
+  assert.equal(fs.readFileSync(path.join(dir, 'favicon.ico')).readUInt16LE(4), 3);
+  return Object.keys(files).concat('favicon.ico');
+}
+
+function main(argv) {
+  let chars = null, out = path.resolve('avatar'), bg = '#efe4cf';
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i], v = argv[i + 1];
+    if (a === '--chars' && v) { chars = path.resolve(v); i++; } else if (a === '--out' && v) { out = path.resolve(v); i++; } else if (a === '--bg' && v) { bg = v; i++; }
+    else { console.error(`Unknown or incomplete argument: ${a}\nUsage: node scripts/make-avatar.mjs --chars <file.json> --out <dir> [--bg #rrggbb]`); return 2; }
+  }
+  if (!chars) { console.error('--chars is required'); return 2; }
+  const list = loadChars(chars);
+  for (const p of list) { const files = writeAvatar(p, path.join(out, p.id), bg); console.log(`${p.id}: ${files.length} files -> ${path.relative(process.cwd(), path.join(out, p.id))}`); }
+  return 0;
+}
+const isMain = process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.realpathSync(fileURLToPath(import.meta.url));
+if (isMain) process.exitCode = main(process.argv.slice(2));

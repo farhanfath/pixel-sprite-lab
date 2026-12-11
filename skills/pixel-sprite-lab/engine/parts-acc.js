@@ -1,5 +1,5 @@
 /* Sprite Lab — parts-acc.js
- * Aksesori (12) + properti pegangan (buku, tablet, papan klip).
+ * Aksesori (14) + properti pegangan (buku, tablet, papan klip).
  * Tiap aksesori menempel di satu lapisan urutan gambar:
  *  behind (di belakang tubuh) | inner (di antara kemeja & jas) | outer (di atas baju) |
  *  mid (punggung, sebelum lengan) | neck (sebelum kepala) | arms (sesudah lengan) | head (sesudah rambut)
@@ -209,6 +209,41 @@
         cv.commit(mk, 'bag', { hi: 'tl', sh: 'br', deep: true });
         if (pk.count()) cv.commit(pk, 'bag', { hi: 'top', sh: 'br' });
         if (V.back && big) { cv.hdots(t.x + 2, t.x + t.w - 3, t.y + 2, 'bag', 4, true); cv.hdots(M.cx - 1, M.cx, t.y, 'bag', 1); }
+      }
+    },
+    sling: {
+      // tas selempang: tali di bahu KIRI tokoh, kantong di pinggul KANAN (depan).
+      // Depan: tali dari kanan layar ke kantong di kiri layar. Belakang: hanya tali (kantong tertutup badan).
+      // Kiri (sisi dekat = kiri tokoh): tali melintang, kantong sedikit mengintip di depan perut.
+      // Kanan (mirror, sisi dekat = kanan tokoh): kantong terlihat penuh di pinggul.
+      name: 'Tas selempang', layer: 'outer',
+      draw: function (cv, M, V) {
+        var t = M.torso, big = M.big, s = cv.mask(), b = cv.mask(), y = t.y;
+        if (V.front) {
+          if (big) { s.seg(t.x + t.w - 2.5, y + 0.2, t.x + 3.5, y + 7.5, 1.2); b.rrect(t.x - 1, y + 6, 6, 5, 1); }
+          else { s.seg(t.x + t.w - 1.5, y + 0.2, t.x + 2, y + 4, 1); b.rect(t.x - 1, y + 4, 4, 3); }
+        } else if (V.back) {
+          if (big) s.seg(t.x + 2.5, y + 0.2, t.x + t.w - 2, y + 8.5, 1.2); else s.seg(t.x + 1.5, y + 0.2, t.x + t.w - 1.5, y + 5, 1);
+        } else {
+          var sx = M.torsoSide.x, sw = M.torsoSide.w;
+          if (!V.flip) {
+            // tali turun dari bahu ke depan; kantong mengintip di tepi perut
+            if (big) { s.seg(sx + sw / 2 + 0.5, y - 0.3, sx + 0.5, y + 7, 1.2); b.rect(sx - 2, y + 6, 2, 4); }
+            else { s.seg(sx + sw / 2, y - 0.3, sx + 0.5, y + 4, 1); b.rect(sx - 1, y + 4, 1, 2); }
+          } else {
+            // tali datang dari depan dada ke kantong di pinggul dekat
+            if (big) { s.seg(sx + 0.5, y + 2, sx + 1, y + 6, 1.2); b.rrect(sx - 1, y + 6, 4, 5, 1); }
+            else { s.seg(sx + 0.5, y + 1, sx + 0.5, y + 3.5, 1); b.rect(sx - 1, y + 4, 3, 3); }
+          }
+        }
+        cv.commit(s, 'bag', { lv: 2, cast: false });
+        if (!b.count()) return;
+        cv.commit(b, 'bag', { hi: 'tl', sh: 'br' });
+        // ritsleting + gesper kecil
+        if (big) {
+          if (V.front) { cv.hdots(t.x, t.x + 3, y + 8, 'bag', 1, true); cv.dot(t.x + 3, y + 7, 'metal', 4, true); }
+          else if (V.flip) { cv.hdots(M.torsoSide.x - 1, M.torsoSide.x + 1, y + 8, 'bag', 1, true); cv.dot(M.torsoSide.x, y + 7, 'metal', 4, true); }
+        }
       }
     },
     hairclip: {

@@ -106,7 +106,7 @@
       SE.Acc.drawProp(cv, M, V, rig, P.prop);
       rig.arms.forEach(function (a) { if (a.z === 'front') SE.Body.drawHand(cv, M, a); });
     }
-    if (top.post) top.post(cv, M);
+    if (top.post) top.post(cv, M, V, rig);
     cv.ox = 0; cv.oy = 0;
     var data = cv.render();
     return { w: M.W, h: M.H, data: data, anchor: { x: M.cx, y: M.footY + 1 }, oob: cv.oob, edge: !!cv.edgeTouch };

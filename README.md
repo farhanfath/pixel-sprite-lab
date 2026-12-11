@@ -73,20 +73,20 @@ export/
 |---|---|---|
 | `name` | yes | display name; the file id is the lowercased name with non-alphanumerics turned into `-` (`"Sam Lee"` → `sam-lee`) |
 | `id` | no | overrides the file id |
-| `hair` | yes | `{ style, color }`; style: `crop`, `sidepart`, `spiky`, `bob`, `long`, `ponytail`, `bun`, `curly`, `buzz`, `hijab` |
-| `top` | yes | `{ style, color, color2?, shirt?, sleeve? }`; style: `tee`, `kemeja` (shirt), `batik`, `suit`, `hoodie`, `cardigan`, `vest`, `jacket` |
+| `hair` | yes | `{ style, color }`; style: `crop`, `sidepart`, `spiky`, `bob`, `long`, `ponytail`, `bun`, `curly`, `buzz`, `textured` (short, thick, standing up), `hijab` |
+| `top` | yes | `{ style, color, color2?, shirt?, sleeve?, open? }`; style: `tee`, `kemeja` (shirt), `batik`, `suit`, `hoodie`, `cardigan`, `vest`, `jacket`, `flannel` (buffalo check of `color` and `color2`, worn open over a tee in `shirt`; `open: false` buttons it) |
 | `bottom` | yes | `{ style, color, leg? }`; style: `slacks`, `jeans`, `cargo`, `skirt`, `longskirt`, `shorts` |
 | `shoes` | yes | `{ style, color }`; style: `sneakers`, `formal`, `boots`, `flats` |
 | `skin` | no | `porselen`, `terang`, `kuning`, `sawo`, `cokelat`, `gelap` (light to dark) or a hex colour |
 | `eye` | no | `cokelat`, `hitam`, `hijau`, `biru` or a hex colour |
-| `acc` | no | array of: `glasses`, `roundGlasses`, `headset`, `beanie`, `cap`, `tie`, `lanyard`, `scarf`, `watch`, `backpack`, `hairclip`, `earrings`, `pen` |
+| `acc` | no | array of: `glasses`, `roundGlasses`, `headset`, `beanie`, `cap`, `tie`, `lanyard`, `scarf`, `watch` (left wrist), `backpack`, `sling` (strap on the left shoulder, bag on the right hip), `hairclip`, `earrings`, `pen` |
 | `colors` | no | per-accessory colours: `hat`, `tie`, `scarf`, `bag`, `frame`, `prop` |
 | `prop` | no | item held in `read`: `book` (default), `tablet`, `clipboard` |
 | `accent` | no | team colour used by lanyards, prints and similar details (default `#d9a441`) |
 | `team`, `teamName` | no | grouping written to the manifest (default `custom` / `Custom`) |
-| `lashes`, `blush` | no | booleans |
+| `lashes`, `blush`, `smile` | no | booleans (`smile`: smiling mouth wherever a pose would keep it closed) |
 
-Colours accept hex (`#3f78c0`) or a palette key from `skills/pixel-sprite-lab/engine/palette.js`. Some keys are Indonesian words (`hitam` black, `cokelat` brown, `cokelatTua` dark brown, `pirang` blond, `merah` red, `abu` grey, `biru` blue, `ungu` purple). See `skills/pixel-sprite-lab/examples/characters.json`.
+Colours accept hex (`#3f78c0`) or a palette key from `skills/pixel-sprite-lab/engine/palette.js`. Some keys are Indonesian words (`hitam` black, `cokelat` brown, `cokelatTua` dark brown, `pirang` blond, `merah` red, `abu` grey, `biru` blue, `ungu` purple). See `skills/pixel-sprite-lab/examples/characters.json` and `examples/farhan.json` (three variants of one character in a flannel shirt).
 
 ## Manifest format
 
@@ -153,6 +153,8 @@ Everything the exporter needs lives in `skills/pixel-sprite-lab/` (the folder an
 | `index.html`, `lab.css`, `lab.js` | the browser page |
 | `skills/pixel-sprite-lab/export-sheet.mjs` | CLI exporter |
 | `skills/pixel-sprite-lab/examples/characters.json` | two-character `--chars` example |
+| `skills/pixel-sprite-lab/examples/farhan.json` | `--chars` example: three variants (A, B, C) of the author's mascot |
+| `scripts/make-avatar.mjs` | `node scripts/make-avatar.mjs --chars <file> --out <dir>`: a larger bust portrait (avatar, logo, favicons) for characters in `flannel` or `tee` |
 | `selfcheck.mjs` | `npm test` |
 | `scripts/make-assets.mjs` | `npm run assets`: renders `favicon.ico` and `assets/` (favicon, apple-touch-icon, 1200×630 social preview) with the engine |
 | `skills/pixel-sprite-lab/SKILL.md` | instructions for coding agents |
@@ -161,7 +163,7 @@ Engine comments and some palette keys are in Indonesian.
 
 ## Self-check
 
-`npm test` renders every preset × pose × direction × frame at both sizes in Node and checks frame size, empty frames, pixels outside or touching the frame edge, feet on the anchor, that animations actually move, every environment item, and the manifest (in memory, and `export/manifest.json` on disk if it exists). If `export/` holds an older or `--chars` export, the disk check fails as stale: run `npm run export` again or delete `export/`.
+`npm test` renders every preset and every character in `examples/` × pose × direction × frame at both sizes in Node and checks frame size, empty frames, pixels outside or touching the frame edge, feet on the anchor, that animations actually move, every environment item, and that every style and accessory is drawn by some preset or example, the flannel check (both colours, moves with the body), the sides of the sling bag and the watch, the manifest (in memory, and `export/manifest.json` on disk if it exists). If `export/` holds an older or `--chars` export, the disk check fails as stale: run `npm run export` again or delete `export/`.
 
 ## Fonts
 

@@ -33,16 +33,16 @@ A JSON array; one object per character. Required: `name`, `hair.style`, `top.sty
 
 Allowed values (exact strings):
 
-- `hair.style`: crop, sidepart, spiky, bob, long, ponytail, bun, curly, buzz, hijab
-- `top.style`: tee, kemeja (button shirt), batik, suit, hoodie, cardigan, vest, jacket
+- `hair.style`: crop, sidepart, spiky, bob, long, ponytail, bun, curly, buzz, textured (short, thick, standing up), hijab
+- `top.style`: tee, kemeja (button shirt), batik, suit, hoodie, cardigan, vest, jacket, flannel (buffalo check: `color` x `color2`, open over a tee in `top.shirt`; `"open": false` buttons it; `"sleeve": { "cover": 0.55, "roll": true }` rolls the sleeves)
 - `bottom.style`: slacks, jeans, cargo, skirt, longskirt, shorts
 - `shoes.style`: sneakers, formal, boots, flats
-- `acc` (array): glasses, roundGlasses, headset, beanie, cap, tie, lanyard, scarf, watch, backpack, hairclip, earrings, pen
+- `acc` (array): glasses, roundGlasses, headset, beanie, cap, tie, lanyard, scarf, watch (left wrist), backpack, sling (crossbody bag: strap on the left shoulder, bag on the right hip), hairclip, earrings, pen
 - `skin`: porselen, terang, kuning, sawo, cokelat, gelap (light to dark), or a hex colour
 - `eye`: cokelat, hitam, hijau, biru, or hex
 - `prop` (held while reading): book, tablet, clipboard
 - Colours: hex like `#3f78c0` is always safe. Palette keys from `<skill-dir>/engine/palette.js` also work (`hitam` black, `cokelat` brown, `cokelatTua` dark brown, `pirang` blond, `merah` red, `abu` grey, `biru` blue, `ungu` purple).
-- Optional: `id` (file name; default is the lowercased name, `"Sam Lee"` -> `sam-lee`), `accent` (team colour for lanyards and prints), `team`, `teamName`, `colors` (`hat`, `tie`, `scarf`, `bag`, `frame`, `prop`), `lashes`, `blush`.
+- Optional: `id` (file name; default is the lowercased name, `"Sam Lee"` -> `sam-lee`), `accent` (team colour for lanyards and prints), `team`, `teamName`, `colors` (`hat`, `tie`, `scarf`, `bag`, `frame`, `prop`; `bag` also colours the sling), `lashes`, `blush`, `smile` (smiling mouth at rest).
 
 `<skill-dir>/examples/characters.json` is a working two-character file to copy from. Write the user's file in their project (e.g. `sprites/characters.json`), not in `<skill-dir>`.
 

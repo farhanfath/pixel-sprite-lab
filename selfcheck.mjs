@@ -2,12 +2,13 @@
 // Renders EVERY preset x pose x direction x frame x 2 sizes in Node (no DOM) and checks:
 //  frame size, frame not empty, no pixels outside the frame or touching its edge, feet on the anchor,
 //  animations actually move, the environment kit, and the manifest (in memory + export/ on disk if present).
+// The example --chars files get the same frame checks, plus style checks (flannel check pattern, sling and watch sides).
 // Run: node selfcheck.mjs
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs';
-import { buildAll, SIZES } from './skills/pixel-sprite-lab/export-sheet.mjs';
+import { buildAll, loadChars, SIZES } from './skills/pixel-sprite-lab/export-sheet.mjs';
 
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -18,7 +19,8 @@ function fail(msg) { if (fails.length < 40) console.log('  FAIL: ' + msg); fails
 
 let combos = 0, checks = 0;
 const t0 = Date.now();
-for (const p of SE.PRESETS) {
+const EXAMPLES = ['characters.json', 'farhan.json'].flatMap((f) => loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples', f)));
+for (const p of [...SE.PRESETS, ...EXAMPLES]) {
   for (const size of Object.keys(SIZES)) {
     const M = SE.METRICS[size];
     for (const pose of SE.Poses.list) {
@@ -50,6 +52,36 @@ for (const p of SE.PRESETS) {
         checks++; if (PD.frames.length > 1 && sigs.size < 2) fail(`${p.id}/${SIZES[size]}/${pose}_${dir}: all frames identical (not animated)`);
       }
     }
+  }
+}
+
+// every style and accessory is drawn by at least one preset or example
+const used = (k) => new Set([...SE.PRESETS, ...EXAMPLES].flatMap(k));
+for (const [what, all, got] of [['hair', SE.Hair.list, used((p) => [p.hair.style])], ['top', Object.keys(SE.Outfit.tops), used((p) => [p.top.style])],
+  ['bottom', Object.keys(SE.Outfit.bottoms), used((p) => [p.bottom.style])], ['shoes', Object.keys(SE.Outfit.shoes), used((p) => [p.shoes.style])], ['acc', SE.Acc.list, used((p) => p.acc || [])]])
+  for (const k of all) { checks++; if (!got.has(k)) fail(`${what} "${k}" is not used by any preset or example, so it is never rendered`); }
+
+// style checks on the Farhan examples (flannel, textured hair, sling, watch)
+{
+  const rampSet = (hex) => new Set(SE.color.ramp(hex).slice(1).map((c) => c.join(',')));
+  const count = (r, set, x0 = 0, x1 = r.w) => { let n = 0; for (let y = 0; y < r.h; y++) for (let x = x0; x < x1; x++) { const i = (y * r.w + x) * 4; if (r.data[i + 3] === 255 && set.has(`${r.data[i]},${r.data[i + 1]},${r.data[i + 2]}`)) n++; } return n; };
+  const need = (c, m) => { checks++; if (!c) fail(m); };
+  for (const p of EXAMPLES.filter((e) => e.top.style === 'flannel')) for (const size of Object.keys(SIZES)) {
+    const M = SE.METRICS[size], tag = `${p.id}/${SIZES[size]}`, R = (pose, dir, frame = 0) => SE.renderCharacter(p, { size, pose, dir, frame });
+    const red = rampSet(p.top.color), black = rampSet(p.top.color2), bag = rampSet(p.colors.bag), gear = rampSet('#3d404b');
+    for (const dir of SE.Poses.DIRS) { const r = R('idle', dir); need(count(r, red) >= 8 && count(r, black) >= 8, `${tag}/idle_${dir}: flannel check needs both colours`); }
+    // the check moves with the body (idle frame 1 is 1 px lower above the hips), not fixed to the screen
+    const a = R('idle', 'down', 0), b = R('idle', 'down', 1), row = (r, y) => Buffer.from(r.data.subarray(y * r.w * 4, (y + 1) * r.w * 4)).toString('hex');
+    for (let y = M.torso.y + 1; y < M.torso.y + M.torso.h - 3; y++) need(row(a, y) === row(b, y + 1), `${tag}: flannel row ${y} does not follow the body`);
+    // sling: pouch in front and on the near side when facing right (right hip); back view shows only the strap
+    const [bd, bu, bl, br] = SE.Poses.DIRS.map((d) => count(R('idle', d), bag));
+    need(bd > bu && bu > 0, `${tag}: sling front ${bd} px should exceed back (strap only) ${bu} px`);
+    need(br > bl && bl > 0, `${tag}: sling facing right ${br} px should exceed facing left ${bl} px`);
+    // watch on the LEFT wrist: screen right from the front, screen left from the back, near side facing left, hidden facing right
+    const half = M.W / 2, wd = R('idle', 'down'), wu = R('idle', 'up');
+    need(count(wd, gear, half) > 0 && count(wd, gear, 0, half) === 0, `${tag}: watch should be on screen right (left wrist) facing down`);
+    need(count(wu, gear, 0, half) > 0 && count(wu, gear, half) === 0, `${tag}: watch should be on screen left facing up`);
+    need(count(R('idle', 'left'), gear) > 0 && count(R('idle', 'right'), gear) === 0, `${tag}: watch visible facing left, hidden facing right`);
   }
 }
 
@@ -122,7 +154,7 @@ if (fs.existsSync(mf)) {
 
 const ms = Date.now() - t0;
 console.log(`Pixel Sprite Lab self-check`);
-console.log(`  characters: ${SE.PRESETS.length} presets x ${SE.Poses.list.length} poses x ${SE.Poses.DIRS.length} directions x ${Object.keys(SIZES).length} sizes = ${combos} frames rendered`);
+console.log(`  characters: ${SE.PRESETS.length} presets + ${EXAMPLES.length} examples x ${SE.Poses.list.length} poses x ${SE.Poses.DIRS.length} directions x ${Object.keys(SIZES).length} sizes = ${combos} frames rendered`);
 console.log(`  environment: ${SE.Env.list.length} items, ${envFrames} frames`);
 console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, disk ${disk}`);
 console.log(`  checks: ${checks}, failed: ${fails.length}, time ${ms} ms`);
