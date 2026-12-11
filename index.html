@@ -12,7 +12,7 @@
   <div class="wrap">
     <p class="eyebrow">Procedural pixel-art characters · no dependencies</p>
     <h1>Pixel Sprite Lab</h1>
-    <p class="lede">Every character is built from layers (body, hair, top, bottom, shoes, accessories), shaded automatically, and animated in several poses and 4 directions. Everything on this page is rendered live by the engine in <code>engine/</code>.</p>
+    <p class="lede">Every character is built from layers (body, hair, top, bottom, shoes, accessories), shaded automatically, and animated in several poses and 4 directions. Everything on this page is rendered live by the engine in <code>skills/pixel-sprite-lab/engine/</code>.</p>
     <ul class="facts" id="facts"></ul>
   </div>
 </header>
@@ -100,7 +100,7 @@
 
   <section id="format" class="card prose">
     <h2>Export format</h2>
-    <p><code>node export-sheet.mjs</code> (no dependencies; PNGs are written by the engine's own encoder with Node's zlib) writes PNG sheets and <code>manifest.json</code> to <code>export/</code>. See <code>README.md</code> for every field.</p>
+    <p><code>node skills/pixel-sprite-lab/export-sheet.mjs</code> (no dependencies; PNGs are written by the engine's own encoder with Node's zlib) writes PNG sheets and <code>manifest.json</code> to <code>export/</code>. See <code>README.md</code> for every field.</p>
     <ul>
       <li>One PNG per character per size: <code>export/chars-32x48/&lt;id&gt;.png</code> and <code>export/chars-24x32/&lt;id&gt;.png</code>.</li>
       <li>Columns = frames, rows = pose × direction in a fixed order (poses order, then down, up, left, right). Cell size = frame size.</li>
@@ -117,17 +117,17 @@
   <p id="err" class="err" hidden></p>
 </footer>
 
-<script src="engine/palette.js"></script>
-<script src="engine/raster.js"></script>
-<script src="engine/parts-body.js"></script>
-<script src="engine/parts-hair.js"></script>
-<script src="engine/parts-outfit.js"></script>
-<script src="engine/parts-acc.js"></script>
-<script src="engine/poses.js"></script>
-<script src="engine/character.js"></script>
-<script src="engine/env-kit.js"></script>
-<script src="engine/atlas.js"></script>
-<script src="presets.js"></script>
+<script src="skills/pixel-sprite-lab/engine/palette.js"></script>
+<script src="skills/pixel-sprite-lab/engine/raster.js"></script>
+<script src="skills/pixel-sprite-lab/engine/parts-body.js"></script>
+<script src="skills/pixel-sprite-lab/engine/parts-hair.js"></script>
+<script src="skills/pixel-sprite-lab/engine/parts-outfit.js"></script>
+<script src="skills/pixel-sprite-lab/engine/parts-acc.js"></script>
+<script src="skills/pixel-sprite-lab/engine/poses.js"></script>
+<script src="skills/pixel-sprite-lab/engine/character.js"></script>
+<script src="skills/pixel-sprite-lab/engine/env-kit.js"></script>
+<script src="skills/pixel-sprite-lab/engine/atlas.js"></script>
+<script src="skills/pixel-sprite-lab/presets.js"></script>
 <script src="lab.js"></script>
 </body>
 </html>

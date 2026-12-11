@@ -11,3 +11,8 @@ jobs:
         with:
           node-version: lts/*
       - run: npm test
+      - name: skill CLI runs from outside the repository
+        run: |
+          cd "$RUNNER_TEMP"
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --chars "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/examples/characters.json" --out out
+          test -s out/manifest.json && test -s out/chars-32x48/robin.png && test -s out/env.png

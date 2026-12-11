@@ -7,11 +7,11 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs';
-import { buildAll, SIZES } from './export-sheet.mjs';
+import { buildAll, SIZES } from './skills/pixel-sprite-lab/export-sheet.mjs';
 
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SE = require('./engine/node-load.cjs');
+const SE = require('./skills/pixel-sprite-lab/engine/node-load.cjs');
 
 const fails = [];
 function fail(msg) { if (fails.length < 40) console.log('  FAIL: ' + msg); fails.push(msg); }

@@ -5,7 +5,9 @@ description: Generate pixel-art character sprite sheets (32x48 and 24x32, 13 pos
 
 # Pixel Sprite Lab
 
-Turns a JSON description of characters into PNG sprite sheets and a `manifest.json`. Needs Node.js 18+ and nothing else (no `npm install`). Run every command from the repository root.
+Turns a JSON description of characters into PNG sprite sheets and a `manifest.json`. Needs Node.js 18+ and nothing else (no `npm install`).
+
+**`<skill-dir>`** below is the folder that contains this `SKILL.md`; everything the CLI needs (`export-sheet.mjs`, `engine/`, `presets.js`, `examples/`) is inside it. Use the absolute path you loaded this file from, for example `.claude/skills/pixel-sprite-lab` (project install), `~/.claude/skills/pixel-sprite-lab` (global install) or `skills/pixel-sprite-lab` (source repository). Run commands from the user's project folder, not from `<skill-dir>`, and never write output into `<skill-dir>`: a skill update replaces it.
 
 ## 1. Write the characters file
 
@@ -39,18 +41,18 @@ Allowed values (exact strings):
 - `skin`: porselen, terang, kuning, sawo, cokelat, gelap (light to dark), or a hex colour
 - `eye`: cokelat, hitam, hijau, biru, or hex
 - `prop` (held while reading): book, tablet, clipboard
-- Colours: hex like `#3f78c0` is always safe. Palette keys from `engine/palette.js` also work (`hitam` black, `cokelat` brown, `cokelatTua` dark brown, `pirang` blond, `merah` red, `abu` grey, `biru` blue, `ungu` purple).
+- Colours: hex like `#3f78c0` is always safe. Palette keys from `<skill-dir>/engine/palette.js` also work (`hitam` black, `cokelat` brown, `cokelatTua` dark brown, `pirang` blond, `merah` red, `abu` grey, `biru` blue, `ungu` purple).
 - Optional: `id` (file name; default is the lowercased name, `"Sam Lee"` -> `sam-lee`), `accent` (team colour for lanyards and prints), `team`, `teamName`, `colors` (`hat`, `tie`, `scarf`, `bag`, `frame`, `prop`), `lashes`, `blush`.
 
-`examples/characters.json` is a working two-character file to copy from.
+`<skill-dir>/examples/characters.json` is a working two-character file to copy from. Write the user's file in their project (e.g. `sprites/characters.json`), not in `<skill-dir>`.
 
 ## 2. Export
 
 ```bash
-node export-sheet.mjs --chars examples/characters.json --out out/custom
+node <skill-dir>/export-sheet.mjs --chars <skill-dir>/examples/characters.json --out out/custom
 ```
 
-Prints `exported 2 characters: 5 PNG (116 KB) + manifest.json -> out\custom` (path separator depends on the OS) and exits 0. Without `--chars` it exports the 27 built-in example characters; without `--out` it writes to `./export`.
+Prints `exported 2 characters: 5 PNG (116 KB) + manifest.json -> out/custom` (path separator depends on the OS) and exits 0. `--chars` and `--out` are relative to the current directory. Without `--chars` it exports the 27 built-in example characters; without `--out` it writes to `./export` in the current directory.
 
 ## 3. Output
 
@@ -63,17 +65,13 @@ Prints `exported 2 characters: 5 PNG (116 KB) + manifest.json -> out\custom` (pa
 
 Read frame rects from the manifest instead of computing them:
 `manifest.characters[id].sizes["32x48"].animations["walk_left"].frames` -> `[{ x, y, w, h, duration }]` (duration in ms).
-Anchor (feet) is `sizes[...].anchor`: `{16, 46}` at 32x48, `{12, 30}` at 24x32. Poses: idle, walk, sit, type, talk, read, run, cheer, stretch, play, game, use, sleep. Directions: down (front), up (back), left, right. Full field list: README.md, "Manifest format".
-
-To check a result visually, open a sheet PNG; each row is one `<pose>_<dir>` animation.
+Anchor (feet) is `sizes[...].anchor`: `{16, 46}` at 32x48, `{12, 30}` at 24x32. Poses: idle, walk, sit, type, talk, read, run, cheer, stretch, play, game, use, sleep. Directions: down (front), up (back), left, right. `manifest.conventions` restates the layout, anchor and duration unit; `manifest.env` describes the environment atlas (`items[id].frames`, `anchor`, `footprint`, `seats`).
 
 ## 4. Verify
 
-```bash
-npm test
-```
+Exit code 0 plus the `exported N characters` line means every sheet was written (with `--chars`, each character is test-rendered first, so bad input fails with its name before anything is written). Then check that `<out>/manifest.json` lists your ids under `characters` and open one sheet PNG; each row is one `<pose>_<dir>` animation.
 
-Checks the engine and built-in presets; ends with `RESULT: PASS` (exit 0) or `RESULT: FAIL` (exit 1). It does not check your `--chars` file; a successful export already rendered each of your characters once.
+In the source repository, `npm test` additionally checks the engine and built-in presets and ends with `RESULT: PASS`.
 
 ## Common errors
 
@@ -85,6 +83,7 @@ Checks the engine and built-in presets; ends with `RESULT: PASS` (exit 0) or `RE
 | `expected a non-empty JSON array of characters` | wrap a single object in `[ ... ]` |
 | `duplicate id "x"` | two characters lowercase to the same id; set a distinct `id` |
 | `Unknown or incomplete argument` (exit 2) | `--chars` and `--out` each need a value |
-| `npm test` reports `export/manifest.json is stale` | `./export` holds an older or custom export; run `node export-sheet.mjs` again or delete `export/` (use `--out` elsewhere for custom exports) |
+| `Cannot find module .../export-sheet.mjs` | `<skill-dir>` is wrong; use the folder that holds this `SKILL.md` |
+| `npm test` (source repo only) reports `export/manifest.json is stale` | `./export` holds an older or custom export; run `npm run export` again or delete `export/` (use `--out` elsewhere for custom exports) |
 
 Generated sprites belong to the user; the code is MIT.

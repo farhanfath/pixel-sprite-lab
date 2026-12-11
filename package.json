@@ -8,6 +8,6 @@
   "engines": { "node": ">=18" },
   "scripts": {
     "test": "node selfcheck.mjs",
-    "export": "node export-sheet.mjs"
+    "export": "node skills/pixel-sprite-lab/export-sheet.mjs"
   }
 }

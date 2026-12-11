@@ -22,18 +22,32 @@ Optional URL parameters, handy for repeatable screenshots:
 `?char=nova&pose=walk&dir=left&size=S&zoom=3&view=dirs&grid=walk&focus=scene`
 (`size`: `S` = 24×32, `L` = 32×48; `view`: `single`, `compare`, `dirs`; `focus`: `studio`, `characters`, `scene`, `kit`, `notes`, `format`).
 
+## Install as an agent skill
+
+The CLI and its instructions for coding agents ship as a skill that the [`skills` CLI](https://github.com/vercel-labs/skills) can install (Claude Code, Codex, Cursor, OpenCode and other agents):
+
+```bash
+npx skills add farhanfath/pixel-sprite-lab                       # pick agents interactively
+npx skills add farhanfath/pixel-sprite-lab -a claude-code -y      # non-interactive, current project
+npx skills add farhanfath/pixel-sprite-lab -a claude-code -g -y   # for every project (user level)
+```
+
+This copies the whole `skills/pixel-sprite-lab/` folder (instructions, CLI, engine, presets, example file) into the agent's skill folder, e.g. `.claude/skills/pixel-sprite-lab/` (when you pick several agents, one copy goes to `.agents/skills/` and the agent folders link to it). Then ask the agent for sprites ("make a red-haired pixel character with a hoodie and export a sprite sheet"); it runs `node <skill-dir>/export-sheet.mjs` from your project and writes the output there. The `skills` CLI itself needs Node.js 22.20 or newer; the exporter needs Node.js 18 or newer.
+
+Without the `skills` CLI, copy `skills/pixel-sprite-lab/` into your agent's skill folder yourself (for Claude Code: `.claude/skills/pixel-sprite-lab/` in a project, or `~/.claude/skills/pixel-sprite-lab/`).
+
 ## Use the CLI
 
 Requires Node.js 18 or newer. No `npm install` needed.
 
 ```bash
-node export-sheet.mjs                     # built-in example characters -> ./export
-node export-sheet.mjs --chars examples/characters.json --out out/custom
-node export-sheet.mjs --help
-npm test                                  # node selfcheck.mjs
+node skills/pixel-sprite-lab/export-sheet.mjs     # built-in example characters -> ./export (same as npm run export)
+node skills/pixel-sprite-lab/export-sheet.mjs --chars skills/pixel-sprite-lab/examples/characters.json --out out/custom
+node skills/pixel-sprite-lab/export-sheet.mjs --help
+npm test                                          # node selfcheck.mjs
 ```
 
-Output of the first command:
+`--chars` and `--out` are relative to the current directory, and `./export` is created in the current directory. Output of the first command:
 
 ```
 exported 27 characters: 55 PNG (1389 KB) + manifest.json -> export
@@ -51,7 +65,7 @@ export/
 
 ### Character definition (`--chars`)
 
-`--chars` takes a JSON array. Each entry uses the same fields as `presets.js`:
+`--chars` takes a JSON array. Each entry uses the same fields as `skills/pixel-sprite-lab/presets.js`:
 
 | Field | Required | Values |
 |---|---|---|
@@ -70,7 +84,7 @@ export/
 | `team`, `teamName` | no | grouping written to the manifest (default `custom` / `Custom`) |
 | `lashes`, `blush` | no | booleans |
 
-Colours accept hex (`#3f78c0`) or a palette key from `engine/palette.js`. Some keys are Indonesian words (`hitam` black, `cokelat` brown, `cokelatTua` dark brown, `pirang` blond, `merah` red, `abu` grey, `biru` blue, `ungu` purple). See `examples/characters.json`.
+Colours accept hex (`#3f78c0`) or a palette key from `skills/pixel-sprite-lab/engine/palette.js`. Some keys are Indonesian words (`hitam` black, `cokelat` brown, `cokelatTua` dark brown, `pirang` blond, `merah` red, `abu` grey, `biru` blue, `ungu` purple). See `skills/pixel-sprite-lab/examples/characters.json`.
 
 ## Manifest format
 
@@ -117,31 +131,34 @@ To play an animation: pick `characters[id].sizes["32x48"].animations["walk_left"
 
 ## Example characters
 
-The 27 built-in characters (Aria, Milo, Nova, …) are examples. Their names live in one list, `NAMES` at the top of `presets.js`: entry *i* names preset *i*, and the id is the lowercased name. Rename them there; nothing else needs to change. The sample room in `lab.js` refers to a few of them by id (`actors`), so update those ids if you rename them.
+The 27 built-in characters (Aria, Milo, Nova, …) are examples. Their names live in one list, `NAMES` at the top of `skills/pixel-sprite-lab/presets.js`: entry *i* names preset *i*, and the id is the lowercased name. Rename them there; nothing else needs to change. The sample room in `lab.js` refers to a few of them by id (`actors`), so update those ids if you rename them.
 
 ## Files
 
+Everything the exporter needs lives in `skills/pixel-sprite-lab/` (the folder an agent skill install copies); the browser page, self-check and docs stay at the repository root. Paths below without a folder are at the root.
+
 | Path | Contents |
 |---|---|
-| `engine/palette.js` | colour conversion, 5-step ramps, skin/hair/cloth/environment palettes |
-| `engine/raster.js` | material canvas, shapes, automatic shading (light from the top left), ambient occlusion, selective outline, floor shadow |
-| `engine/parts-body.js`, `parts-hair.js`, `parts-outfit.js`, `parts-acc.js` | body metrics for both sizes, face and expressions, hair, clothes, accessories and held props |
-| `engine/poses.js` | rig per pose × direction × frame and frame durations |
-| `engine/character.js` | `renderCharacter(preset, { size, pose, dir, frame })` |
-| `engine/env-kit.js` | 27 environment items |
-| `engine/atlas.js` | CRC32, PNG encoder, sheet builder |
-| `engine/node-load.cjs` | loads the engine in Node (no DOM) |
-| `presets.js` | example characters and team colours |
+| `skills/pixel-sprite-lab/engine/palette.js` | colour conversion, 5-step ramps, skin/hair/cloth/environment palettes |
+| `skills/pixel-sprite-lab/engine/raster.js` | material canvas, shapes, automatic shading (light from the top left), ambient occlusion, selective outline, floor shadow |
+| `skills/pixel-sprite-lab/engine/parts-body.js`, `parts-hair.js`, `parts-outfit.js`, `parts-acc.js` | body metrics for both sizes, face and expressions, hair, clothes, accessories and held props |
+| `skills/pixel-sprite-lab/engine/poses.js` | rig per pose × direction × frame and frame durations |
+| `skills/pixel-sprite-lab/engine/character.js` | `renderCharacter(preset, { size, pose, dir, frame })` |
+| `skills/pixel-sprite-lab/engine/env-kit.js` | 27 environment items |
+| `skills/pixel-sprite-lab/engine/atlas.js` | CRC32, PNG encoder, sheet builder |
+| `skills/pixel-sprite-lab/engine/node-load.cjs` | loads the engine in Node (no DOM) |
+| `skills/pixel-sprite-lab/presets.js` | example characters and team colours |
 | `index.html`, `lab.css`, `lab.js` | the browser page |
-| `export-sheet.mjs` | CLI exporter |
+| `skills/pixel-sprite-lab/export-sheet.mjs` | CLI exporter |
+| `skills/pixel-sprite-lab/examples/characters.json` | two-character `--chars` example |
 | `selfcheck.mjs` | `npm test` |
-| `SKILL.md` | instructions for coding agents |
+| `skills/pixel-sprite-lab/SKILL.md` | instructions for coding agents |
 
 Engine comments and some palette keys are in Indonesian.
 
 ## Self-check
 
-`npm test` renders every preset × pose × direction × frame at both sizes in Node and checks frame size, empty frames, pixels outside or touching the frame edge, feet on the anchor, that animations actually move, every environment item, and the manifest (in memory, and `export/manifest.json` on disk if it exists). If `export/` holds an older or `--chars` export, the disk check fails as stale: run `node export-sheet.mjs` again or delete `export/`.
+`npm test` renders every preset × pose × direction × frame at both sizes in Node and checks frame size, empty frames, pixels outside or touching the frame edge, feet on the anchor, that animations actually move, every environment item, and the manifest (in memory, and `export/manifest.json` on disk if it exists). If `export/` holds an older or `--chars` export, the disk check fails as stale: run `npm run export` again or delete `export/`.
 
 ## Fonts
 

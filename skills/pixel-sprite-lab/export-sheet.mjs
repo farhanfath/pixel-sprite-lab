@@ -10,14 +10,13 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 
 const require = createRequire(import.meta.url);
-const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SE = require('./engine/node-load.cjs');
 
 export const SIZES = { L: '32x48', S: '24x32' };
 
 const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>]
   --chars  JSON array of character definitions (same fields as presets.js). Default: the built-in presets.
-  --out    output folder. Default: ./export next to this script.`;
+  --out    output folder. Default: ./export in the current directory.`;
 
 function png(img) { return Buffer.from(SE.Atlas.encodePNG(img.w, img.h, img.data, (b) => zlib.deflateSync(b, { level: 9 }))); }
 
@@ -105,7 +104,7 @@ export function buildAll(presets = SE.PRESETS) {
 }
 
 function main(argv) {
-  let out = path.join(HERE, 'export'), chars = null;
+  let out = path.resolve('export'), chars = null;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--help' || a === '-h') { console.log(USAGE); return 0; }
@@ -128,5 +127,6 @@ function main(argv) {
   return 0;
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+// realpath on both sides: an installed skill is often reached through a symlink or junction
+const isMain = process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.realpathSync(fileURLToPath(import.meta.url));
 if (isMain) process.exitCode = main(process.argv.slice(2));

@@ -1,4 +1,4 @@
-/* Pixel Sprite Lab: lab.js, the page UI (canvas + DOM). The engine lives in engine/ and never touches the DOM. */
+/* Pixel Sprite Lab: lab.js, the page UI (canvas + DOM). The engine lives in skills/pixel-sprite-lab/engine/ and never touches the DOM. */
 (function () {
   'use strict';
   var SE = window.SpriteEngine;
