@@ -278,7 +278,7 @@ export function ico(entries) {
 export function faviconHead(P) {
   const r = SE.renderCharacter(P, { size: 'L', pose: 'idle', dir: 'down', frame: 0 });
   const out = new Image(16, 16);
-  out.blit(r.data, r.w, r.h, -8, -4, 1);
+  out.blit(r.data, r.w, r.h, -8, -3, 1);  // rows 3-18: hair top to mouth
   return out;
 }
 
