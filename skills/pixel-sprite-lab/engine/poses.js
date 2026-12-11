@@ -21,7 +21,9 @@
     play: { name: 'Main (ping-pong)', frames: [200, 200], loop: true },
     game: { name: 'Main game', frames: [150, 150], loop: true },
     use: { name: 'Pakai alat', frames: [380, 380], loop: true },
-    sleep: { name: 'Tidur', frames: [1000, 1000], loop: true }
+    sleep: { name: 'Tidur', frames: [1000, 1000], loop: true },
+    // aksi: ancang-ancang, kumpulkan tenaga, lepas (frame 2 = event 'release' di titik r.release), pulih. Sekali jalan.
+    cast: { name: 'Mengeluarkan skill', frames: [180, 140, 120, 260], loop: false, release: 2 }
   };
   var DIRS = ['down', 'up', 'left', 'right'];
   var DIR_NAMES = { down: 'Depan', up: 'Belakang', left: 'Kiri', right: 'Kanan' };
@@ -87,6 +89,7 @@
     if (pose === 'game') { r.eyes = f ? 'open' : 'down'; r.mouth = f ? 'smile' : 'closed'; }
     if (pose === 'use') { r.eyes = 'down'; r.body += f ? 1 : 0; }
     if (pose === 'sleep') { r.eyes = 'blink'; r.head = [0, 1]; r.body += f ? 1 : 0; r.mouth = f ? 'o' : 'closed'; }
+    if (pose === 'cast') { r.body = f === 0 ? 1 : 0; r.brow = f < 3 ? -1 : 0; r.mouth = f === 2 ? 'wide' : f === 1 ? 'o' : 'closed'; }
 
     if (!side) {
       // tampak depan / belakang. Lengan A = kiri layar.
@@ -140,6 +143,18 @@
         var sx3 = M.W - (M.torso.x - M.armW / 2), sy3 = M.shoulderY + r.body;
         B = [[sx3, sy3], [sx3 + (big ? 0.9 : 0.5), sy3 + M.upper], g1 ? [sx3 - (big ? 3 : 2), sy3 + M.upper - (big ? 1 : 0.6)] : [sx3 - (big ? 1.2 : 0.8), sy3 + M.upper + (big ? 1.4 : 0.8)]];
         if (back) zB = 'back';
+      } else if (pose === 'cast') {
+        // 0 tangan ditarik ke pinggang, 1 bertemu di dada, 2 didorong ke depan (ke arah pandang), 3 turun lagi
+        var sxk = M.torso.x - M.armW / 2, syk = M.shoulderY + r.body, uk = big ? 1 : 0.65;
+        A = [
+          [[sxk, syk], [sxk - 1.2 * uk, syk + M.upper], [sxk - 0.4 * uk, syk + M.upper + M.fore - 1.5 * uk]],
+          [[sxk, syk], [sxk + 0.3, syk + M.upper], [sxk + 3.8 * uk, syk + M.upper - 1.2 * uk]],
+          [[sxk, syk], [sxk + 1.4 * uk, syk + 2.6 * uk], [sxk + 4.2 * uk, syk + 1.6 * uk]],
+          [[sxk, syk], [sxk + 0.2, syk + M.upper], [sxk + 1.6 * uk, syk + M.upper + M.fore - 1 * uk]]
+        ][f];
+        B = A.map(function (p) { return mx(M, p); });
+        if (back && (f === 1 || f === 2)) { zA = 'back'; zB = 'back'; }
+        if (f === P.release) r.release = [M.W / 2, back ? syk - 1 : syk + 2 * uk];
       } else if (pose === 'sit' || pose === 'sleep') {
         var sx4 = M.torso.x - M.armW / 2, sy4 = M.shoulderY + r.body;
         A = [[sx4, sy4], [sx4 - 0.1, sy4 + M.upper], [sx4 + (big ? 2 : 1.3), sy4 + M.upper + M.fore - (big ? 1.2 : 0.8)]];
@@ -158,6 +173,10 @@
       var ty = M.hipY + r.hipDy + (big ? 2 : 1.3), kx = lx - (big ? 5 : 3.4);
       r.legs.push({ who: farWho, z: 'far', thigh: true, pts: [[lx + 1.5, ty - 0.5], [kx + 0.8, ty - 0.5], [kx + 0.8, M.footY]], foot: [kx + 0.8, M.footY], lift: 0, dl: -1 });
       r.legs.push({ who: nearWho, z: 'near', thigh: true, pts: [[lx + 1.5, ty], [kx, ty], [kx, M.footY]], foot: [kx, M.footY], lift: 0 });
+    } else if (pose === 'cast' && (f === 1 || f === 2)) {
+      // kuda-kuda: kaki dekat maju, kaki jauh di belakang
+      r.legs.push({ who: farWho, z: 'far', dl: -1, pts: [[lx, hy], [lx + st, M.footY]], foot: [lx + st, M.footY], lift: 0 });
+      r.legs.push({ who: nearWho, z: 'near', pts: [[lx, hy], [lx - st, M.footY]], foot: [lx - st, M.footY], lift: 0 });
     } else if (isWalk) {
       var lift2 = (big ? 2 : 1) + (run ? 1 : 0);
       if (run) st = st * 1.4;
@@ -212,6 +231,21 @@
       var g2 = f % 2 === 0, sx7 = M.cx, sy7 = M.shoulderY + r.body;
       near = [[sx7, sy7], [sx7 - 0.2, sy7 + M.upper], g2 ? [sx7 - (big ? 4 : 2.8), sy7 + M.upper - (big ? 1 : 0.6)] : [sx7 - (big ? 3 : 2), sy7 + M.upper + (big ? 1.5 : 1)]];
       far = armSide(M, r, 0.6);
+    } else if (pose === 'cast') {
+      var sxc2 = M.cx, syc2 = M.shoulderY + r.body, u5 = big ? 1 : 0.65;
+      near = [
+        [[sxc2, syc2], [sxc2 + 1.8 * u5, syc2 + M.upper - 0.6 * u5], [sxc2 + 3.2 * u5, syc2 + M.upper + 1.4 * u5]],
+        [[sxc2, syc2], [sxc2 - 0.4, syc2 + M.upper], [sxc2 - 3 * u5, syc2 + M.upper - 1 * u5]],
+        [[sxc2, syc2], [sxc2 - 3 * u5, syc2 + 0.8 * u5], [sxc2 - 6.4 * u5, syc2 + 0.8 * u5]],
+        [[sxc2, syc2], [sxc2 - 0.6 * u5, syc2 + M.upper], [sxc2 - 2.2 * u5, syc2 + M.upper + M.fore - 1.4 * u5]]
+      ][f];
+      far = [
+        [[sxc2 + 1, syc2], [sxc2 + 2.4 * u5, syc2 + M.upper - 0.8 * u5], [sxc2 + 3.6 * u5, syc2 + M.upper + 0.8 * u5]],
+        [[sxc2 + 1, syc2], [sxc2 + 0.6, syc2 + M.upper - 0.5], [sxc2 - 2.4 * u5, syc2 + M.upper - 1.2 * u5]],
+        [[sxc2 + 1, syc2], [sxc2 - 2.2 * u5, syc2 + 1.8 * u5], [sxc2 - 5.2 * u5, syc2 + 2 * u5]],
+        armSide(M, r, 0.6)
+      ][f];
+      if (f === P.release) r.release = [near[2][0] - 2.4 * u5, near[2][1]];
     } else if (pose === 'sit' || pose === 'sleep') {
       var sx8 = M.cx, sy8 = M.shoulderY + r.body;
       near = [[sx8, sy8], [sx8 + 0.2, sy8 + M.upper], [sx8 - (big ? 3 : 2), sy8 + M.upper + M.fore - (big ? 1.5 : 1)]];

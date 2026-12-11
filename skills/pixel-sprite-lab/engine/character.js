@@ -109,7 +109,10 @@
     if (top.post) top.post(cv, M, V, rig);
     cv.ox = 0; cv.oy = 0;
     var data = cv.render();
-    return { w: M.W, h: M.H, data: data, anchor: { x: M.cx, y: M.footY + 1 }, oob: cv.oob, edge: !!cv.edgeTouch };
+    // event frame (mis. proyektil lepas dari tangan), koordinat fisik dari kiri-atas frame
+    var events = [];
+    if (rig.release) { var rx = Math.round(rig.release[0]); events.push({ type: 'release', x: V.flip ? M.W - 1 - rx : rx, y: Math.round(rig.release[1]) }); }
+    return { w: M.W, h: M.H, data: data, anchor: { x: M.cx, y: M.footY + 1 }, events: events, oob: cv.oob, edge: !!cv.edgeTouch };
   }
 
   SE.renderCharacter = renderCharacter;

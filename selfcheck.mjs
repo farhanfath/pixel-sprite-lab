@@ -3,12 +3,14 @@
 //  frame size, frame not empty, no pixels outside the frame or touching its edge, feet on the anchor,
 //  animations actually move, the environment kit, and the manifest (in memory + export/ on disk if present).
 // The example --chars files get the same frame checks, plus style checks (flannel check pattern, sling and watch sides).
+// Also: the cast pose's release event, every VFX frame (element x size x effect x direction), manifest 1.1 fields
+// (hitbox, events, vfx) and that an unchanged version-1.0 manifest (fixtures/manifest-v1.0.json) still validates.
 // Run: node selfcheck.mjs
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs';
-import { buildAll, loadChars, SIZES } from './skills/pixel-sprite-lab/export-sheet.mjs';
+import { buildAll, loadChars, parseVfx, SIZES } from './skills/pixel-sprite-lab/export-sheet.mjs';
 
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -121,6 +123,66 @@ for (const [what, all, got] of [['hair', SE.Hair.list, used((p) => [p.hair.style
   }
 }
 
+// cast: one release event on the release frame only, inside the frame, in front of the body when seen from the side,
+// mirrored between left and right
+{
+  const need = (c, m) => { checks++; if (!c) fail(m); };
+  const CAST = SE.Poses.POSES.cast;
+  for (const p of [...SE.PRESETS, ...EXAMPLES]) for (const size of Object.keys(SIZES)) {
+    const M = SE.METRICS[size], rel = {};
+    for (const dir of SE.Poses.DIRS) for (let f = 0; f < CAST.frames.length; f++) {
+      const tag = `${p.id}/${SIZES[size]}/cast_${dir}#${f}`, ev = SE.renderCharacter(p, { size, pose: 'cast', dir, frame: f }).events;
+      if (f !== CAST.release) { need(ev.length === 0, `${tag}: event on a non-release frame`); continue; }
+      need(ev.length === 1 && ev[0].type === 'release', `${tag}: expected one release event`);
+      const e = ev[0] || {}; rel[dir] = e;
+      need(e.x >= 0 && e.x < M.W && e.y >= 0 && e.y < M.H, `${tag}: release point outside the frame`);
+    }
+    if (rel.left && rel.right) {
+      need(rel.left.x < M.cx && rel.right.x > M.cx, `${p.id}/${SIZES[size]}: side release should be in front of the body`);
+      need(rel.left.x + rel.right.x === M.W - 1 && rel.left.y === rel.right.y, `${p.id}/${SIZES[size]}: left/right release points not mirrored`);
+    }
+  }
+}
+
+// VFX: every element x size x effect x direction x frame has the declared size, is not empty, stays inside the frame
+// (1 px margin for the outline), and its hitbox lies inside the frame; elements differ in colour
+let vfxFrames = 0;
+{
+  const need = (c, m) => { checks++; if (!c) fail(m); };
+  const ELS = [...Object.keys(SE.Vfx.ELEMENTS), '#9a6ae0'];
+  for (const el of ELS) for (const size of Object.keys(SIZES)) for (const fx of SE.Vfx.list) {
+    const E = SE.Vfx.EFFECTS[fx], W = E.size[size];
+    need(E.frames.length === (fx === 'fireball' ? 4 : 6), `vfx ${fx}: ${E.frames.length} frames`);
+    for (const dir of E.dirs ? SE.Poses.DIRS : ['down']) {
+      const sigs = new Set();
+      for (let f = 0; f < E.frames.length; f++) {
+        vfxFrames++;
+        const tag = `vfx ${el}/${SIZES[size]}/${fx}_${dir}#${f}`, r = SE.Vfx.render(fx, { element: el, size, dir, frame: f });
+        need(r.w === W && r.h === W && r.data.length === W * W * 4, `${tag}: frame size ${r.w}x${r.h}`);
+        need(!r.oob && !r.edge, `${tag}: pixels outside the frame or on its edge`);
+        let op = 0; for (let i = 3; i < r.data.length; i += 4) if (r.data[i] === 255) op++;
+        need(op >= 6, `${tag}: empty`);
+        const hb = r.hitbox;
+        if (hb) need(hb.x >= 0 && hb.y >= 0 && hb.x + hb.w <= W && hb.y + hb.h <= W && hb.w > 0 && hb.h > 0, `${tag}: hitbox outside the frame`);
+        need(fx !== 'fireball' || !!hb, `${tag}: a fireball frame needs a hitbox`);
+        sigs.add(Buffer.from(r.data).toString('base64'));
+      }
+      need(sigs.size === E.frames.length, `vfx ${el}/${SIZES[size]}/${fx}_${dir}: frames repeat`);
+    }
+  }
+  const core = (el) => Buffer.from(SE.Vfx.render('fireball', { element: el }).data).toString('base64');
+  need(new Set(ELS.map(core)).size === ELS.length, 'vfx: elements should differ in colour');
+  let bad = 0; try { SE.Vfx.render('fireball', { element: 'lava' }); } catch (e) { bad = 1; }
+  need(bad, 'vfx: unknown element should throw');
+  need(JSON.stringify(parseVfx('fire,arcane=#9a6ae0')) === '[{"name":"fire","element":"fire"},{"name":"arcane","element":"#9a6ae0"}]' && parseVfx('none').length === 0, 'vfx: --vfx parsing');
+}
+
+// the Arena demo in lab.js carries a copy of the mascot from examples/farhan.json: keep them equal
+{
+  const m = fs.readFileSync(path.join(HERE, 'lab.js'), 'utf8').match(/var MASCOT = (\{.*\});/);
+  checks++; if (!m || JSON.stringify(JSON.parse(m[1])) !== JSON.stringify(JSON.parse(fs.readFileSync(path.join(HERE, 'skills/pixel-sprite-lab/examples/farhan.json'), 'utf8'))[0])) fail('lab.js MASCOT differs from examples/farhan.json[0]');
+}
+
 // environment kit
 let envFrames = 0;
 for (const id of SE.Env.list) {
@@ -137,11 +199,15 @@ for (const id of SE.Env.list) {
   }
 }
 
-// manifest
-function validateManifest(man, pngSize, label) {
+// manifest: version 1.0 (no minorVersion) and 1.1 (optional hitbox, events, vfx); the animation count follows the
+// manifest's own conventions.poses, so a 1.0 file without the cast pose stays valid
+function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length) {
   const need = (c, m) => { checks++; if (!c) fail(`${label}: ${m}`); };
-  need(man.format === 'pixel-sprite-atlas' && man.version === 1, 'format/version');
-  need(Object.keys(man.characters).length === SE.PRESETS.length, 'character count');
+  need(man.format === 'pixel-sprite-atlas' && man.version === 1 && [undefined, 1].includes(man.minorVersion), 'format/version');
+  const poses = man.conventions.poses;
+  need(poses.every((p) => SE.Poses.POSES[p]), 'unknown pose in conventions');
+  need(Object.keys(man.characters).length === nChars, 'character count');
+  const inFrame = (b, w, h) => b.x >= 0 && b.y >= 0 && b.w > 0 && b.h > 0 && b.x + b.w <= w && b.y + b.h <= h;
   for (const [id, ch] of Object.entries(man.characters)) {
     for (const label2 of Object.values(SIZES)) {
       const s = ch.sizes[label2];
@@ -149,10 +215,18 @@ function validateManifest(man, pngSize, label) {
       const dim = pngSize(s.sheet);
       need(dim && dim.w === s.sheetW && dim.h === s.sheetH, `${id}/${label2}: sheet size mismatch`);
       need(s.anchor.x > 0 && s.anchor.x < s.frameW && s.anchor.y > 0 && s.anchor.y <= s.frameH, `${id}/${label2}: anchor`);
-      need(Object.keys(s.animations).length === SE.Poses.list.length * SE.Poses.DIRS.length, `${id}/${label2}: animation count`);
+      need(Object.keys(s.animations).length === poses.length * SE.Poses.DIRS.length, `${id}/${label2}: animation count`);
       for (const [an, a] of Object.entries(s.animations)) {
         need(an === `${a.pose}_${a.dir}` && a.frames.length > 0, `${id}/${an}: name/frames`);
-        for (const fr of a.frames) need(fr.x >= 0 && fr.y >= 0 && fr.x + fr.w <= s.sheetW && fr.y + fr.h <= s.sheetH && fr.w === s.frameW && fr.h === s.frameH && fr.duration > 0, `${id}/${an}: rect/duration`);
+        for (const fr of a.frames) {
+          need(fr.x >= 0 && fr.y >= 0 && fr.x + fr.w <= s.sheetW && fr.y + fr.h <= s.sheetH && fr.w === s.frameW && fr.h === s.frameH && fr.duration > 0, `${id}/${an}: rect/duration`);
+          if (fr.hitbox !== undefined) need(fr.hitbox === null || inFrame(fr.hitbox, fr.w, fr.h), `${id}/${an}: hitbox outside the frame`);
+          if (fr.events !== undefined) need(Array.isArray(fr.events) && fr.events.every((e) => typeof e.type === 'string' && e.x >= 0 && e.x < fr.w && e.y >= 0 && e.y < fr.h), `${id}/${an}: event outside the frame`);
+        }
+      }
+      if (man.minorVersion >= 1 && poses.includes('cast')) for (const d of SE.Poses.DIRS) {
+        const ev = s.animations[`cast_${d}`].frames.flatMap((fr, i) => (fr.events || []).map((e) => [i, e.type]));
+        need(ev.length === 1 && ev[0][0] === SE.Poses.POSES.cast.release && ev[0][1] === 'release', `${id}/${label2}/cast_${d}: release event`);
       }
     }
   }
@@ -168,6 +242,30 @@ function validateManifest(man, pngSize, label) {
     const a = boxes[i][1], b = boxes[j][1];
     if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) need(false, `env: ${boxes[i][0]} overlaps ${boxes[j][0]}`);
   }
+  for (const [name, v] of Object.entries(man.vfx || {})) for (const label2 of Object.values(SIZES)) {
+    const s = v.sizes[label2], dim = s && pngSize(s.sheet);
+    need(dim && dim.w === s.sheetW && dim.h === s.sheetH, `vfx ${name}/${label2}: sheet size mismatch`); if (!s) continue;
+    const want = SE.Vfx.list.reduce((n, fx) => n + (SE.Vfx.EFFECTS[fx].dirs ? SE.Poses.DIRS.length : 1), 0);
+    need(Object.keys(s.animations).length === want, `vfx ${name}/${label2}: animation count`);
+    for (const [an, a] of Object.entries(s.animations)) {
+      const E = SE.Vfx.EFFECTS[a.effect], W = E && E.size[label2 === '32x48' ? 'L' : 'S'];
+      need(E && a.frames.length === E.frames.length && a.frameW === W && a.frameH === W, `vfx ${name}/${an}: frame count/size`);
+      need(a.anchor.x >= 0 && a.anchor.x < a.frameW && a.anchor.y >= 0 && a.anchor.y < a.frameH, `vfx ${name}/${an}: anchor`);
+      for (const fr of a.frames) {
+        need(fr.x + fr.w <= s.sheetW && fr.y + fr.h <= s.sheetH && fr.w === a.frameW && fr.h === a.frameH && fr.duration > 0, `vfx ${name}/${an}: rect/duration`);
+        if (fr.hitbox) need(inFrame(fr.hitbox, fr.w, fr.h), `vfx ${name}/${an}: hitbox outside the frame`);
+      }
+    }
+  }
+}
+// an unchanged manifest written by the version-1.0 exporter (one character from examples/characters.json); the
+// PNGs are not committed, so sheet sizes are taken as declared
+{
+  const v10 = JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures/manifest-v1.0.json'), 'utf8')), dims = {};
+  for (const ch of Object.values(v10.characters)) for (const s of Object.values(ch.sizes)) dims[s.sheet] = { w: s.sheetW, h: s.sheetH };
+  dims[v10.env.sheet] = { w: v10.env.sheetW, h: v10.env.sheetH };
+  checks++; if (v10.minorVersion !== undefined || v10.conventions.poses.includes('cast')) fail('fixtures/manifest-v1.0.json is not a 1.0 manifest');
+  validateManifest(v10, (rel) => dims[rel], 'fixtures/manifest-v1.0.json', 1);
 }
 const { manifest, files } = buildAll();
 validateManifest(manifest, (rel) => files[rel] && { w: files[rel].w, h: files[rel].h }, 'manifest (memory)');
@@ -191,8 +289,9 @@ if (fs.existsSync(mf)) {
 const ms = Date.now() - t0;
 console.log(`Pixel Sprite Lab self-check`);
 console.log(`  characters: ${SE.PRESETS.length} presets + ${EXAMPLES.length} examples x ${SE.Poses.list.length} poses x ${SE.Poses.DIRS.length} directions x ${Object.keys(SIZES).length} sizes = ${combos} frames rendered`);
+console.log(`  vfx: ${Object.keys(SE.Vfx.ELEMENTS).length} elements + 1 custom colour x ${SE.Vfx.list.length} effects x 2 sizes = ${vfxFrames} frames rendered`);
 console.log(`  environment: ${SE.Env.list.length} items, ${envFrames} frames`);
-console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, disk ${disk}`);
+console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/'))}, disk ${disk}`);
 console.log(`  checks: ${checks}, failed: ${fails.length}, time ${ms} ms`);
 console.log(fails.length ? 'RESULT: FAIL' : 'RESULT: PASS');
 process.exit(fails.length ? 1 : 0);
