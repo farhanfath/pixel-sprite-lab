@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel Sprite Lab</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="lab.css">
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">Procedural pixel-art characters · no dependencies</p>
+    <h1>Pixel Sprite Lab</h1>
+    <p class="lede">Every character is built from layers (body, hair, top, bottom, shoes, accessories), shaded automatically, and animated in several poses and 4 directions. Everything on this page is rendered live by the engine in <code>engine/</code>.</p>
+    <ul class="facts" id="facts"></ul>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="studio" class="card">
+    <div class="sec-head">
+      <h2>Stage</h2>
+      <p>Pick a character and set pose, direction, size and zoom. Click a card in the character list to move it here.</p>
+    </div>
+    <div class="stage-layout">
+      <div class="stage-box">
+        <canvas id="stage" aria-label="Animated character"></canvas>
+        <p class="stage-cap" id="stageCap"></p>
+      </div>
+      <form class="controls" id="controls" onsubmit="return false">
+        <label class="field"><span>Character</span><select id="selChar"></select></label>
+        <div class="field"><span>Pose</span><div class="seg" id="segPose"></div></div>
+        <div class="field"><span>Direction</span><div class="seg" id="segDir"></div></div>
+        <div class="field"><span>Size</span><div class="seg" id="segSize"></div></div>
+        <div class="field"><span>Zoom</span><div class="seg" id="segZoom"></div></div>
+        <div class="field"><span>View</span><div class="seg" id="segView"></div></div>
+        <details class="mixer" id="mixer">
+          <summary>Change body parts &amp; clothes</summary>
+          <div class="mix-grid" id="mixGrid"></div>
+          <div class="mix-acc" id="mixAcc"></div>
+          <div class="mix-actions">
+            <button type="button" id="btnReset">Back to preset</button>
+            <button type="button" id="btnSheet">Download sheet PNG</button>
+          </div>
+        </details>
+      </form>
+    </div>
+  </section>
+
+  <section id="characters" class="card">
+    <div class="sec-head">
+      <h2>Example characters</h2>
+      <p>Card pose: <span class="seg seg-inline" id="segGridPose"></span></p>
+    </div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section id="scene" class="card">
+    <div class="sec-head">
+      <h2>Sample room</h2>
+      <p>Two people walk the aisle, three type at desks, two chat, one reads, one rests on the sofa. Everything is drawn in order of foot position (Y), so whoever is in front covers whoever is behind.</p>
+    </div>
+    <div class="room-box"><canvas id="room" aria-label="Pixel room with animated characters"></canvas></div>
+    <ul class="legend" id="roomLegend"></ul>
+  </section>
+
+  <section id="kit" class="card">
+    <div class="sec-head">
+      <h2>Environment kit</h2>
+      <p>Same palette and engine as the characters. 16-pixel grid, 3/4 top-down view.</p>
+    </div>
+    <div class="kit" id="kitList"></div>
+  </section>
+
+  <section id="notes" class="card prose">
+    <h2>What you can change</h2>
+    <ul>
+      <li><b>Body &amp; skin</b>: 6 skin tones. Outline, shadows and highlight are derived from one base colour, so any colour gets the same 5-step ramp (outline, inner shadow, shadow, base, highlight).</li>
+      <li><b>Hair</b>: <span data-count="hair"></span> styles (including hijab), any colour. Fringe, sideburns and hair highlights differ for front, side and back views.</li>
+      <li><b>Tops</b>: <span data-count="tops"></span> styles (tee, shirt, batik, suit, hoodie, cardigan, vest, jacket) with collars, buttons, pockets and fabric folds.</li>
+      <li><b>Bottoms &amp; shoes</b>: <span data-count="bottoms"></span> bottoms and <span data-count="shoes"></span> shoe styles.</li>
+      <li><b>Accessories</b>: <span data-count="acc"></span> kinds: square/round glasses, headset with mic, beanie, cap, tie, lanyard, scarf, watch, backpack, hair clip, earrings, pen.</li>
+      <li><b>Expressions</b>: blinking, looking down while reading, smiling eyes, raised brows, 4 talking mouth shapes, blush.</li>
+      <li><b>Poses &amp; directions</b>: each pose faces down, up, left and right. Right is mirrored from left, but asymmetric parts are handled separately: the headset mic and the watch stay on the character's left side, and light always comes from the top left.</li>
+      <li><b>Sizes</b>: one engine, two detail levels (24×32 and 32×48), each with its own shape data (fringe lines, eye shapes).</li>
+    </ul>
+    <h3>24×32 versus 32×48</h3>
+    <div class="compare-cols">
+      <div>
+        <h4>32×48</h4>
+        <p>3×3 eyes with whites and a highlight, brows, nose, 4 mouth shapes, blush, collars, buttons, pockets, batik pattern, fabric folds, shoelaces and fringe strands. Glasses, headset and lanyard stay clear. Good for rooms zoomed 2–3×.</p>
+      </div>
+      <div>
+        <h4>24×32</h4>
+        <p>Silhouette, team colour and large accessories (hijab, cap, beanie, headset, backpack) still read. The face is down to 2-pixel eyes and a mouth, so blinking and talking still show, but brows, collars and fabric patterns are gone. Good when one floor has to fit many characters.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="format" class="card prose">
+    <h2>Export format</h2>
+    <p><code>node export-sheet.mjs</code> (no dependencies; PNGs are written by the engine's own encoder with Node's zlib) writes PNG sheets and <code>manifest.json</code> to <code>export/</code>. See <code>README.md</code> for every field.</p>
+    <ul>
+      <li>One PNG per character per size: <code>export/chars-32x48/&lt;id&gt;.png</code> and <code>export/chars-24x32/&lt;id&gt;.png</code>.</li>
+      <li>Columns = frames, rows = pose × direction in a fixed order (poses order, then down, up, left, right). Cell size = frame size.</li>
+      <li>Animation name: <code>&lt;pose&gt;_&lt;dir&gt;</code>, for example <code>walk_left</code> (down = facing the viewer, up = back view).</li>
+      <li>Anchor = bottom centre of the feet: <code>{x:16, y:46}</code> for 32×48 and <code>{x:12, y:30}</code> for 24×32. Use it to place the character on the floor and for depth sorting.</li>
+      <li>One environment atlas, <code>export/env.png</code>, with anchors, footprints, seats and <code>onDesk</code> flags per item.</li>
+    </ul>
+    <pre><code id="manifestSample"></code></pre>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <p>Code: MIT licence. Sprites you generate are yours. Self-check: <code>npm test</code>.</p>
+  <p id="err" class="err" hidden></p>
+</footer>
+
+<script src="engine/palette.js"></script>
+<script src="engine/raster.js"></script>
+<script src="engine/parts-body.js"></script>
+<script src="engine/parts-hair.js"></script>
+<script src="engine/parts-outfit.js"></script>
+<script src="engine/parts-acc.js"></script>
+<script src="engine/poses.js"></script>
+<script src="engine/character.js"></script>
+<script src="engine/env-kit.js"></script>
+<script src="engine/atlas.js"></script>
+<script src="presets.js"></script>
+<script src="lab.js"></script>
+</body>
+</html>

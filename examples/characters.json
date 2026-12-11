@@ -1,0 +1,30 @@
+[
+  {
+    "name": "Robin",
+    "accent": "#3f78c0",
+    "skin": "terang",
+    "eye": "biru",
+    "hair": { "style": "ponytail", "color": "merah" },
+    "top": { "style": "hoodie", "color": "#3f78c0", "color2": "#eeeae2" },
+    "bottom": { "style": "jeans", "color": "#33384a" },
+    "shoes": { "style": "sneakers", "color": "#eeeae2" },
+    "acc": ["headset", "watch"],
+    "prop": "tablet",
+    "blush": true
+  },
+  {
+    "name": "Sam Lee",
+    "team": "night",
+    "teamName": "Night shift",
+    "accent": "#8a63c9",
+    "skin": "gelap",
+    "eye": "cokelat",
+    "hair": { "style": "curly", "color": "#2b2830" },
+    "top": { "style": "suit", "color": "#2c3858" },
+    "bottom": { "style": "slacks", "color": "#2c3858" },
+    "shoes": { "style": "formal", "color": "#3a2620" },
+    "acc": ["tie", "glasses"],
+    "colors": { "tie": "#b8363a" },
+    "prop": "clipboard"
+  }
+]

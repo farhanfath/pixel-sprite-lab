@@ -1,0 +1,13 @@
+{
+  "name": "pixel-sprite-lab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Procedural pixel-art character engine that exports sprite sheets and a JSON manifest.",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "test": "node selfcheck.mjs",
+    "export": "node export-sheet.mjs"
+  }
+}

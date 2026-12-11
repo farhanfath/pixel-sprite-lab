@@ -1,0 +1,130 @@
+// Pixel Sprite Lab: selfcheck.mjs (npm test)
+// Renders EVERY preset x pose x direction x frame x 2 sizes in Node (no DOM) and checks:
+//  frame size, frame not empty, no pixels outside the frame or touching its edge, feet on the anchor,
+//  animations actually move, the environment kit, and the manifest (in memory + export/ on disk if present).
+// Run: node selfcheck.mjs
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import fs from 'node:fs';
+import { buildAll, SIZES } from './export-sheet.mjs';
+
+const require = createRequire(import.meta.url);
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const SE = require('./engine/node-load.cjs');
+
+const fails = [];
+function fail(msg) { if (fails.length < 40) console.log('  FAIL: ' + msg); fails.push(msg); }
+
+let combos = 0, checks = 0;
+const t0 = Date.now();
+for (const p of SE.PRESETS) {
+  for (const size of Object.keys(SIZES)) {
+    const M = SE.METRICS[size];
+    for (const pose of SE.Poses.list) {
+      const PD = SE.Poses.POSES[pose];
+      for (const dir of SE.Poses.DIRS) {
+        const sigs = new Set();
+        for (let f = 0; f < PD.frames.length; f++) {
+          combos++;
+          const tag = `${p.id}/${SIZES[size]}/${pose}_${dir}#${f}`;
+          let r;
+          try { r = SE.renderCharacter(p, { size, pose, dir, frame: f }); }
+          catch (e) { fail(`${tag}: error ${e.message}`); continue; }
+          checks++; if (r.w !== M.W || r.h !== M.H || r.data.length !== M.W * M.H * 4) fail(`${tag}: frame size ${r.w}x${r.h}`);
+          checks++; if (r.oob) fail(`${tag}: ${r.oob} pixels outside the frame`);
+          let opaque = 0, edge = 0, feet = 0;
+          for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) {
+            const a = r.data[(y * r.w + x) * 4 + 3];
+            if (a !== 255) continue;
+            opaque++;
+            if (x === 0 || y === 0 || x === r.w - 1 || y === r.h - 1) edge++;
+            if (y >= M.footY - 1 && y <= M.footY + 1) feet++;
+          }
+          checks++; if (opaque < (size === 'L' ? 300 : 150)) fail(`${tag}: frame (nearly) empty (${opaque} px)`);
+          checks++; if (edge) fail(`${tag}: ${edge} pixels touching the frame edge`);
+          const legsHidden = (pose === 'sit' || pose === 'type') && dir === 'up';
+          checks++; if (!legsHidden && feet === 0) fail(`${tag}: feet not on anchor y=${M.footY + 1}`);
+          sigs.add(Buffer.from(r.data.buffer, r.data.byteOffset, r.data.length).toString('base64'));
+        }
+        checks++; if (PD.frames.length > 1 && sigs.size < 2) fail(`${p.id}/${SIZES[size]}/${pose}_${dir}: all frames identical (not animated)`);
+      }
+    }
+  }
+}
+
+// environment kit
+let envFrames = 0;
+for (const id of SE.Env.list) {
+  const it = SE.Env.items[id];
+  for (let f = 0; f < (it.frames || 1); f++) {
+    envFrames++;
+    try {
+      const r = SE.Env.render(id, f);
+      let op = 0; for (let i = 3; i < r.data.length; i += 4) if (r.data[i]) op++;
+      checks++; if (!op) fail(`env ${id}#${f}: empty`);
+      checks++; if (r.oob) fail(`env ${id}#${f}: ${r.oob} pixels outside`);
+      checks++; if (r.anchor.x < 0 || r.anchor.x > r.w || r.anchor.y < 0 || r.anchor.y > r.h) fail(`env ${id}: anchor outside the sprite`);
+    } catch (e) { fail(`env ${id}#${f}: error ${e.message}`); }
+  }
+}
+
+// manifest
+function validateManifest(man, pngSize, label) {
+  const need = (c, m) => { checks++; if (!c) fail(`${label}: ${m}`); };
+  need(man.format === 'pixel-sprite-atlas' && man.version === 1, 'format/version');
+  need(Object.keys(man.characters).length === SE.PRESETS.length, 'character count');
+  for (const [id, ch] of Object.entries(man.characters)) {
+    for (const label2 of Object.values(SIZES)) {
+      const s = ch.sizes[label2];
+      need(!!s, `${id} missing size ${label2}`); if (!s) continue;
+      const dim = pngSize(s.sheet);
+      need(dim && dim.w === s.sheetW && dim.h === s.sheetH, `${id}/${label2}: sheet size mismatch`);
+      need(s.anchor.x > 0 && s.anchor.x < s.frameW && s.anchor.y > 0 && s.anchor.y <= s.frameH, `${id}/${label2}: anchor`);
+      need(Object.keys(s.animations).length === SE.Poses.list.length * SE.Poses.DIRS.length, `${id}/${label2}: animation count`);
+      for (const [an, a] of Object.entries(s.animations)) {
+        need(an === `${a.pose}_${a.dir}` && a.frames.length > 0, `${id}/${an}: name/frames`);
+        for (const fr of a.frames) need(fr.x >= 0 && fr.y >= 0 && fr.x + fr.w <= s.sheetW && fr.y + fr.h <= s.sheetH && fr.w === s.frameW && fr.h === s.frameH && fr.duration > 0, `${id}/${an}: rect/duration`);
+      }
+    }
+  }
+  const e = man.env; const ed = pngSize(e.sheet);
+  need(ed && ed.w === e.sheetW && ed.h === e.sheetH, 'env: atlas size');
+  need(Object.keys(e.items).length === SE.Env.list.length, 'env: item count');
+  const boxes = [];
+  for (const [id, it] of Object.entries(e.items)) for (const fr of it.frames) {
+    need(fr.x >= 0 && fr.y >= 0 && fr.x + fr.w <= e.sheetW && fr.y + fr.h <= e.sheetH, `env ${id}: rect outside the atlas`);
+    boxes.push([id, fr]);
+  }
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const a = boxes[i][1], b = boxes[j][1];
+    if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) need(false, `env: ${boxes[i][0]} overlaps ${boxes[j][0]}`);
+  }
+}
+const { manifest, files } = buildAll();
+validateManifest(manifest, (rel) => files[rel] && { w: files[rel].w, h: files[rel].h }, 'manifest (memory)');
+JSON.parse(JSON.stringify(manifest));
+
+const outDir = path.join(HERE, 'export'), mf = path.join(outDir, 'manifest.json');
+let disk = 'not present (run export-sheet.mjs)';
+if (fs.existsSync(mf)) {
+  const man = JSON.parse(fs.readFileSync(mf, 'utf8'));
+  const readPng = (rel) => {
+    const p = path.join(outDir, rel); if (!fs.existsSync(p)) return null;
+    const b = fs.readFileSync(p);
+    if (b.readUInt32BE(0) !== 0x89504e47) return null;
+    return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
+  };
+  validateManifest(man, readPng, 'export/manifest.json');
+  checks++; if (JSON.stringify(man) !== JSON.stringify(manifest)) fail('export/manifest.json is stale: run export-sheet.mjs again');
+  disk = 'valid';
+}
+
+const ms = Date.now() - t0;
+console.log(`Pixel Sprite Lab self-check`);
+console.log(`  characters: ${SE.PRESETS.length} presets x ${SE.Poses.list.length} poses x ${SE.Poses.DIRS.length} directions x ${Object.keys(SIZES).length} sizes = ${combos} frames rendered`);
+console.log(`  environment: ${SE.Env.list.length} items, ${envFrames} frames`);
+console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, disk ${disk}`);
+console.log(`  checks: ${checks}, failed: ${fails.length}, time ${ms} ms`);
+console.log(fails.length ? 'RESULT: FAIL' : 'RESULT: PASS');
+process.exit(fails.length ? 1 : 0);

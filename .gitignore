@@ -1,0 +1,6 @@
+# generated sprite sheets (node export-sheet.mjs)
+export/
+out/
+node_modules/
+.DS_Store
+Thumbs.db
