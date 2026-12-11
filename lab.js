@@ -434,7 +434,7 @@
       format: 'pixel-sprite-atlas', version: 1, minorVersion: 1,
       characters: { [p.id]: { name: p.name, team: p.team, teamName: p.teamName, accent: p.accent, sizes: { '32x48': {
         sheet: 'chars-32x48/' + p.id + '.png', frameW: M.W, frameH: M.H, anchor: { x: M.cx, y: M.footY + 1 },
-        animations: { walk_left: { pose: 'walk', dir: 'left', loop: true, frames: fr.map(function (d, i) { return { x: i * M.W, y: row * M.H, w: M.W, h: M.H, duration: d, hitbox: '…' }; }) }, cast_right: cast, '…': (SE.Poses.list.length * DIRS.length) + ' animations in total' } }, '24x32': '…' } } },
+        animations: { walk_left: { pose: 'walk', dir: 'left', loop: true, frames: fr.map(function (d, i) { return { x: i * M.W, y: row * M.H, w: M.W, h: M.H, duration: d }; }) }, cast_right: cast, '…': (SE.Poses.list.length * DIRS.length) + ' animations in total' } }, '24x32': '…' } } },
       env: { sheet: 'env.png', tile: 16, items: { desk: { kind: 'prop', frames: [{ x: 0, y: 0, w: 50, h: 34, duration: 0 }], anchor: { x: 25, y: 31 }, footprint: { w: 3, h: 1 }, seats: SE.Env.items.desk.seats.map(function (s) { return { id: s.id, dx: s.dx, dy: s.dy, dir: s.dir }; }) } } },
       vfx: { fire: { base: SE.Vfx.ELEMENTS.fire.base, core: SE.Vfx.ELEMENTS.fire.core, sizes: { '32x48': { sheet: 'vfx-32x48/fire.png', animations: { fireball_right: fb, explosion: '…' } }, '24x32': '…' } } }
     };

@@ -194,7 +194,7 @@ node skills/pixel-sprite-lab/export-sheet.mjs --chars skills/pixel-sprite-lab/ex
       <li>Animation name: <code>&lt;pose&gt;_&lt;dir&gt;</code>, for example <code>walk_left</code> (down = facing the viewer, up = back view).</li>
       <li>Anchor = bottom centre of the feet: <code>{x:16, y:46}</code> for 32×48 and <code>{x:12, y:30}</code> for 24×32. Use it to place the character on the floor and for depth sorting.</li>
       <li>One environment atlas, <code>export/env.png</code>, with anchors, footprints, seats and <code>onDesk</code> flags per item.</li>
-      <li>Every frame has a <code>hitbox</code>; the third <code>cast</code> frame carries a <code>release</code> event with the point where the projectile appears.</li>
+      <li>The third <code>cast</code> frame carries a <code>release</code> event with the point where the projectile appears; <code>--hitbox</code> adds a <code>hitbox</code> to every frame.</li>
       <li>Effect sheets per element (<code>--vfx fire,ice,electric,poison</code> or <code>name=#hex</code>): <code>export/vfx-32x48/fire.png</code> holds a looping fireball in 4 directions and a one-shot explosion, listed under <code>vfx</code> in the manifest.</li>
     </ul>
     <pre><code id="manifestSample"></code></pre>

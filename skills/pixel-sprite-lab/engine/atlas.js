@@ -73,13 +73,14 @@
   }
 
   /* Satu animasi persis seperti di manifest (rect di baris `row`), plus frame hasil render.
-     Frame: {x,y,w,h,duration,hitbox} + events bila ada (mis. cast: [{type:'release',x,y}]). */
-  function buildAnimation(preset, size, pose, dir, row) {
+     Frame: {x,y,w,h,duration} + events bila ada (mis. cast: [{type:'release',x,y}]) + hitbox bila opt.hitbox. */
+  function buildAnimation(preset, size, pose, dir, row, opt) {
     var M = SE.METRICS[size], PD = SE.Poses.POSES[pose], renders = [];
     var frames = PD.frames.map(function (dur, f) {
       var r = SE.renderCharacter(preset, { size: size, pose: pose, dir: dir, frame: f });
       renders.push(r);
-      var fr = { x: f * M.W, y: (row || 0) * M.H, w: M.W, h: M.H, duration: dur, hitbox: opaqueBox(r.data, r.w, r.h) };
+      var fr = { x: f * M.W, y: (row || 0) * M.H, w: M.W, h: M.H, duration: dur };
+      if (opt && opt.hitbox) fr.hitbox = opaqueBox(r.data, r.w, r.h);
       if (r.events.length) fr.events = r.events;
       return fr;
     });
@@ -89,14 +90,14 @@
   /* ---------- atlas karakter ----------
    Satu sheet per karakter per ukuran. Baris = pose x arah (urutan POSES x DIRS), kolom = frame.
    Nama animasi: "<pose>_<arah>", mis. "walk_left". Pose baru ditambah di akhir, jadi rect pose lama tidak bergeser. */
-  function buildCharacterSheet(preset, size) {
+  function buildCharacterSheet(preset, size, opt) {
     var M = SE.METRICS[size], poses = SE.Poses.list, dirs = SE.Poses.DIRS;
     var maxF = 0; poses.forEach(function (p) { maxF = Math.max(maxF, SE.Poses.POSES[p].frames.length); });
     var img = new Image(maxF * M.W, poses.length * dirs.length * M.H);
     var anims = {}, row = 0;
     poses.forEach(function (p) {
       dirs.forEach(function (d) {
-        var a = buildAnimation(preset, size, p, d, row);
+        var a = buildAnimation(preset, size, p, d, row, opt);
         a.renders.forEach(function (r, f) { img.blit(r.data, r.w, r.h, f * M.W, row * M.H, 1); });
         anims[p + '_' + d] = a.anim;
         row++;
