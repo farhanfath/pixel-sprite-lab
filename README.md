@@ -165,7 +165,7 @@ Engine comments and some palette keys are in Indonesian.
 
 ## Fonts
 
-No font files are bundled or linked. The page uses the system font stack (`system-ui`, `Segoe UI`, `Roboto`, `sans-serif`; `ui-monospace`, `Consolas` for code).
+The page bundles one font file and links none: `assets/fonts/pixelify-sans-600.woff2` (about 4 KB), a Latin subset of [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans) at weight 600, used for headings and buttons. It is licensed under the SIL Open Font License 1.1; the licence text is in [`assets/fonts/OFL.txt`](assets/fonts/OFL.txt). Body text uses the system font stack (`system-ui`, `Segoe UI`, `Roboto`, `sans-serif`; `ui-monospace`, `Consolas` for code).
 
 ## Licence and ownership of output
 

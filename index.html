@@ -24,21 +24,24 @@
 <meta name="twitter:description" content="Layered, animated pixel-art characters exported as sprite sheets with a JSON manifest. No dependencies.">
 <meta name="twitter:image" content="https://pixel-sprite-lab.farhanfath.com/assets/og.png">
 <meta name="twitter:image:alt" content="Seven pixel-art characters rendered by Pixel Sprite Lab standing on a wooden floor under the title.">
+<link rel="preload" href="assets/fonts/pixelify-sans-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="lab.css">
 </head>
 <body>
 <header class="hero">
-  <div class="wrap">
-    <p class="eyebrow">Procedural pixel-art characters · no dependencies</p>
-    <h1>Pixel Sprite Lab</h1>
-    <p class="lede">Describe a character in JSON and get a shaded, animated pixel-art sprite sheet with a manifest your game can load.</p>
-    <div class="actions">
-      <a class="btn btn-gold" href="https://github.com/farhanfath/pixel-sprite-lab">View on GitHub</a>
-      <a class="btn" href="#get">Install as an agent skill</a>
-      <a class="badge" href="https://github.com/farhanfath/pixel-sprite-lab/blob/main/LICENSE">MIT licence</a>
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <h1>Pixel Sprite Lab</h1>
+      <p class="lede">Describe a character in JSON and get a shaded, animated pixel-art sprite sheet with a manifest your game can load. <span>Procedural, no dependencies.</span></p>
+      <div class="actions">
+        <a class="btn btn-gold" href="https://github.com/farhanfath/pixel-sprite-lab">View on GitHub</a>
+        <a class="btn" href="#get">Install as an agent skill</a>
+        <a class="badge" href="https://github.com/farhanfath/pixel-sprite-lab/blob/main/LICENSE">MIT licence</a>
+      </div>
+      <ul class="facts" id="facts"></ul>
+      <p class="note">Everything on this page is rendered live in your browser by the engine in <code>skills/pixel-sprite-lab/engine/</code>: try the stage below.</p>
     </div>
-    <p class="note">Everything on this page is rendered live in your browser by the engine in <code>skills/pixel-sprite-lab/engine/</code>: try the stage below.</p>
-    <ul class="facts" id="facts"></ul>
+    <div class="lineup"><canvas id="lineup" role="img" aria-label="Five example characters standing on a wooden floor, rendered live by the engine"></canvas></div>
   </div>
 </header>
 

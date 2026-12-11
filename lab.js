@@ -7,6 +7,7 @@
   window.addEventListener('error', function (e) { showErr(e.message); });
 
   var POSES = SE.Poses.POSES, DIRS = SE.Poses.DIRS;
+  var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var SIZE_LABEL = { L: '32×48', S: '24×32' };
   var state = { id: SE.PRESETS[0].id, pose: 'idle', dir: 'down', size: 'L', zoom: 4, view: 'single', gridPose: 'idle', custom: null, ver: 0 };
 
@@ -144,7 +145,7 @@
 
   /* ---------- stage ---------- */
   var stage = document.getElementById('stage'), sctx = stage.getContext('2d'), stageCap = document.getElementById('stageCap');
-  var stageDirty = true, floorPat = null;
+  var stageDirty = true, floorPat = null, stageAvail = 460;
   function stageCells() {
     if (state.view === 'compare') return [{ size: 'S', dir: state.dir }, { size: 'L', dir: state.dir }];
     if (state.view === 'dirs') return DIRS.map(function (d) { return { size: state.size, dir: d }; });
@@ -152,7 +153,7 @@
   }
   function drawStage(t) {
     var z = state.zoom, cells = stageCells(), cw = 32 * z + 28, ch = 48 * z + 64;
-    var W = Math.max(cells.length * cw, 460), H = Math.max(ch, 260), x0 = (W - cells.length * cw) / 2;
+    var W = Math.max(cells.length * cw, Math.min(460, stageAvail)), H = Math.max(ch, 260), x0 = (W - cells.length * cw) / 2;
     if (stage.width !== W || stage.height !== H) { stage.width = W; stage.height = H; stage.style.width = W + 'px'; stage.style.height = H + 'px'; }
     sctx.imageSmoothingEnabled = false;
     sctx.fillStyle = '#171418'; sctx.fillRect(0, 0, W, H);
@@ -183,7 +184,7 @@
     rl.innerHTML = '<i class="chip" style="background:' + p.accent + '"></i>' + p.teamName;
     b.appendChild(c); b.appendChild(nm); b.appendChild(rl);
     b.setAttribute('aria-label', p.name + ', ' + p.teamName);
-    b.addEventListener('click', function () { state.id = p.id; state.custom = null; sync(); document.getElementById('studio').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    b.addEventListener('click', function () { state.id = p.id; state.custom = null; sync(); document.getElementById('studio').scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' }); });
     grid.appendChild(b);
     return { id: p.id, ctx: c.getContext('2d'), off: i * 137, dir: ['down', 'down', 'left', 'right', 'down'][i % 5] };
   });
@@ -201,6 +202,7 @@
   /* ---------- sample room ---------- */
   var RW = 320, RH = 192, RZ = 3;
   var room = document.getElementById('room'); room.width = RW * RZ; room.height = RH * RZ;
+  var sceneSec = document.getElementById('scene');
   var rctx = room.getContext('2d');
   var scene = document.createElement('canvas'); scene.width = RW; scene.height = RH;
   var scx = scene.getContext('2d');
@@ -265,14 +267,15 @@
   });
 
   function bubble(ctx, text, x, y) {
-    ctx.font = '600 13px system-ui, sans-serif';
-    var w = Math.ceil(ctx.measureText(text).width) + 16, h = 24, bx = Math.round(x - w / 2), by = Math.round(y - h);
+    var k = RZ > 1 ? 1 : 0.8;  // smaller bubbles when the room is drawn at 1x on phones
+    ctx.font = '600 ' + Math.round(13 * k) + 'px system-ui, sans-serif';
+    var w = Math.ceil(ctx.measureText(text).width) + 16 * k, h = Math.round(24 * k), bx = Math.round(x - w / 2), by = Math.round(y - h);
     bx = Math.max(4, Math.min(room.width - w - 4, bx));
     ctx.fillStyle = '#2a1d24'; ctx.fillRect(bx - 2, by - 2, w + 4, h + 4);
     ctx.fillStyle = '#fff6e6'; ctx.fillRect(bx, by, w, h);
     ctx.fillStyle = '#2a1d24'; ctx.beginPath(); ctx.moveTo(x - 7, by + h + 1); ctx.lineTo(x + 3, by + h + 1); ctx.lineTo(x - 5, by + h + 10); ctx.fill();
     ctx.fillStyle = '#fff6e6'; ctx.beginPath(); ctx.moveTo(x - 5, by + h - 1); ctx.lineTo(x + 1, by + h - 1); ctx.lineTo(x - 4, by + h + 6); ctx.fill();
-    ctx.fillStyle = '#2a1d24'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(text, bx + 8, by + h / 2 + 1);
+    ctx.fillStyle = '#2a1d24'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(text, bx + 8 * k, by + h / 2 + 1);
   }
 
   function drawRoom(t) {
@@ -331,9 +334,40 @@
     document.getElementById('manifestSample').textContent = JSON.stringify(sample, null, 2).replace(/\{\s+"x": (\d+),\s+"y": (\d+),\s+"w": (\d+),\s+"h": (\d+),\s+"duration": (\d+)\s+\}/g, '{ "x": $1, "y": $2, "w": $3, "h": $4, "duration": $5 }');
   })();
 
+  /* ---------- hero line-up ---------- */
+  var lineup = document.getElementById('lineup'), lctx = lineup.getContext('2d'), LZ = 3;
+  var CAST = [['maya', 'idle'], ['kai', 'talk'], ['nova', 'cheer'], ['rafi', 'read'], ['ezra', 'stretch']].filter(function (c) { return SE.presetById(c[0]); });
+  var SLOT = 26;  // sprite pixels between feet
+  function drawLineup(t) {
+    var z = LZ, M = SE.METRICS.L, W = lineup.width, H = lineup.height, fy = H - 12 * z;
+    lctx.imageSmoothingEnabled = false;
+    lctx.clearRect(0, 0, W, H);
+    var tile = envSprite('floor_wood_a');
+    for (var x = 0; x < W; x += 16 * z) lctx.drawImage(tile, 0, 0, 16, 12, x, fy, 16 * z, 12 * z);
+    lctx.fillStyle = 'rgba(23,20,24,0.3)'; lctx.fillRect(0, fy, W, H - fy);
+    CAST.forEach(function (c, i) {
+      var f = frameAt(c[1], still ? 0 : t + i * 410), spr = sprite(c[0], 'L', c[1], 'down', f);
+      var ax = (8 + SLOT / 2 + i * SLOT) * z, ay = fy + 5 * z;
+      lctx.drawImage(spr, Math.round(ax - M.cx * z), Math.round(ay - (M.footY + 1) * z), M.W * z, M.H * z);
+    });
+  }
+
+  /* ---------- fit canvases to the layout (integer zoom only, so pixels stay square) ---------- */
+  function innerW(el) { var cs = getComputedStyle(el); return el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); }
+  function fit() {
+    var box = stage.parentElement; stageAvail = innerW(box);
+    var rz = Math.max(1, Math.min(3, Math.floor((innerW(sceneSec) - 4) / RW)));
+    if (rz !== RZ) { RZ = rz; room.width = RW * RZ; room.height = RH * RZ; }
+    LZ = window.innerWidth >= 560 ? 3 : 2;
+    var lw = (SLOT * CAST.length + 16) * LZ, lh = (SE.METRICS.L.H + 8) * LZ;
+    if (lineup.width !== lw || lineup.height !== lh) { lineup.width = lw; lineup.height = lh; lineup.style.width = lw + 'px'; lineup.style.height = lh + 'px'; lineupDrawn = false; }
+  }
+  fit();
+  window.addEventListener('resize', fit);
+
   /* ---------- loop ---------- */
   var t0 = performance.now(), lastGrid = -1;
-  var failed = false;
+  var failed = false, lineupDrawn = false;
   function tick(now) {
     try { step(now); } catch (e) { failed = true; showErr((e && e.stack) || String(e)); return; }
     requestAnimationFrame(tick);
@@ -341,6 +375,7 @@
   function step(now) {
     var t = Math.max(0, now - t0);  // a rAF timestamp can be slightly earlier than t0
     drawStage(t);
+    if (!still || !lineupDrawn) { drawLineup(t); lineupDrawn = true; }
     var gStep = Math.floor(t / 50);
     if (gStep !== lastGrid) { drawGrid(t); lastGrid = gStep; }
     drawRoom(t);
