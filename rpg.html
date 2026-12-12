@@ -18,7 +18,7 @@
 <meta property="og:image" content="https://pixel-sprite-lab.farhanfath.com/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="assets/fonts/pixelify-sans-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="lab.css?v=b445a234">
+<link rel="stylesheet" href="lab.css?v=364967a3">
 </head>
 <body>
 <header class="hero hero-sm">
@@ -48,7 +48,7 @@
       <div class="field"><span id="lblClass">Class</span><div class="seg" id="segClass" role="group" aria-labelledby="lblClass"></div></div>
       <div class="field"><span id="lblMove">Move</span><div class="seg" id="segMove" role="group" aria-labelledby="lblMove"></div></div>
       <div class="field"><span id="lblEl">Element</span><div class="seg" id="segEl" role="group" aria-labelledby="lblEl"></div></div>
-      <div class="field field-end"><button type="button" id="arenaPlay" class="btn btn-sm">Pause</button></div>
+      <div class="field field-end"><button type="button" id="arenaPlay" class="btn btn-sm">Pause</button> <button type="button" class="btn btn-sm snd-btn" aria-pressed="false" title="Sounds are made in your browser from numbers, no audio files. Off until you turn them on.">Sound off</button></div>
     </form>
     <p class="stage-cap" id="arenaCap" aria-live="polite"></p>
   </section>
@@ -56,7 +56,7 @@
   <section id="skills" class="card">
     <div class="sec-head">
       <h2>Skill Editor</h2>
-      <p>One skill is a caster pose, a projectile or effect, how the hit feels (hit-stop, screen shake, a floating number) and a status, timed in three phases: wind-up, impact and recovery. Change any frame's milliseconds and the preview replays it. Presets are plain JSON (<code>pixel-sprite-skill</code> v1): download them for a game, load them back, or keep them in this browser for the battle below.</p>
+      <p>One skill is a caster pose, a projectile or effect, how the hit feels (hit-stop, screen shake, a floating number, a sound) and a status, timed in three phases: wind-up, impact and recovery. Change any frame's milliseconds and the preview replays it. Presets are plain JSON (<code>pixel-sprite-skill</code> v1): download them for a game, load them back, or keep them in this browser for the battle below.</p>
     </div>
     <div class="sk-layout">
       <div class="sk-stage">
@@ -66,6 +66,7 @@
         <div class="sk-bar">
           <label class="field field-inline"><span>Caster</span><select id="skHero"></select></label>
           <button type="button" id="skPlay" class="btn btn-sm">Pause</button>
+          <button type="button" class="btn btn-sm snd-btn" aria-pressed="false" title="Sounds are made in your browser from numbers, no audio files. Off until you turn them on.">Sound off</button>
         </div>
       </div>
       <form class="sk-form" onsubmit="return false" aria-label="Skill preset">
@@ -83,6 +84,13 @@
         <ul class="sk-err" id="skErr" hidden></ul>
         <div class="sk-fields" id="skFields"></div>
         <fieldset class="sk-timing"><legend>Frame timing (ms)</legend><div id="skTiming"></div></fieldset>
+        <fieldset class="sk-timing sk-sfx"><legend>Sound</legend>
+          <div class="sk-row"><label class="field field-inline"><span>Event</span><select id="skSfxEv"><option value="cast">cast (wind-up starts)</option><option value="travel">travel (projectile leaves)</option><option value="impact">impact (every hit)</option></select></label>
+            <label class="sk-use"><input type="checkbox" id="skSfxUse"> plays</label></div>
+          <div class="sk-fields" id="skSfx"></div>
+          <div class="sk-actions"><button type="button" id="skSfxPlay">Play sound</button><button type="button" id="skSfxWav">Download WAV</button></div>
+          <p class="sk-note" id="skSfxNote" aria-live="polite"></p>
+        </fieldset>
         <details class="sk-json"><summary>JSON</summary><textarea id="skJson" spellcheck="false" rows="16" aria-label="Skill preset as JSON (editable)"></textarea></details>
       </form>
     </div>
@@ -98,6 +106,7 @@
       <label class="bt-auto"><input type="checkbox" id="btAuto"> Autoplay</label>
       <button type="button" id="btPlay" class="btn btn-sm">Pause</button>
       <button type="button" id="btNew" class="btn btn-sm">New battle</button>
+      <button type="button" class="btn btn-sm snd-btn" aria-pressed="false" title="Sounds are made in your browser from numbers, no audio files. Off until you turn them on.">Sound off</button>
     </div>
     <div class="bt-menu" id="btMenu" role="group" aria-label="Actions" hidden></div>
     <p class="stage-cap" id="btCap" aria-live="polite"></p>
@@ -170,11 +179,12 @@ node skills/pixel-sprite-lab/export-sheet.mjs --class warrior --vfx fire,ice --o
 <script src="skills/pixel-sprite-lab/engine/env-kit.js?v=086da19e"></script>
 <script src="skills/pixel-sprite-lab/engine/atlas.js?v=8bf176ff"></script>
 <script src="skills/pixel-sprite-lab/engine/vfx.js?v=caf5eb7c"></script>
-<script src="skills/pixel-sprite-lab/engine/status.js?v=209751f2"></script>
-<script src="skills/pixel-sprite-lab/engine/skills.js?v=2002604c"></script>
+<script src="skills/pixel-sprite-lab/engine/sfx.js?v=d1c29f3c"></script>
+<script src="skills/pixel-sprite-lab/engine/status.js?v=31a8d795"></script>
+<script src="skills/pixel-sprite-lab/engine/skills.js?v=747c30c0"></script>
 <script src="skills/pixel-sprite-lab/engine/battle.js?v=a7f78519"></script>
 <script src="skills/pixel-sprite-lab/presets.js?v=4446af15"></script>
-<script src="rpg.js?v=346940fd"></script>
-<script src="rpg-skills.js?v=5b768068"></script>
+<script src="rpg.js?v=008774e7"></script>
+<script src="rpg-skills.js?v=250a0887"></script>
 </body>
 </html>

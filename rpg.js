@@ -92,6 +92,46 @@
     return L;
   }
 
+  /* ---------- sound: procedural SFX (engine/sfx.js), played from the same samples npm test checks. Off until the visitor
+     turns it on (remembered in localStorage); the AudioContext is only made inside a click or key press, as browsers
+     require, so nothing sounds before the visitor acts, autoplay included. Reduced motion does not mute. ---------- */
+  var SND = 'pixel-sprite-lab.sound', snd = { on: false, ctx: null, out: null, buf: {}, n: 0 };
+  try { snd.on = localStorage.getItem(SND) === 'on'; } catch (e) {}
+  function audioStart() {
+    if (!snd.ctx) {
+      var C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
+      snd.ctx = new C(); snd.out = snd.ctx.createGain(); snd.out.gain.value = 0.35; snd.out.connect(snd.ctx.destination);
+    }
+    if (snd.ctx.state === 'suspended') snd.ctx.resume();
+    return snd.ctx;
+  }
+  // a remembered "on" waits for the visitor's first click or key press
+  ['pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { if (snd.on) audioStart(); }, true); });
+  // force: the editor's test button plays even with sound off (the click is the visitor asking for it)
+  function play(s, force) {
+    if (!(snd.on || force) || !(force ? audioStart() : snd.ctx)) return;
+    var k = JSON.stringify(s), b = snd.buf[k];
+    if (!b) {
+      if (++snd.n > 64) { snd.buf = {}; snd.n = 1; }  // the editor makes a new sound per edit: keep the cache small
+      var d = SE.Sfx.synth(s); b = snd.ctx.createBuffer(1, d.length, SE.Sfx.RATE); b.getChannelData(0).set(d); snd.buf[k] = b;
+    }
+    var src = snd.ctx.createBufferSource(); src.buffer = b; src.connect(snd.out); src.start();
+  }
+  // a looping canvas: play the sounds whose time falls between the last frame drawn and this one, only while it plays
+  function cue(c, t, list, L) {
+    var p = c.t; c.t = t;
+    if (!snd.on || !snd.ctx || !L || !L.playing) return;
+    if (t < p) p = -1; else if (t - p > 250) return;
+    list.forEach(function (e) { if (e.at > p && e.at <= t) play(e.sound); });
+  }
+  function soundSync() { Array.prototype.forEach.call(document.querySelectorAll('.snd-btn'), function (b) { b.textContent = snd.on ? 'Sound on' : 'Sound off'; b.setAttribute('aria-pressed', String(snd.on)); }); }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.snd-btn'); if (!b) return;
+    snd.on = !snd.on; try { localStorage.setItem(SND, snd.on ? 'on' : 'off'); } catch (er) {}
+    if (snd.on) audioStart(); soundSync();
+  });
+  soundSync();
+
   /* ---------- segmented buttons ---------- */
   function seg(el, items, get, set) {
     el.innerHTML = '';
@@ -187,6 +227,13 @@
     if (!P.hits) P.hits = P.hitAt != null ? [P.hitAt] : [];
     if (mv.incoming) P.incoming = { fx: mv.incoming, x: P.me.x + 2, y: P.me.y - 22, at: P.start - 40 };
     P.boomEnd = P.boom ? P.boom.at + total(SE.Vfx.EFFECTS[P.boom.fx].frames) : 0;
+    // sounds: a cast takes the picked element's kit, an attack the slash or arrow kit; hurt and KO hear what hits them
+    var kit = mv.pose === 'attack' ? SE.Sfx.kitFor({ pose: 'attack', weapon: mv.weapon, projectile: mv.projectile }) : mv.pose === 'cast' ? SE.Sfx.kitFor({ element: state.el, pose: 'cast', projectile: mv.projectile }) : {};
+    P.sounds = [];
+    if (kit.cast) P.sounds.push({ at: P.start, sound: kit.cast });
+    if (kit.travel) P.sounds.push({ at: P.at, sound: kit.travel });
+    if (kit.impact) P.hits.forEach(function (h) { P.sounds.push({ at: h, sound: kit.impact }); });
+    if (mv.incoming) P.sounds.push({ at: P.start, sound: SE.Sfx.KITS[mv.incoming === 'slash' ? 'slash' : 'fire'].impact });
     P.cycle = Math.max(P.end + (PD.hold ? 1400 : 600), (P.hitAt || 0) + 600, P.boomEnd + 600);
     // still frame for reduced motion: the moment the effect is most visible
     P.stillAt = P.hitAt != null ? (mv.projectile ? (P.at + P.hitAt) / 2 : P.hitAt + 60) : P.start + total(P.fr.slice(0, Math.min(2, P.fr.length - 1)));
@@ -212,6 +259,7 @@
   }
   function drawArena(at) {
     var P = plan, t = at % P.cycle;
+    cue(arenaCue, t, P.sounds, arenaLoop);
     sx.imageSmoothingEnabled = false;
     for (var tx = 0; tx < AW; tx += 16) { sx.drawImage(envSprite('wall'), tx, 0); for (var ty = 32; ty < AH; ty += 16) sx.drawImage(envSprite('floor_wood_a'), tx, ty); }
     sx.fillStyle = 'rgba(40,24,40,0.22)'; sx.fillRect(0, 32, AW, 3);
@@ -234,7 +282,7 @@
     actx.imageSmoothingEnabled = false;
     actx.drawImage(scene, 0, 0, AW * AZ, AH * AZ);
   }
-  var arenaLoop = null, arenaBtn = document.getElementById('arenaPlay');
+  var arenaCue = { t: 0 }, arenaLoop = null, arenaBtn = document.getElementById('arenaPlay');
   arenaBtn.addEventListener('click', function () { arenaLoop.playing = !arenaLoop.playing; arenaLoop.update(); });
   function fitArena() {
     var box = arenaSec, cs = getComputedStyle(box), w = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
@@ -342,7 +390,7 @@
   loop(document.getElementById('effects'), drawFxGrid, 130);
   window.addEventListener('resize', fitArena);
   // shared with rpg-skills.js (Skill Editor, status gallery, battle): same sprite caches and the same loop rules
-  window.RpgKit = { SE: SE, MASCOT: MASCOT, still: still, showErr: showErr, sprite: sprite, fxSprite: fxSprite, toCanvas: toCanvas, cached: cached, loop: loop, frameIn: frameIn, total: total, tinted: tinted, envSprite: envSprite, dummy: dummy };
+  window.RpgKit = { SE: SE, MASCOT: MASCOT, still: still, showErr: showErr, sprite: sprite, fxSprite: fxSprite, toCanvas: toCanvas, cached: cached, loop: loop, frameIn: frameIn, total: total, tinted: tinted, envSprite: envSprite, dummy: dummy, play: play, cue: cue };
   window.__rpgReady = true;
   window.__rpg = { arena: arenaLoop, plan: function () { return plan; } };  // test hook: QA and screenshot scripts set arena.at and redraw
 })();
