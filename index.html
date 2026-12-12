@@ -87,7 +87,7 @@
     <div class="room-box"><canvas id="teaserCv" role="img" aria-label="The mascot as wizard, warrior and archer, attacking in turn"></canvas></div>
     <div>
       <h2>RPG Kit</h2>
-      <p>Attack, hurt, jump and KO poses, swords, staves and bows, wizard, warrior and archer classes for any character, and slash, arrow, fireball and explosion effects in any element. With an arena to try them in.</p>
+      <p>Attack, hurt, jump and KO poses, swords, staves and bows, wizard, warrior and archer classes for any character, and slash, arrow, fireball and explosion effects plus one skill per element (ice spike, thunder bolt, poison rain, heal) in any colour. With an arena to try them in.</p>
       <a class="btn btn-gold" href="rpg.html">Open the RPG Kit</a>
     </div>
   </section>
@@ -200,7 +200,7 @@ node skills/pixel-sprite-lab/export-sheet.mjs --chars skills/pixel-sprite-lab/ex
       <li>One environment atlas, <code>export/env.png</code>, with anchors, footprints, seats and <code>onDesk</code> flags per item.</li>
       <li>The third <code>cast</code> frame carries a <code>release</code> event with the point where the projectile appears, the third <code>attack</code> frame a <code>hit</code> event (or <code>release</code> with a bow); <code>--hitbox</code> adds a <code>hitbox</code> to every frame.</li>
       <li><code>--class wizard|warrior|archer</code> (or <code>"class"</code> per character) adds a weapon and class clothes on top of each character; see the <a href="rpg.html">RPG Kit</a>.</li>
-      <li>Effect sheets per element (<code>--vfx fire,ice,electric,poison</code> or <code>name=#hex</code>): <code>export/vfx-32x48/fire.png</code> holds a looping fireball and arrow in 4 directions, a one-shot slash in 4 directions and a one-shot explosion, listed under <code>vfx</code> in the manifest.</li>
+      <li>Effect sheets per element (<code>--vfx fire,ice,electric,poison,light</code> or <code>name=#hex</code>): <code>export/vfx-32x48/fire.png</code> holds a looping fireball and arrow in 4 directions, a one-shot slash in 4 directions, a one-shot explosion and the element skills ice spike, thunder bolt, poison rain and heal (with <code>impact</code>/<code>tick</code> frame events), listed under <code>vfx</code> in the manifest.</li>
     </ul>
     <pre><code id="manifestSample"></code></pre>
   </section>
@@ -219,12 +219,12 @@ node skills/pixel-sprite-lab/export-sheet.mjs --chars skills/pixel-sprite-lab/ex
 <script src="skills/pixel-sprite-lab/engine/parts-outfit.js?v=a5ce6433"></script>
 <script src="skills/pixel-sprite-lab/engine/parts-acc.js?v=cd9ad616"></script>
 <script src="skills/pixel-sprite-lab/engine/poses.js?v=0e1d0f7c"></script>
-<script src="skills/pixel-sprite-lab/engine/rpg.js?v=7068cd6a"></script>
+<script src="skills/pixel-sprite-lab/engine/rpg.js?v=03b946fa"></script>
 <script src="skills/pixel-sprite-lab/engine/character.js?v=64e6a66d"></script>
 <script src="skills/pixel-sprite-lab/engine/env-kit.js?v=086da19e"></script>
 <script src="skills/pixel-sprite-lab/engine/atlas.js?v=8bf176ff"></script>
-<script src="skills/pixel-sprite-lab/engine/vfx.js?v=ae8a46cc"></script>
+<script src="skills/pixel-sprite-lab/engine/vfx.js?v=caf5eb7c"></script>
 <script src="skills/pixel-sprite-lab/presets.js?v=4446af15"></script>
-<script src="lab.js?v=f96425fd"></script>
+<script src="lab.js?v=fbe1a9b0"></script>
 </body>
 </html>
