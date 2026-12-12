@@ -20,12 +20,12 @@ python -m http.server 8000   # then open http://localhost:8000/
 
 The page has a stage (pick character, pose, direction, size, zoom; mix body parts and clothes; download a sheet PNG), a grid of the example characters, an animated sample room, the environment kit and a small teaser for the RPG Kit.
 
-`rpg.html` (the **RPG Kit** tab in the page header; live at <https://pixel-sprite-lab.farhanfath.com/rpg.html>) has the arena (pick a character, a class and a move: slash, arrow, fireball, explosion, hurt, KO or jump, in one of four elements; the dummy reacts when the effect's hitbox meets its own), the three classes on the mascot and on Nova, the four action poses in four directions, every effect from the engine's effect registry, and the export commands. Animations run only while on screen and while the tab is visible, the arena has a Pause button, and everything starts on a still frame when the system asks for reduced motion.
+`rpg.html` (the **RPG Kit** tab in the page header; live at <https://pixel-sprite-lab.farhanfath.com/rpg.html>) has the arena (pick a character, a class and a move: slash, arrow, the element skills fireball, ice spike, thunder bolt, poison rain and heal, explosion, hurt, KO or jump, in one of five elements; picking a skill picks its element, and the element buttons recolour it. The dummy reacts when the effect's hitbox meets its own, each skill in its own way: knocked back by fire, frozen blue by ice, flickering and shaking from thunder, green and twitching on every poison tick, while heal makes the hero glow green and white), the three classes on the mascot and on Nova, the four action poses in four directions, every effect from the engine's effect registry, and the export commands. Animations run only while on screen and while the tab is visible, the arena has a Pause button, and everything starts on a still frame when the system asks for reduced motion.
 
 Optional URL parameters, handy for repeatable screenshots:
 `?char=nova&pose=walk&dir=left&size=S&zoom=3&view=dirs&grid=walk&focus=scene`
 (`size`: `S` = 24×32, `L` = 32×48; `view`: `single`, `compare`, `dirs`; `focus`: `studio`, `rpg`, `characters`, `scene`, `kit`, `notes`, `format`).
-On `rpg.html`: `?char=nova&class=archer&move=arrow&el=ice&focus=arena` (`class`: `none`, `wizard`, `warrior`, `archer`; `move`: `slash`, `arrow`, `fireball`, `explosion`, `hurt`, `ko`, `jump`; `focus`: `arena`, `classes`, `poses`, `effects`, `use`).
+On `rpg.html`: `?char=nova&class=archer&move=arrow&el=ice&focus=arena` (`class`: `none`, `wizard`, `warrior`, `archer`; `move`: `slash`, `arrow`, `fireball`, `icespike`, `thunder`, `poisonrain`, `heal`, `explosion`, `hurt`, `ko`, `jump`; `el`: `fire`, `ice`, `electric`, `poison`, `light`; `focus`: `arena`, `classes`, `poses`, `effects`, `use`).
 
 The local scripts and the stylesheet are linked with `?v=<hash>` so a new deploy is not hidden behind the browser cache. After changing a `.js` or `.css` file the page loads, run `npm run stamp` (`npm test` fails while a stamp is stale).
 
@@ -61,10 +61,10 @@ npm test                                          # node selfcheck.mjs
 `--chars` and `--out` are relative to the current directory, and `./export` is created in the current directory. Output of the first command:
 
 ```
-exported 27 characters, 4 VFX: 63 PNG (2093 KB) + manifest.json -> export
+exported 27 characters, 5 VFX: 65 PNG (2125 KB) + manifest.json -> export
 ```
 
-`--vfx` takes a comma-separated list of effect colours: the built-in elements `fire`, `ice`, `electric`, `poison`, or `name=#hex` for any other colour (`arcane=#9a6ae0`; the name becomes the file name). The default is all four elements; `--vfx none` writes no effects.
+`--vfx` takes a comma-separated list of effect colours: the built-in elements `fire`, `ice`, `electric`, `poison`, `light` (the green and white of healing), or `name=#hex` for any other colour (`arcane=#9a6ae0`; the name becomes the file name). Every sheet holds every effect in that colour, so `--vfx ice` also gives a blue fireball and `--vfx fire` a fiery ice spike. The default is all five elements; `--vfx none` writes no effects.
 
 `--hitbox` adds a `hitbox` to every character and effect frame in the manifest. It is off by default because it makes the manifest about 1.6 times larger (default export: about 2.2 MB; with `--hitbox`: about 3.6 MB). The PNGs are the same either way. Without `--hitbox` the `hit` events still carry their point, only the damage box is left out.
 
@@ -78,8 +78,9 @@ export/
   env.png                  # environment atlas, 256 px wide
   chars-32x48/<id>.png     # 128×3456: 4 columns × 72 rows of 32×48 cells
   chars-24x32/<id>.png     # 96×2304:  4 columns × 72 rows of 24×32 cells
-  vfx-32x48/<name>.png     # 192×288: fireball 16×16 (4 rows: down, up, left, right), explosion 32×32, slash 32×32 (4 rows), arrow 16×16 (4 rows)
-  vfx-24x32/<name>.png     # 144×216: the same at 12×12 and 24×24
+  vfx-32x48/<name>.png     # 288×492: fireball 16×16 (4 rows: down, up, left, right), explosion 32×32, slash 32×32 (4 rows), arrow 16×16 (4 rows),
+                           #          icespike 32×32, thunder 32×64, poisonrain 48×60, heal 32×48
+  vfx-24x32/<name>.png     # 216×369: the same at 3/4 scale (thunder 24×48, poisonrain 36×45, heal 24×36)
 ```
 
 ### Character definition (`--chars`)
@@ -123,12 +124,12 @@ Override a class colour in the character's `colors` (`"colors": { "robe": "#2d5a
 
 `manifest.json` as written by `export-sheet.mjs`:
 
-- `format`: `"pixel-sprite-atlas"`; `version`: `1`; `minorVersion`: `2`; `generator`: `"export-sheet.mjs"`.
-  Minor versions only add optional fields and append rows at the end of each sheet, so every rect an older reader uses is unchanged. 1.1 added the `cast` pose, `hitbox`, `events` and `vfx`; 1.2 adds the `attack`, `hurt`, `jump` and `ko` poses, the `hit`, `takeoff` and `land` events, `hold`, the `slash` and `arrow` effects, and `class` and `weapon` per character. A 1.0 manifest has no `minorVersion`; it stays valid, and so does a 1.1 one (`fixtures/manifest-v1.0.json` and `fixtures/manifest-v1.1.json` are unchanged exports that `npm test` validates; the 1.1 rects must also match a current export). Readers should ignore fields they do not know.
+- `format`: `"pixel-sprite-atlas"`; `version`: `1`; `minorVersion`: `3`; `generator`: `"export-sheet.mjs"`.
+  Minor versions only add optional fields and append rows at the end of each sheet, so every rect an older reader uses is unchanged. 1.1 added the `cast` pose, `hitbox`, `events` and `vfx`; 1.2 adds the `attack`, `hurt`, `jump` and `ko` poses, the `hit`, `takeoff` and `land` events, `hold`, the `slash` and `arrow` effects, and `class` and `weapon` per character; 1.3 adds the element skills `icespike`, `thunder`, `poisonrain` and `heal` with their `impact` and `tick` events, the `light` element and `conventions.vfxAnchor`. A 1.0 manifest has no `minorVersion`; it stays valid, and so do 1.1 and 1.2 ones (`fixtures/manifest-v1.0.json`, `manifest-v1.1.json` and `manifest-v1.2.json` are unchanged exports that `npm test` validates; the 1.1 and 1.2 rects, frames and events must also match a current export). Readers should ignore fields they do not know.
 - `conventions`:
   - `directions`: `["down", "up", "left", "right"]` (`down` faces the viewer, `up` is the back view).
   - `poses`: `["idle", "walk", "sit", "type", "talk", "read", "run", "cheer", "stretch", "play", "game", "use", "sleep", "cast", "attack", "hurt", "jump", "ko"]` (1.0 manifests stop at `sleep`, 1.1 at `cast`).
-  - `events`, `hold`: one-line descriptions of the fields below; `hitbox` too, only with `--hitbox`.
+  - `events`, `vfxAnchor`, `hold`: one-line descriptions of the fields below; `hitbox` too, only with `--hitbox`.
   - `animationName`: `"<pose>_<dir>"`, e.g. `walk_left`.
   - `sheetLayout`, `anchor`: one-line descriptions of the layout and anchor below.
   - `durationUnit`: `"ms"`; `tile`: `16` (environment grid in pixels).
@@ -144,7 +145,12 @@ Override a class colour in the character's `colors` (`"colors": { "robe": "#2d5a
   - `explosion`: 6 frames (60, 80, 90, 110, 130, 150 ms), `loop: false`, 32×32 (24×24). Flash, fireball, ring breaking into smoke, smoke thinning.
   - `slash_down`, `slash_up`, `slash_left`, `slash_right` (1.2): 4 frames (50, 60, 70, 90 ms), `loop: false`, 32×32 (24×24). A crescent swept toward `dir` that grows and fades; put its anchor on the `hit` point.
   - `arrow_down`, `arrow_up`, `arrow_left`, `arrow_right` (1.2): 2 frames × 80 ms, `loop: true`, 16×16 (12×12). An arrow with a short element-coloured trail; spawn it on the bow's `release` point.
-  - Each animation: `{ effect, dir?, loop, frameW, frameH, anchor, frames: [{ x, y, w, h, duration, hitbox? }] }`. `anchor` is the centre of the ball (fireball), of the blast (explosion), the apex of the arc (slash) or the arrow head (arrow). `hitbox` (only with `--hitbox`) is the damage area; explosion frames after the third and the last slash frame have none.
+  - The element skills (1.3), all `loop: false`, one row each, standing on the ground: their `anchor` is the ground point, so put it on the target's foot anchor (heal: on the caster's).
+    - `icespike`: 6 frames (70, 70, 110, 160, 90, 110 ms), 32×32 (24×24). Ice spikes grow out of the ground under the target, hold with a glint, then shatter into shards. `impact` on frame 3.
+    - `thunder`: 5 frames (70, 60, 70, 90, 120 ms), 32×64 (24×48). A cloud above the target, a leader, the zig-zag bolt down to the ground with a flash, a second fork with sparks, then fading sparks and a scorch mark. `impact` on frame 2.
+    - `poisonrain`: 6 frames (90, 90, 100, 100, 120, 150 ms), 48×60 (36×45), the widest area. A cloud forms, drops fall over the whole area, a bubbling puddle spreads and gives off smoke, then dries up. `tick` on frames 3, 4 and 5 (one damage pulse each).
+    - `heal`: 6 frames (80, 80, 90, 100, 110, 130 ms), 32×48 (24×36), the size of a character. Rings of light rise from the feet to the head with plus signs and sparkles. `tick` on frames 3 and 4 (one heal pulse each).
+  - Each animation: `{ effect, dir?, loop, frameW, frameH, anchor, frames: [{ x, y, w, h, duration, events?, hitbox? }] }`. `anchor` is the centre of the ball (fireball), of the blast (explosion), the apex of the arc (slash), the arrow head (arrow) or the ground point (element skills). `events` (1.3, element skills only): `[{ type, x, y }]` from the frame's top-left; `impact` = the effect strikes now, damage what its frame `hitbox` covers; `tick` = one damage or heal pulse; the point lies inside the frame's hitbox (show a hit number or play a sound there). `hitbox` (only with `--hitbox`) is the damage area (heal: the area that is healed); explosion frames after the third, the last slash frame and the build-up and fade-out frames of the element skills have none.
 - `env`: `{ sheet: "env.png", sheetW, sheetH, tile, items }`. Each item:
   - `name` (a human-readable label, currently in Indonesian), `kind` (`"tile"` for floors/walls, drawn without outline so they join; `"prop"` for furniture, with 1 px transparent padding).
   - `frames`: `[{ x, y, w, h, duration }]` in the atlas; `duration` is `260` for animated items, otherwise `0`. `loop`: true when there is more than one frame (e.g. `monitor_front`).
@@ -189,7 +195,9 @@ const spawn = { x: charFootX - ch.anchor.x + ev.x, y: charFootY - ch.anchor.y + 
 // --hitbox, offset by the same anchor) overlaps the target's hitbox, play fx.explosion once at the contact point
 ```
 
-A melee attack is the same without the flight: when the `attack` frame with a `hit` event starts, play `fx.slash_<dir>` once with its anchor on the event point and test the event's `hitbox` (with `--hitbox`) against the target. A bow attack has `release` instead: spawn `fx.arrow_<dir>` there. New effects go in the `EFFECTS` registry in `engine/vfx.js` (frames, loop, size, draw function); the exporter, the manifest and the RPG Kit page pick them up from there.
+A melee attack is the same without the flight: when the `attack` frame with a `hit` event starts, play `fx.slash_<dir>` once with its anchor on the event point and test the event's `hitbox` (with `--hitbox`) against the target. A bow attack has `release` instead: spawn `fx.arrow_<dir>` there. An element skill such as ice spike: at the `release` frame of `cast`, play `fx.icespike` once with its anchor on the target's foot point, and apply damage when the frame with the `impact` event starts (`poisonrain` and `heal` repeat on every `tick`). Heal goes on the caster's own feet.
+
+To add an effect or a skill: add the effect to the `EFFECTS` registry in `engine/vfx.js`, after the existing ones so older rects stay put (`frames` in ms, `loop`, `dirs`, `size` per character size, `h` if the frame is not square, `ground` if the anchor is a ground point, and a `draw(cv, k, frame, dir)` that returns `{ anchor, hitbox, events }`), then add it to `VFX_SPEC` in `selfcheck.mjs` (frame count, size, which frames carry events). The exporter, the manifest and the Effects gallery pick it up from there. To make it a move in the arena, add a skill to `SKILLS` in `engine/rpg.js` (`name`, `element`, `pose`, the trigger event `on`, `projectile` and/or `impact`, `at: 'target' | 'self'`, `react`); a new element is one entry in `ELEMENTS` in `engine/vfx.js`.
 
 ## Example characters
 
@@ -208,8 +216,8 @@ Everything the exporter needs lives in `skills/pixel-sprite-lab/` (the folder an
 | `skills/pixel-sprite-lab/engine/character.js` | `renderCharacter(preset, { size, pose, dir, frame })` → `{ w, h, data, anchor, events, palette }`; `palette` lists every colour the frame may contain |
 | `skills/pixel-sprite-lab/engine/env-kit.js` | 27 environment items |
 | `skills/pixel-sprite-lab/engine/atlas.js` | CRC32, PNG encoder, sheet builder, per-animation manifest entries (`buildAnimation`: frames with events, and hitboxes on request) |
-| `skills/pixel-sprite-lab/engine/vfx.js` | effects (`fireball`, `explosion`, `slash`, `arrow`) in the `EFFECTS` registry: `Vfx.render(effect, { element, size, dir, frame })`, `Vfx.buildSheet(element, size)`; elements `fire`, `ice`, `electric`, `poison` or a hex colour |
-| `skills/pixel-sprite-lab/engine/rpg.js` | weapons (`sword`, `staff`, `bow`), class gear (robe, wizard hat, armour, pauldrons, quiver, bracer) and classes: `Rpg.applyClass(preset, id)` |
+| `skills/pixel-sprite-lab/engine/vfx.js` | effects (`fireball`, `explosion`, `slash`, `arrow`, `icespike`, `thunder`, `poisonrain`, `heal`) in the `EFFECTS` registry: `Vfx.render(effect, { element, size, dir, frame })`, `Vfx.buildSheet(element, size)`; elements `fire`, `ice`, `electric`, `poison` or a hex colour |
+| `skills/pixel-sprite-lab/engine/rpg.js` | weapons (`sword`, `staff`, `bow`), class gear (robe, wizard hat, armour, pauldrons, quiver, bracer) and classes: `Rpg.applyClass(preset, id)`; the element skills (`Rpg.skills`: pose, effect, element, reaction) that the RPG Kit arena lists |
 | `skills/pixel-sprite-lab/engine/node-load.cjs` | loads the engine in Node (no DOM) |
 | `skills/pixel-sprite-lab/presets.js` | example characters and team colours |
 | `index.html`, `lab.css`, `lab.js` | the browser page |
@@ -229,7 +237,7 @@ Engine comments and some palette keys are in Indonesian.
 
 ## Self-check
 
-`npm test` renders every preset and every character in `examples/` × pose × direction × frame at both sizes in Node and checks frame size, empty frames, pixels outside or touching the frame edge, feet on the anchor, that animations actually move, every environment item, and that every style and accessory is drawn by some preset or example, the flannel check (both colours, moves with the body), the sides of the sling bag and the watch, the `cast` release event (one per direction, on the release frame, inside the frame, in front of the body from the side, mirrored left/right), the action poses (frame counts, one-shot, `hold`, the `hit`/`release`/`takeoff`/`land` events per frame and direction, inside the frame, mirrored), every class on the mascot and every preset in every pose, direction and size (inside the frame, feet on the anchor; on the mascot and four presets also gear actually drawn, face unchanged, base character not changed; unknown class or weapon rejected), that every pixel of every frame and exported sheet comes from the engine palette (opaque: a ramp step of a material the frame defined; semi-transparent: the ground shadow) and that no debug marker colour (the magenta/cyan event dots or red marks of preview overlays) reaches a sheet, every effect frame for every element and size (frame size, not empty, inside the frame, hitbox inside the frame, elements differ), that the page copies of the mascot (`lab.js`, `rpg.js`) match `examples/farhan.json`, that `index.html` and `rpg.html` have the nav tabs and up-to-date `?v=` stamps, and the manifest (in memory with and without `--hitbox` and with `--class`, the 1.0 and 1.1 fixtures, and `export/manifest.json` on disk if it exists; the default has no hitboxes and stays well under the `--hitbox` size; hitboxes and events must lie inside their frames). If `export/` holds an older or `--chars` export, the disk check fails as stale: run `npm run export` again or delete `export/`.
+`npm test` renders every preset and every character in `examples/` × pose × direction × frame at both sizes in Node and checks frame size, empty frames, pixels outside or touching the frame edge, feet on the anchor, that animations actually move, every environment item, and that every style and accessory is drawn by some preset or example, the flannel check (both colours, moves with the body), the sides of the sling bag and the watch, the `cast` release event (one per direction, on the release frame, inside the frame, in front of the body from the side, mirrored left/right), the action poses (frame counts, one-shot, `hold`, the `hit`/`release`/`takeoff`/`land` events per frame and direction, inside the frame, mirrored), every class on the mascot and every preset in every pose, direction and size (inside the frame, feet on the anchor; on the mascot and four presets also gear actually drawn, face unchanged, base character not changed; unknown class or weapon rejected), that every pixel of every frame and exported sheet comes from the engine palette (opaque: a ramp step of a material the frame defined; semi-transparent: the ground shadow) and that no debug marker colour (the magenta/cyan event dots or red marks of preview overlays) reaches a sheet, every effect frame for every element and size (frame count and size, not empty, inside the frame, hitbox inside the frame, elements differ; the element skills' `impact`/`tick` events on the right frames, inside the frame and its hitbox, nothing drawn below a ground anchor), the skill registry (each skill's pose has its trigger event, its effects and element exist, every element skill has its own effect), that the page copies of the mascot (`lab.js`, `rpg.js`) match `examples/farhan.json`, that `index.html` and `rpg.html` have the nav tabs and up-to-date `?v=` stamps, and the manifest (in memory with and without `--hitbox` and with `--class`, the 1.0, 1.1 and 1.2 fixtures, and `export/manifest.json` on disk if it exists; the default has no hitboxes and stays well under the `--hitbox` size; hitboxes and events must lie inside their frames). If `export/` holds an older or `--chars` export, the disk check fails as stale: run `npm run export` again or delete `export/`.
 
 ## Fonts
 

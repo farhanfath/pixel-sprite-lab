@@ -4,6 +4,8 @@
  *  - GEAR: lapisan kelas (jubah, topi penyihir, zirah, pelindung bahu, tabung panah, pelindung lengan),
  *    antarmuka sama dengan aksesori (layer/draw/mid) jadi ikut urutan lapisan character.js.
  *  - CLASSES: wizard, warrior, archer = senjata + gear + warna. applyClass(preset, id) -> salinan preset.
+ *  - SKILLS: skill khas tiap elemen (fireball, icespike, thunder, poisonrain, heal) = pose + efek dari Vfx + elemen bawaan.
+ *    Halaman RPG Kit membaca daftar ini, jadi skill baru cukup satu entri di sini (efeknya satu entri di vfx.js).
  * Arah senjata "lokal": x = ke depan/keluar dari tangan pemegang, y = ke bawah. Ukuran dalam piksel skala L.
  */
 (function (g) {
@@ -212,6 +214,18 @@
     archer: { name: 'Archer', weapon: 'bow', gear: ['quiver', 'bracer'], replace: ['backpack'], colors: { leather: '#7a4e2e' }, skill: 'arrow' }
   };
 
+  /* Skill per elemen. pose + on: event pose yang memicu efek (cast: 'release'). projectile: efek yang terbang ke target lalu
+     impact di titik kena; tanpa projectile, impact muncul di at: 'target' (kaki target) atau 'self' (kaki pemakai).
+     element: warna bawaan (bisa diganti, mis. --vfx). react: cara target bereaksi di Arena
+     (hit: terpental + kilat putih, freeze: membeku biru, shock: kilat + gemetar, poison: kehijauan, heal: pemakai menyala). */
+  var SKILLS = {
+    fireball: { name: 'Fireball', element: 'fire', pose: 'cast', on: 'release', projectile: 'fireball', impact: 'explosion', react: 'hit' },
+    icespike: { name: 'Ice spike', element: 'ice', pose: 'cast', on: 'release', impact: 'icespike', at: 'target', react: 'freeze' },
+    thunder: { name: 'Thunder bolt', element: 'electric', pose: 'cast', on: 'release', impact: 'thunder', at: 'target', react: 'shock' },
+    poisonrain: { name: 'Poison rain', element: 'poison', pose: 'cast', on: 'release', impact: 'poisonrain', at: 'target', react: 'poison' },
+    heal: { name: 'Heal', element: 'light', pose: 'cast', on: 'release', impact: 'heal', at: 'self', react: 'heal' }
+  };
+
   // Salinan preset dengan kelas terpasang. Preset asli tidak diubah; warna yang sudah diset preset menang.
   function applyClass(P, id) {
     var C = CLASSES[id];
@@ -238,8 +252,8 @@
   }
 
   SE.Rpg = {
-    weapons: WEAPONS, gear: GEAR, classes: CLASSES, HOLD: HOLD,
-    weaponList: Object.keys(WEAPONS), gearList: Object.keys(GEAR), classList: Object.keys(CLASSES),
+    weapons: WEAPONS, gear: GEAR, classes: CLASSES, skills: SKILLS, HOLD: HOLD,
+    weaponList: Object.keys(WEAPONS), gearList: Object.keys(GEAR), classList: Object.keys(CLASSES), skillList: Object.keys(SKILLS),
     place: place, drawWeapon: drawWeapon, applyClass: applyClass
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

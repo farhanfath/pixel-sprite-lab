@@ -101,10 +101,11 @@ export function withClass(presets, cls) {
 export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join(',')), opt = { hitbox: false }) {
   const files = {};
   // minorVersion 1 added optional fields (frame hitbox/events, the cast pose, vfx); minorVersion 2 appends the attack,
-  // hurt, jump and ko poses, more events, the slash and arrow effects and optional class/weapon per character.
-  // Every rect a 1.0 or 1.1 reader uses stays where it was; readers ignore fields they do not know.
+  // hurt, jump and ko poses, more events, the slash and arrow effects and optional class/weapon per character;
+  // minorVersion 3 appends the element skills icespike, thunder, poisonrain and heal (with frame events) and the light element.
+  // Every rect an older reader uses stays where it was; readers ignore fields they do not know.
   const manifest = {
-    format: 'pixel-sprite-atlas', version: 1, minorVersion: 2, generator: 'export-sheet.mjs',
+    format: 'pixel-sprite-atlas', version: 1, minorVersion: 3, generator: 'export-sheet.mjs',
     conventions: {
       directions: SE.Poses.DIRS,
       poses: SE.Poses.list,
@@ -113,7 +114,8 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
       anchor: 'foot point (bottom centre of the feet) from the frame top-left; place it on the floor and use its y for depth sorting',
       durationUnit: 'ms', tile: SE.Env.TILE,
       ...(opt.hitbox && { hitbox: 'frames[i].hitbox: { x, y, w, h } from the frame top-left; characters: opaque pixels without the ground shadow; vfx: damage area, absent when the frame does no damage' }),
-      events: 'frames[i].events: [{ type, x, y }] from the frame top-left; "release" (cast, bow attack) = spawn the projectile with its anchor on (x, y) when this frame starts; "hit" (attack) = contact point, apply damage and play the slash there' + (opt.hitbox ? ' (its hitbox is the damage area)' : '') + '; "takeoff"/"land" (jump) = leaves/touches the ground, move the sprite up in between',
+      events: 'frames[i].events: [{ type, x, y }] from the frame top-left; "release" (cast, bow attack) = spawn the projectile with its anchor on (x, y) when this frame starts; "hit" (attack) = contact point, apply damage and play the slash there' + (opt.hitbox ? ' (its hitbox is the damage area)' : '') + '; "takeoff"/"land" (jump) = leaves/touches the ground, move the sprite up in between; vfx: "impact" (icespike, thunder) = the effect strikes now, damage what its frame hitbox covers; "tick" (poisonrain, heal) = one damage or heal pulse',
+      vfxAnchor: 'projectiles: their centre; explosion: its centre; slash: the contact point; icespike, thunder, poisonrain, heal: the ground point, put it on the target\'s foot anchor (heal: the caster\'s)',
       hold: 'animations with hold: true (ko) stop on their last frame instead of returning to idle'
     },
     teams: {},

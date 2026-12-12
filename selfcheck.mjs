@@ -8,6 +8,9 @@
 // RPG kit (1.2): the attack/hurt/jump/ko poses and their events, slash and arrow effects, weapons and the three classes
 // on several characters including the mascot (frame checks, gear drawn, face and base preset untouched), --class,
 // and that every local script/stylesheet in the HTML pages carries the ?v= hash of its current content.
+// Element skills (1.3): icespike, thunder, poisonrain and heal (frame counts and sizes, impact/tick events on the right
+// frames, inside the frame and inside a damage hitbox, ground anchors), the skill registry (SE.Rpg.skills), the light
+// element, and that an unchanged 1.2 manifest (fixtures/) still validates with its rects in place.
 // Palette: every pixel of every frame (presets, examples, all classes on every preset, VFX) and of the exported sheets
 // comes from the engine palette, and no debug marker colour (magenta/cyan event dots, red marks) reaches a sheet.
 // Run: node selfcheck.mjs
@@ -279,27 +282,44 @@ let classFrames = 0;
 }
 
 // VFX: every element x size x effect x direction x frame has the declared size, is not empty, stays inside the frame
-// (1 px margin for the outline), and its hitbox lies inside the frame; elements differ in colour
+// (1 px margin for the outline), and its hitbox lies inside the frame; elements differ in colour.
+// Events: only the element skills carry them, on the frames below (index = frame), each inside the frame and inside
+// that frame's hitbox; the older effects have none, so 1.1/1.2 frames stay byte-identical.
+const VFX_SPEC = {
+  fireball: { n: 4, L: [16, 16] }, explosion: { n: 6, L: [32, 32] }, slash: { n: 4, L: [32, 32] }, arrow: { n: 2, L: [16, 16] },
+  icespike: { n: 6, L: [32, 32], S: [24, 24], ev: { 2: 'impact' } },
+  thunder: { n: 5, L: [32, 64], S: [24, 48], ev: { 1: 'impact' } },
+  poisonrain: { n: 6, L: [48, 60], S: [36, 45], ev: { 2: 'tick', 3: 'tick', 4: 'tick' } },
+  heal: { n: 6, L: [32, 48], S: [24, 36], ev: { 2: 'tick', 3: 'tick' } }
+};
 let vfxFrames = 0;
 {
   const need = (c, m) => { checks++; if (!c) fail(m); };
   const ELS = [...Object.keys(SE.Vfx.ELEMENTS), '#9a6ae0'];
+  need(SE.Vfx.list.every((fx) => VFX_SPEC[fx]), `vfx: add new effects to VFX_SPEC in selfcheck.mjs (${SE.Vfx.list.join(', ')})`);
   for (const el of ELS) for (const size of Object.keys(SIZES)) for (const fx of SE.Vfx.list) {
-    const E = SE.Vfx.EFFECTS[fx], W = E.size[size];
-    need(E.frames.length === { fireball: 4, explosion: 6, slash: 4, arrow: 2 }[fx], `vfx ${fx}: ${E.frames.length} frames`);
+    const E = SE.Vfx.EFFECTS[fx], W = E.size[size], H = E.h ? E.h[size] : W, spec = VFX_SPEC[fx] || {};
+    need(E.frames.length === spec.n, `vfx ${fx}: ${E.frames.length} frames`);
+    if (spec[size]) need(W === spec[size][0] && H === spec[size][1], `vfx ${fx}/${SIZES[size]}: frame ${W}x${H}, expected ${spec[size].join('x')}`);
     for (const dir of E.dirs ? SE.Poses.DIRS : ['down']) {
       const sigs = new Set();
       for (let f = 0; f < E.frames.length; f++) {
         vfxFrames++;
         const tag = `vfx ${el}/${SIZES[size]}/${fx}_${dir}#${f}`, r = SE.Vfx.render(fx, { element: el, size, dir, frame: f });
-        need(r.w === W && r.h === W && r.data.length === W * W * 4, `${tag}: frame size ${r.w}x${r.h}`);
+        need(r.w === W && r.h === H && r.data.length === W * H * 4, `${tag}: frame size ${r.w}x${r.h}`);
         need(!r.oob && !r.edge, `${tag}: pixels outside the frame or on its edge`);
         offPalette(tag, r.data, r.w, r.palette);
         let op = 0; for (let i = 3; i < r.data.length; i += 4) if (r.data[i] === 255) op++;
         need(op >= 6, `${tag}: empty`);
         const hb = r.hitbox;
-        if (hb) need(hb.x >= 0 && hb.y >= 0 && hb.x + hb.w <= W && hb.y + hb.h <= W && hb.w > 0 && hb.h > 0, `${tag}: hitbox outside the frame`);
+        if (hb) need(hb.x >= 0 && hb.y >= 0 && hb.x + hb.w <= W && hb.y + hb.h <= H && hb.w > 0 && hb.h > 0, `${tag}: hitbox outside the frame`);
         need(!E.projectile || !!hb, `${tag}: a projectile frame needs a hitbox`);
+        const want = (spec.ev || {})[f];
+        need(JSON.stringify(r.events.map((e) => e.type)) === JSON.stringify(want ? [want] : []), `${tag}: events ${JSON.stringify(r.events.map((e) => e.type))}, expected ${want || 'none'}`);
+        for (const e of r.events) need(Number.isInteger(e.x) && Number.isInteger(e.y) && e.x >= 0 && e.x < W && e.y >= 0 && e.y < H && hb && e.x >= hb.x && e.x < hb.x + hb.w && e.y >= hb.y && e.y < hb.y + hb.h, `${tag}: ${e.type} outside the frame or its hitbox`);
+        need(r.anchor.x >= 0 && r.anchor.x < W && r.anchor.y >= 0 && r.anchor.y < H, `${tag}: anchor outside the frame`);
+        // ground effects: the anchor is the ground point, so nothing (but the outline) is drawn more than 3 px below it
+        if (E.ground) { let low = 0; for (let y = r.anchor.y + 4; y < H; y++) for (let x = 0; x < W; x++) if (r.data[(y * W + x) * 4 + 3]) low++; need(!low, `${tag}: ${low} pixels below the ground anchor`); }
         sigs.add(Buffer.from(r.data).toString('base64'));
       }
       need(sigs.size === E.frames.length, `vfx ${el}/${SIZES[size]}/${fx}_${dir}: frames repeat`);
@@ -309,7 +329,20 @@ let vfxFrames = 0;
     const core = (el) => Buffer.from(SE.Vfx.render(fx, { element: el, frame: 1 }).data).toString('base64');
     need(new Set(ELS.map(core)).size === ELS.length, `vfx ${fx}: elements should differ in colour`);
   }
-  need(SE.Vfx.list.slice(0, 2).join() === 'fireball,explosion', 'vfx: new effects must come after fireball and explosion so older rects do not move');
+  need(SE.Vfx.list.slice(0, 4).join() === 'fireball,explosion,slash,arrow', 'vfx: new effects must come after fireball, explosion, slash and arrow so older rects do not move');
+  // the element skills: each names a real pose with its trigger event, real effects and a built-in element
+  const SK = SE.Rpg.skills, sigs = new Set();
+  need(SE.Rpg.skillList.join() === 'fireball,icespike,thunder,poisonrain,heal', `skills: ${SE.Rpg.skillList.join()}`);
+  for (const [id, s] of Object.entries(SK)) {
+    need(SE.Poses.POSES[s.pose] && SE.renderCharacter(SE.PRESETS[0], { size: 'L', pose: s.pose, dir: 'right', frame: SE.Poses.POSES[s.pose].release }).events.some((e) => e.type === s.on), `skill ${id}: pose ${s.pose} has no "${s.on}" event`);
+    need([s.projectile, s.impact].filter(Boolean).every((fx) => SE.Vfx.EFFECTS[fx]) && !!s.impact, `skill ${id}: unknown effect`);
+    need(!!SE.Vfx.ELEMENTS[s.element], `skill ${id}: unknown element ${s.element}`);
+    need(s.projectile ? !s.at : s.at === 'target' || s.at === 'self', `skill ${id}: needs a projectile or at: target/self`);
+    need(['hit', 'freeze', 'shock', 'poison', 'heal'].includes(s.react), `skill ${id}: unknown react ${s.react}`);
+    sigs.add(s.impact);
+  }
+  need(sigs.size === SE.Rpg.skillList.length, 'skills: every element should have its own effect');
+  need(Object.values(SE.Rpg.classes).every((c) => SK[c.skill] || ['slash', 'arrow'].includes(c.skill)), 'classes: unknown skill');
   let bad = 0; try { SE.Vfx.render('fireball', { element: 'lava' }); } catch (e) { bad = 1; }
   need(bad, 'vfx: unknown element should throw');
   need(JSON.stringify(parseVfx('fire,arcane=#9a6ae0')) === '[{"name":"fire","element":"fire"},{"name":"arcane","element":"#9a6ae0"}]' && parseVfx('none').length === 0, 'vfx: --vfx parsing');
@@ -354,7 +387,7 @@ for (const id of SE.Env.list) {
 // hitbox: true = every frame must have one (--hitbox), false = none may (default export), undefined = either (1.0 fixture)
 function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbox) {
   const need = (c, m) => { checks++; if (!c) fail(`${label}: ${m}`); };
-  need(man.format === 'pixel-sprite-atlas' && man.version === 1 && [undefined, 1, 2].includes(man.minorVersion), 'format/version');
+  need(man.format === 'pixel-sprite-atlas' && man.version === 1 && [undefined, 1, 2, 3].includes(man.minorVersion), 'format/version');
   const poses = man.conventions.poses;
   need(poses.every((p) => SE.Poses.POSES[p]), 'unknown pose in conventions');
   need(Object.keys(man.characters).length === nChars, 'character count');
@@ -407,18 +440,19 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
   for (const [name, v] of Object.entries(man.vfx || {})) for (const label2 of Object.values(SIZES)) {
     const s = v.sizes[label2], dim = s && pngSize(s.sheet);
     need(dim && dim.w === s.sheetW && dim.h === s.sheetH, `vfx ${name}/${label2}: sheet size mismatch`); if (!s) continue;
-    // 1.1 has fireball + explosion; 1.2 adds slash + arrow (appended, so the older rects stay put)
-    const fxs = man.minorVersion >= 2 ? SE.Vfx.list : ['fireball', 'explosion'];
+    // 1.1 has fireball + explosion; 1.2 adds slash + arrow; 1.3 the element skills (appended, so the older rects stay put)
+    const fxs = man.minorVersion >= 3 ? SE.Vfx.list : SE.Vfx.list.slice(0, man.minorVersion >= 2 ? 4 : 2);
     const want = fxs.reduce((n, fx) => n + (SE.Vfx.EFFECTS[fx].dirs ? SE.Poses.DIRS.length : 1), 0);
     need(Object.keys(s.animations).length === want && Object.values(s.animations).every((a) => fxs.includes(a.effect)), `vfx ${name}/${label2}: animation count`);
     for (const [an, a] of Object.entries(s.animations)) {
-      const E = SE.Vfx.EFFECTS[a.effect], W = E && E.size[label2 === '32x48' ? 'L' : 'S'];
-      need(E && a.frames.length === E.frames.length && a.frameW === W && a.frameH === W, `vfx ${name}/${an}: frame count/size`);
+      const sz = label2 === '32x48' ? 'L' : 'S', E = SE.Vfx.EFFECTS[a.effect], W = E && E.size[sz], H = E && (E.h ? E.h[sz] : W);
+      need(E && a.frames.length === E.frames.length && a.frameW === W && a.frameH === H, `vfx ${name}/${an}: frame count/size`);
       need(a.anchor.x >= 0 && a.anchor.x < a.frameW && a.anchor.y >= 0 && a.anchor.y < a.frameH, `vfx ${name}/${an}: anchor`);
       for (const fr of a.frames) {
         need(fr.x + fr.w <= s.sheetW && fr.y + fr.h <= s.sheetH && fr.w === a.frameW && fr.h === a.frameH && fr.duration > 0, `vfx ${name}/${an}: rect/duration`);
         if (fr.hitbox) need(inFrame(fr.hitbox, fr.w, fr.h), `vfx ${name}/${an}: hitbox outside the frame`);
         if (hitbox === false) need(fr.hitbox === undefined, `vfx ${name}/${an}: hitbox present without --hitbox`);
+        if (fr.events !== undefined) need(Array.isArray(fr.events) && fr.events.length > 0 && fr.events.every((e) => typeof e.type === 'string' && e.x >= 0 && e.x < fr.w && e.y >= 0 && e.y < fr.h && e.hitbox === undefined), `vfx ${name}/${an}: event outside the frame`);
       }
     }
   }
@@ -445,6 +479,20 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
   const rects = (m) => JSON.stringify([Object.values(m.characters).map((c) => Object.values(c.sizes).map((s) => v11.conventions.poses.flatMap((p) => SE.Poses.DIRS.map((d) => s.animations[`${p}_${d}`])))),
     Object.values(m.vfx).map((v) => Object.values(v.sizes).map((s) => ['fireball_down', 'fireball_up', 'fireball_left', 'fireball_right', 'explosion'].map((k) => s.animations[k])))]);
   checks++; if (rects(now) !== rects(v11)) fail('a 1.1 rect, frame or event moved in the current export');
+}
+// an unchanged manifest written by the version-1.2 exporter (Robin, --vfx fire, no hitboxes): its rects, frames and
+// events (attack/hurt/jump/ko, slash, arrow included) must equal the current export's
+{
+  const v12 = JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures/manifest-v1.2.json'), 'utf8')), dims = {};
+  for (const ch of Object.values(v12.characters)) for (const s of Object.values(ch.sizes)) dims[s.sheet] = { w: s.sheetW, h: s.sheetH };
+  for (const v of Object.values(v12.vfx)) for (const s of Object.values(v.sizes)) dims[s.sheet] = { w: s.sheetW, h: s.sheetH };
+  dims[v12.env.sheet] = { w: v12.env.sheetW, h: v12.env.sheetH };
+  checks++; if (v12.minorVersion !== 2 || Object.values(v12.vfx.fire.sizes['32x48'].animations).some((a) => a.effect === 'icespike')) fail('fixtures/manifest-v1.2.json is not a 1.2 manifest');
+  validateManifest(v12, (rel) => dims[rel], 'fixtures/manifest-v1.2.json', 1, false);
+  const now = buildAll(loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples/characters.json')).slice(0, 1), parseVfx('fire')).manifest;
+  const rects = (m) => JSON.stringify([Object.values(m.characters).map((c) => Object.values(c.sizes).map((s) => v12.conventions.poses.flatMap((p) => SE.Poses.DIRS.map((d) => s.animations[`${p}_${d}`])))),
+    Object.values(m.vfx).map((v) => Object.values(v.sizes).map((s) => Object.keys(v12.vfx.fire.sizes['32x48'].animations).map((k) => s.animations[k])))]);
+  checks++; if (rects(now) !== rects(v12)) fail('a 1.2 rect, frame or event moved in the current export');
 }
 const { manifest, files } = buildAll();
 validateManifest(manifest, (rel) => files[rel] && { w: files[rel].w, h: files[rel].h }, 'manifest (memory)', SE.PRESETS.length, false);
@@ -493,7 +541,7 @@ console.log(`  classes: ${SE.Rpg.classList.length} classes x ${SE.PRESETS.length
 console.log(`  vfx: ${Object.keys(SE.Vfx.ELEMENTS).length} elements + 1 custom colour x ${SE.Vfx.list.length} effects x 2 sizes = ${vfxFrames} frames rendered`);
 console.log(`  palette: ${palettePx} pixels of frames and exported sheets checked against the engine palette (no debug marker colours)`);
 console.log(`  environment: ${SE.Env.list.length} items, ${envFrames} frames`);
-console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.0'))}, 1.1 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.1') || f.includes('1.1 rect'))}, --hitbox valid=${!fails.some((f) => f.startsWith('manifest --hitbox'))} (default is ${(hitboxRatio * 100).toFixed(0)}% of its size), disk ${disk}`);
+console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.0'))}, 1.1 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.1') || f.includes('1.1 rect'))}, 1.2 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.2') || f.includes('1.2 rect'))}, --hitbox valid=${!fails.some((f) => f.startsWith('manifest --hitbox'))} (default is ${(hitboxRatio * 100).toFixed(0)}% of its size), disk ${disk}`);
 console.log(`  checks: ${checks}, failed: ${fails.length}, time ${ms} ms`);
 console.log(fails.length ? 'RESULT: FAIL' : 'RESULT: PASS');
 process.exit(fails.length ? 1 : 0);

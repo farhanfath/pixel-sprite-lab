@@ -15,24 +15,28 @@
 
   /* Moves: pose to play, the frame event that triggers the effect, and what the effect does.
      projectile: flies from the event point to the dummy, then impact plays at the contact point.
-     impact without projectile: plays at the event point (melee) or on the dummy (atTarget).
-     incoming: the hero is hit by this effect when the pose starts (hurt, KO). weapon: layer used for the move. */
+     impact without projectile: plays at the event point (melee), on the dummy (at: 'target') or on the hero (at: 'self').
+     incoming: the hero is hit by this effect when the pose starts (hurt, KO). weapon: layer used for the move.
+     The element skills (fireball, icespike, thunder, poisonrain, heal) come from the engine registry SE.Rpg.skills, with
+     their default element and how the target reacts (react). */
   var MOVES = {
     slash: { label: 'Slash', pose: 'attack', on: 'hit', impact: 'slash', melee: true },
-    arrow: { label: 'Arrow', pose: 'attack', on: 'release', projectile: 'arrow', weapon: 'bow' },
-    fireball: { label: 'Fireball', pose: 'cast', on: 'release', projectile: 'fireball', impact: 'explosion' },
-    explosion: { label: 'Explosion', pose: 'cast', on: 'release', impact: 'explosion', atTarget: true },
-    hurt: { label: 'Hurt', pose: 'hurt', incoming: 'slash' },
-    ko: { label: 'KO', pose: 'ko', incoming: 'explosion' },
-    jump: { label: 'Jump', pose: 'jump' }
+    arrow: { label: 'Arrow', pose: 'attack', on: 'release', projectile: 'arrow', weapon: 'bow' }
   };
+  SE.Rpg.skillList.forEach(function (id) { MOVES[id] = Object.assign({ label: SE.Rpg.skills[id].name }, SE.Rpg.skills[id]); });
+  MOVES.explosion = { label: 'Explosion', pose: 'cast', on: 'release', impact: 'explosion', at: 'target' };
+  MOVES.hurt = { label: 'Hurt', pose: 'hurt', incoming: 'slash' };
+  MOVES.ko = { label: 'KO', pose: 'ko', incoming: 'explosion' };
+  MOVES.jump = { label: 'Jump', pose: 'jump' };
+  // picking a skill also picks its element; the element buttons can still recolour it
+  function setMove(v) { state.move = v; if (MOVES[v].element) state.el = MOVES[v].element; }
 
   var state = { hero: 'farhan', cls: 'warrior', move: 'slash', el: 'fire' };
   (function () {
     var q = new URLSearchParams(location.search);
     if (q.get('char') && (q.get('char') === 'farhan' || SE.presetById(q.get('char')))) state.hero = q.get('char');
     if (q.get('class') === 'none' || SE.Rpg.classes[q.get('class')]) state.cls = q.get('class');
-    state.move = MOVES[q.get('move')] ? q.get('move') : (SE.Rpg.classes[state.cls] ? SE.Rpg.classes[state.cls].skill : 'slash');
+    setMove(MOVES[q.get('move')] ? q.get('move') : (SE.Rpg.classes[state.cls] ? SE.Rpg.classes[state.cls].skill : 'slash'));
     if (SE.Vfx.ELEMENTS[q.get('el')]) state.el = q.get('el');
     var foc = q.get('focus');
     if (foc && document.getElementById(foc)) Array.prototype.forEach.call(document.querySelectorAll('main > section'), function (s) { if (s.id !== foc) s.hidden = true; });
@@ -116,8 +120,8 @@
   [MASCOT].concat(SE.PRESETS).forEach(function (p) { var o = document.createElement('option'); o.value = p.id; o.textContent = p.id === 'farhan' ? 'Farhan (mascot)' : p.name; selHero.appendChild(o); });
   selHero.addEventListener('change', function () { state.hero = selHero.value; syncAll(); });
   seg(document.getElementById('segClass'), [['none', 'none']].concat(SE.Rpg.classList.map(function (c) { return [c, c]; })), function () { return state.cls; },
-    function (v) { state.cls = v; if (SE.Rpg.classes[v]) state.move = SE.Rpg.classes[v].skill; });
-  seg(document.getElementById('segMove'), Object.keys(MOVES).map(function (m) { return [m, MOVES[m].label]; }), function () { return state.move; }, function (v) { state.move = v; });
+    function (v) { state.cls = v; if (SE.Rpg.classes[v]) setMove(SE.Rpg.classes[v].skill); });
+  seg(document.getElementById('segMove'), Object.keys(MOVES).map(function (m) { return [m, MOVES[m].label]; }), function () { return state.move; }, setMove);
   seg(document.getElementById('segEl'), Object.keys(SE.Vfx.ELEMENTS).map(function (e) { return [e, e]; }), function () { return state.el; }, function (v) { state.el = v; });
 
   var dummy = (function () {
@@ -135,6 +139,17 @@
     c.flash = fl; c.box = SE.Atlas.opaqueBox(r.data, 16, 40);
     return c;
   })();
+  // a sprite washed with a colour (frozen, poisoned, healing glow), cached on the sprite itself
+  function tinted(src, hex, a) {
+    var t = src.tints || (src.tints = {}), key = hex + a;
+    if (!t[key]) {
+      var c = document.createElement('canvas'), g = c.getContext('2d'), rgb = SE.color.hex2rgb(hex);
+      c.width = src.width; c.height = src.height; g.drawImage(src, 0, 0);
+      g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(' + rgb.join(',') + ',' + a + ')'; g.fillRect(0, 0, c.width, c.height);
+      t[key] = c;
+    }
+    return t[key];
+  }
 
   // timeline for the current hero/class/move, rebuilt when a control changes
   var plan = null;
@@ -152,21 +167,43 @@
       t += d;
     });
     var db = dummy.box, dLeft = P.dummy.x - 8 + db.x;
-    P.hitAt = null;
+    P.hitAt = null; P.react = mv.react || 'hit';
     if (mv.projectile) {
       var E = SE.Vfx.EFFECTS[mv.projectile], pr = fxSprite(mv.projectile, state.el, 'right', 0).meta, hb = pr.hitbox;
       P.hitX = dLeft - (hb.x + hb.w - pr.anchor.x);  // projectile anchor x when its hitbox front reaches the dummy
       P.hitAt = P.at + (P.hitX - P.spawn.x) / SPEED * 1000;
       P.projMs = total(E.frames);
       if (mv.impact) P.boom = { fx: mv.impact, x: dLeft + 1, y: P.spawn.y, at: P.hitAt };
-    } else if (mv.impact && mv.atTarget) { P.hitAt = P.at + 160; P.boom = { fx: mv.impact, x: P.dummy.x, y: P.dummy.y - 22, at: P.hitAt }; }
+    } else if (mv.impact && mv.at) {
+      // ground effects stand on the target's (heal: the hero's) foot point, others are centred on the dummy
+      var BE = SE.Vfx.EFFECTS[mv.impact], self = mv.at === 'self', bAt = P.at + (self ? 0 : 160);
+      P.boom = { fx: mv.impact, x: self ? P.me.x : P.dummy.x, y: BE.ground ? (self ? P.me.y : FOOT - 2) : P.dummy.y - 22, at: bAt };
+      // the effect's own impact/tick frames time the reaction; an effect without events hits as it starts
+      P.hits = []; var tt = bAt;
+      BE.frames.forEach(function (d, i) { if (fxSprite(mv.impact, state.el, 'right', i).meta.events.length) P.hits.push(tt); tt += d; });
+      P.hitAt = P.hits.length ? P.hits[0] : bAt;
+    }
     else if (mv.impact) { P.hitAt = P.at; P.boom = { fx: mv.impact, x: P.spawn.x, y: P.spawn.y, at: P.at }; }
+    if (!P.hits) P.hits = P.hitAt != null ? [P.hitAt] : [];
     if (mv.incoming) P.incoming = { fx: mv.incoming, x: P.me.x + 2, y: P.me.y - 22, at: P.start - 40 };
-    var boomMs = P.boom ? total(SE.Vfx.EFFECTS[P.boom.fx].frames) : 0;
-    P.cycle = Math.max(P.end + (PD.hold ? 1400 : 600), (P.hitAt || 0) + boomMs + 600);
+    P.boomEnd = P.boom ? P.boom.at + total(SE.Vfx.EFFECTS[P.boom.fx].frames) : 0;
+    P.cycle = Math.max(P.end + (PD.hold ? 1400 : 600), (P.hitAt || 0) + 600, P.boomEnd + 600);
     // still frame for reduced motion: the moment the effect is most visible
     P.stillAt = P.hitAt != null ? (mv.projectile ? (P.at + P.hitAt) / 2 : P.hitAt + 60) : P.start + total(P.fr.slice(0, Math.min(2, P.fr.length - 1)));
     return P;
+  }
+  /* how the dummy reacts, in the picked element's colours: hit = knocked back with a white flash, freeze = white then
+     frozen in the element colour, shock = flickers and jitters, poison = tinted and twitching on every tick.
+     heal changes the hero instead (drawArena). -> { dx, flash, tint: [hex, alpha] } */
+  function reaction(t) {
+    var P = plan, since = P.hitAt != null ? t - P.hitAt : -1, r = { dx: 0 }, E = SE.Vfx.element(state.el), tick = -1;
+    if (since < 0) return r;
+    P.hits.forEach(function (h) { if (t >= h) tick = t - h; });
+    if (P.react === 'freeze') { if (since < 900) { r.flash = since < 90; r.tint = [E.base, 0.6]; r.dx = since < 140 ? [1, -1][Math.floor(since / 70)] : 0; } }
+    else if (P.react === 'shock') { if (since < 520) { var q = Math.floor(since / 50); r.flash = q % 2 === 0; r.tint = [E.base, 0.6]; r.dx = [2, -2, 1, -1, 2, -1, 1, -2, 1, -1, 0][q] || 0; } }
+    else if (P.react === 'poison') { if (t < P.boomEnd + 300) { r.tint = [E.base, 0.5]; r.dx = tick >= 0 && tick < 140 ? [1, -1][Math.floor(tick / 70)] : 0; } }
+    else if (P.react === 'hit' && since < 420) { r.flash = since < 120; r.dx = [3, -2, 2, -1, 1, 0][Math.floor(since / 70)]; }
+    return r;
   }
   function drawFx(fx, x, y, since, dir) {
     var fr = SE.Vfx.EFFECTS[fx].frames; if (since < 0 || since >= total(fr)) return;
@@ -183,10 +220,11 @@
     var spr = inPose ? sprite(P.p, 'L', P.pose, 'right', frameIn(P.fr, t - P.start)) : sprite(P.p, 'L', 'idle', 'right', frameIn(SE.Poses.POSES.idle.frames, t, true));
     var lift = P.airFrom != null && t >= P.airFrom && t < P.airTo ? Math.round(Math.sin((t - P.airFrom) / (P.airTo - P.airFrom) * Math.PI) * 14) : 0;
     if (lift) { sx.fillStyle = 'rgba(46,28,42,0.33)'; sx.fillRect(P.me.x - 7, P.me.y - 1, 14, 2); }
+    if (P.react === 'heal' && P.boom && t >= P.boom.at && t < P.boomEnd) { var HE = SE.Vfx.element(state.el), on = Math.floor((t - P.boom.at) / 90) % 2; spr = tinted(spr, on ? HE.core : HE.base, on ? 0.3 : 0.4); }
     sx.drawImage(spr, P.ox, P.oy - lift);
-    // dummy: knocked back and flashing for 420 ms after a hit
-    var since = P.hitAt != null ? t - P.hitAt : -1, hit = since >= 0 && since < 420, shake = hit ? [3, -2, 2, -1, 1, 0][Math.floor(since / 70)] : 0;
-    sx.drawImage(hit && since < 120 ? dummy.flash : dummy, P.dummy.x - 8 + shake, P.dummy.y - 40);
+    // dummy: reacts to the move (see reaction)
+    var rc = reaction(t), img = rc.flash ? dummy.flash : rc.tint ? tinted(dummy, rc.tint[0], rc.tint[1]) : dummy;
+    sx.drawImage(img, P.dummy.x - 8 + rc.dx, P.dummy.y - 40);
     if (P.mv.projectile && t >= P.at && t < P.hitAt) {
       var pr = fxSprite(P.mv.projectile, state.el, 'right', frameIn(SE.Vfx.EFFECTS[P.mv.projectile].frames, t - P.at, true));
       sx.drawImage(pr, Math.round(P.spawn.x + (t - P.at) / 1000 * SPEED - pr.meta.anchor.x), P.spawn.y - pr.meta.anchor.y);
@@ -254,19 +292,20 @@
 
   /* ---------- effects gallery: every registered effect in every element ---------- */
   var fxGrid = document.getElementById('fxGrid'), fxCells = SE.Vfx.list.map(function (fx) {
-    var E = SE.Vfx.EFFECTS[fx], fig = document.createElement('figure'), c = document.createElement('canvas'), els = Object.keys(SE.Vfx.ELEMENTS), s = E.size.L;
-    c.width = els.length * (s + 4) * 2; c.height = (s + 4) * 2; c.setAttribute('role', 'img'); c.setAttribute('aria-label', fx + ' effect in ' + els.join(', '));
+    var E = SE.Vfx.EFFECTS[fx], fig = document.createElement('figure'), c = document.createElement('canvas'), els = Object.keys(SE.Vfx.ELEMENTS), s = E.size.L, h = E.h ? E.h.L : s;
+    c.width = els.length * (s + 4) * 2; c.height = (h + 4) * 2; c.setAttribute('role', 'img'); c.setAttribute('aria-label', fx + ' effect in ' + els.join(', '));
     fig.appendChild(c);
     var cp = document.createElement('figcaption');
-    cp.innerHTML = '<b>' + fx + '</b> · ' + E.frames.length + ' frames · ' + (E.loop ? 'loop' : 'one-shot') + (E.dirs ? ' · 4 directions' : '') + (E.projectile ? ' · projectile' : '');
+    var evs = E.frames.map(function (_, f) { return fxSprite(fx, 'fire', 'right', f).meta.events.map(function (e) { return e.type + ' ' + (f + 1); }).join(''); }).filter(Boolean);
+    cp.innerHTML = '<b>' + fx + '</b> · ' + E.frames.length + ' frames · ' + (E.loop ? 'loop' : 'one-shot') + (E.dirs ? ' · 4 directions' : '') + (E.projectile ? ' · projectile' : '') + (E.ground ? ' · on the ground' : '') + (evs.length ? ' · <code>' + evs.join('</code>, <code>') + '</code>' : '');
     fig.appendChild(cp); fxGrid.appendChild(fig);
-    return { fx: fx, ctx: c.getContext('2d'), els: els, s: s };
+    return { fx: fx, ctx: c.getContext('2d'), els: els, s: s, h: h };
   });
   function drawFxGrid(at) {
     fxCells.forEach(function (fc) {
       var E = SE.Vfx.EFFECTS[fc.fx], g = fc.ctx, cyc = total(E.frames) + (E.loop ? 0 : 300), f = frameIn(E.frames, at % cyc, E.loop);
       g.imageSmoothingEnabled = false; g.clearRect(0, 0, g.canvas.width, g.canvas.height);
-      fc.els.forEach(function (el, i) { g.drawImage(fxSprite(fc.fx, el, 'right', f), (i * (fc.s + 4) + 2) * 2, 4, fc.s * 2, fc.s * 2); });
+      fc.els.forEach(function (el, i) { g.drawImage(fxSprite(fc.fx, el, 'right', f), (i * (fc.s + 4) + 2) * 2, 4, fc.s * 2, fc.h * 2); });
     });
   }
 
@@ -275,7 +314,7 @@
     var p = heroPreset(state.cls), row = SE.Poses.list.indexOf('attack') * DIRS.length + DIRS.indexOf('right');
     var a = SE.Atlas.buildAnimation(p, 'L', 'attack', 'right', row).anim;
     var ch = {}; ch[p.id] = { name: p.name, class: p.class, weapon: p.weapon, sizes: { '32x48': { animations: { attack_right: a, ko_right: { pose: 'ko', dir: 'right', loop: false, hold: true, frames: '…' } } } } };
-    document.getElementById('useSample').textContent = JSON.stringify({ format: 'pixel-sprite-atlas', version: 1, minorVersion: 2, characters: ch }, function (k, v) { return v === undefined ? undefined : v; }, 1)
+    document.getElementById('useSample').textContent = JSON.stringify({ format: 'pixel-sprite-atlas', version: 1, minorVersion: 3, characters: ch }, function (k, v) { return v === undefined ? undefined : v; }, 1)
       .replace(/\{\n\s+"x": (\d+),\n\s+"y": (\d+),\n\s+"w": (\d+),\n\s+"h": (\d+),\n\s+"duration": (\d+)\n\s+\}/g, '{ "x": $1, "y": $2, "w": $3, "h": $4, "duration": $5 }')
       .replace(/\{\n\s+"type": "(\w+)",\n\s+"x": (\d+),\n\s+"y": (\d+)\n\s+\}/g, '{ "type": "$1", "x": $2, "y": $3 }');
   }
@@ -286,7 +325,7 @@
     selHero.value = state.hero;
     plan = makePlan();
     var mv = MOVES[state.move], p = plan.p;
-    cap.textContent = p.name + (p.class ? ' · ' + p.class : '') + (p.weapon ? ' · ' + p.weapon : '') + ' · ' + mv.label + ' (' + mv.pose + (mv.on ? ', effect on the "' + mv.on + '" frame' : '') + ')' + (mv.weapon && !(p.class && SE.Rpg.classes[p.class].weapon === mv.weapon) ? ' · bow lent for this move' : '');
+    cap.textContent = p.name + (p.class ? ' · ' + p.class : '') + (p.weapon ? ' · ' + p.weapon : '') + ' · ' + mv.label + (mv.element ? ' · ' + state.el : '') + ' (' + mv.pose + (mv.on ? ', effect on the "' + mv.on + '" frame' : '') + ')' + (mv.weapon && !(p.class && SE.Rpg.classes[p.class].weapon === mv.weapon) ? ' · bow lent for this move' : '');
     if (arenaLoop) { if (still) arenaLoop.at = plan.stillAt; arenaLoop.redraw(); }
     if (poseLoop) poseLoop.redraw();
     sample();
@@ -303,4 +342,5 @@
   loop(document.getElementById('effects'), drawFxGrid, 130);
   window.addEventListener('resize', fitArena);
   window.__rpgReady = true;
+  window.__rpg = { arena: arenaLoop, plan: function () { return plan; } };  // test hook: QA and screenshot scripts set arena.at and redraw
 })();

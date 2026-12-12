@@ -359,7 +359,7 @@
     var castRow = SE.Poses.list.indexOf('cast') * DIRS.length + DIRS.indexOf('right'), cast = SE.Atlas.buildAnimation(p, 'L', 'cast', 'right', castRow).anim;
     var fb = SE.Vfx.buildSheet('fire', 'L').animations.fireball_right;
     var sample = {
-      format: 'pixel-sprite-atlas', version: 1, minorVersion: 2,
+      format: 'pixel-sprite-atlas', version: 1, minorVersion: 3,
       characters: { [p.id]: { name: p.name, team: p.team, teamName: p.teamName, accent: p.accent, sizes: { '32x48': {
         sheet: 'chars-32x48/' + p.id + '.png', frameW: M.W, frameH: M.H, anchor: { x: M.cx, y: M.footY + 1 },
         animations: { walk_left: { pose: 'walk', dir: 'left', loop: true, frames: fr.map(function (d, i) { return { x: i * M.W, y: row * M.H, w: M.W, h: M.H, duration: d }; }) }, cast_right: cast, '…': (SE.Poses.list.length * DIRS.length) + ' animations in total' } }, '24x32': '…' } } },
