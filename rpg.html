@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RPG Kit · Pixel Sprite Lab: attacks, spells, weapons and classes for pixel characters</title>
-<meta name="description" content="Action poses (attack, hurt, jump, KO), slash, arrow, fireball, explosion, ice spike, thunder, poison rain and heal effects, weapons and three RPG classes for Pixel Sprite Lab characters. Rendered live, exported as sprite sheets with frame events.">
+<meta name="description" content="Action poses (attack, hurt, jump, KO), slash, arrow, fireball, explosion, ice spike, thunder, poison rain and heal effects, status effects, a skill editor with JSON presets, a turn-based battle, weapons and three RPG classes for Pixel Sprite Lab characters. Rendered live, exported as sprite sheets with frame events.">
 <link rel="canonical" href="https://pixel-sprite-lab.farhanfath.com/rpg.html">
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
@@ -18,7 +18,7 @@
 <meta property="og:image" content="https://pixel-sprite-lab.farhanfath.com/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="assets/fonts/pixelify-sans-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="lab.css?v=945aa7f7">
+<link rel="stylesheet" href="lab.css?v=b445a234">
 </head>
 <body>
 <header class="hero hero-sm">
@@ -30,7 +30,7 @@
     </nav>
     <div class="hero-copy">
       <h1>RPG Kit</h1>
-      <p class="lede">Action poses, weapons, classes and spell effects for the same characters. <span>Every frame below is drawn live by the engine, and the exporter writes the same frames with hit and release events.</span></p>
+      <p class="lede">Action poses, weapons, classes, spell effects, status effects and a skill editor for the same characters. <span>Every frame below is drawn live by the engine, and the exporter writes the same frames with hit and release events.</span></p>
       <ul class="facts" id="rpgFacts"></ul>
     </div>
   </div>
@@ -51,6 +51,66 @@
       <div class="field field-end"><button type="button" id="arenaPlay" class="btn btn-sm">Pause</button></div>
     </form>
     <p class="stage-cap" id="arenaCap" aria-live="polite"></p>
+  </section>
+
+  <section id="skills" class="card">
+    <div class="sec-head">
+      <h2>Skill Editor</h2>
+      <p>One skill is a caster pose, a projectile or effect, how the hit feels (hit-stop, screen shake, a floating number) and a status, timed in three phases: wind-up, impact and recovery. Change any frame's milliseconds and the preview replays it. Presets are plain JSON (<code>pixel-sprite-skill</code> v1): download them for a game, load them back, or keep them in this browser for the battle below.</p>
+    </div>
+    <div class="sk-layout">
+      <div class="sk-stage">
+        <div class="room-box"><canvas id="skCv" role="img" aria-label="Preview: Farhan performs the skill being edited at a training dummy, on a loop"></canvas></div>
+        <canvas id="skTl" class="sk-tl" role="img" aria-label="Timeline of the skill: wind-up, impact and recovery, caster frames, projectile flight, effect frames, hits, hit-stop and shake"></canvas>
+        <p class="stage-cap" id="skCap" aria-live="polite"></p>
+        <div class="sk-bar">
+          <label class="field field-inline"><span>Caster</span><select id="skHero"></select></label>
+          <button type="button" id="skPlay" class="btn btn-sm">Pause</button>
+        </div>
+      </div>
+      <form class="sk-form" onsubmit="return false" aria-label="Skill preset">
+        <div class="sk-presets">
+          <label class="field"><span>Preset</span><select id="skPreset"></select></label>
+          <div class="sk-actions">
+            <button type="button" id="skCopy">Copy</button>
+            <button type="button" id="skSave">Save</button>
+            <button type="button" id="skDelete">Delete</button>
+            <button type="button" id="skDownload">Download JSON</button>
+            <label class="sk-file"><input type="file" id="skFile" accept=".json,application/json">Load JSON</label>
+          </div>
+        </div>
+        <p class="sk-note" id="skNote" aria-live="polite"></p>
+        <ul class="sk-err" id="skErr" hidden></ul>
+        <div class="sk-fields" id="skFields"></div>
+        <fieldset class="sk-timing"><legend>Frame timing (ms)</legend><div id="skTiming"></div></fieldset>
+        <details class="sk-json"><summary>JSON</summary><textarea id="skJson" spellcheck="false" rows="16" aria-label="Skill preset as JSON (editable)"></textarea></details>
+      </form>
+    </div>
+  </section>
+
+  <section id="battle" class="card">
+    <div class="sec-head">
+      <h2>Battle</h2>
+      <p>A side-view, turn-based fight with the presets above: the party on the right, enemies on the left, turns in order of speed. On a party member's turn pick Attack, a Skill or Defend, then a target; enemies choose for themselves. Autoplay lets both sides fight on their own. Dice are seeded, so the same battle number plays out the same way.</p>
+    </div>
+    <div class="bt-stage"><div class="room-box"><canvas id="btCv" role="img" aria-label="Turn-based battle: three heroes on the right against three foes on the left, with health bars, damage numbers and status effects"></canvas></div></div>
+    <div class="bt-bar">
+      <label class="bt-auto"><input type="checkbox" id="btAuto"> Autoplay</label>
+      <button type="button" id="btPlay" class="btn btn-sm">Pause</button>
+      <button type="button" id="btNew" class="btn btn-sm">New battle</button>
+    </div>
+    <div class="bt-menu" id="btMenu" role="group" aria-label="Actions" hidden></div>
+    <p class="stage-cap" id="btCap" aria-live="polite"></p>
+    <p class="bt-order" id="btOrder"></p>
+    <ul class="bt-units" id="btParty" aria-label="Health and status"></ul>
+  </section>
+
+  <section id="status" class="card">
+    <div class="sec-head">
+      <h2>Status effects</h2>
+      <p>Looping overlays the size of a character frame, with the same foot anchor, so they sit on any character: here on the mascot and Nova, in four directions at 32x48 and 24x32. Skills apply them; the battle rules read what each one does. The exporter writes them as <code>status-32x48.png</code> and <code>status-24x32.png</code>.</p>
+    </div>
+    <div class="fx-grid" id="statusGrid"></div>
   </section>
 
   <section id="classes" class="card">
@@ -87,6 +147,7 @@ node skills/pixel-sprite-lab/export-sheet.mjs --class warrior --vfx fire,ice --o
       <li><code>attack</code> frame 3 carries <code>hit</code> (contact point; play <code>slash</code> there), or <code>release</code> with a bow (spawn <code>arrow</code>). <code>jump</code> marks <code>takeoff</code> and <code>land</code>; move the sprite up between them. <code>ko</code> has <code>hold: true</code>: stop on its last frame.</li>
       <li>The element skills stand on the ground: put <code>icespike</code>, <code>thunder</code> or <code>poisonrain</code> on the target's feet (<code>heal</code> on the caster's) and apply damage or healing on each frame with an <code>impact</code> or <code>tick</code> event.</li>
       <li><code>--hitbox</code> adds per-frame hitboxes and the damage area of each <code>hit</code>. Off by default to keep the manifest small.</li>
+      <li>Status overlays are always exported (<code>manifest.status</code>); <code>--skills my-skills.json</code> checks skill presets and copies them into <code>manifest.skills</code>. How they map to Godot 4: <a href="https://github.com/farhanfath/pixel-sprite-lab/blob/main/docs/godot-mapping.md">docs/godot-mapping.md</a>.</li>
     </ul>
     <pre><code id="useSample"></code></pre>
   </section>
@@ -109,7 +170,11 @@ node skills/pixel-sprite-lab/export-sheet.mjs --class warrior --vfx fire,ice --o
 <script src="skills/pixel-sprite-lab/engine/env-kit.js?v=086da19e"></script>
 <script src="skills/pixel-sprite-lab/engine/atlas.js?v=8bf176ff"></script>
 <script src="skills/pixel-sprite-lab/engine/vfx.js?v=caf5eb7c"></script>
+<script src="skills/pixel-sprite-lab/engine/status.js?v=209751f2"></script>
+<script src="skills/pixel-sprite-lab/engine/skills.js?v=2002604c"></script>
+<script src="skills/pixel-sprite-lab/engine/battle.js?v=a7f78519"></script>
 <script src="skills/pixel-sprite-lab/presets.js?v=4446af15"></script>
-<script src="rpg.js?v=ad916561"></script>
+<script src="rpg.js?v=346940fd"></script>
+<script src="rpg-skills.js?v=5b768068"></script>
 </body>
 </html>

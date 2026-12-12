@@ -107,7 +107,7 @@
   var segs = [];
 
   /* ---------- facts ---------- */
-  [[String(NEW_POSES.length), 'action poses'], [String(SE.Rpg.weaponList.length), 'weapons'], [String(SE.Rpg.classList.length), 'classes'], [String(SE.Vfx.list.length), 'effects'], [String(Object.keys(SE.Vfx.ELEMENTS).length), 'elements + any hex']].forEach(function (f) {
+  [[String(NEW_POSES.length), 'action poses'], [String(SE.Rpg.weaponList.length), 'weapons'], [String(SE.Rpg.classList.length), 'classes'], [String(SE.Vfx.list.length), 'effects'], [String(Object.keys(SE.Vfx.ELEMENTS).length), 'elements + any hex'], [String(SE.Status.list.length), 'status effects'], [String(SE.Skills.BUILTIN.length), 'skill presets']].forEach(function (f) {
     var li = document.createElement('li'); li.innerHTML = '<b>' + f[0] + '</b> ' + f[1]; document.getElementById('rpgFacts').appendChild(li);
   });
 
@@ -341,6 +341,8 @@
   poseLoop = loop(document.getElementById('poses'), drawPoses, 260);
   loop(document.getElementById('effects'), drawFxGrid, 130);
   window.addEventListener('resize', fitArena);
+  // shared with rpg-skills.js (Skill Editor, status gallery, battle): same sprite caches and the same loop rules
+  window.RpgKit = { SE: SE, MASCOT: MASCOT, still: still, showErr: showErr, sprite: sprite, fxSprite: fxSprite, toCanvas: toCanvas, cached: cached, loop: loop, frameIn: frameIn, total: total, tinted: tinted, envSprite: envSprite, dummy: dummy };
   window.__rpgReady = true;
   window.__rpg = { arena: arenaLoop, plan: function () { return plan; } };  // test hook: QA and screenshot scripts set arena.at and redraw
 })();
