@@ -51,14 +51,15 @@ A skill preset (`"format": "pixel-sprite-skill", "version": 1`) holds everything
 | `react` | how the target looks when hit (`hit`, `freeze`, `shock`, `poison`, `heal`) | target plays `hurt` (or a tint) |
 | `element` | colour: the vfx sheet name (`fire`, `ice`, ...; a hex colour needs `--vfx name=#hex`) and the number colour | which `SpriteFrames` to load |
 | `weapon` | the caster needs this weapon (an `arrow` lends a bow) | swap the caster's frames |
+| `sfx` `{ cast, travel, impact }` (optional) | procedural sounds: `cast` as the wind-up starts, `travel` as the projectile leaves, `impact` on every hit; without `sfx` the element's kit plays | `AudioStreamPlayer` keys on an audio track (section 3a) |
 
 The times come from `SE.Skills.timeline(preset, { travel, dir })` in `engine/skills.js` (a short function to port to GDScript). `travel` is the projectile's flight in px, known only at run time. Fireball facing left with 96 px of flight:
 
 | Time (ms) | Event |
 |---|---|
-| 0 | wind-up: `cast_left` frame 0 (180 ms), frame 1 at 180 |
-| 320 | impact phase: frame 2 (the `release` frame), `spawn_projectile("fireball_left", 150)` |
-| 960 | projectile lands (96 px / 150 px/s = 640 ms): `play_effect("explosion", "contact")`, `apply_hit(0)`, `hit_stop(70)`, `shake(2, 220)` |
+| 0 | wind-up: `cast_left` frame 0 (180 ms), frame 1 at 180; sound `fireball_cast` |
+| 320 | impact phase: frame 2 (the `release` frame), `spawn_projectile("fireball_left", 150)`; sound `fireball_travel` |
+| 960 | projectile lands (96 px / 150 px/s = 640 ms): `play_effect("explosion", "contact")`, `apply_hit(0)`, `hit_stop(70)`, `shake(2, 220)`; sound `fireball_impact`, and `status_burn` if the burn lands |
 | 960 to 1580 | explosion frames 60, 80, 90, 110, 130, 150 ms; the caster holds frame 2 |
 | 1580 | recovery phase: frame 3 (260 ms) |
 | 1840 | caster back to `idle`; 240 ms rest |
@@ -98,6 +99,23 @@ func damage_number(at: Vector2, value: int, crit: bool, heal: bool, element_core
 
 Melee moves (`trigger: "hit"`, no projectile) look better if the caster runs to the target first and back after (the RPG Kit battle uses 260 ms each way with the `run` animation). That is staging, not part of the preset.
 
+## 3a. Sound effects
+
+Every skill and status has a procedural sound: `engine/sfx.js` turns a small object (`wave`, `freq`, `slide` in semitones, `attack`/`hold`/`release` ms, `noise`, low-pass `filter` Hz, `volume`) into samples. No audio files ship with the engine. The browser plays those samples, and `--skills` writes the same samples as WAV files:
+
+```
+<out>/sfx/<skill>_cast.wav      # wind-up starts
+<out>/sfx/<skill>_travel.wav    # projectile leaves (skills with a projectile)
+<out>/sfx/<skill>_impact.wav    # every hit (poison rain: three times)
+<out>/sfx/status_<id>.wav       # burn hiss, freeze clink, poison bubble, stun buzz, power-up chime
+```
+
+All files are 16-bit PCM mono at 44.1 kHz. `manifest.sfx.sounds[name]` gives `{ file, ms }`. Godot imports them as `AudioStreamWAV` with no conversion.
+
+- **Skill sounds:** add an audio track (`Animation.TYPE_AUDIO`) to the skill's `Animation`, pointing at an `AudioStreamPlayer` (or `AudioStreamPlayer2D` on the caster). Put one key per entry of `SE.Skills.timeline(preset).sounds` (`{ event, at }`, at `at / 1000` s): `cast` at 0, `travel` at the trigger time, and `impact` at each hit. A sound that has already started keeps playing while `hit_stop` pauses the `AnimationPlayer`, so the impact rings through the freeze, as on the page. Poison rain has three impact keys, so use a player with `max_polyphony` 3 or more.
+- **Status sounds:** play `status_<id>` from the `Status` child when the status lands (about 120 ms after the hit), when it ticks (burn, poison) or when it costs a turn (freeze, stun).
+- **Volume and mute:** route the players to an `SFX` bus, keep its default low (the page uses a 0.35 master gain) and give players a mute toggle.
+
 ## 4. Suggested scene for a turn-based battle
 
 ```
@@ -127,6 +145,7 @@ Not built yet. The plan:
 - `--godot <dir>` next to the normal export, no new dependencies, text resources only:
   - `characters/<id>.tres`: `SpriteFrames` with `ext_resource` links to the PNGs and one `AtlasTexture` sub-resource per frame (the mapping in section 1), plus `<id>_events.json` or a `Resource` with the frame events.
   - `vfx/<name>.tres` and `status.tres`: the same for effects and status overlays.
+  - `sfx/*.wav` are already written by `--skills`; the exporter would add their `.import` defaults and the audio track keys to the skill `Animation`.
   - `skills/<id>.tres`: the preset as a `Resource` (or the JSON as is) and `skill_player.gd`, which builds the `Animation` at run time because `travel` and facing are only known then.
   - `battle_rules.gd`: a port of `engine/battle.js` (turn order, ticks, damage roll, AI) with the same seeded results, checked against the JS version.
 - `npm test` would parse the written `.tres` files back (header, resource ids, every region inside its sheet) and compare frame counts and times with the manifest.

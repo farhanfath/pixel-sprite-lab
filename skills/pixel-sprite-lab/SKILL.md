@@ -1,6 +1,6 @@
 ---
 name: pixel-sprite-lab
-description: Generate pixel-art character sprite sheets (32x48 and 24x32, 18 poses x 4 directions, including cast, attack, hurt, jump and KO actions) with optional RPG classes (wizard with staff, warrior with sword, archer with bow), plus effect sheets in any element colour (fireball, explosion, slash, arrow and the element skills ice spike, thunder bolt, poison rain and heal), status effect overlays (burn, freeze, poison, stun, power up), validated JSON skill presets (pose, effect, timing, hit-stop, shake, damage, status) and a JSON manifest with frame events (and hitboxes with --hitbox), using Pixel Sprite Lab's dependency-free Node CLI. Use when someone wants game-ready pixel characters, walk cycles, RPG heroes, attack or spell effects, skill or status data for a turn-based battle, or a sprite atlas built from a description of hair, clothes, colours and accessories.
+description: Generate pixel-art character sprite sheets (32x48 and 24x32, 18 poses x 4 directions, including cast, attack, hurt, jump and KO actions) with optional RPG classes (wizard with staff, warrior with sword, archer with bow), plus effect sheets in any element colour (fireball, explosion, slash, arrow and the element skills ice spike, thunder bolt, poison rain and heal), status effect overlays (burn, freeze, poison, stun, power up), validated JSON skill presets (pose, effect, timing, hit-stop, shake, damage, status, procedural sound effects exported as WAV) and a JSON manifest with frame events (and hitboxes with --hitbox), using Pixel Sprite Lab's dependency-free Node CLI. Use when someone wants game-ready pixel characters, walk cycles, RPG heroes, attack or spell effects, skill or status data for a turn-based battle, or a sprite atlas built from a description of hair, clothes, colours and accessories.
 ---
 
 # Pixel Sprite Lab
@@ -65,7 +65,7 @@ node <skill-dir>/export-sheet.mjs --chars sprites/characters.json --out out/game
 
 `--class wizard|warrior|archer` gives that class to every character without a `class` of its own (`node <skill-dir>/export-sheet.mjs --class warrior --out out/warriors` turns all 27 built-in characters into warriors). The manifest records `class` and `weapon` per character.
 
-`--skills <file.json>` checks skill presets (see [Skill presets](#skill-presets)) and copies them into `manifest.skills`; `--skills builtin` uses the seven built-in ones.
+`--skills <file.json>` checks skill presets (see [Skill presets](#skill-presets)) and copies them into `manifest.skills`; `--skills builtin` uses the seven built-in ones. It also writes each skill's and status's sound to `sfx/*.wav` (16-bit PCM mono, 44.1 kHz), listed in `manifest.sfx.sounds[name] = { file, ms }` (`<skill>_cast`, `<skill>_travel`, `<skill>_impact`, `status_<id>`).
 
 An unknown class fails with `Error: --class: unknown class "mage" (one of: wizard, warrior, archer)`; an unknown element fails with `Error: unknown element: lava (one of: fire, ice, electric, poison, light, or a hex colour)` before anything is written.
 
@@ -122,6 +122,7 @@ A skill preset is one JSON object that combines a caster pose, a projectile and/
 - `phases`: the pose's 4 frames split into wind-up (the 2 frames before the trigger), impact (from the trigger) and recovery (at least 1 frame), each 16 to 2000 ms; `recovery.rest` 0 to 3000 ms of idle afterwards.
 - `projectile` (`fireball` or `arrow`, `speed` 40 to 800 px/s, needs `release`) and/or `effect` (`id`, `at`: `contact`, `target` or `self` (ground effects only), `delay` 0 to 2000 ms, `frames`: one ms value per effect frame). At least one of the two.
 - `hitStop` 0 to 500 ms; `shake` `{ amp 0..8, ms 0..1500 }`; `damage` `{ kind: damage|heal, power 0..999, crit 0..1 }` (split over the effect's `impact`/`tick` frames); optional `status` `{ id, chance 0..1, turns 1..9 }`; `react`: `hit`, `freeze`, `shock`, `poison` or `heal` (heal moves only).
+- Optional `sfx` `{ cast, travel, impact }`: sounds played when the wind-up starts, when the projectile leaves (needs a projectile) and on every hit. Each sound is `{ wave: square|saw|triangle|sine|noise, freq 20..8000 Hz, slide -48..48 semitones, attack 0..1000, hold 0..2000, release 0..2000 ms (sum 10..3000), noise 0..1, filter 100..20000 Hz, volume 0..1 }`. Without `sfx` the preset plays its element's built-in kit.
 
 Check presets with `node <skill-dir>/export-sheet.mjs --skills my-skills.json --vfx none --out out/check` (one object or an array): a bad preset fails before anything is written, with every problem and its field, e.g. `Error: my-skills.json[0] (frostbolt): hitStop: 900 must be a whole number from 0 to 500`. Unknown fields are refused too. The RPG Kit page has a Skill Editor that builds the same JSON with a live preview and timeline. Mapping to Godot 4 (SpriteFrames, AnimationPlayer tracks, status overlay child, hit-stop and shake): `docs/godot-mapping.md` in the source repository.
 
