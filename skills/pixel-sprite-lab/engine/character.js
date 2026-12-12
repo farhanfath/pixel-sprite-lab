@@ -46,20 +46,36 @@
     cv.def('prop', col(c.prop, PAL.cloth, accent));
     cv.def('wood', '#b7804e');
     cv.def('red', '#c0453c');
+    // perlengkapan RPG (rpg.js): warna dari kelas, bisa ditimpa lewat colors.*
+    cv.def('robe', col(c.robe, PAL.cloth, '#4b3d8f'));
+    cv.def('gem', col(c.gem, PAL.cloth, '#7fd8ff'));
+    cv.def('armor', col(c.armor, PAL.cloth, '#a9b2bf'));
+    cv.def('leather', col(c.leather, PAL.cloth, '#7a4e2e'));
+    cv.def('blade', '#d3dae3');
+    cv.def('staff', '#8a5a36');
   }
 
   function renderCharacter(P, o) {
+    if (P.class && !P.gear) P = SE.Rpg.applyClass(P, P.class);
     var M = SE.METRICS[o.size || 'L'];
     if (!M) throw new Error('unknown size: ' + o.size);
     var cv = new SE.Canvas(M.W, M.H);
     defMats(cv, P);
     var dir = o.dir || 'down';
     var V = { dir: dir, front: dir === 'down', back: dir === 'up', side: dir === 'left' || dir === 'right', flip: dir === 'right' };
-    var rig = SE.Poses.rig(M, o.pose || 'idle', dir, o.frame || 0);
+    var pose = o.pose || 'idle', frame = o.frame || 0;
+    var W = P.weapon ? SE.Rpg.weapons[P.weapon] : null;
+    if (P.weapon && !W) throw new Error('unknown weapon: ' + P.weapon + ' (one of: ' + SE.Rpg.weaponList.join(', ') + ')');
+    var rig = SE.Poses.rig(M, pose, dir, frame, { grip: W ? W.grip : 'swing' });
+    var PD = SE.Poses.POSES[pose]; frame = frame % PD.frames.length;
+    var wp = W ? SE.Rpg.place(W, M, V, rig, pose, frame) : null, tip = null;
+    function weapon(stage) { if (wp) tip = SE.Rpg.drawWeapon(cv, M, V, rig, W, wp, stage) || tip; }
     var top = SE.Outfit.tops[P.top.style], bot = SE.Outfit.bottoms[P.bottom.style];
     if (!top) throw new Error('unknown top.style: ' + P.top.style);
     if (!bot) throw new Error('unknown bottom.style: ' + P.bottom.style);
-    var accs = (P.acc || []).map(function (id) { var a = SE.Acc.items[id]; if (!a) throw new Error('unknown accessory: ' + id); return a; });
+    // gear kelas lebih dulu, supaya aksesori tokoh (tali tas, kacamata) tetap tampak di atasnya
+    var accs = (P.gear || []).map(function (id) { var a = SE.Rpg.gear[id]; if (!a) throw new Error('unknown gear: ' + id); return a; })
+      .concat((P.acc || []).map(function (id) { var a = SE.Acc.items[id]; if (!a) throw new Error('unknown accessory: ' + id); return a; }));
     var sleeve = Object.assign({}, top.sleeve, P.top.sleeve || {});
     cv.flip = V.flip;
     function off(dy, dx) { cv.oy = dy || 0; cv.ox = dx || 0; }
@@ -71,7 +87,7 @@
     // 2. rambut belakang
     off(rig.body + rig.head[1], rig.head[0]); SE.Hair.draw(cv, M, V, P, 'behind');
     // 3. lengan jauh / di belakang badan
-    off(0); arms('back');
+    off(0); arms('back'); weapon('behind');
     // 4. kaki + sepatu (berselang: kaki jauh, sepatunya, kaki dekat, sepatunya)
     var shH = SE.Outfit.shoeH(P.shoes.style, M);
     rig.onLeg = function (lg) { SE.Outfit.drawShoe(cv, M, V, lg, P.shoes.style); };
@@ -86,6 +102,7 @@
     layer('outer');
     if (top.neck) top.neck(cv, M, V);
     accs.forEach(function (a) { if (a.mid) a.mid(cv, M, V, rig, P); });
+    weapon('mid');
     // 6. lengan depan
     off(0); arms('front'); layer('arms');
     // 7. leher, kepala, wajah, rambut, aksesori kepala
@@ -107,11 +124,33 @@
       rig.arms.forEach(function (a) { if (a.z === 'front') SE.Body.drawHand(cv, M, a); });
     }
     if (top.post) top.post(cv, M, V, rig);
+    weapon('front');
     cv.ox = 0; cv.oy = 0;
     var data = cv.render();
     // event frame (mis. proyektil lepas dari tangan), koordinat fisik dari kiri-atas frame
     var events = [];
-    if (rig.release) { var rx = Math.round(rig.release[0]); events.push({ type: 'release', x: V.flip ? M.W - 1 - rx : rx, y: Math.round(rig.release[1]) }); }
+    function px(x) { x = Math.round(x); return V.flip ? M.W - 1 - x : x; }
+    function ev(type, p, box) {
+      var e = { type: type, x: Math.max(0, Math.min(M.W - 1, px(p[0]))), y: Math.max(0, Math.min(M.H - 1, Math.round(p[1]))) };
+      if (box) {  // daerah kena, dipotong ke dalam frame; arah kanan dicerminkan
+        var x0 = Math.max(0, Math.floor(box[0])), y0 = Math.max(0, Math.floor(box[1])), x1 = Math.min(M.W, Math.ceil(box[2])), y1 = Math.min(M.H, Math.ceil(box[3]));
+        e.hitbox = { x: V.flip ? M.W - x1 : x0, y: y0, w: x1 - x0, h: y1 - y0 };
+      }
+      events.push(e);
+    }
+    if (rig.release) ev('release', rig.release);
+    if (pose === 'attack' && frame === PD.hit) {
+      var hand = SE.Body.handPos(rig.hold);
+      if (W && W.grip === 'shoot') ev('release', tip || hand);
+      else {
+        // titik kontak: 3/4 panjang senjata dari tangan (tanpa senjata: kepalan); kotak kena = senjata + 2 px
+        var el = rig.hold.pts[rig.hold.pts.length - 2], fd = [hand[0] - el[0], hand[1] - el[1]], fl = Math.hypot(fd[0], fd[1]) || 1;
+        var end = tip || [hand[0] + fd[0] / fl * 1.5, hand[1] + fd[1] / fl * 1.5], k = W ? 0.75 : 1;
+        var hp = [hand[0] + (end[0] - hand[0]) * k, hand[1] + (end[1] - hand[1]) * k];
+        ev('hit', hp, [Math.min(hand[0], end[0]) - 2, Math.min(hand[1], end[1]) - 2, Math.max(hand[0], end[0]) + 3, Math.max(hand[1], end[1]) + 3]);
+      }
+    }
+    if (pose === 'jump' && (frame === PD.takeoff || frame === PD.land)) ev(frame === PD.takeoff ? 'takeoff' : 'land', [M.cx, M.footY + 1]);
     return { w: M.W, h: M.H, data: data, anchor: { x: M.cx, y: M.footY + 1 }, events: events, oob: cv.oob, edge: !!cv.edgeTouch };
   }
 

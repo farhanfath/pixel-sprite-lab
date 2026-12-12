@@ -1,0 +1,306 @@
+/* Pixel Sprite Lab: rpg.js, the RPG Kit page (rpg.html). The engine lives in skills/pixel-sprite-lab/engine/.
+ * Moves are data (MOVES below) and effects come from the engine registry (SE.Vfx.EFFECTS): a new effect or move is one
+ * entry, not changes across the page. Every animated canvas runs only while on screen and the tab is visible, starts
+ * paused on a still frame under prefers-reduced-motion, and draws from cached sprite canvases. */
+(function () {
+  'use strict';
+  var SE = window.SpriteEngine;
+  var errBox = document.getElementById('err');
+  function showErr(msg) { errBox.hidden = false; errBox.textContent = 'Error: ' + msg; }
+  window.addEventListener('error', function (e) { showErr(e.message); });
+
+  var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var DIRS = SE.Poses.DIRS, NEW_POSES = ['attack', 'hurt', 'jump', 'ko'];
+  var MASCOT = {"name":"Farhan","id":"farhan","team":"farhan","teamName":"Farhan","accent":"#e8b04a","skin":"sawo","eye":"hitam","hair":{"style":"quiff","color":"hitam"},"top":{"style":"flannel","color":"#a3262c","color2":"#25212a","shirt":"#e8e4da","open":true,"sleeve":{"cover":0.55,"roll":true}},"bottom":{"style":"jeans","color":"#2b3042"},"shoes":{"style":"sneakers","color":"#eeeae2"},"acc":["watch","sling"],"colors":{"bag":"#5a5866"},"prop":"tablet","smile":true};  // copy of examples/farhan.json[0]; npm test checks they match
+
+  /* Moves: pose to play, the frame event that triggers the effect, and what the effect does.
+     projectile: flies from the event point to the dummy, then impact plays at the contact point.
+     impact without projectile: plays at the event point (melee) or on the dummy (atTarget).
+     incoming: the hero is hit by this effect when the pose starts (hurt, KO). weapon: layer used for the move. */
+  var MOVES = {
+    slash: { label: 'Slash', pose: 'attack', on: 'hit', impact: 'slash', melee: true },
+    arrow: { label: 'Arrow', pose: 'attack', on: 'release', projectile: 'arrow', weapon: 'bow' },
+    fireball: { label: 'Fireball', pose: 'cast', on: 'release', projectile: 'fireball', impact: 'explosion' },
+    explosion: { label: 'Explosion', pose: 'cast', on: 'release', impact: 'explosion', atTarget: true },
+    hurt: { label: 'Hurt', pose: 'hurt', incoming: 'slash' },
+    ko: { label: 'KO', pose: 'ko', incoming: 'explosion' },
+    jump: { label: 'Jump', pose: 'jump' }
+  };
+
+  var state = { hero: 'farhan', cls: 'warrior', move: 'slash', el: 'fire' };
+  (function () {
+    var q = new URLSearchParams(location.search);
+    if (q.get('char') && (q.get('char') === 'farhan' || SE.presetById(q.get('char')))) state.hero = q.get('char');
+    if (q.get('class') === 'none' || SE.Rpg.classes[q.get('class')]) state.cls = q.get('class');
+    state.move = MOVES[q.get('move')] ? q.get('move') : (SE.Rpg.classes[state.cls] ? SE.Rpg.classes[state.cls].skill : 'slash');
+    if (SE.Vfx.ELEMENTS[q.get('el')]) state.el = q.get('el');
+    var foc = q.get('focus');
+    if (foc && document.getElementById(foc)) Array.prototype.forEach.call(document.querySelectorAll('main > section'), function (s) { if (s.id !== foc) s.hidden = true; });
+  })();
+
+  /* ---------- presets and cached sprites ---------- */
+  function basePreset(id) { return id === 'farhan' ? MASCOT : SE.presetById(id); }
+  function heroPreset(cls, weapon) {
+    var p = basePreset(state.hero);
+    if (cls && cls !== 'none') p = SE.Rpg.applyClass(p, cls);
+    if (weapon && p.weapon !== weapon) p = Object.assign({}, p, { weapon: weapon });
+    return p;
+  }
+  function toCanvas(r) {
+    var c = document.createElement('canvas'); c.width = r.w; c.height = r.h;
+    var ctx = c.getContext('2d'), img = ctx.createImageData(r.w, r.h);
+    img.data.set(r.data); ctx.putImageData(img, 0, 0);
+    return c;
+  }
+  var cache = new Map();
+  function cached(key, make) { var c = cache.get(key); if (!c) { c = make(); cache.set(key, c); } return c; }
+  function keyOf(p) { return p.id + '/' + (p.class || '-') + '/' + (p.weapon || '-'); }
+  function sprite(p, size, pose, dir, f) {
+    return cached('c|' + keyOf(p) + '|' + size + pose + dir + f, function () { var r = SE.renderCharacter(p, { size: size, pose: pose, dir: dir, frame: f }); var c = toCanvas(r); c.events = r.events; return c; });
+  }
+  function fxSprite(fx, el, dir, f) {
+    return cached('v|' + fx + el + dir + f, function () { var r = SE.Vfx.render(fx, { element: el, size: 'L', dir: dir, frame: f }); var c = toCanvas(r); c.meta = r; return c; });
+  }
+  function envSprite(id) { return cached('e|' + id, function () { return toCanvas(SE.Env.render(id, 0)); }); }
+  function total(fr) { return fr.reduce(function (a, b) { return a + b; }, 0); }
+  function frameIn(fr, t, loop) {
+    if (loop) t = ((t % total(fr)) + total(fr)) % total(fr);
+    for (var i = 0; i < fr.length; i++) { if (t < fr[i]) return i; t -= fr[i]; }
+    return fr.length - 1;
+  }
+
+  /* ---------- animation loops: one per canvas, paused when off screen or hidden ---------- */
+  function loop(el, draw, stillAt) {
+    var L = { playing: !still, visible: false, at: stillAt || 0, raf: 0, last: 0, draw: draw };
+    function running() { return L.playing && L.visible && !document.hidden; }
+    function tick(now) {
+      if (!running()) { L.raf = 0; return; }
+      try { L.at += Math.min(100, now - L.last); L.last = now; draw(L.at); }
+      catch (e) { L.raf = 0; showErr((e && e.stack) || String(e)); return; }
+      L.raf = requestAnimationFrame(tick);
+    }
+    L.update = function () { if (running() && !L.raf) { L.last = performance.now(); L.raf = requestAnimationFrame(tick); } if (L.onstate) L.onstate(); };
+    L.redraw = function () { draw(L.at); };
+    document.addEventListener('visibilitychange', L.update);
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { L.visible = es[es.length - 1].isIntersecting; L.update(); }).observe(el);
+    else L.visible = true;
+    draw(L.at);
+    return L;
+  }
+
+  /* ---------- segmented buttons ---------- */
+  function seg(el, items, get, set) {
+    el.innerHTML = '';
+    items.forEach(function (it) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = it[1]; b.dataset.v = it[0];
+      b.addEventListener('click', function () { set(it[0]); syncAll(); });
+      el.appendChild(b);
+    });
+    el._sync = function () { Array.prototype.forEach.call(el.children, function (b) { b.setAttribute('aria-pressed', String(String(get()) === b.dataset.v)); }); };
+    segs.push(el);
+  }
+  var segs = [];
+
+  /* ---------- facts ---------- */
+  [[String(NEW_POSES.length), 'action poses'], [String(SE.Rpg.weaponList.length), 'weapons'], [String(SE.Rpg.classList.length), 'classes'], [String(SE.Vfx.list.length), 'effects'], [String(Object.keys(SE.Vfx.ELEMENTS).length), 'elements + any hex']].forEach(function (f) {
+    var li = document.createElement('li'); li.innerHTML = '<b>' + f[0] + '</b> ' + f[1]; document.getElementById('rpgFacts').appendChild(li);
+  });
+
+  /* ---------- arena ---------- */
+  var AW = 192, AH = 72, AZ = 3, FOOT = 62, SPEED = 150, M = SE.METRICS.L;
+  var arenaSec = document.getElementById('arena'), arenaCv = document.getElementById('arenaCv'), actx = arenaCv.getContext('2d');
+  var scene = document.createElement('canvas'); scene.width = AW; scene.height = AH;
+  var sx = scene.getContext('2d'), cap = document.getElementById('arenaCap');
+  var selHero = document.getElementById('selHero');
+  [MASCOT].concat(SE.PRESETS).forEach(function (p) { var o = document.createElement('option'); o.value = p.id; o.textContent = p.id === 'farhan' ? 'Farhan (mascot)' : p.name; selHero.appendChild(o); });
+  selHero.addEventListener('change', function () { state.hero = selHero.value; syncAll(); });
+  seg(document.getElementById('segClass'), [['none', 'none']].concat(SE.Rpg.classList.map(function (c) { return [c, c]; })), function () { return state.cls; },
+    function (v) { state.cls = v; if (SE.Rpg.classes[v]) state.move = SE.Rpg.classes[v].skill; });
+  seg(document.getElementById('segMove'), Object.keys(MOVES).map(function (m) { return [m, MOVES[m].label]; }), function () { return state.move; }, function (v) { state.move = v; });
+  seg(document.getElementById('segEl'), Object.keys(SE.Vfx.ELEMENTS).map(function (e) { return [e, e]; }), function () { return state.el; }, function (v) { state.el = v; });
+
+  var dummy = (function () {
+    var cv = new SE.Canvas(16, 40);  // as tall as a 32x48 character's chest
+    cv.def('wood', SE.PAL.env.kayuTua); cv.def('straw', SE.PAL.env.kayuMuda); cv.def('rope', '#7a5a3e'); cv.def('mark', SE.PAL.cloth.merah);
+    cv.groundShadow(8, 38.3, 6, 1.4, 84);
+    cv.commit(cv.mask().rect(7, 18, 2, 19), 'wood');
+    cv.commit(cv.mask().rect(4, 36, 8, 2), 'wood');
+    cv.commit(cv.mask().ell(8, 15, 5, 6.5), 'straw');
+    cv.commit(cv.mask().ell(8, 5.5, 3.6, 3.6), 'straw');
+    cv.hdots(4, 12, 11, 'rope', 2, true); cv.hdots(4, 12, 19, 'rope', 2, true);
+    cv.dot(8, 15, 'mark', 3, true); cv.dot(7, 15, 'mark', 2, true); cv.dot(9, 15, 'mark', 2, true); cv.dot(8, 14, 'mark', 4, true); cv.dot(8, 16, 'mark', 2, true);
+    var r = { w: 16, h: 40, data: cv.render() }, c = toCanvas(r), fl = toCanvas(r), fx = fl.getContext('2d');
+    fx.globalCompositeOperation = 'source-atop'; fx.fillStyle = 'rgba(255,246,230,0.85)'; fx.fillRect(0, 0, 16, 40);
+    c.flash = fl; c.box = SE.Atlas.opaqueBox(r.data, 16, 40);
+    return c;
+  })();
+
+  // timeline for the current hero/class/move, rebuilt when a control changes
+  var plan = null;
+  function makePlan() {
+    var mv = MOVES[state.move], p = heroPreset(state.cls, mv.weapon), PD = SE.Poses.POSES[mv.pose];
+    var P = { mv: mv, p: p, pose: mv.pose, fr: PD.frames, me: { x: 36, y: FOOT }, start: 600 };
+    P.dummy = { x: mv.melee ? P.me.x + 30 : 150, y: FOOT };
+    P.ox = P.me.x - M.cx; P.oy = P.me.y - (M.footY + 1);
+    P.end = P.start + total(P.fr);
+    var t = P.start;
+    P.fr.forEach(function (d, i) {
+      sprite(p, 'L', mv.pose, 'right', i).events.forEach(function (e) { if (e.type === mv.on) { P.at = t; P.spawn = { x: P.ox + e.x, y: P.oy + e.y }; } });
+      if (PD.air && PD.air[0] === i) P.airFrom = t;
+      if (PD.air && PD.air[PD.air.length - 1] === i) P.airTo = t + d;
+      t += d;
+    });
+    var db = dummy.box, dLeft = P.dummy.x - 8 + db.x;
+    P.hitAt = null;
+    if (mv.projectile) {
+      var E = SE.Vfx.EFFECTS[mv.projectile], pr = fxSprite(mv.projectile, state.el, 'right', 0).meta, hb = pr.hitbox;
+      P.hitX = dLeft - (hb.x + hb.w - pr.anchor.x);  // projectile anchor x when its hitbox front reaches the dummy
+      P.hitAt = P.at + (P.hitX - P.spawn.x) / SPEED * 1000;
+      P.projMs = total(E.frames);
+      if (mv.impact) P.boom = { fx: mv.impact, x: dLeft + 1, y: P.spawn.y, at: P.hitAt };
+    } else if (mv.impact && mv.atTarget) { P.hitAt = P.at + 160; P.boom = { fx: mv.impact, x: P.dummy.x, y: P.dummy.y - 22, at: P.hitAt }; }
+    else if (mv.impact) { P.hitAt = P.at; P.boom = { fx: mv.impact, x: P.spawn.x, y: P.spawn.y, at: P.at }; }
+    if (mv.incoming) P.incoming = { fx: mv.incoming, x: P.me.x + 2, y: P.me.y - 22, at: P.start - 40 };
+    var boomMs = P.boom ? total(SE.Vfx.EFFECTS[P.boom.fx].frames) : 0;
+    P.cycle = Math.max(P.end + (PD.hold ? 1400 : 600), (P.hitAt || 0) + boomMs + 600);
+    // still frame for reduced motion: the moment the effect is most visible
+    P.stillAt = P.hitAt != null ? (mv.projectile ? (P.at + P.hitAt) / 2 : P.hitAt + 60) : P.start + total(P.fr.slice(0, Math.min(2, P.fr.length - 1)));
+    return P;
+  }
+  function drawFx(fx, x, y, since, dir) {
+    var fr = SE.Vfx.EFFECTS[fx].frames; if (since < 0 || since >= total(fr)) return;
+    var s = fxSprite(fx, state.el, dir || 'right', frameIn(fr, since));
+    sx.drawImage(s, Math.round(x - s.meta.anchor.x), Math.round(y - s.meta.anchor.y));
+  }
+  function drawArena(at) {
+    var P = plan, t = at % P.cycle;
+    sx.imageSmoothingEnabled = false;
+    for (var tx = 0; tx < AW; tx += 16) { sx.drawImage(envSprite('wall'), tx, 0); for (var ty = 32; ty < AH; ty += 16) sx.drawImage(envSprite('floor_wood_a'), tx, ty); }
+    sx.fillStyle = 'rgba(40,24,40,0.22)'; sx.fillRect(0, 32, AW, 3);
+    // hero: idle, the one-shot pose, then idle again (ko holds its last frame until the cycle restarts)
+    var inPose = t >= P.start && (t < P.end || SE.Poses.POSES[P.pose].hold);
+    var spr = inPose ? sprite(P.p, 'L', P.pose, 'right', frameIn(P.fr, t - P.start)) : sprite(P.p, 'L', 'idle', 'right', frameIn(SE.Poses.POSES.idle.frames, t, true));
+    var lift = P.airFrom != null && t >= P.airFrom && t < P.airTo ? Math.round(Math.sin((t - P.airFrom) / (P.airTo - P.airFrom) * Math.PI) * 14) : 0;
+    if (lift) { sx.fillStyle = 'rgba(46,28,42,0.33)'; sx.fillRect(P.me.x - 7, P.me.y - 1, 14, 2); }
+    sx.drawImage(spr, P.ox, P.oy - lift);
+    // dummy: knocked back and flashing for 420 ms after a hit
+    var since = P.hitAt != null ? t - P.hitAt : -1, hit = since >= 0 && since < 420, shake = hit ? [3, -2, 2, -1, 1, 0][Math.floor(since / 70)] : 0;
+    sx.drawImage(hit && since < 120 ? dummy.flash : dummy, P.dummy.x - 8 + shake, P.dummy.y - 40);
+    if (P.mv.projectile && t >= P.at && t < P.hitAt) {
+      var pr = fxSprite(P.mv.projectile, state.el, 'right', frameIn(SE.Vfx.EFFECTS[P.mv.projectile].frames, t - P.at, true));
+      sx.drawImage(pr, Math.round(P.spawn.x + (t - P.at) / 1000 * SPEED - pr.meta.anchor.x), P.spawn.y - pr.meta.anchor.y);
+    }
+    if (P.boom) drawFx(P.boom.fx, P.boom.x, P.boom.y, t - P.boom.at);
+    if (P.incoming) drawFx(P.incoming.fx, P.incoming.x, P.incoming.y, t - P.incoming.at, 'left');
+    actx.imageSmoothingEnabled = false;
+    actx.drawImage(scene, 0, 0, AW * AZ, AH * AZ);
+  }
+  var arenaLoop = null, arenaBtn = document.getElementById('arenaPlay');
+  arenaBtn.addEventListener('click', function () { arenaLoop.playing = !arenaLoop.playing; arenaLoop.update(); });
+  function fitArena() {
+    var box = arenaSec, cs = getComputedStyle(box), w = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    var z = Math.max(1, Math.min(4, Math.floor((w - 4) / AW)));
+    if (z !== AZ || arenaCv.width !== AW * z) { AZ = z; arenaCv.width = AW * z; arenaCv.height = AH * z; if (arenaLoop) arenaLoop.redraw(); }
+  }
+
+  /* ---------- classes: each class on the mascot and one other character, idle then attack ---------- */
+  var OTHER = 'nova', classCells = [];
+  document.getElementById('otherName').textContent = SE.presetById(OTHER).name;
+  SE.Rpg.classList.forEach(function (cls) {
+    var C = SE.Rpg.classes[cls], fig = document.createElement('figure'), c = document.createElement('canvas');
+    c.width = 4 * 40 * 2; c.height = 52 * 2;
+    fig.innerHTML = '<figcaption><b>' + C.name + '</b> · <code>' + cls + '</code> · ' + C.weapon + ', ' + C.gear.join(', ') + ' · skill ' + C.skill + '</figcaption>';
+    fig.insertBefore(c, fig.firstChild); c.setAttribute('role', 'img'); c.setAttribute('aria-label', C.name + ' class on two characters, idle and attacking');
+    document.getElementById('classGrid').appendChild(fig);
+    classCells.push({ ctx: c.getContext('2d'), ps: [SE.Rpg.applyClass(MASCOT, cls), SE.Rpg.applyClass(SE.presetById(OTHER), cls)] });
+  });
+  function drawClasses(at) {
+    var A = SE.Poses.POSES.attack.frames, cyc = 1400 + total(A), t = at % cyc;
+    classCells.forEach(function (cc, ci) {
+      var g = cc.ctx; g.imageSmoothingEnabled = false; g.clearRect(0, 0, 320, 104);
+      var tt = (t + ci * 300) % cyc, atk = tt >= 1400, f = atk ? frameIn(A, tt - 1400) : frameIn(SE.Poses.POSES.idle.frames, tt, true);
+      cc.ps.forEach(function (p, pi) {
+        ['down', 'right'].forEach(function (d, di) {
+          var s = sprite(p, 'L', atk ? 'attack' : 'idle', d, f), x = (pi * 2 + di) * 40 + 4;
+          g.drawImage(s, x * 2, 4 * 2 - 0, 32 * 2, 48 * 2);
+        });
+      });
+    });
+  }
+
+  /* ---------- action poses for the arena's hero ---------- */
+  var poseGrid = document.getElementById('poseGrid'), poseCells = NEW_POSES.map(function (pose) {
+    var fig = document.createElement('figure'), c = document.createElement('canvas');
+    c.width = 4 * 36 * 2; c.height = 54 * 2; c.setAttribute('role', 'img'); c.setAttribute('aria-label', pose + ' pose in four directions');
+    var PD = SE.Poses.POSES[pose];
+    fig.appendChild(c);
+    var cap2 = document.createElement('figcaption');
+    cap2.innerHTML = '<b>' + pose + '</b> · ' + PD.frames.length + ' frames · ' + PD.frames.join(', ') + ' ms' + (pose === 'attack' ? ' · <code>hit</code> on frame 3' : pose === 'jump' ? ' · <code>takeoff</code>, <code>land</code>' : pose === 'ko' ? ' · holds' : '');
+    fig.appendChild(cap2); poseGrid.appendChild(fig);
+    return { pose: pose, ctx: c.getContext('2d') };
+  });
+  function drawPoses(at) {
+    var p = heroPreset(state.cls);
+    poseCells.forEach(function (pc) {
+      var PD = SE.Poses.POSES[pc.pose], cyc = total(PD.frames) + (PD.hold ? 900 : 500), t = at % cyc, f = frameIn(PD.frames, t), g = pc.ctx;
+      g.imageSmoothingEnabled = false; g.clearRect(0, 0, 288, 108);
+      DIRS.forEach(function (d, i) {
+        var lift = PD.air && PD.air.indexOf(f) >= 0 ? (f === PD.air[0] ? 3 : 5) : 0;
+        g.drawImage(sprite(p, 'L', pc.pose, d, f), (i * 36 + 2) * 2, (6 - lift) * 2, 64, 96);
+      });
+    });
+  }
+
+  /* ---------- effects gallery: every registered effect in every element ---------- */
+  var fxGrid = document.getElementById('fxGrid'), fxCells = SE.Vfx.list.map(function (fx) {
+    var E = SE.Vfx.EFFECTS[fx], fig = document.createElement('figure'), c = document.createElement('canvas'), els = Object.keys(SE.Vfx.ELEMENTS), s = E.size.L;
+    c.width = els.length * (s + 4) * 2; c.height = (s + 4) * 2; c.setAttribute('role', 'img'); c.setAttribute('aria-label', fx + ' effect in ' + els.join(', '));
+    fig.appendChild(c);
+    var cp = document.createElement('figcaption');
+    cp.innerHTML = '<b>' + fx + '</b> · ' + E.frames.length + ' frames · ' + (E.loop ? 'loop' : 'one-shot') + (E.dirs ? ' · 4 directions' : '') + (E.projectile ? ' · projectile' : '');
+    fig.appendChild(cp); fxGrid.appendChild(fig);
+    return { fx: fx, ctx: c.getContext('2d'), els: els, s: s };
+  });
+  function drawFxGrid(at) {
+    fxCells.forEach(function (fc) {
+      var E = SE.Vfx.EFFECTS[fc.fx], g = fc.ctx, cyc = total(E.frames) + (E.loop ? 0 : 300), f = frameIn(E.frames, at % cyc, E.loop);
+      g.imageSmoothingEnabled = false; g.clearRect(0, 0, g.canvas.width, g.canvas.height);
+      fc.els.forEach(function (el, i) { g.drawImage(fxSprite(fc.fx, el, 'right', f), (i * (fc.s + 4) + 2) * 2, 4, fc.s * 2, fc.s * 2); });
+    });
+  }
+
+  /* ---------- manifest sample: the hero's attack_right as exported ---------- */
+  function sample() {
+    var p = heroPreset(state.cls), row = SE.Poses.list.indexOf('attack') * DIRS.length + DIRS.indexOf('right');
+    var a = SE.Atlas.buildAnimation(p, 'L', 'attack', 'right', row).anim;
+    var ch = {}; ch[p.id] = { name: p.name, class: p.class, weapon: p.weapon, sizes: { '32x48': { animations: { attack_right: a, ko_right: { pose: 'ko', dir: 'right', loop: false, hold: true, frames: '…' } } } } };
+    document.getElementById('useSample').textContent = JSON.stringify({ format: 'pixel-sprite-atlas', version: 1, minorVersion: 2, characters: ch }, function (k, v) { return v === undefined ? undefined : v; }, 1)
+      .replace(/\{\n\s+"x": (\d+),\n\s+"y": (\d+),\n\s+"w": (\d+),\n\s+"h": (\d+),\n\s+"duration": (\d+)\n\s+\}/g, '{ "x": $1, "y": $2, "w": $3, "h": $4, "duration": $5 }')
+      .replace(/\{\n\s+"type": "(\w+)",\n\s+"x": (\d+),\n\s+"y": (\d+)\n\s+\}/g, '{ "type": "$1", "x": $2, "y": $3 }');
+  }
+
+  /* ---------- wiring ---------- */
+  function syncAll() {
+    segs.forEach(function (s) { s._sync(); });
+    selHero.value = state.hero;
+    plan = makePlan();
+    var mv = MOVES[state.move], p = plan.p;
+    cap.textContent = p.name + (p.class ? ' · ' + p.class : '') + (p.weapon ? ' · ' + p.weapon : '') + ' · ' + mv.label + ' (' + mv.pose + (mv.on ? ', effect on the "' + mv.on + '" frame' : '') + ')' + (mv.weapon && !(p.class && SE.Rpg.classes[p.class].weapon === mv.weapon) ? ' · bow lent for this move' : '');
+    if (arenaLoop) { if (still) arenaLoop.at = plan.stillAt; arenaLoop.redraw(); }
+    if (poseLoop) poseLoop.redraw();
+    sample();
+  }
+  plan = makePlan();
+  var poseLoop = null;
+  syncAll();
+  fitArena();
+  arenaLoop = loop(arenaSec, drawArena, plan.stillAt);
+  arenaLoop.onstate = function () { arenaBtn.textContent = arenaLoop.playing ? 'Pause' : 'Play'; };
+  arenaLoop.update();
+  loop(document.getElementById('classes'), drawClasses, 1400 + 200);
+  poseLoop = loop(document.getElementById('poses'), drawPoses, 260);
+  loop(document.getElementById('effects'), drawFxGrid, 130);
+  window.addEventListener('resize', fitArena);
+  window.__rpgReady = true;
+})();

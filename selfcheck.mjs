@@ -4,13 +4,17 @@
 //  animations actually move, the environment kit, and the manifest (in memory + export/ on disk if present).
 // The example --chars files get the same frame checks, plus style checks (flannel check pattern, sling and watch sides).
 // Also: the cast pose's release event, every VFX frame (element x size x effect x direction), manifest 1.1 fields
-// (hitbox, events, vfx) and that an unchanged version-1.0 manifest (fixtures/manifest-v1.0.json) still validates.
+// (hitbox, events, vfx) and that unchanged version-1.0 and 1.1 manifests (fixtures/) still validate.
+// RPG kit (1.2): the attack/hurt/jump/ko poses and their events, slash and arrow effects, weapons and the three classes
+// on several characters including the mascot (frame checks, gear drawn, face and base preset untouched), --class,
+// and that every local script/stylesheet in the HTML pages carries the ?v= hash of its current content.
 // Run: node selfcheck.mjs
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs';
-import { buildAll, loadChars, parseVfx, SIZES } from './skills/pixel-sprite-lab/export-sheet.mjs';
+import crypto from 'node:crypto';
+import { buildAll, loadChars, parseVfx, withClass, SIZES } from './skills/pixel-sprite-lab/export-sheet.mjs';
 
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -21,7 +25,7 @@ function fail(msg) { if (fails.length < 40) console.log('  FAIL: ' + msg); fails
 
 let combos = 0, checks = 0;
 const t0 = Date.now();
-const EXAMPLES = ['characters.json', 'farhan.json'].flatMap((f) => loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples', f)));
+const EXAMPLES = ['characters.json', 'farhan.json', 'rpg.json'].flatMap((f) => loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples', f)));
 for (const p of [...SE.PRESETS, ...EXAMPLES]) {
   for (const size of Object.keys(SIZES)) {
     const M = SE.METRICS[size];
@@ -47,7 +51,7 @@ for (const p of [...SE.PRESETS, ...EXAMPLES]) {
           }
           checks++; if (opaque < (size === 'L' ? 300 : 150)) fail(`${tag}: frame (nearly) empty (${opaque} px)`);
           checks++; if (edge) fail(`${tag}: ${edge} pixels touching the frame edge`);
-          const legsHidden = (pose === 'sit' || pose === 'type') && dir === 'up';
+          const legsHidden = ((pose === 'sit' || pose === 'type') && dir === 'up') || (PD.air || []).includes(f);  // jump: airborne frames
           checks++; if (!legsHidden && feet === 0) fail(`${tag}: feet not on anchor y=${M.footY + 1}`);
           sigs.add(Buffer.from(r.data.buffer, r.data.byteOffset, r.data.length).toString('base64'));
         }
@@ -68,7 +72,7 @@ for (const [what, all, got] of [['hair', SE.Hair.list, used((p) => [p.hair.style
   const rampSet = (hex) => new Set(SE.color.ramp(hex).slice(1).map((c) => c.join(',')));
   const count = (r, set, x0 = 0, x1 = r.w) => { let n = 0; for (let y = 0; y < r.h; y++) for (let x = x0; x < x1; x++) { const i = (y * r.w + x) * 4; if (r.data[i + 3] === 255 && set.has(`${r.data[i]},${r.data[i + 1]},${r.data[i + 2]}`)) n++; } return n; };
   const need = (c, m) => { checks++; if (!c) fail(m); };
-  for (const p of EXAMPLES.filter((e) => e.top.style === 'flannel')) for (const size of Object.keys(SIZES)) {
+  for (const p of EXAMPLES.filter((e) => e.top.style === 'flannel' && !e.class)) for (const size of Object.keys(SIZES)) {
     const M = SE.METRICS[size], tag = `${p.id}/${SIZES[size]}`, R = (pose, dir, frame = 0) => SE.renderCharacter(p, { size, pose, dir, frame });
     const red = rampSet(p.top.color), black = rampSet(p.top.color2), bag = rampSet(p.colors.bag), gear = rampSet('#3d404b');
     for (const dir of SE.Poses.DIRS) { const r = R('idle', dir); need(count(r, red) >= 8 && count(r, black) >= 8, `${tag}/idle_${dir}: flannel check needs both colours`); }
@@ -144,6 +148,86 @@ for (const [what, all, got] of [['hair', SE.Hair.list, used((p) => [p.hair.style
   }
 }
 
+// RPG poses: frame counts, one-shot, events. attack: one "hit" (or "release" with a bow) on the contact frame only,
+// inside the frame, in front of the body from the side, mirrored left/right, hitbox inside the frame;
+// jump: takeoff on frame 1 and land on frame 3, feet off the ground in between; hurt and ko carry no events; ko holds.
+const RPG_POSES = { attack: 4, hurt: 3, jump: 4, ko: 4 };
+{
+  const need = (c, m) => { checks++; if (!c) fail(m); };
+  for (const [pose, n] of Object.entries(RPG_POSES)) {
+    const PD = SE.Poses.POSES[pose];
+    need(PD && PD.frames.length === n && PD.loop === false, `${pose}: expected ${n} frames, one-shot`);
+    need(SE.Poses.list.indexOf(pose) > SE.Poses.list.indexOf('cast'), `${pose}: new poses must come after cast so older rects do not move`);
+  }
+  need(SE.Poses.POSES.ko.hold === true, 'ko: should hold its last frame');
+  const farhan = EXAMPLES.find((e) => e.id === 'farhan');
+  const CAST = [farhan, ...SE.PRESETS.slice(0, 3), ...['wizard', 'warrior', 'archer'].map((c) => SE.Rpg.applyClass(farhan, c))];
+  for (const p of CAST) for (const size of Object.keys(SIZES)) {
+    const M = SE.METRICS[size], hits = {}, shoot = p.weapon && SE.Rpg.weapons[p.weapon].grip === 'shoot';
+    for (const dir of SE.Poses.DIRS) for (const pose of Object.keys(RPG_POSES)) {
+      const PD = SE.Poses.POSES[pose];
+      for (let f = 0; f < PD.frames.length; f++) {
+        const tag = `${p.id}${p.class ? '+' + p.class : ''}/${SIZES[size]}/${pose}_${dir}#${f}`, ev = SE.renderCharacter(p, { size, pose, dir, frame: f }).events;
+        const want = pose === 'attack' && f === PD.hit ? [shoot ? 'release' : 'hit'] : pose === 'jump' && f === PD.takeoff ? ['takeoff'] : pose === 'jump' && f === PD.land ? ['land'] : [];
+        need(JSON.stringify(ev.map((e) => e.type)) === JSON.stringify(want), `${tag}: events ${JSON.stringify(ev.map((e) => e.type))}, expected ${JSON.stringify(want)}`);
+        for (const e of ev) {
+          need(e.x >= 0 && e.x < M.W && e.y >= 0 && e.y < M.H, `${tag}: ${e.type} outside the frame`);
+          if (e.hitbox) need(e.hitbox.x >= 0 && e.hitbox.y >= 0 && e.hitbox.w > 0 && e.hitbox.h > 0 && e.hitbox.x + e.hitbox.w <= M.W && e.hitbox.y + e.hitbox.h <= M.H, `${tag}: ${e.type} hitbox outside the frame`);
+          need(e.type !== 'hit' || !!e.hitbox, `${tag}: hit without a damage area`);
+          if (pose === 'attack') hits[dir] = e;
+        }
+      }
+    }
+    if (hits.left && hits.right) {
+      need(hits.left.x < M.cx && hits.right.x > M.cx, `${p.id}${p.class || ''}/${SIZES[size]}: side attack should land in front of the body`);
+      need(hits.left.x + hits.right.x === M.W - 1 && hits.left.y === hits.right.y, `${p.id}${p.class || ''}/${SIZES[size]}: left/right attack points not mirrored`);
+    }
+  }
+}
+
+// classes: on several characters (the mascot, a hijab, a cap + backpack, a beanie + long hair, a bun + skirt) every
+// pose x direction x frame x size stays inside the frame with feet on the anchor; the class's gear and weapon are
+// drawn; the front-view face (below the brows to the mouth) is unchanged; the base preset is not modified; unknown names throw.
+let classFrames = 0;
+{
+  const need = (c, m) => { checks++; if (!c) fail(m); };
+  const farhan = EXAMPLES.find((e) => e.id === 'farhan');
+  const BASES = [farhan, ...['maya', 'rafi', 'sora', 'nova'].map((id) => SE.presetById(id))];
+  const rampSet = (hex) => new Set(SE.color.ramp(hex).slice(1).map((c) => c.join(',')));
+  const count = (r, set) => { let n = 0; for (let i = 0; i < r.data.length; i += 4) if (r.data[i + 3] === 255 && set.has(`${r.data[i]},${r.data[i + 1]},${r.data[i + 2]}`)) n++; return n; };
+  const GEARMAT = { wizard: '#4b3d8f', warrior: '#a9b2bf', archer: '#7a4e2e' };
+  for (const base of BASES) {
+    const before = JSON.stringify(base);
+    for (const cls of SE.Rpg.classList) {
+      const p = SE.Rpg.applyClass(base, cls), C = SE.Rpg.classes[cls];
+      need(p.class === cls && p.weapon === C.weapon && JSON.stringify(p.gear) === JSON.stringify(C.gear), `${base.id}+${cls}: class fields`);
+      need((p.acc || []).every((a) => !C.replace.includes(a)) && (base.acc || []).filter((a) => !C.replace.includes(a)).every((a) => p.acc.includes(a)), `${base.id}+${cls}: accessories kept except the ones the class replaces`);
+      for (const size of Object.keys(SIZES)) {
+        const M = SE.METRICS[size];
+        for (const pose of SE.Poses.list) for (const dir of SE.Poses.DIRS) SE.Poses.POSES[pose].frames.forEach((_, f) => {
+          classFrames++;
+          const tag = `${base.id}+${cls}/${SIZES[size]}/${pose}_${dir}#${f}`, r = SE.renderCharacter(p, { size, pose, dir, frame: f });
+          need(!r.oob && !r.edge, `${tag}: pixels outside the frame or on its edge`);
+          const air = (SE.Poses.POSES[pose].air || []).includes(f) || ((pose === 'sit' || pose === 'type') && dir === 'up');
+          if (!air) { let feet = 0; for (let y = M.footY - 1; y <= M.footY + 1; y++) for (let x = 0; x < M.W; x++) if (r.data[(y * M.W + x) * 4 + 3] === 255) feet++; need(feet > 0, `${tag}: feet not on the anchor`); }
+        });
+        // gear in the class colour, summed over the 4 directions (long hair or a hijab may cover it in one of them)
+        const gearPx = SE.Poses.DIRS.reduce((n, dir) => n + count(SE.renderCharacter(p, { size, pose: 'idle', dir, frame: 0 }), rampSet(GEARMAT[cls])), 0);
+        need(gearPx >= (size === 'L' ? 40 : 16), `${base.id}+${cls}/${SIZES[size]}: class gear not drawn (${gearPx} px)`);
+        // the face (outer eye corners, eyes to mouth) stays pixel-identical
+        const a = SE.renderCharacter(base, { size, pose: 'idle', dir: 'down', frame: 0 }), b = SE.renderCharacter(p, { size, pose: 'idle', dir: 'down', frame: 0 });
+        const x0 = M.cx - M.eyeIn - M.eyeW - 1, x1 = M.cx + M.eyeIn + M.eyeW + 1;
+        const face = (r) => { let o = ''; for (let y = M.eyeY; y <= M.mouthY; y++) o += Buffer.from(r.data.subarray((y * M.W + x0) * 4, (y * M.W + x1) * 4)).toString('hex'); return o; };
+        need(face(a) === face(b), `${base.id}+${cls}/${SIZES[size]}: the class changes the face`);
+      }
+    }
+    need(JSON.stringify(base) === before, `${base.id}: applyClass modified the base preset`);
+  }
+  for (const bad of [() => SE.Rpg.applyClass(farhan, 'mage'), () => SE.renderCharacter({ ...farhan, weapon: 'axe' }, { size: 'L' })]) { let t = 0; try { bad(); } catch (e) { t = 1; } need(t, 'unknown class or weapon should throw'); }
+  // a preset with only "class" set renders the same as one with the class applied
+  need(Buffer.compare(Buffer.from(SE.renderCharacter({ ...farhan, class: 'wizard' }, { size: 'L', pose: 'attack', dir: 'left', frame: 2 }).data), Buffer.from(SE.renderCharacter(SE.Rpg.applyClass(farhan, 'wizard'), { size: 'L', pose: 'attack', dir: 'left', frame: 2 }).data)) === 0, 'class field alone should apply the class');
+}
+
 // VFX: every element x size x effect x direction x frame has the declared size, is not empty, stays inside the frame
 // (1 px margin for the outline), and its hitbox lies inside the frame; elements differ in colour
 let vfxFrames = 0;
@@ -152,7 +236,7 @@ let vfxFrames = 0;
   const ELS = [...Object.keys(SE.Vfx.ELEMENTS), '#9a6ae0'];
   for (const el of ELS) for (const size of Object.keys(SIZES)) for (const fx of SE.Vfx.list) {
     const E = SE.Vfx.EFFECTS[fx], W = E.size[size];
-    need(E.frames.length === (fx === 'fireball' ? 4 : 6), `vfx ${fx}: ${E.frames.length} frames`);
+    need(E.frames.length === { fireball: 4, explosion: 6, slash: 4, arrow: 2 }[fx], `vfx ${fx}: ${E.frames.length} frames`);
     for (const dir of E.dirs ? SE.Poses.DIRS : ['down']) {
       const sigs = new Set();
       for (let f = 0; f < E.frames.length; f++) {
@@ -164,23 +248,38 @@ let vfxFrames = 0;
         need(op >= 6, `${tag}: empty`);
         const hb = r.hitbox;
         if (hb) need(hb.x >= 0 && hb.y >= 0 && hb.x + hb.w <= W && hb.y + hb.h <= W && hb.w > 0 && hb.h > 0, `${tag}: hitbox outside the frame`);
-        need(fx !== 'fireball' || !!hb, `${tag}: a fireball frame needs a hitbox`);
+        need(!E.projectile || !!hb, `${tag}: a projectile frame needs a hitbox`);
         sigs.add(Buffer.from(r.data).toString('base64'));
       }
       need(sigs.size === E.frames.length, `vfx ${el}/${SIZES[size]}/${fx}_${dir}: frames repeat`);
     }
   }
-  const core = (el) => Buffer.from(SE.Vfx.render('fireball', { element: el }).data).toString('base64');
-  need(new Set(ELS.map(core)).size === ELS.length, 'vfx: elements should differ in colour');
+  for (const fx of SE.Vfx.list) {
+    const core = (el) => Buffer.from(SE.Vfx.render(fx, { element: el, frame: 1 }).data).toString('base64');
+    need(new Set(ELS.map(core)).size === ELS.length, `vfx ${fx}: elements should differ in colour`);
+  }
+  need(SE.Vfx.list.slice(0, 2).join() === 'fireball,explosion', 'vfx: new effects must come after fireball and explosion so older rects do not move');
   let bad = 0; try { SE.Vfx.render('fireball', { element: 'lava' }); } catch (e) { bad = 1; }
   need(bad, 'vfx: unknown element should throw');
   need(JSON.stringify(parseVfx('fire,arcane=#9a6ae0')) === '[{"name":"fire","element":"fire"},{"name":"arcane","element":"#9a6ae0"}]' && parseVfx('none').length === 0, 'vfx: --vfx parsing');
 }
 
-// the Arena demo in lab.js carries a copy of the mascot from examples/farhan.json: keep them equal
-{
-  const m = fs.readFileSync(path.join(HERE, 'lab.js'), 'utf8').match(/var MASCOT = (\{.*\});/);
-  checks++; if (!m || JSON.stringify(JSON.parse(m[1])) !== JSON.stringify(JSON.parse(fs.readFileSync(path.join(HERE, 'skills/pixel-sprite-lab/examples/farhan.json'), 'utf8'))[0])) fail('lab.js MASCOT differs from examples/farhan.json[0]');
+// the RPG Kit page (rpg.js) and the landing teaser (lab.js) carry a copy of the mascot from examples/farhan.json: keep them equal
+for (const f of ['rpg.js', 'lab.js']) {
+  const m = fs.readFileSync(path.join(HERE, f), 'utf8').match(/var MASCOT = (\{.*\});/);
+  checks++; if (!m || JSON.stringify(JSON.parse(m[1])) !== JSON.stringify(JSON.parse(fs.readFileSync(path.join(HERE, 'skills/pixel-sprite-lab/examples/farhan.json'), 'utf8'))[0])) fail(`${f} MASCOT differs from examples/farhan.json[0]`);
+}
+
+// cache busting: Pages caches for 10 minutes, so every local script and stylesheet in the pages is loaded as
+// file?v=<first 8 hex of its sha1>; a stale hash means new HTML could run with old JS. Fix with: npm run stamp
+for (const page of ['index.html', 'rpg.html']) {
+  const html = fs.readFileSync(path.join(HERE, page), 'utf8'), refs = [...html.matchAll(/(?:src|href)="([^"#:?]+\.(?:js|css))(\?v=([0-9a-f]+))?"/g)];
+  checks++; if (!refs.length) fail(`${page}: no scripts found`);
+  for (const [, file, , v] of refs) {
+    const want = crypto.createHash('sha1').update(fs.readFileSync(path.join(HERE, file))).digest('hex').slice(0, 8);
+    checks++; if (v !== want) fail(`${page}: ${file}?v=${v || '(none)'} should be ?v=${want} (run npm run stamp)`);
+  }
+  checks++; if (!/<nav[^>]*>[\s\S]*href="\.\/"[\s\S]*href="rpg\.html"[\s\S]*<\/nav>/.test(html)) fail(`${page}: the nav needs the Sprite Lab and RPG Kit tabs`);
 }
 
 // environment kit
@@ -204,7 +303,7 @@ for (const id of SE.Env.list) {
 // hitbox: true = every frame must have one (--hitbox), false = none may (default export), undefined = either (1.0 fixture)
 function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbox) {
   const need = (c, m) => { checks++; if (!c) fail(`${label}: ${m}`); };
-  need(man.format === 'pixel-sprite-atlas' && man.version === 1 && [undefined, 1].includes(man.minorVersion), 'format/version');
+  need(man.format === 'pixel-sprite-atlas' && man.version === 1 && [undefined, 1, 2].includes(man.minorVersion), 'format/version');
   const poses = man.conventions.poses;
   need(poses.every((p) => SE.Poses.POSES[p]), 'unknown pose in conventions');
   need(Object.keys(man.characters).length === nChars, 'character count');
@@ -224,11 +323,21 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
           if (hitbox !== undefined) need((fr.hitbox !== undefined) === hitbox, `${id}/${an}: hitbox ${hitbox ? 'missing (--hitbox)' : 'present without --hitbox'}`);
           if (fr.hitbox !== undefined) need(fr.hitbox === null || inFrame(fr.hitbox, fr.w, fr.h), `${id}/${an}: hitbox outside the frame`);
           if (fr.events !== undefined) need(Array.isArray(fr.events) && fr.events.every((e) => typeof e.type === 'string' && e.x >= 0 && e.x < fr.w && e.y >= 0 && e.y < fr.h), `${id}/${an}: event outside the frame`);
+          for (const e of fr.events || []) {
+            if (hitbox === false) need(e.hitbox === undefined, `${id}/${an}: event hitbox present without --hitbox`);
+            if (e.hitbox !== undefined) need(inFrame(e.hitbox, fr.w, fr.h), `${id}/${an}: event hitbox outside the frame`);
+          }
         }
       }
       if (man.minorVersion >= 1 && poses.includes('cast')) for (const d of SE.Poses.DIRS) {
         const ev = s.animations[`cast_${d}`].frames.flatMap((fr, i) => (fr.events || []).map((e) => [i, e.type]));
         need(ev.length === 1 && ev[0][0] === SE.Poses.POSES.cast.release && ev[0][1] === 'release', `${id}/${label2}/cast_${d}: release event`);
+      }
+      if (man.minorVersion >= 2 && poses.includes('attack')) for (const d of SE.Poses.DIRS) {
+        const ev = s.animations[`attack_${d}`].frames.flatMap((fr, i) => (fr.events || []).map((e) => [i, e.type]));
+        const want = ch.weapon && SE.Rpg.weapons[ch.weapon].grip === 'shoot' ? 'release' : 'hit';
+        need(ev.length === 1 && ev[0][0] === SE.Poses.POSES.attack.hit && ev[0][1] === want, `${id}/${label2}/attack_${d}: ${want} event`);
+        need(s.animations[`ko_${d}`].hold === true && s.animations[`ko_${d}`].loop === false, `${id}/${label2}/ko_${d}: hold`);
       }
     }
   }
@@ -247,8 +356,10 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
   for (const [name, v] of Object.entries(man.vfx || {})) for (const label2 of Object.values(SIZES)) {
     const s = v.sizes[label2], dim = s && pngSize(s.sheet);
     need(dim && dim.w === s.sheetW && dim.h === s.sheetH, `vfx ${name}/${label2}: sheet size mismatch`); if (!s) continue;
-    const want = SE.Vfx.list.reduce((n, fx) => n + (SE.Vfx.EFFECTS[fx].dirs ? SE.Poses.DIRS.length : 1), 0);
-    need(Object.keys(s.animations).length === want, `vfx ${name}/${label2}: animation count`);
+    // 1.1 has fireball + explosion; 1.2 adds slash + arrow (appended, so the older rects stay put)
+    const fxs = man.minorVersion >= 2 ? SE.Vfx.list : ['fireball', 'explosion'];
+    const want = fxs.reduce((n, fx) => n + (SE.Vfx.EFFECTS[fx].dirs ? SE.Poses.DIRS.length : 1), 0);
+    need(Object.keys(s.animations).length === want && Object.values(s.animations).every((a) => fxs.includes(a.effect)), `vfx ${name}/${label2}: animation count`);
     for (const [an, a] of Object.entries(s.animations)) {
       const E = SE.Vfx.EFFECTS[a.effect], W = E && E.size[label2 === '32x48' ? 'L' : 'S'];
       need(E && a.frames.length === E.frames.length && a.frameW === W && a.frameH === W, `vfx ${name}/${an}: frame count/size`);
@@ -270,6 +381,20 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
   checks++; if (v10.minorVersion !== undefined || v10.conventions.poses.includes('cast')) fail('fixtures/manifest-v1.0.json is not a 1.0 manifest');
   validateManifest(v10, (rel) => dims[rel], 'fixtures/manifest-v1.0.json', 1);
 }
+// an unchanged manifest written by the version-1.1 exporter (Robin, --vfx fire, no hitboxes); its rects, frames and
+// events must equal the ones the current exporter writes for the same poses and effects
+{
+  const v11 = JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures/manifest-v1.1.json'), 'utf8')), dims = {};
+  for (const ch of Object.values(v11.characters)) for (const s of Object.values(ch.sizes)) dims[s.sheet] = { w: s.sheetW, h: s.sheetH };
+  for (const v of Object.values(v11.vfx)) for (const s of Object.values(v.sizes)) dims[s.sheet] = { w: s.sheetW, h: s.sheetH };
+  dims[v11.env.sheet] = { w: v11.env.sheetW, h: v11.env.sheetH };
+  checks++; if (v11.minorVersion !== 1 || v11.conventions.poses.includes('attack')) fail('fixtures/manifest-v1.1.json is not a 1.1 manifest');
+  validateManifest(v11, (rel) => dims[rel], 'fixtures/manifest-v1.1.json', 1, false);
+  const now = buildAll(loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples/characters.json')).slice(0, 1), parseVfx('fire')).manifest;
+  const rects = (m) => JSON.stringify([Object.values(m.characters).map((c) => Object.values(c.sizes).map((s) => v11.conventions.poses.flatMap((p) => SE.Poses.DIRS.map((d) => s.animations[`${p}_${d}`])))),
+    Object.values(m.vfx).map((v) => Object.values(v.sizes).map((s) => ['fireball_down', 'fireball_up', 'fireball_left', 'fireball_right', 'explosion'].map((k) => s.animations[k])))]);
+  checks++; if (rects(now) !== rects(v11)) fail('a 1.1 rect, frame or event moved in the current export');
+}
 const { manifest, files } = buildAll();
 validateManifest(manifest, (rel) => files[rel] && { w: files[rel].w, h: files[rel].h }, 'manifest (memory)', SE.PRESETS.length, false);
 // --hitbox (two characters to keep the run short): every frame has one, and the default manifest is much smaller
@@ -282,6 +407,13 @@ let hitboxRatio = 0;
   checks++; if (hitboxRatio > 0.75) fail(`default manifest is ${(hitboxRatio * 100).toFixed(0)}% of the --hitbox one: hitboxes should be off by default`);
 }
 JSON.parse(JSON.stringify(manifest));
+// --class: the manifest records class and weapon; a character with its own class keeps it
+{
+  const two = withClass([SE.PRESETS[0], { ...SE.PRESETS[1], class: 'archer' }], 'wizard'), m = buildAll(two, parseVfx('fire'));
+  const [a, b] = Object.values(m.manifest.characters);
+  checks++; if (a.class !== 'wizard' || a.weapon !== 'staff' || b.class !== 'archer' || b.weapon !== 'bow') fail('--class: manifest class/weapon');
+  validateManifest(m.manifest, (rel) => m.files[rel] && { w: m.files[rel].w, h: m.files[rel].h }, 'manifest --class (memory)', 2, false);
+}
 
 const outDir = path.join(HERE, 'export'), mf = path.join(outDir, 'manifest.json');
 let disk = 'not present (run export-sheet.mjs)';
@@ -301,9 +433,10 @@ if (fs.existsSync(mf)) {
 const ms = Date.now() - t0;
 console.log(`Pixel Sprite Lab self-check`);
 console.log(`  characters: ${SE.PRESETS.length} presets + ${EXAMPLES.length} examples x ${SE.Poses.list.length} poses x ${SE.Poses.DIRS.length} directions x ${Object.keys(SIZES).length} sizes = ${combos} frames rendered`);
+console.log(`  classes: ${SE.Rpg.classList.length} classes x 5 characters (incl. the mascot), every pose = ${classFrames} frames rendered`);
 console.log(`  vfx: ${Object.keys(SE.Vfx.ELEMENTS).length} elements + 1 custom colour x ${SE.Vfx.list.length} effects x 2 sizes = ${vfxFrames} frames rendered`);
 console.log(`  environment: ${SE.Env.list.length} items, ${envFrames} frames`);
-console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/'))}, --hitbox valid=${!fails.some((f) => f.startsWith('manifest --hitbox'))} (default is ${(hitboxRatio * 100).toFixed(0)}% of its size), disk ${disk}`);
+console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.0'))}, 1.1 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.1') || f.includes('1.1 rect'))}, --hitbox valid=${!fails.some((f) => f.startsWith('manifest --hitbox'))} (default is ${(hitboxRatio * 100).toFixed(0)}% of its size), disk ${disk}`);
 console.log(`  checks: ${checks}, failed: ${fails.length}, time ${ms} ms`);
 console.log(fails.length ? 'RESULT: FAIL' : 'RESULT: PASS');
 process.exit(fails.length ? 1 : 0);

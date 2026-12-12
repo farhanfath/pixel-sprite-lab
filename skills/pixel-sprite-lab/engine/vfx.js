@@ -1,6 +1,9 @@
 /* Sprite Lab — vfx.js
  * Efek prosedural dengan kanvas + ramp yang sama dengan karakter:
- *  fireball (proyektil, loop, 4 arah) dan explosion (ledakan, sekali jalan).
+ *  fireball (proyektil, loop, 4 arah), explosion (ledakan, sekali jalan), slash (tebasan, sekali jalan, 4 arah),
+ *  arrow (anak panah, proyektil, loop, 4 arah).
+ * Efek baru cukup ditambah ke EFFECTS (frames, loop, dirs, size, draw): render, buildSheet, ekspor dan uji ikut otomatis.
+ * Baris sheet mengikuti urutan EFFECTS; efek baru ditambah di akhir supaya rect efek lama tidak bergeser.
  * Warna elemen: 'fire' | 'ice' | 'electric' | 'poison', atau hex sembarang ('#9a6ae0').
  * Vfx.render(effect, {element, size:'L'|'S', dir, frame}) -> {w,h,data,anchor,hitbox,oob}
  * Vfx.buildSheet(element, size, {hitbox}) -> {image, animations} (format sama dengan sheet karakter; hitbox per frame hanya bila diminta).
@@ -16,11 +19,6 @@
     electric: { base: '#d9b43a', core: '#fffbe0' },
     poison: { base: '#5f9a3e', core: '#d8f08a' }
   };
-  // ukuran frame mengikuti skala karakter: L (32x48) dan S (24x32)
-  var EFFECTS = {
-    fireball: { frames: [90, 90, 90, 90], loop: true, dirs: true, size: { L: 16, S: 12 } },
-    explosion: { frames: [60, 80, 90, 110, 130, 150], loop: false, dirs: false, size: { L: 32, S: 24 } }
-  };
   var DV = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] };
 
   function element(spec) {
@@ -34,11 +32,12 @@
   function canvasFor(el, w) {
     var E = element(el), cv = new SE.Canvas(w, w);
     cv.def('fx', E.base); cv.def('core', E.core); cv.def('smoke', SE.mixHex(E.base, '#8e8c94', 0.7));
+    cv.def('shaft', '#8a5a36'); cv.def('tip', '#c9ced6');
     return cv;
   }
   function circleBox(cx, cy, r) { var x = Math.floor(cx - r), y = Math.floor(cy - r), x1 = Math.ceil(cx + r), y1 = Math.ceil(cy + r); return { x: x, y: y, w: x1 - x, h: y1 - y }; }
 
-  function fireball(cv, k, d, f) {
+  function fireball(cv, k, f, d) {
     var W = cv.w, c = [W / 2 + 1.5 * k * d[0], W / 2 + 1.5 * k * d[1]], pp = [-d[1], d[0]], r = 3.2 * k;
     // ekor: 3 gumpal mengecil ke belakang, bergoyang tegak lurus arah terbang
     [[2.6, 2.5], [4.6, 1.8], [6.2, 1.1]].forEach(function (t, i) {
@@ -81,13 +80,58 @@
     return {};
   }
 
+  // tebasan: busur sabit cembung ke arah d, tebal di tengah dan meruncing di ujung. Anchor = puncak busur (titik kontak).
+  function slash(cv, k, f, d) {
+    var W = cv.w, R = 10 * k, c = [W / 2 - d[0] * (R - 3 * k), W / 2 - d[1] * (R - 3 * k)], a0 = Math.atan2(d[1], d[0]);
+    var span = [0.55, 1.05, 1.15, 1.2][f], from = [-1.05, -1.05, -1.1, -1.15][f], thick = [3.4, 5, 3.6, 1.8][f] * k;
+    var outer = cv.mask(), inner = cv.mask(), x0 = W, y0 = W, x1 = -1, y1 = -1;
+    for (var y = 0; y < W; y++) for (var x = 0; x < W; x++) {
+      var dx = x + 0.5 - c[0], dy = y + 0.5 - c[1], r = Math.hypot(dx, dy), a = Math.atan2(dy, dx) - a0;
+      a = Math.atan2(Math.sin(a), Math.cos(a));
+      var t = (a - from) / (span * 2); if (t < 0 || t > 1) continue;
+      if (f === 3 && Math.floor(t * 7) % 2) continue;  // busur pecah saat memudar
+      var w = thick * Math.sin(Math.PI * Math.min(1, t * 1.15));
+      if (r > R + w / 2 || r < R - w / 2) continue;
+      (r > R + w / 2 - k * (f === 1 ? 2 : 1.4) && f < 3 ? inner : outer).px(x, y);
+      if (f < 3) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    }
+    cv.commit(outer, 'fx', { lv: f === 3 ? 2 : 3 });
+    cv.commit(inner, 'core', { lv: 4 });
+    var apex = [c[0] + d[0] * R, c[1] + d[1] * R];
+    return { anchor: { x: Math.round(apex[0]), y: Math.round(apex[1]) }, hitbox: x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 } };
+  }
+
+  // anak panah: batang kayu, mata logam di depan, bulu warna elemen di belakang, jejak kecil berkedip
+  function arrow(cv, k, f, d) {
+    var W = cv.w, c = [W / 2, W / 2], p = [-d[1], d[0]], L = 4 * k;
+    var tail = [c[0] - d[0] * L, c[1] - d[1] * L], head = [c[0] + d[0] * L, c[1] + d[1] * L];
+    cv.commit(cv.mask().seg(tail[0], tail[1], head[0], head[1], 1), 'shaft', { lv: 3 });
+    var h0 = [head[0] - d[0] * 1.6 * k, head[1] - d[1] * 1.6 * k];
+    cv.commit(cv.mask().poly([[head[0] + d[0] * k, head[1] + d[1] * k], [h0[0] + p[0] * 1.5 * k, h0[1] + p[1] * 1.5 * k], [h0[0] - p[0] * 1.5 * k, h0[1] - p[1] * 1.5 * k]]), 'tip', { hi: 'tl', sh: 'br' });
+    [1, -1].forEach(function (s) {
+      var a = [tail[0] + d[0] * 1.8 * k, tail[1] + d[1] * 1.8 * k], b = [tail[0] - d[0] * 0.4 * k + p[0] * s * 1.6 * k, tail[1] - d[1] * 0.4 * k + p[1] * s * 1.6 * k];
+      cv.commit(cv.mask().seg(a[0], a[1], b[0], b[1], 1), 'fx', { lv: 3 });
+    });
+    for (var i = 0; i < 2; i++) cv.dot(tail[0] - d[0] * (0.6 + i * 0.9 + f * 0.3) * k + p[0] * (rnd(f, i) - 0.5) * 2 * k, tail[1] - d[1] * (0.6 + i * 0.9 + f * 0.3) * k + p[1] * (rnd(f, i) - 0.5) * 2 * k, 'core', 4 - i);
+    return { anchor: { x: Math.round(c[0]), y: Math.round(c[1]) }, hitbox: circleBox(head[0] - d[0] * 0.6 * k, head[1] - d[1] * 0.6 * k, 1.8 * k) };
+  }
+
+  /* Daftar efek (registry). Ukuran frame mengikuti skala karakter: L (32x48) dan S (24x32).
+     projectile: terbang dan butuh hitbox di setiap frame. Efek baru (es, petir, heal, ...) cukup ditambah di sini. */
+  var EFFECTS = {
+    fireball: { frames: [90, 90, 90, 90], loop: true, dirs: true, projectile: true, size: { L: 16, S: 12 }, draw: fireball },
+    explosion: { frames: [60, 80, 90, 110, 130, 150], loop: false, dirs: false, size: { L: 32, S: 24 }, draw: explosion },
+    slash: { frames: [50, 60, 70, 90], loop: false, dirs: true, size: { L: 32, S: 24 }, draw: slash },
+    arrow: { frames: [80, 80], loop: true, dirs: true, projectile: true, size: { L: 16, S: 12 }, draw: arrow }
+  };
+
   function render(effect, o) {
     o = o || {};
     var E = EFFECTS[effect]; if (!E) throw new Error('unknown effect: ' + effect);
     var size = o.size || 'L', W = E.size[size]; if (!W) throw new Error('unknown size: ' + size);
     var k = W / E.size.L, f = (o.frame || 0) % E.frames.length, cv = canvasFor(o.element || 'fire', W);
     var dir = o.dir || 'right'; if (E.dirs && !DV[dir]) throw new Error('unknown dir: ' + dir);
-    var m = effect === 'fireball' ? fireball(cv, k, DV[dir], f) : explosion(cv, k, f);
+    var m = E.draw(cv, k, f, DV[dir]);
     var data = cv.render({ ao: false });
     return { w: W, h: W, data: data, anchor: m.anchor || { x: W / 2, y: W / 2 }, hitbox: m.hitbox || null, oob: cv.oob, edge: !!cv.edgeTouch };
   }

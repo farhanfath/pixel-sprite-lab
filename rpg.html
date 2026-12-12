@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RPG Kit · Pixel Sprite Lab: attacks, spells, weapons and classes for pixel characters</title>
+<meta name="description" content="Action poses (attack, hurt, jump, KO), slash, arrow, fireball and explosion effects, weapons and three RPG classes for Pixel Sprite Lab characters. Rendered live, exported as sprite sheets with frame events.">
+<link rel="canonical" href="https://pixel-sprite-lab.farhanfath.com/rpg.html">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta name="theme-color" content="#1d191e">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Pixel Sprite Lab">
+<meta property="og:title" content="RPG Kit · Pixel Sprite Lab">
+<meta property="og:description" content="Attack, hurt, jump and KO poses, slash and arrow effects, swords, staves, bows and wizard, warrior and archer classes for pixel-art characters.">
+<meta property="og:url" content="https://pixel-sprite-lab.farhanfath.com/rpg.html">
+<meta property="og:image" content="https://pixel-sprite-lab.farhanfath.com/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="assets/fonts/pixelify-sans-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="lab.css?v=de4f87aa">
+</head>
+<body>
+<header class="hero hero-sm">
+  <div class="wrap">
+    <nav class="tabs" aria-label="Pages">
+      <a href="./">Sprite Lab</a>
+      <a href="rpg.html" aria-current="page">RPG Kit</a>
+      <a href="https://github.com/farhanfath/pixel-sprite-lab">GitHub</a>
+    </nav>
+    <div class="hero-copy">
+      <h1>RPG Kit</h1>
+      <p class="lede">Action poses, weapons, classes and spell effects for the same characters. <span>Every frame below is drawn live by the engine, and the exporter writes the same frames with hit and release events.</span></p>
+      <ul class="facts" id="rpgFacts"></ul>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="arena" class="card">
+    <div class="sec-head">
+      <h2>Arena</h2>
+      <p>Pick a character, a class and a move. Projectiles leave on the frame the manifest marks <code>release</code>, melee lands on the <code>hit</code> frame, and the dummy reacts when the effect's hitbox meets its own.</p>
+    </div>
+    <div class="room-box"><canvas id="arenaCv" role="img" aria-label="A pixel character performs the selected move at a straw training dummy, on a loop"></canvas></div>
+    <form class="arena-controls" onsubmit="return false">
+      <label class="field"><span>Character</span><select id="selHero"></select></label>
+      <div class="field"><span id="lblClass">Class</span><div class="seg" id="segClass" role="group" aria-labelledby="lblClass"></div></div>
+      <div class="field"><span id="lblMove">Move</span><div class="seg" id="segMove" role="group" aria-labelledby="lblMove"></div></div>
+      <div class="field"><span id="lblEl">Element</span><div class="seg" id="segEl" role="group" aria-labelledby="lblEl"></div></div>
+      <div class="field field-end"><button type="button" id="arenaPlay" class="btn btn-sm">Pause</button></div>
+    </form>
+    <p class="stage-cap" id="arenaCap" aria-live="polite"></p>
+  </section>
+
+  <section id="classes" class="card">
+    <div class="sec-head">
+      <h2>Classes</h2>
+      <p>A class adds layers on top of a character and changes nothing underneath: a weapon, clothes and a hat, in the class colours. It replaces only accessories that would clash (another hat, a backpack under the quiver). Shown on the mascot and on <span id="otherName">Nova</span>, idle then attacking.</p>
+    </div>
+    <div class="class-grid" id="classGrid"></div>
+  </section>
+
+  <section id="poses" class="card">
+    <div class="sec-head">
+      <h2>Action poses</h2>
+      <p><code>attack</code>, <code>hurt</code>, <code>jump</code> and <code>ko</code> in four directions, after the existing poses in each sheet. Uses the character and class picked in the arena.</p>
+    </div>
+    <div class="pose-grid" id="poseGrid"></div>
+  </section>
+
+  <section id="effects" class="card">
+    <div class="sec-head">
+      <h2>Effects</h2>
+      <p>Procedural, in any element colour: built-in <code>fire</code>, <code>ice</code>, <code>electric</code>, <code>poison</code> or a hex colour. The list comes from the engine's effect registry, so new effects appear here without page changes.</p>
+    </div>
+    <div class="fx-grid" id="fxGrid"></div>
+  </section>
+
+  <section id="use" class="card prose">
+    <h2>Export and use</h2>
+    <p>Give characters a class in the <code>--chars</code> file (<code>"class": "wizard"</code>, optional <code>"weapon"</code>) or for all of them at once:</p>
+    <pre><code>node skills/pixel-sprite-lab/export-sheet.mjs --chars skills/pixel-sprite-lab/examples/rpg.json --out out/rpg
+node skills/pixel-sprite-lab/export-sheet.mjs --class warrior --vfx fire,ice --out out/warriors</code></pre>
+    <ul>
+      <li>The manifest records <code>class</code> and <code>weapon</code> per character. Sheets gain the rows <code>attack</code>, <code>hurt</code>, <code>jump</code>, <code>ko</code> after <code>cast</code>, so every rect from older manifests stays where it was.</li>
+      <li><code>attack</code> frame 3 carries <code>hit</code> (contact point; play <code>slash</code> there), or <code>release</code> with a bow (spawn <code>arrow</code>). <code>jump</code> marks <code>takeoff</code> and <code>land</code>; move the sprite up between them. <code>ko</code> has <code>hold: true</code>: stop on its last frame.</li>
+      <li><code>--hitbox</code> adds per-frame hitboxes and the damage area of each <code>hit</code>. Off by default to keep the manifest small.</li>
+    </ul>
+    <pre><code id="useSample"></code></pre>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <p><a href="./">Sprite Lab</a> · <a href="https://github.com/farhanfath/pixel-sprite-lab/blob/main/LICENSE">MIT licence</a> · <a href="https://github.com/farhanfath/pixel-sprite-lab">GitHub</a> · made by <a href="https://github.com/farhanfath">farhanfath</a></p>
+  <p id="err" class="err" hidden></p>
+</footer>
+
+<script src="skills/pixel-sprite-lab/engine/palette.js?v=be23cdc7"></script>
+<script src="skills/pixel-sprite-lab/engine/raster.js?v=eb9073e7"></script>
+<script src="skills/pixel-sprite-lab/engine/parts-body.js?v=35600d91"></script>
+<script src="skills/pixel-sprite-lab/engine/parts-hair.js?v=dd4ccf52"></script>
+<script src="skills/pixel-sprite-lab/engine/parts-outfit.js?v=968be76d"></script>
+<script src="skills/pixel-sprite-lab/engine/parts-acc.js?v=9918e6b7"></script>
+<script src="skills/pixel-sprite-lab/engine/poses.js?v=68e8fa22"></script>
+<script src="skills/pixel-sprite-lab/engine/rpg.js?v=ebe8252f"></script>
+<script src="skills/pixel-sprite-lab/engine/character.js?v=52a9c232"></script>
+<script src="skills/pixel-sprite-lab/engine/env-kit.js?v=85ed1676"></script>
+<script src="skills/pixel-sprite-lab/engine/atlas.js?v=c7e9c6f5"></script>
+<script src="skills/pixel-sprite-lab/engine/vfx.js?v=1ec32679"></script>
+<script src="skills/pixel-sprite-lab/presets.js?v=e690cd59"></script>
+<script src="rpg.js?v=ee147ecc"></script>
+</body>
+</html>
