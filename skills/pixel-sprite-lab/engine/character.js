@@ -151,7 +151,7 @@
       }
     }
     if (pose === 'jump' && (frame === PD.takeoff || frame === PD.land)) ev(frame === PD.takeoff ? 'takeoff' : 'land', [M.cx, M.footY + 1]);
-    return { w: M.W, h: M.H, data: data, anchor: { x: M.cx, y: M.footY + 1 }, events: events, oob: cv.oob, edge: !!cv.edgeTouch };
+    return { w: M.W, h: M.H, data: data, anchor: { x: M.cx, y: M.footY + 1 }, events: events, palette: cv.palette(), oob: cv.oob, edge: !!cv.edgeTouch };
   }
 
   SE.renderCharacter = renderCharacter;

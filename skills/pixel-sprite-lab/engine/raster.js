@@ -222,6 +222,12 @@
       if (this.m[i] === a && fn(x, y, this.l[i])) this.m[i] = b;
     }
   };
+  // semua warna yang boleh muncul di render(): tiap tingkat ramp tiap material (+ bayangan tanah, semi-transparan)
+  CP.palette = function () {
+    var out = []; this.mats.forEach(function (mt) { mt.ramp.forEach(function (c) { out.push([c[0], c[1], c[2]]); }); });
+    return out;
+  };
+  var SHADOW = [46, 28, 42];
   CP.groundShadow = function (cx, cy, rx, ry, a) {
     for (var y = Math.floor(cy - ry - 1); y <= Math.ceil(cy + ry); y++)
       for (var x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx); x++) {
@@ -274,11 +280,12 @@
       for (var f = 0; f < h; f++) { if (m[f * w] >= 0 || m[f * w + w - 1] >= 0) this.edgeTouch = true; }
     }
     for (var s = 0; s < n; s++) {
-      if (out[s * 4 + 3] === 0 && this.gs[s]) { out[s * 4] = 46; out[s * 4 + 1] = 28; out[s * 4 + 2] = 42; out[s * 4 + 3] = this.gs[s]; }
+      if (out[s * 4 + 3] === 0 && this.gs[s]) { out[s * 4] = SHADOW[0]; out[s * 4 + 1] = SHADOW[1]; out[s * 4 + 2] = SHADOW[2]; out[s * 4 + 3] = this.gs[s]; }
     }
     return out;
   };
 
+  Canvas.SHADOW = SHADOW;
   SE.Canvas = Canvas;
   SE.Mask = Mask;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

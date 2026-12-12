@@ -8,13 +8,15 @@
 // RPG kit (1.2): the attack/hurt/jump/ko poses and their events, slash and arrow effects, weapons and the three classes
 // on several characters including the mascot (frame checks, gear drawn, face and base preset untouched), --class,
 // and that every local script/stylesheet in the HTML pages carries the ?v= hash of its current content.
+// Palette: every pixel of every frame (presets, examples, all classes on every preset, VFX) and of the exported sheets
+// comes from the engine palette, and no debug marker colour (magenta/cyan event dots, red marks) reaches a sheet.
 // Run: node selfcheck.mjs
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
-import { buildAll, loadChars, parseVfx, withClass, SIZES } from './skills/pixel-sprite-lab/export-sheet.mjs';
+import { buildAll, loadChars, parseVfx, withClass, SIZES, DEFAULT_VFX } from './skills/pixel-sprite-lab/export-sheet.mjs';
 
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -23,8 +25,26 @@ const SE = require('./skills/pixel-sprite-lab/engine/node-load.cjs');
 const fails = [];
 function fail(msg) { if (fails.length < 40) console.log('  FAIL: ' + msg); fails.push(msg); }
 
-let combos = 0, checks = 0;
+let combos = 0, checks = 0, palettePx = 0;
 const t0 = Date.now();
+
+// Every pixel a render or sheet holds must come from the engine's palette: an opaque pixel is one ramp step of a material
+// the render defined (r.palette), a semi-transparent one is the ground shadow. Debug colours (the magenta/cyan event dots
+// and red frame marks of preview overlays) must never reach a sheet, even if some material happened to produce them.
+const MARKERS = new Set([0xff00ff, 0x00ffff, 0xff0000]);
+const SHADOW = (SE.Canvas.SHADOW[0] << 16) | (SE.Canvas.SHADOW[1] << 8) | SE.Canvas.SHADOW[2];
+function offPalette(tag, data, w, palette) {
+  const legal = new Set(palette.map((c) => (c[0] << 16) | (c[1] << 8) | c[2]));
+  let n = 0, first = '';
+  for (let i = 0; i < data.length; i += 4) {
+    const a = data[i + 3]; if (!a) continue;
+    palettePx++;
+    const c = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
+    if ((a === 255 ? legal.has(c) : c === SHADOW) && !MARKERS.has(c)) continue;
+    if (!n++) first = ` (first #${c.toString(16).padStart(6, '0')}${MARKERS.has(c) ? ', a debug marker colour' : ''} at ${(i / 4) % w},${Math.floor(i / 4 / w)})`;
+  }
+  checks++; if (n) fail(`${tag}: ${n} pixels outside the engine palette${first}`);
+}
 const EXAMPLES = ['characters.json', 'farhan.json', 'rpg.json'].flatMap((f) => loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples', f)));
 for (const p of [...SE.PRESETS, ...EXAMPLES]) {
   for (const size of Object.keys(SIZES)) {
@@ -40,6 +60,7 @@ for (const p of [...SE.PRESETS, ...EXAMPLES]) {
           try { r = SE.renderCharacter(p, { size, pose, dir, frame: f }); }
           catch (e) { fail(`${tag}: error ${e.message}`); continue; }
           checks++; if (r.w !== M.W || r.h !== M.H || r.data.length !== M.W * M.H * 4) fail(`${tag}: frame size ${r.w}x${r.h}`);
+          offPalette(tag, r.data, r.w, r.palette);
           checks++; if (r.oob) fail(`${tag}: ${r.oob} pixels outside the frame`);
           let opaque = 0, edge = 0, feet = 0;
           for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) {
@@ -193,11 +214,13 @@ let classFrames = 0;
   const need = (c, m) => { checks++; if (!c) fail(m); };
   const farhan = EXAMPLES.find((e) => e.id === 'farhan');
   const BASES = [farhan, ...['maya', 'rafi', 'sora', 'nova'].map((id) => SE.presetById(id))];
+  // frame and palette checks on the mascot and every preset; gear and face checks on BASES
+  const ALL = [...BASES, ...SE.PRESETS.filter((p) => !BASES.includes(p))];
   const rampSet = (hex) => new Set(SE.color.ramp(hex).slice(1).map((c) => c.join(',')));
   const count = (r, set) => { let n = 0; for (let i = 0; i < r.data.length; i += 4) if (r.data[i + 3] === 255 && set.has(`${r.data[i]},${r.data[i + 1]},${r.data[i + 2]}`)) n++; return n; };
   const GEARMAT = { wizard: '#4b3d8f', warrior: '#a9b2bf', archer: '#7a4e2e' };
-  for (const base of BASES) {
-    const before = JSON.stringify(base);
+  for (const base of ALL) {
+    const before = JSON.stringify(base), full = BASES.includes(base);
     for (const cls of SE.Rpg.classList) {
       const p = SE.Rpg.applyClass(base, cls), C = SE.Rpg.classes[cls];
       need(p.class === cls && p.weapon === C.weapon && JSON.stringify(p.gear) === JSON.stringify(C.gear), `${base.id}+${cls}: class fields`);
@@ -208,9 +231,11 @@ let classFrames = 0;
           classFrames++;
           const tag = `${base.id}+${cls}/${SIZES[size]}/${pose}_${dir}#${f}`, r = SE.renderCharacter(p, { size, pose, dir, frame: f });
           need(!r.oob && !r.edge, `${tag}: pixels outside the frame or on its edge`);
+          offPalette(tag, r.data, r.w, r.palette);
           const air = (SE.Poses.POSES[pose].air || []).includes(f) || ((pose === 'sit' || pose === 'type') && dir === 'up');
           if (!air) { let feet = 0; for (let y = M.footY - 1; y <= M.footY + 1; y++) for (let x = 0; x < M.W; x++) if (r.data[(y * M.W + x) * 4 + 3] === 255) feet++; need(feet > 0, `${tag}: feet not on the anchor`); }
         });
+        if (!full) continue;
         // gear in the class colour, summed over the 4 directions (long hair or a hijab may cover it in one of them)
         const gearPx = SE.Poses.DIRS.reduce((n, dir) => n + count(SE.renderCharacter(p, { size, pose: 'idle', dir, frame: 0 }), rampSet(GEARMAT[cls])), 0);
         need(gearPx >= (size === 'L' ? 40 : 16), `${base.id}+${cls}/${SIZES[size]}: class gear not drawn (${gearPx} px)`);
@@ -244,6 +269,7 @@ let vfxFrames = 0;
         const tag = `vfx ${el}/${SIZES[size]}/${fx}_${dir}#${f}`, r = SE.Vfx.render(fx, { element: el, size, dir, frame: f });
         need(r.w === W && r.h === W && r.data.length === W * W * 4, `${tag}: frame size ${r.w}x${r.h}`);
         need(!r.oob && !r.edge, `${tag}: pixels outside the frame or on its edge`);
+        offPalette(tag, r.data, r.w, r.palette);
         let op = 0; for (let i = 3; i < r.data.length; i += 4) if (r.data[i] === 255) op++;
         need(op >= 6, `${tag}: empty`);
         const hb = r.hitbox;
@@ -397,6 +423,10 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
 }
 const { manifest, files } = buildAll();
 validateManifest(manifest, (rel) => files[rel] && { w: files[rel].w, h: files[rel].h }, 'manifest (memory)', SE.PRESETS.length, false);
+// the exported sheets themselves (the bytes the PNGs are encoded from) hold only palette colours
+const sheetCheck = (fs2) => { for (const [rel, img] of Object.entries(fs2)) if (img.palette) offPalette(`sheet ${rel}`, img.data, img.w, img.palette); };
+sheetCheck(files);
+checks++; if (Object.keys(files).filter((k) => files[k].palette).length !== SE.PRESETS.length * 2 + DEFAULT_VFX.length * 2) fail('sheets without a palette');
 // --hitbox (two characters to keep the run short): every frame has one, and the default manifest is much smaller
 let hitboxRatio = 0;
 {
@@ -413,6 +443,7 @@ JSON.parse(JSON.stringify(manifest));
   const [a, b] = Object.values(m.manifest.characters);
   checks++; if (a.class !== 'wizard' || a.weapon !== 'staff' || b.class !== 'archer' || b.weapon !== 'bow') fail('--class: manifest class/weapon');
   validateManifest(m.manifest, (rel) => m.files[rel] && { w: m.files[rel].w, h: m.files[rel].h }, 'manifest --class (memory)', 2, false);
+  sheetCheck(m.files);
 }
 
 const outDir = path.join(HERE, 'export'), mf = path.join(outDir, 'manifest.json');
@@ -433,8 +464,9 @@ if (fs.existsSync(mf)) {
 const ms = Date.now() - t0;
 console.log(`Pixel Sprite Lab self-check`);
 console.log(`  characters: ${SE.PRESETS.length} presets + ${EXAMPLES.length} examples x ${SE.Poses.list.length} poses x ${SE.Poses.DIRS.length} directions x ${Object.keys(SIZES).length} sizes = ${combos} frames rendered`);
-console.log(`  classes: ${SE.Rpg.classList.length} classes x 5 characters (incl. the mascot), every pose = ${classFrames} frames rendered`);
+console.log(`  classes: ${SE.Rpg.classList.length} classes x ${SE.PRESETS.length + 1} characters (the mascot + every preset), every pose = ${classFrames} frames rendered (gear and face checks on 5)`);
 console.log(`  vfx: ${Object.keys(SE.Vfx.ELEMENTS).length} elements + 1 custom colour x ${SE.Vfx.list.length} effects x 2 sizes = ${vfxFrames} frames rendered`);
+console.log(`  palette: ${palettePx} pixels of frames and exported sheets checked against the engine palette (no debug marker colours)`);
 console.log(`  environment: ${SE.Env.list.length} items, ${envFrames} frames`);
 console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.0'))}, 1.1 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.1') || f.includes('1.1 rect'))}, --hitbox valid=${!fails.some((f) => f.startsWith('manifest --hitbox'))} (default is ${(hitboxRatio * 100).toFixed(0)}% of its size), disk ${disk}`);
 console.log(`  checks: ${checks}, failed: ${fails.length}, time ${ms} ms`);

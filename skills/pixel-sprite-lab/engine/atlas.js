@@ -63,6 +63,13 @@
     }
   };
 
+  // gabungan palet tanpa duplikat (palet = warna yang boleh ada di sheet; dicek oleh selfcheck)
+  function mergePalette(a, b) {
+    var seen = {}, out = [];
+    a.concat(b).forEach(function (c) { var k = c[0] + ',' + c[1] + ',' + c[2]; if (!seen[k]) { seen[k] = 1; out.push(c); } });
+    return out;
+  }
+
   // kotak pembatas piksel opak penuh (bayangan tanah semi-transparan tidak ikut): {x,y,w,h} atau null
   function opaqueBox(data, w, h) {
     var x0 = w, y0 = h, x1 = -1, y1 = -1;
@@ -98,10 +105,11 @@
     var maxF = 0; poses.forEach(function (p) { maxF = Math.max(maxF, SE.Poses.POSES[p].frames.length); });
     var img = new Image(maxF * M.W, poses.length * dirs.length * M.H);
     var anims = {}, row = 0;
+    img.palette = [];
     poses.forEach(function (p) {
       dirs.forEach(function (d) {
         var a = buildAnimation(preset, size, p, d, row, opt);
-        a.renders.forEach(function (r, f) { img.blit(r.data, r.w, r.h, f * M.W, row * M.H, 1); });
+        a.renders.forEach(function (r, f) { img.blit(r.data, r.w, r.h, f * M.W, row * M.H, 1); img.palette = mergePalette(img.palette, r.palette); });
         anims[p + '_' + d] = a.anim;
         row++;
       });
@@ -109,5 +117,5 @@
     return { image: img, frameW: M.W, frameH: M.H, anchor: { x: M.cx, y: M.footY + 1 }, animations: anims };
   }
 
-  SE.Atlas = { encodePNG: encodePNG, crc32: crc32, Image: Image, opaqueBox: opaqueBox, buildAnimation: buildAnimation, buildCharacterSheet: buildCharacterSheet };
+  SE.Atlas = { encodePNG: encodePNG, crc32: crc32, Image: Image, opaqueBox: opaqueBox, buildAnimation: buildAnimation, buildCharacterSheet: buildCharacterSheet, mergePalette: mergePalette };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
