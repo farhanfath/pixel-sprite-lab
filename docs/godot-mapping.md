@@ -65,7 +65,7 @@ The times come from `SE.Skills.timeline(preset, { travel, dir })` in `engine/ski
 | 1840 | caster back to `idle`; 240 ms rest |
 | 2080 (+70 hit-stop) | next turn |
 
-Build one `Animation` per skill and facing at load time (or when `travel` is known): `length = end / 1000`, keys at `t / 1000`. Times in the table do not include hit-stop: the `hit_stop` method pauses playback, so later keys move back by itself. Poison rain shows multiple hits: its `tick` frames give three `apply_hit` keys (660, 760 and 860 ms with no projectile), and the damage is split into three parts.
+Build one `Animation` per skill and facing at load time (or when `travel` is known): `length = end / 1000`, keys at `t / 1000`. Give each method its own method track (all pointing at the same node): `Animation.track_insert_key` at a time that already holds a key replaces it, so `apply_hit(0)`, `hit_stop(70)` and `shake(2, 220)` at 960 ms on one track would leave only the last (found when testing in Godot 4.8). Times in the table do not include hit-stop: the `hit_stop` method pauses playback, so later keys move back by itself. Poison rain shows multiple hits: its `tick` frames give three `apply_hit` keys (660, 760 and 860 ms with no projectile), and the damage is split into three parts.
 
 ```gdscript
 # skill_player.gd: on the battle scene; the AnimationPlayer calls these
@@ -116,6 +116,38 @@ All files are 16-bit PCM mono at 44.1 kHz. `manifest.sfx.sounds[name]` gives `{ 
 - **Status sounds:** play `status_<id>` from the `Status` child when the status lands (about 120 ms after the hit), when it ticks (burn, poison) or when it costs a turn (freeze, stun).
 - **Volume and mute:** route the players to an `SFX` bus, keep its default low (the page uses a 0.35 master gain) and give players a mute toggle.
 
+## 3b. Sheet effects (`--fx-sheets`, rendered from pixelfx)
+
+`--fx-sheets all` (or a list of ids) copies the sheet effects to `<out>/fx-sheets/<id>.png` with `fx-sheets/NOTICE.md` (pixelfx is MIT: keep the notice with the sheets and credit Patch and Hugo Duprez) and adds `manifest.fxSheets[id]`: `sheet`, `frameW`/`frameH`, `anchor`, `fps` (15), `loop` (false), `frames[]` `{ x, y, w, h, duration }` with `events` (`impact`/`tick`), `element`, `skill`, suggested `hitStop` and `shake`, `blend` and `source`. They are bigger effects for the moments that should feel big (a fireball blast, a bolt from the sky, a pillar of light); characters, small effects and status overlays stay on the engine's sheets above.
+
+The tested importer is [`docs/godot/fx_sheet.gd`](godot/fx_sheet.gd) (class `FxSheet`, tested on Godot 4.8 with `gl_compatibility`: frames, 15 fps, events, pivot and flip by viewport readback, a one-shot that frees itself, and the hit keys called by a real `AnimationPlayer`). It reads the sheet's own JSON (`skills/pixel-sprite-lab/fx-sheets/<id>.json`, Aseprite-style frames plus `meta.pixelfx` and `meta.spriteLab`) and raw pixelfx sheets.
+
+| Sheet field | Godot |
+|---|---|
+| `frames[i].frame` | `AtlasTexture.region`, one `SpriteFrames` frame of duration 1.0 |
+| `meta.pixelfx.fps` (15) | `set_animation_speed(anim, 15)`. Do not sum `duration` (67 ms rounds 1/15 s) |
+| `meta.pixelfx.pivot` | `centered = false`, `offset = -pivot`. The pivot is a ground point (put it on the target's feet, or the caster's for heal) except `hit-spark` (contact point) |
+| facing left | `flip_h = true`, `offset.x = -(w - pivot.x)`: sheets face right |
+| `loop: false`, last frame empty | connect `animation_finished` to `queue_free`; the effect may outlive the skill's `Animation`, so parent it under `Effects`, not the `AnimationPlayer` |
+| `frames[i].events` | the effect's hits: `apply_hit(i)` at `effect_start + frame / 15` |
+| `meta.spriteLab.hitStop`, `.shake` | suggestions only; the preset's `hitStop` and `shake` win |
+
+**Timing follows the preset.** The preset decides when the first hit lands (its effect's `impact`/`tick` frames, or the projectile's arrival). Start the sheet `FxSheet.first_hit(fx)` seconds earlier so its first event plays on that hit, then key the hits:
+
+```gdscript
+var fx := FxSheet.load_sheet("res://vfx/thunder-strike.json")
+var start := preset_first_hit_s - FxSheet.first_hit(fx)       # the preset's timeline decides preset_first_hit_s
+anim.track_insert_key(effect_track, start, {"method": "play_sheet", "args": ["thunder-strike", "target"]})
+FxSheet.key_hits(anim, method_track, fx, start, preset.hitStop, preset.shake.amp, preset.shake.ms)
+# apply_hit on method_track; hit_stop and shake on method tracks of their own (same node), at the first hit
+```
+
+With a sheet, use its events for the hit times instead of the engine effect's. The sheet is cut to a turn's length at render time (about 1 to 1.6 s, the last two frames fading out); `hit_stop` pausing the `AnimationPlayer` does not pause a free `AnimatedSprite2D`, so set its `speed_scale` to 0 during the stop if it should freeze with the scene (the RPG Kit page freezes it).
+
+**Blend.** The sheets hold straight alpha with soft glow (pixelfx's own sheet writer premultiplies; the render script undoes that, so the default Mix blend shows no dark fringe). For more glow on a dark stage, give the sprite `FxSheet.glow_material()` (`CanvasItemMaterial`, `BLEND_MODE_ADD`): light adds to what is behind it. Add washes out over light floors and walls, so keep Mix there.
+
+**Making more.** `npm run fx-sheets -- --pixelfx <clone>` re-renders every registered sheet (`engine/vfx-sheet.js`) from a pixelfx clone at the pinned commit; `--check` confirms the committed sheets are byte-identical. A new sheet is one registry entry (pixelfx effect, element, skill, hit frames, cut length), then a render; `npm test` applies the VFX sheet rules to it.
+
 ## 4. Suggested scene for a turn-based battle
 
 ```
@@ -128,7 +160,7 @@ Battle (Node2D, battle.gd: turn order, menus, AI, the rules from engine/battle.j
 │   │   ├── Status (AnimatedSprite2D, SpriteFrames from status-32x48.png, same offset)
 │   │   └── HPBar (TextureProgressBar)
 │   └── Foe ... (facing = "right")
-├── Effects (Node2D: projectiles and effects, AnimatedSprite2D from vfx-32x48/<element>.png)
+├── Effects (Node2D: projectiles and effects, AnimatedSprite2D from vfx-32x48/<element>.png or a sheet effect from fx-sheets/)
 ├── SkillPlayer (AnimationPlayer: one Animation per skill preset and facing)
 └── UI (CanvasLayer)
     ├── TurnOrder (HBoxContainer of portraits)

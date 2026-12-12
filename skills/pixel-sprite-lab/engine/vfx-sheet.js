@@ -5,7 +5,8 @@
  * The repo holds only the rendered sheets (fx-sheets/<id>.png + <id>.json) and scripts/render-fx-sheets.mjs, which renders
  * them from an external pixelfx clone. Timing stays with our skill presets: a sheet's impact/tick events (from pixelfx's
  * act.hits, or the frame named here when the effect has no act) are lined up with the preset's hits.
- * SHEETS[id]: { src: pixelfx effect, element, skill: the built-in skill it suits (null = none), hit: event type,
+ * SHEETS[id]: { src: pixelfx effect, element, skill: the built-in skill it suits (null = none), at: 'contact' when the pivot is
+ *   a contact point (default: a ground point, put it on the target's feet), hit: event type,
  *   hits: pixelfx frames (at 15 fps) that strike when the effect has no act, from: first pixelfx frame kept (skips a long lead-in), ms: cut length (the last two frames fade out), opts: extra pixelfx
  *   options ('ramp' = our ramp, 'dark' = its darkest step), why: the reason it was picked }.
  * VfxSheet.load(id) (browser) fetches the sheet the first time it is asked for: nothing loads with the page.
@@ -21,7 +22,7 @@
     'thunder-strike': { src: 'lightning/lightning-strike', element: 'electric', skill: 'thunder', hit: 'impact', hits: [12], from: 6, ms: 1200, opts: { sparks: 'ramp' }, why: 'a bolt from the sky with a ground flash and sparks: the spectacle our thunder bolt only hints at' },
     'acid-splash': { src: 'nature/acid-splash', element: 'poison', skill: 'poisonrain', hit: 'tick', hits: [7, 13, 19], ms: 1600, why: 'a drop that bursts into a bubbling pool on the ground: three ticks like poison rain' },
     'heal-pillar': { src: 'holy/holy-pillar', element: 'light', skill: 'heal', hit: 'tick', hits: [10], ms: 1400, why: 'a pillar of light on the caster with a ground ring: reads as healing at any distance' },
-    'hit-spark': { src: 'impacts/hit-spark', element: '#d3dae3', skill: 'slash', hit: 'impact', ms: 600, why: 'a generic weapon hit: sparks and a flash at the contact point, steel-grey like our slash' }
+    'hit-spark': { src: 'impacts/hit-spark', element: '#d3dae3', skill: 'slash', at: 'contact', hit: 'impact', ms: 600, why: 'a generic weapon hit: sparks and a flash at the contact point, steel-grey like our slash' }
   };
   // the battle can swap these in (opt-in) to compare sheet and engine effects
   var DEMO = { fireball: 'fire-burst', thunder: 'thunder-strike' };

@@ -67,6 +67,8 @@ node <skill-dir>/export-sheet.mjs --chars sprites/characters.json --out out/game
 
 `--skills <file.json>` checks skill presets (see [Skill presets](#skill-presets)) and copies them into `manifest.skills`; `--skills builtin` uses the seven built-in ones. It also writes each skill's and status's sound to `sfx/*.wav` (16-bit PCM mono, 44.1 kHz), listed in `manifest.sfx.sounds[name] = { file, ms }` (`<skill>_cast`, `<skill>_travel`, `<skill>_impact`, `status_<id>`).
 
+`--fx-sheets all` (or a comma list of `fire-burst`, `fire-ring`, `ice-fall`, `thunder-strike`, `acid-splash`, `heal-pillar`, `hit-spark`) adds the **sheet effects**: big one-shot spell effects rendered from [pixelfx](https://github.com/patch-gg/pixelfx) (MIT, © 2026 Patch and Hugo Duprez) in our element colours plus white, at 15 fps, 1:1, facing right. It copies `fx-sheets/<id>.png` and `fx-sheets/NOTICE.md` into `<out>` and lists them in `manifest.fxSheets` (manifest minorVersion 5). They may be used commercially but **keep `fx-sheets/NOTICE.md` with them and credit pixelfx**. Off by default: everything else the tool makes needs no attribution. Unlike characters, these sheets hold alpha and glow; their own checks (15 fps, one-shot ending empty, hits as `impact`/`tick` events, colours near the element's ramp) run in the source repository's `npm test`.
+
 An unknown class fails with `Error: --class: unknown class "mage" (one of: wizard, warrior, archer)`; an unknown element fails with `Error: unknown element: lava (one of: fire, ice, electric, poison, light, or a hex colour)` before anything is written.
 
 ## 3. Output
@@ -81,6 +83,8 @@ An unknown class fails with `Error: --class: unknown class "mage" (one of: wizar
 <out>/vfx-24x32/<name>.png    # 216x369: the same at 3/4 scale
 <out>/status-32x48.png        # 128x960: 4 frames x 20 rows (burn, freeze, poison, stun, buff x down, up, left, right)
 <out>/status-24x32.png        # 96x640
+<out>/fx-sheets/<id>.png      # with --fx-sheets: one sheet effect per file (frames in a grid; rects in manifest.fxSheets[id].frames)
+<out>/fx-sheets/NOTICE.md     # with --fx-sheets: pixelfx licence and credits, keep it with the sheets
 ```
 
 Read frame rects from the manifest instead of computing them:
@@ -97,6 +101,7 @@ Manifest `version: 1, minorVersion: 4`. Additions over 1.0 are optional fields o
 - Element skills (1.3, one-shot, one row each): `icespike` (spikes grow from the ground under the target, hold, shatter; `impact` on frame index 2), `thunder` (bolt from a cloud down to the target, flash, sparks; `impact` on index 1), `poisonrain` (cloud, rain over a wide area, bubbling puddle and smoke; `tick` on indexes 2, 3, 4), `heal` (rings and plus signs rising around the caster; `tick` on indexes 2, 3). Their `anchor` is a ground point: put it on the target's foot anchor (heal: the caster's). Frame `events: [{ type, x, y }]` mark when damage (or healing) applies; with `--hitbox` those frames also carry the area. `conventions.vfxAnchor` restates where each effect's anchor goes.
 - Status overlays (1.4, always): `manifest.status.effects[id]` = `{ name, tick?, skip?, atk? }` (tick: share of max HP lost at the start of each turn, burn 0.06, poison 0.08; skip: the turn is lost, freeze and stun; atk: damage multiplier, buff 1.3) and `manifest.status.sizes["32x48" | "24x32"]` = `{ sheet, frameW, frameH, anchor, animations }` with looping `<status>_<dir>` animations. Frame size and anchor equal the character's: draw the overlay over the character at the same position and facing.
 - `manifest.skills` (1.4, only with `--skills`): the skill presets by id.
+- `manifest.fxSheets[id]` (1.5, only with `--fx-sheets`): `{ sheet, sheetW, sheetH, element, skill, fps: 15, loop: false, frameW, frameH, anchor, blend: "mix", hitStop, shake, frames: [{ x, y, w, h, duration, events? }], source }`. Put `anchor` on the target's feet (`heal-pillar`: the caster's; `hit-spark`: the weapon's contact point), mirror for left. Line the first `impact`/`tick` frame up with the skill's first hit; the skill preset's `hitStop`/`shake` win over the suggestions here. Draw with normal alpha blending (`"add"` glows more on dark backgrounds). Godot importer: `docs/godot/fx_sheet.gd` in the source repository.
 - `manifest.vfx[name].sizes["32x48" | "24x32"]` = `{ sheet, sheetW, sheetH, animations }` with `fireball_<dir>` (loop), `explosion` (one-shot), `slash_<dir>` (one-shot crescent, 50/60/70/90 ms) and `arrow_<dir>` (loop, 2 x 80 ms); each animation has `frameW`, `frameH`, `anchor` (ball/blast centre, slash apex, arrow head) and, with `--hitbox`, frames with `hitbox` (damage area; late explosion frames and the last slash frame have none). `base`/`core` give the colours used.
 
 Spell loop for a game: play `cast_right`; at the `release` frame put `vfx.fire...fireball_right` at `characterTopLeft + event`; move it; when its frame `hitbox` (needs `--hitbox`) overlaps the target's `hitbox`, play `explosion` once at the contact point. Melee: play `attack_right`; at the `hit` frame play `slash_right` with its anchor on the event and test the event `hitbox`. Bow: at `release` spawn `arrow_right` and move it like the fireball. The target plays `hurt`, or `ko` when it runs out of health. Element skill: play `cast_right`; at `release` play `icespike` (or `thunder`, `poisonrain`) once on the target's feet and apply damage on each frame with an `impact` or `tick` event; `heal` goes on the caster's own feet and restores health on each `tick`.
@@ -144,6 +149,7 @@ In the source repository, `npm test` additionally checks the engine and built-in
 | `Unknown or incomplete argument` (exit 2) | `--chars`, `--out`, `--vfx` and `--class` each need a value |
 | `unknown class "..."` / `unknown weapon "..."` | class: wizard, warrior, archer; weapon: sword, staff, bow |
 | `unknown element: ...` / `--vfx: bad name` | use fire, ice, electric, poison, light or `name=#hex` (name: letters, digits, `-`) |
+| `--fx-sheets: unknown sheet effect "..."` | use `all` or ids from the list above |
 | `<file>[i] (id): <field>: ...` with `--skills` | fix that field of the preset; the message names the allowed values or range |
 | `Cannot find module .../export-sheet.mjs` | `<skill-dir>` is wrong; use the folder that holds this `SKILL.md` |
 | `npm test` (source repo only) reports `export/manifest.json is stale` | `./export` holds an older or custom export; run `npm run export` again or delete `export/` (use `--out` elsewhere for custom exports) |

@@ -124,8 +124,21 @@
     else if (last < 420) r.dx = A.sign * ([3, 2, 2, 1, 1, 0][Math.floor(last / 70)] || 0);
     return r;
   };
+  // battle, "Sheet effects" ticked: a sheet effect (rpg-sheets.js) stands in for the preset's effect. The preset keeps the
+  // timing: the sheet's first impact/tick frame plays on the preset's first hit, and it freezes with the hit-stop.
+  Action.prototype.useSheet = function (sh) {
+    var VS = SE.VfxSheet, R = VS.SHEETS[sh.id], T = R.at === 'contact' ? this.contact : this.S.target === 'self' ? { x: this.stand, y: this.caster.y } : { x: this.target.x, y: this.target.y - 1 };
+    this.sheet = sh; this.sheetAt = T; this.sheetStart = this.tl.hits[0] - K.Sheet.firstHit(sh) * K.Sheet.STEP;
+    this.end = Math.max(this.end, this.lead + this.sheetStart + this.S.hitStop + sh.json.frames.length * K.Sheet.STEP + 100);
+  };
   Action.prototype.drawFx = function (g, st) {
     var S = this.S, el = S.element, d = this.caster.dir;
+    if (this.sheet) {
+      var f = Math.floor((st.u - this.sheetStart) / K.Sheet.STEP);
+      if (st.projectile) { var p0 = fxSprite(S.projectile.effect, el, d, st.projectile.frame); g.drawImage(p0, Math.round(st.projectile.x - p0.meta.anchor.x), Math.round(st.projectile.y - p0.meta.anchor.y)); }
+      if (f >= 0 && f < this.sheet.json.frames.length) K.Sheet.draw(g, this.sheet, f, this.sheetAt.x, this.sheetAt.y, d === 'left');
+      return;
+    }
     if (st.projectile) { var pr = fxSprite(S.projectile.effect, el, d, st.projectile.frame); g.drawImage(pr, Math.round(st.projectile.x - pr.meta.anchor.x), Math.round(st.projectile.y - pr.meta.anchor.y)); }
     if (st.fx != null) { var s = fxSprite(S.effect.id, el, d, st.fx); g.drawImage(s, Math.round(this.fxAt.x - s.meta.anchor.x), Math.round(this.fxAt.y - s.meta.anchor.y)); }
   };
@@ -446,7 +459,7 @@
 
   /* ================= Battle: side view, party on the right, enemies on the left ================= */
   var BW = 288, BH = 132, WALL = 44;
-  var bt = { sec: document.getElementById('battle'), cv: document.getElementById('btCv'), cap: document.getElementById('btCap'), menu: document.getElementById('btMenu'), order: document.getElementById('btOrder'), party: document.getElementById('btParty'), auto: document.getElementById('btAuto'), btnNew: document.getElementById('btNew') };
+  var bt = { sec: document.getElementById('battle'), cv: document.getElementById('btCv'), cap: document.getElementById('btCap'), menu: document.getElementById('btMenu'), order: document.getElementById('btOrder'), party: document.getElementById('btParty'), auto: document.getElementById('btAuto'), sheets: document.getElementById('btSheets'), btnNew: document.getElementById('btNew') };
   var btScene = document.createElement('canvas'); btScene.width = BW; btScene.height = BH;
   var PARTY = [
     { name: 'Farhan', p: SE.Rpg.applyClass(K.MASCOT, 'wizard'), hp: 100, spd: 12, attack: 'slash', skills: ['fireball', 'icespike', 'thunder'] },
@@ -501,7 +514,8 @@
     run.menu = null; renderMenu();
     if (skillId === 'defend') { SE.Battle.act(B, u.key, 'defend'); run.step = 'done'; run.wait = now + 500; run.numbers.push({ at: now, x: u.view.x, y: u.view.y - 52, text: 'GUARD', color: '#f1e8dc' }); say2(u.name + ' defends: half damage until their next turn.'); renderHud(); return; }
     var S = B.skills[skillId], res = SE.Battle.act(B, u.key, skillId, targetKey), t = SE.Battle.unit(B, res.target);
-    var A = new Action(S, u.view, t.view, res);
+    var A = new Action(S, u.view, t.view, res), shId = bt.sheets.checked && SE.VfxSheet.DEMO[S.id], sh = shId && K.Sheet.get(shId);
+    if (sh) A.useSheet(sh);
     A.t0 = now; A.unit = u; A.tgt = t; A.shownLeft = res.parts.slice();
     A.sounds.forEach(function (x) { run.sounds.push({ at: now + x.at, sound: x.sound }); });
     run.act = A; run.step = 'act';
@@ -595,6 +609,10 @@
     var first = bt.menu.querySelector('button'); if (first && bt.sec.contains(document.activeElement)) first.focus();
   }
   bt.auto.addEventListener('change', function () { if (run && run.menu && bt.auto.checked) { run.menu = null; renderMenu(); } if (bt.auto.checked && !btLoop.playing) { btLoop.playing = true; btLoop.update(); } });
+  // sheet effects are fetched the first time they are switched on (?sheets=1 starts with them)
+  function sheetsOn() { if (bt.sheets.checked) K.Sheet.load(Object.keys(SE.VfxSheet.DEMO).map(function (k) { return SE.VfxSheet.DEMO[k]; })).catch(function (e) { say2('Sheet effects did not load: ' + e.message); bt.sheets.checked = false; }); }
+  bt.sheets.checked = q.get('sheets') === '1'; sheetsOn();
+  bt.sheets.addEventListener('change', sheetsOn);
   bt.btnNew.addEventListener('click', function () { seed = (seed % 9999) + 1; newBattle(); if (btLoop) btLoop.redraw(); });
   var btLoop = null, btBtn = document.getElementById('btPlay');
   function fitBt() { if (fitCanvas(bt.cv, bt.sec.querySelector('.bt-stage'), BW, BH, 4) && btLoop) btLoop.redraw(); }
