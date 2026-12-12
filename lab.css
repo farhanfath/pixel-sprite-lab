@@ -287,3 +287,9 @@ button:disabled, button[aria-disabled="true"] { opacity: .5; cursor: not-allowed
 @media (max-width: 980px) { .sk-layout { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 560px) { .sk-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sk-row > span:first-child { flex-basis: 100%; } }
 .bt-menu[hidden], .sk-err[hidden] { display: none; }
+
+/* sheet effects (rpg.html) */
+.sh-bar { justify-content: flex-start; margin: 0 0 12px; }
+.ramp { display: inline-flex; gap: 2px; vertical-align: middle; }
+.ramp .sw { width: 10px; height: 10px; border: 1px solid var(--edge); display: inline-block; }
+.sh-credit { font-size: 13px; color: var(--muted); margin-top: 16px; }

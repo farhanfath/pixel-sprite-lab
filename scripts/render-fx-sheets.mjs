@@ -144,7 +144,9 @@ for (const id of ids) {
   if (errs.length) bad++;
   if (check) {
     const committed = path.join(ROOT, 'skills/pixel-sprite-lab/fx-sheets');
-    for (const f of [`${id}.png`, `${id}.json`]) if (!fs.existsSync(path.join(committed, f)) || !fs.readFileSync(path.join(committed, f)).equals(fs.readFileSync(path.join(OUT, f)))) { console.log(`  DIFFERS from the committed ${f}`); bad++; }
+    // JSON compared with LF line ends: a Windows checkout may have turned them into CRLF
+    const read = (d, f) => { const b = fs.readFileSync(path.join(d, f)); return f.endsWith('.json') ? Buffer.from(b.toString('utf8').replace(/\r\n/g, '\n')) : b; };
+    for (const f of [`${id}.png`, `${id}.json`]) if (!fs.existsSync(path.join(committed, f)) || !read(committed, f).equals(read(OUT, f))) { console.log(`  DIFFERS from the committed ${f}`); bad++; }
   }
 }
 if (check) fs.rmSync(OUT, { recursive: true, force: true });
