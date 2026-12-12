@@ -1,0 +1,261 @@
+{
+ "frames": [
+  {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 193,
+    "h": 227
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 193,
+    "y": 0,
+    "w": 193,
+    "h": 227
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 386,
+    "y": 0,
+    "w": 193,
+    "h": 227
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 579,
+    "y": 0,
+    "w": 193,
+    "h": 227
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 772,
+    "y": 0,
+    "w": 193,
+    "h": 227
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 227,
+    "w": 193,
+    "h": 227
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 193,
+    "y": 227,
+    "w": 193,
+    "h": 227
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 386,
+    "y": 227,
+    "w": 193,
+    "h": 227
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 579,
+    "y": 227,
+    "w": 193,
+    "h": 227
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 772,
+    "y": 227,
+    "w": 193,
+    "h": 227
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "tick",
+     "x": 96,
+     "y": 205
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 454,
+    "w": 193,
+    "h": 227
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 193,
+    "y": 454,
+    "w": 193,
+    "h": 227
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 386,
+    "y": 454,
+    "w": 193,
+    "h": 227
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 579,
+    "y": 454,
+    "w": 193,
+    "h": 227
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 772,
+    "y": 454,
+    "w": 193,
+    "h": 227
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 681,
+    "w": 193,
+    "h": 227
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 193,
+    "y": 681,
+    "w": 193,
+    "h": 227
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 386,
+    "y": 681,
+    "w": 193,
+    "h": 227
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 579,
+    "y": 681,
+    "w": 193,
+    "h": 227
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 772,
+    "y": 681,
+    "w": 193,
+    "h": 227
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 908,
+    "w": 193,
+    "h": 227
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "heal-pillar.png",
+  "size": {
+   "w": 965,
+   "h": 1135
+  },
+  "frameTags": [
+   {
+    "name": "heal-pillar",
+    "from": 0,
+    "to": 20,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "holy/holy-pillar",
+   "fps": 15,
+   "loop": false,
+   "frames": 21,
+   "frameSize": [
+    193,
+    227
+   ],
+   "pivot": [
+    96,
+    205
+   ],
+   "columns": 5
+  },
+  "spriteLab": {
+   "format": "pixel-sprite-vfx-sheet",
+   "version": 1,
+   "element": "light",
+   "skill": "heal",
+   "ramp": [
+    "#32393e",
+    "#4c6d56",
+    "#62976b",
+    "#7fcf86",
+    "#aee0ad",
+    "#f4ffe6",
+    "#ffffff"
+   ],
+   "hitStop": 0,
+   "shake": {
+    "amp": 0,
+    "ms": 0
+   },
+   "source": {
+    "lib": "pixelfx",
+    "repo": "https://github.com/patch-gg/pixelfx",
+    "commit": "5294518ce7c72e48b6100a744596e0acf57f2826",
+    "effect": "holy/holy-pillar",
+    "seed": 3,
+    "opts": {},
+    "license": "MIT",
+    "notice": "NOTICE.md"
+   },
+   "sha1": "afd0e7b0f509cd24b23ef818c0749deda49d891e"
+  }
+ }
+}

@@ -1,0 +1,236 @@
+{
+ "frames": [
+  {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 221,
+    "h": 261
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 221,
+    "y": 0,
+    "w": 221,
+    "h": 261
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 442,
+    "y": 0,
+    "w": 221,
+    "h": 261
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 663,
+    "y": 0,
+    "w": 221,
+    "h": 261
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 884,
+    "y": 0,
+    "w": 221,
+    "h": 261
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 261,
+    "w": 221,
+    "h": 261
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 221,
+    "y": 261,
+    "w": 221,
+    "h": 261
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "impact",
+     "x": 110,
+     "y": 228
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 442,
+    "y": 261,
+    "w": 221,
+    "h": 261
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 663,
+    "y": 261,
+    "w": 221,
+    "h": 261
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 884,
+    "y": 261,
+    "w": 221,
+    "h": 261
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 522,
+    "w": 221,
+    "h": 261
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 221,
+    "y": 522,
+    "w": 221,
+    "h": 261
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 442,
+    "y": 522,
+    "w": 221,
+    "h": 261
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 663,
+    "y": 522,
+    "w": 221,
+    "h": 261
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 884,
+    "y": 522,
+    "w": 221,
+    "h": 261
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 783,
+    "w": 221,
+    "h": 261
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 221,
+    "y": 783,
+    "w": 221,
+    "h": 261
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 442,
+    "y": 783,
+    "w": 221,
+    "h": 261
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "thunder-strike.png",
+  "size": {
+   "w": 1105,
+   "h": 1044
+  },
+  "frameTags": [
+   {
+    "name": "thunder-strike",
+    "from": 0,
+    "to": 17,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "lightning/lightning-strike",
+   "fps": 15,
+   "loop": false,
+   "frames": 18,
+   "frameSize": [
+    221,
+    261
+   ],
+   "pivot": [
+    110,
+    228
+   ],
+   "columns": 5
+  },
+  "spriteLab": {
+   "format": "pixel-sprite-vfx-sheet",
+   "version": 1,
+   "element": "electric",
+   "skill": "thunder",
+   "ramp": [
+    "#44342e",
+    "#776031",
+    "#a28436",
+    "#d9b43a",
+    "#e7cf7d",
+    "#fffbe0",
+    "#ffffff"
+   ],
+   "hitStop": 110,
+   "shake": {
+    "amp": 3,
+    "ms": 260
+   },
+   "source": {
+    "lib": "pixelfx",
+    "repo": "https://github.com/patch-gg/pixelfx",
+    "commit": "5294518ce7c72e48b6100a744596e0acf57f2826",
+    "effect": "lightning/lightning-strike",
+    "seed": 5,
+    "opts": {
+     "sparks": "ramp"
+    },
+    "license": "MIT",
+    "notice": "NOTICE.md"
+   },
+   "sha1": "d48a6ae9eeb28ca20b577e8f41a3b853ef2c1fea"
+  }
+ }
+}

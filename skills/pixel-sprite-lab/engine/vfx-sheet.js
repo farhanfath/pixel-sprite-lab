@@ -1,0 +1,61 @@
+/* Sprite Lab — vfx-sheet.js
+ * Sheet effects (stage 5): big one-shot spell effects rendered offline from pixelfx (MIT, credits in fx-sheets/NOTICE.md)
+ * with our element ramps plus a white tip, at 15 fps, 1:1, facing right (mirror for left). They sit next to the engine's own
+ * effects (engine/vfx.js), which stay the source for small and on-body effects, status overlays and every live skill.
+ * The repo holds only the rendered sheets (fx-sheets/<id>.png + <id>.json) and scripts/render-fx-sheets.mjs, which renders
+ * them from an external pixelfx clone. Timing stays with our skill presets: a sheet's impact/tick events (from pixelfx's
+ * act.hits, or the frame named here when the effect has no act) are lined up with the preset's hits.
+ * SHEETS[id]: { src: pixelfx effect, element, skill: the built-in skill it suits (null = none), hit: event type,
+ *   hits: pixelfx frames (at 15 fps) that strike when the effect has no act, from: first pixelfx frame kept (skips a long lead-in), ms: cut length (the last two frames fade out), opts: extra pixelfx
+ *   options ('ramp' = our ramp, 'dark' = its darkest step), why: the reason it was picked }.
+ * VfxSheet.load(id) (browser) fetches the sheet the first time it is asked for: nothing loads with the page.
+ */
+(function (g) {
+  'use strict';
+  var SE = g.SpriteEngine || (g.SpriteEngine = {});
+  var FPS = 15, DIR = 'skills/pixel-sprite-lab/fx-sheets/';
+  var SHEETS = {
+    'fire-burst': { src: 'explosions/small-explosion', element: 'fire', skill: 'fireball', hit: 'impact', hits: [1], ms: 1400, opts: { stone: 'dark' }, why: 'a fireball blast where it lands: flash, fire puffs and debris that fall back, smoke rising' },
+    'fire-ring': { src: 'fire/fire-ring', element: 'fire', skill: null, hit: 'impact', ms: 1000, why: 'a ring of flame around the target, two hits from pixelfx act timing (the one effect here that has act data)' },
+    'ice-fall': { src: 'ice/icicle-fall', element: 'ice', skill: 'icespike', hit: 'impact', hits: [15], from: 9, ms: 1000, why: 'an icicle drops onto the target and shatters: the same idea as our ice spike, from above' },
+    'thunder-strike': { src: 'lightning/lightning-strike', element: 'electric', skill: 'thunder', hit: 'impact', hits: [12], from: 6, ms: 1200, opts: { sparks: 'ramp' }, why: 'a bolt from the sky with a ground flash and sparks: the spectacle our thunder bolt only hints at' },
+    'acid-splash': { src: 'nature/acid-splash', element: 'poison', skill: 'poisonrain', hit: 'tick', hits: [7, 13, 19], ms: 1600, why: 'a drop that bursts into a bubbling pool on the ground: three ticks like poison rain' },
+    'heal-pillar': { src: 'holy/holy-pillar', element: 'light', skill: 'heal', hit: 'tick', hits: [10], ms: 1400, why: 'a pillar of light on the caster with a ground ring: reads as healing at any distance' },
+    'hit-spark': { src: 'impacts/hit-spark', element: '#d3dae3', skill: 'slash', hit: 'impact', ms: 600, why: 'a generic weapon hit: sparks and a flash at the contact point, steel-grey like our slash' }
+  };
+  // the battle can swap these in (opt-in) to compare sheet and engine effects
+  var DEMO = { fireball: 'fire-burst', thunder: 'thunder-strike' };
+
+  // the effect ramp: our element ramp (5 steps), its core colour, then white
+  function ramp(el) {
+    var E = SE.Vfx.element(el), h = function (c) { return '#' + c.map(function (v) { return (v < 16 ? '0' : '') + v.toString(16); }).join(''); };
+    return SE.color.ramp(E.base).map(h).concat([E.core.toLowerCase(), '#ffffff']);
+  }
+  // events of a sheet JSON: [{ frame, type, x, y }]
+  function events(json) {
+    var out = [];
+    json.frames.forEach(function (f, i) { (f.events || []).forEach(function (e) { out.push({ frame: i, type: e.type, x: e.x, y: e.y }); }); });
+    return out;
+  }
+
+  var loaded = {};
+  // browser: -> Promise<{ id, json, img }>, fetched once; base defaults to the page's path to the skill folder
+  function load(id, base) {
+    if (!SHEETS[id]) return Promise.reject(new Error('unknown sheet effect: ' + id));
+    if (!loaded[id]) {
+      var dir = base || DIR;
+      loaded[id] = fetch(dir + id + '.json').then(function (r) { if (!r.ok) throw new Error(id + '.json: HTTP ' + r.status); return r.json(); }).then(function (json) {
+        return new Promise(function (ok, no) {
+          var img = new Image();
+          img.onload = function () { ok({ id: id, json: json, img: img }); };
+          img.onerror = function () { no(new Error(json.meta.image + ' did not load')); };
+          img.src = dir + json.meta.image;
+        });
+      });
+      loaded[id].catch(function () { delete loaded[id]; });
+    }
+    return loaded[id];
+  }
+
+  SE.VfxSheet = { FPS: FPS, DIR: DIR, SHEETS: SHEETS, list: Object.keys(SHEETS), DEMO: DEMO, ramp: ramp, events: events, load: load };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

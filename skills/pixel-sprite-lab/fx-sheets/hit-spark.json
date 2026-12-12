@@ -1,0 +1,153 @@
+{
+ "frames": [
+  {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 109,
+    "h": 68
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "impact",
+     "x": 24,
+     "y": 56
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 109,
+    "y": 0,
+    "w": 109,
+    "h": 68
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 218,
+    "y": 0,
+    "w": 109,
+    "h": 68
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 68,
+    "w": 109,
+    "h": 68
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 109,
+    "y": 68,
+    "w": 109,
+    "h": 68
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 218,
+    "y": 68,
+    "w": 109,
+    "h": 68
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 136,
+    "w": 109,
+    "h": 68
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 109,
+    "y": 136,
+    "w": 109,
+    "h": 68
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 218,
+    "y": 136,
+    "w": 109,
+    "h": 68
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "hit-spark.png",
+  "size": {
+   "w": 327,
+   "h": 204
+  },
+  "frameTags": [
+   {
+    "name": "hit-spark",
+    "from": 0,
+    "to": 8,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "impacts/hit-spark",
+   "fps": 15,
+   "loop": false,
+   "frames": 9,
+   "frameSize": [
+    109,
+    68
+   ],
+   "pivot": [
+    24,
+    56
+   ],
+   "columns": 3
+  },
+  "spriteLab": {
+   "format": "pixel-sprite-vfx-sheet",
+   "version": 1,
+   "element": "#d3dae3",
+   "skill": "slash",
+   "ramp": [
+    "#433c51",
+    "#747282",
+    "#9e9fad",
+    "#d3dae3",
+    "#e3e6e7",
+    "#f2eccd",
+    "#ffffff"
+   ],
+   "hitStop": 60,
+   "shake": {
+    "amp": 1,
+    "ms": 120
+   },
+   "source": {
+    "lib": "pixelfx",
+    "repo": "https://github.com/patch-gg/pixelfx",
+    "commit": "5294518ce7c72e48b6100a744596e0acf57f2826",
+    "effect": "impacts/hit-spark",
+    "seed": 4,
+    "opts": {},
+    "license": "MIT",
+    "notice": "NOTICE.md"
+   },
+   "sha1": "e10dd9ccb85a94d316b002d45359ef06d088f593"
+  }
+ }
+}
