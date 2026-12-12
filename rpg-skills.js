@@ -1,0 +1,556 @@
+/* Pixel Sprite Lab: rpg-skills.js, the stage-4 parts of the RPG Kit page (rpg.html): the Skill Editor, the status effect
+ * gallery and the turn-based battle. Skills are "pixel-sprite-skill" presets (engine/skills.js), statuses come from
+ * engine/status.js and the rules from engine/battle.js; this file only plays them. It reuses rpg.js's sprite caches and
+ * loop helper (window.RpgKit): every canvas runs one rAF loop only while on screen and the tab is visible, and starts
+ * paused on a still frame under prefers-reduced-motion (where the screen shake is also off). */
+(function () {
+  'use strict';
+  var K = window.RpgKit, SE = K.SE, M = SE.METRICS.L, FOOT = M.footY + 1, still = K.still;
+  var sprite = K.sprite, fxSprite = K.fxSprite, frameIn = K.frameIn, total = K.total, cached = K.cached, toCanvas = K.toCanvas;
+
+  /* ---------- pixel font (3x5, rows as octal digits) for damage numbers and banners ---------- */
+  var FONT = {
+    0: '75557', 1: '26227', 2: '71747', 3: '71317', 4: '55711', 5: '74717', 6: '74757', 7: '71122', 8: '75757', 9: '75717',
+    '+': '02720', '!': '22202', ' ': '00000', A: '25755', B: '65656', C: '34443', D: '65556', E: '74647', F: '74644', G: '34553',
+    H: '55755', I: '72227', K: '55655', L: '44447', M: '57755', N: '65555', O: '25552', P: '65644', R: '65655', S: '34216',
+    T: '72222', U: '55557', V: '55552', W: '55775', Y: '55222', Z: '71247'
+  };
+  function textW(s, z) { return s.length * 4 * z - z; }
+  function text(g, s, x, y, z, fill, edge) {
+    function glyphs(dx, dy, col) {
+      g.fillStyle = col;
+      for (var i = 0; i < s.length; i++) {
+        var gl = FONT[s[i]] || FONT[' '];
+        for (var r = 0; r < 5; r++) { var bits = +gl[r]; for (var c = 0; c < 3; c++) if (bits & (4 >> c)) g.fillRect(x + (i * 4 + c) * z + dx, y + r * z + dy, z, z); }
+      }
+    }
+    x = Math.round(x); y = Math.round(y);
+    if (edge) [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]].forEach(function (d) { glyphs(d[0], d[1], edge); });
+    glyphs(0, 0, fill);
+  }
+
+  /* ---------- skill store: built-in presets + the ones saved in this browser ---------- */
+  var STORE = 'pixel-sprite-lab.skills.v1';
+  function saved() { try { var a = JSON.parse(localStorage.getItem(STORE) || '[]'); return Array.isArray(a) ? a.filter(function (s) { return !SE.Skills.validate(s).length; }) : []; } catch (e) { return []; } }
+  function saveAll(list) { try { localStorage.setItem(STORE, JSON.stringify(list)); return true; } catch (e) { return false; } }
+  function allSkills() { var m = {}; SE.Skills.BUILTIN.concat(saved()).forEach(function (s) { m[s.id] = s; }); return m; }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  /* ---------- drawing helpers shared by the editor preview and the battle ---------- */
+  function statusSprite(id, dir, f) { return cached('s|' + id + dir + f, function () { return toCanvas(SE.Status.render(id, { size: 'L', dir: dir, frame: f })); }); }
+  function statusIcon(id) { return cached('i|' + id, function () { return toCanvas(SE.Status.icon(id)); }); }
+  function castPreset(p, S) { return S.weapon && p.weapon !== S.weapon ? Object.assign({}, p, { weapon: S.weapon }) : p; }
+  function numColor(S, crit, heal) { return heal ? '#9be3a0' : crit ? '#ffd86b' : SE.Vfx.element(S.element).core; }
+  // unit view: { p, x, y, dir, pose, frame, flash, tint: [hex, a], dx, lift, status: [ids], dummy }
+  function drawUnit(g, U, t) {
+    var ox = Math.round(U.x + (U.dx || 0)), oy = Math.round(U.y - (U.lift || 0));
+    if (U.dummy) {
+      var d = U.flash ? K.dummy.flash : U.tint ? K.tinted(K.dummy, U.tint[0], U.tint[1]) : K.dummy;
+      g.drawImage(d, ox - 8, oy - 40);
+    } else {
+      var spr = sprite(U.p, 'L', U.pose || 'idle', U.dir, U.frame || 0);
+      if (U.flash) spr = K.tinted(spr, '#fff6e6', 0.85); else if (U.tint) spr = K.tinted(spr, U.tint[0], U.tint[1]);
+      g.drawImage(spr, ox - M.cx, oy - FOOT);
+    }
+    (U.status || []).forEach(function (id) {
+      var fr = SE.Status.STATUS[id].frames;
+      g.drawImage(statusSprite(id, U.dummy ? 'down' : U.dir, frameIn(fr, t, true)), ox - M.cx, oy - FOOT + (U.dummy ? 4 : 0));
+    });
+  }
+  function idleFrame(t, seed) { return frameIn(SE.Poses.POSES.idle.frames, t + (seed || 0) * 370, true); }
+
+  /* One skill played from a caster to a target (both unit views). Melee moves (trigger "hit", no projectile) dash to the
+     target first and back after. state(t) says, for t ms since the start, where everything is; hit i lands at hitAt[i]. */
+  function Action(S, caster, target, res) {
+    var dir = caster.dir, sign = dir === 'right' ? 1 : -1, self = S.target === 'self' || target === caster;
+    var melee = S.trigger === 'hit' && !S.projectile && !self;
+    this.S = S; this.caster = caster; this.target = self ? caster : target; this.res = res || {}; this.sign = sign;
+    this.p = castPreset(caster.p, S);
+    this.home = caster.x; this.stand = melee ? this.target.x - sign * 22 : caster.x; this.lead = melee ? 260 : 0;
+    var tf = S.phases.windup.frames.length, ev = sprite(this.p, 'L', S.pose, dir, tf).events[0] || { x: M.cx + sign * 8, y: 26 };
+    this.spawn = { x: this.stand - M.cx + ev.x, y: caster.y - FOOT + ev.y };
+    var front = this.target.x - sign * 7;
+    this.tl = SE.Skills.timeline(S, { travel: S.projectile ? Math.abs(front - this.spawn.x) : 0, dir: dir });
+    this.contact = S.projectile ? { x: front, y: this.spawn.y } : this.spawn;
+    if (S.effect) {
+      var E = SE.Vfx.EFFECTS[S.effect.id], at = S.effect.at, T = at === 'self' ? { x: this.stand, y: caster.y } : this.target;
+      this.fxAt = at === 'contact' ? this.contact : E.ground ? { x: T.x, y: T.y - 1 } : { x: T.x, y: T.y - 22 };
+    }
+    var stop = S.hitStop, lead = this.lead;
+    this.hitAt = this.tl.hits.map(function (h, i) { return lead + (i ? h + stop : h); });
+    this.end = lead + this.tl.total + lead;
+  }
+  Action.prototype.state = function (t) {
+    var A = this, S = A.S, tl = A.tl, ts = t - A.lead, u = SE.Skills.clock(tl, ts), st = { u: u, casterX: A.stand, dir: A.caster.dir };
+    if (t < A.lead) { st.casterX = A.home + (A.stand - A.home) * t / A.lead; st.pose = 'run'; st.frame = frameIn(SE.Poses.POSES.run.frames, t, true); }
+    else if (ts >= tl.total) {
+      var back = Math.min(1, (ts - tl.total) / (A.lead || 1));
+      st.casterX = A.lead ? A.stand + (A.home - A.stand) * back : A.home;
+      if (A.lead && back < 1) { st.pose = 'run'; st.frame = frameIn(SE.Poses.POSES.run.frames, ts, true); st.dir = A.caster.dir === 'right' ? 'left' : 'right'; }
+    } else { var f = SE.Skills.poseFrame(tl, u); if (f >= 0) { st.pose = S.pose; st.frame = f; } }
+    if (tl.projectile && u >= tl.projectile.from && u < tl.projectile.to) {
+      var E = SE.Vfx.EFFECTS[S.projectile.effect];
+      st.projectile = { x: A.spawn.x + A.sign * (u - tl.projectile.from) / 1000 * S.projectile.speed, y: A.spawn.y, frame: frameIn(E.frames, u - tl.projectile.from, true) };
+    }
+    if (tl.effect && u >= tl.effect.start && u < tl.effect.end) st.fx = frameIn(S.effect.frames, u - tl.effect.start);
+    st.stopped = ts >= tl.hitStop.at && ts < tl.hitStop.at + S.hitStop;
+    st.hits = A.hitAt.filter(function (h) { return t >= h; }).length;
+    var since = t - A.hitAt[0];
+    if (!still && since >= 0 && since < S.shake.ms && S.shake.amp) {
+      var a = Math.max(1, Math.round(S.shake.amp * (1 - since / S.shake.ms))), q = Math.floor(since / 32);
+      st.shake = [[1, -1, 1, 0, -1, 1][q % 6] * a, [0, 1, -1, 1, 0, -1][q % 6] * Math.ceil(a / 2)];
+    }
+    return st;
+  };
+  // what the target looks like t ms into the action (after its first hit): hurt pose and flash, reaction tint, knockback
+  Action.prototype.targetLook = function (t, st) {
+    var A = this, S = A.S, since = t - A.hitAt[0], r = {};
+    if (since < 0) return r;
+    var E = SE.Vfx.element(S.element), react = S.react;
+    if (st.stopped) r.flash = true;
+    if (react === 'heal') { var on = Math.floor(since / 90) % 2; if (since < 700) r.tint = [on ? E.core : E.base, on ? 0.3 : 0.4]; return r; }
+    var last = t - A.hitAt[st.hits - 1];
+    if (A.res.ko && since >= 0) r.ko = since;
+    else if (last < 480) { r.pose = 'hurt'; r.frame = frameIn(SE.Poses.POSES.hurt.frames, last); }
+    if (last < 90) r.flash = true;
+    if (react === 'freeze' && since < 900) r.tint = [E.base, 0.55];
+    else if (react === 'shock' && since < 520) { r.flash = r.flash || Math.floor(since / 50) % 2 === 0; r.dx = [2, -2, 1, -1, 2, -1, 1, -2, 1, -1, 0][Math.floor(since / 50)] || 0; }
+    else if (react === 'poison' && last < 700) r.tint = [E.base, 0.45];
+    else if (last < 420) r.dx = A.sign * ([3, 2, 2, 1, 1, 0][Math.floor(last / 70)] || 0);
+    return r;
+  };
+  Action.prototype.drawFx = function (g, st) {
+    var S = this.S, el = S.element, d = this.caster.dir;
+    if (st.projectile) { var pr = fxSprite(S.projectile.effect, el, d, st.projectile.frame); g.drawImage(pr, Math.round(st.projectile.x - pr.meta.anchor.x), Math.round(st.projectile.y - pr.meta.anchor.y)); }
+    if (st.fx != null) { var s = fxSprite(S.effect.id, el, d, st.fx); g.drawImage(s, Math.round(this.fxAt.x - s.meta.anchor.x), Math.round(this.fxAt.y - s.meta.anchor.y)); }
+  };
+  // floating numbers: one per hit (damage split over ticks), rising and fading
+  function drawNumbers(g, list, t) {
+    list.forEach(function (n) {
+      var s = t - n.at; if (s < 0 || s >= 900) return;
+      var z = n.big ? 2 : 1, w = textW(n.text, z), y = n.y - Math.min(14, s / 30) - (n.big ? 4 : 0);
+      g.globalAlpha = s > 650 ? 1 - (s - 650) / 250 : 1;
+      text(g, n.text, n.x - w / 2, y, z, n.color, '#1d191e');
+      g.globalAlpha = 1;
+    });
+  }
+  function background(g, W, H, wallH) {
+    for (var tx = 0; tx < W; tx += 16) { for (var wy = wallH - 32; wy > -32; wy -= 32) g.drawImage(K.envSprite('wall'), tx, wy); for (var ty = wallH; ty < H; ty += 16) g.drawImage(K.envSprite('floor_wood_a'), tx, ty); }
+    g.fillStyle = 'rgba(40,24,40,0.22)'; g.fillRect(0, wallH, W, 3);
+  }
+  function fitCanvas(cv, box, W, H, maxZ) {
+    var cs = getComputedStyle(box), w = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    var z = Math.max(1, Math.min(maxZ, Math.floor((w - 4) / W)));
+    if (cv.width !== W * z) { cv.width = W * z; cv.height = H * z; return true; }
+    return false;
+  }
+  function blit(cv, scene, shake) {
+    var g = cv.getContext('2d'), z = cv.width / scene.width;
+    g.imageSmoothingEnabled = false;
+    g.fillStyle = '#171418'; g.fillRect(0, 0, cv.width, cv.height);
+    g.drawImage(scene, (shake ? shake[0] : 0) * z, (shake ? shake[1] : 0) * z, cv.width, cv.height);
+  }
+
+  /* ================= Skill Editor ================= */
+  var ed = {
+    sec: document.getElementById('skills'), cv: document.getElementById('skCv'), tlc: document.getElementById('skTl'), cap: document.getElementById('skCap'),
+    form: document.getElementById('skFields'), timing: document.getElementById('skTiming'), json: document.getElementById('skJson'), err: document.getElementById('skErr'),
+    pick: document.getElementById('skPreset'), note: document.getElementById('skNote'), hero: document.getElementById('skHero')
+  };
+  var EW = 192, EH = 80, CASTERS = [['wizard', 'Farhan wizard'], ['warrior', 'Farhan warrior'], ['archer', 'Farhan archer']];
+  var edScene = document.createElement('canvas'); edScene.width = EW; edScene.height = EH;
+  var cur = clone(SE.Skills.byId(new URLSearchParams(location.search).get('skill')) || SE.Skills.BUILTIN[0]), good = cur, edAction = null, edCycle = 0;
+  CASTERS.forEach(function (c) { var o = document.createElement('option'); o.value = c[0]; o.textContent = c[1]; ed.hero.appendChild(o); });
+  ed.hero.addEventListener('change', function () { rebuild(); });
+
+  function getPath(o, p) { return p.split('.').reduce(function (a, k) { return a == null ? undefined : a[k]; }, o); }
+  var EF = SE.Vfx.EFFECTS, PROJ = SE.Vfx.list.filter(function (f) { return EF[f].projectile; }), FX = SE.Vfx.list.filter(function (f) { return !EF[f].projectile; });
+  var FIELDS = [
+    ['name', 'Name', 'text'], ['id', 'Id', 'text'], ['element', 'Element', 'select', Object.keys(SE.Vfx.ELEMENTS).concat(['custom'])], ['color', 'Colour', 'color'],
+    ['target', 'Target', 'select', SE.Skills.TARGETS], ['pose', 'Pose', 'select', ['cast', 'attack']], ['trigger', 'Trigger', 'select', ['release', 'hit']],
+    ['weapon', 'Weapon', 'select', [''].concat(SE.Rpg.weaponList)], ['projectile.effect', 'Projectile', 'select', [''].concat(PROJ)], ['projectile.speed', 'Speed px/s', 'number', 40, 800, 10],
+    ['effect.id', 'Effect', 'select', [''].concat(FX)], ['effect.at', 'Lands at', 'select', SE.Skills.ATS], ['effect.delay', 'Delay ms', 'number', 0, 2000, 10],
+    ['hitStop', 'Hit-stop ms', 'number', 0, 500, 10], ['shake.amp', 'Shake px', 'number', 0, 8, 1], ['shake.ms', 'Shake ms', 'number', 0, 1500, 10],
+    ['damage.kind', 'Kind', 'select', SE.Skills.KINDS], ['damage.power', 'Power', 'number', 0, 999, 1], ['damage.crit', 'Crit chance', 'number', 0, 1, 0.05],
+    ['status.id', 'Status', 'select', [''].concat(SE.Status.list)], ['status.chance', 'Status chance', 'number', 0, 1, 0.05], ['status.turns', 'Turns', 'number', 1, 9, 1],
+    ['react', 'Reaction', 'select', SE.Skills.REACTS]
+  ];
+  var inputs = {};
+  FIELDS.forEach(function (F) {
+    var lab = document.createElement('label'), sp = document.createElement('span'), el;
+    lab.className = 'field'; sp.textContent = F[1]; lab.appendChild(sp);
+    if (F[2] === 'select') { el = document.createElement('select'); F[3].forEach(function (v) { var o = document.createElement('option'); o.value = v; o.textContent = v || 'none'; el.appendChild(o); }); }
+    else { el = document.createElement('input'); el.type = F[2]; if (F[2] === 'number') { el.min = F[3]; el.max = F[4]; el.step = F[5]; el.inputMode = 'decimal'; } if (F[2] === 'text') { el.maxLength = 32; el.spellcheck = false; } }
+    el.addEventListener(F[2] === 'select' || F[2] === 'color' ? 'change' : 'input', function () { setField(F, el); });
+    lab.appendChild(el); ed.form.appendChild(lab); inputs[F[0]] = el;
+  });
+  function poseDefaults(pose, trigger) {
+    var PD = SE.Poses.POSES[pose], i = pose === 'cast' ? PD.release : PD.hit, rest = (cur.phases && cur.phases.recovery && cur.phases.recovery.rest) || 240;
+    return { windup: { frames: PD.frames.slice(0, i) }, impact: { frames: PD.frames.slice(i, i + 1) }, recovery: { frames: PD.frames.slice(i + 1), rest: rest } };
+  }
+  // one field changed: keep the preset coherent (a new pose brings its frames, a new effect its frames and landing spot)
+  function setField(F, el) {
+    var k = F[0], v = F[2] === 'number' ? (el.value === '' ? NaN : +el.value) : el.value, S = cur;
+    if (k === 'element') { if (v !== 'custom') S.element = v; else S.element = inputs.color.value; }
+    else if (k === 'color') S.element = v;
+    else if (k === 'pose') { S.pose = v; S.trigger = v === 'cast' ? 'release' : S.weapon === 'bow' ? 'release' : 'hit'; S.phases = poseDefaults(v); }
+    else if (k === 'weapon') { if (v) S.weapon = v; else delete S.weapon; if (S.pose === 'attack') S.trigger = v === 'bow' ? 'release' : 'hit'; }
+    else if (k === 'projectile.effect') { if (!v) delete S.projectile; else S.projectile = { effect: v, speed: (S.projectile && S.projectile.speed) || 150 }; }
+    else if (k === 'effect.id') {
+      if (!v) delete S.effect;
+      else { var g2 = EF[v].ground, at = S.effect && S.effect.at; if (!at || (g2 && at === 'contact') || (!g2 && at === 'self')) at = g2 ? (S.target === 'self' ? 'self' : 'target') : 'contact'; S.effect = { id: v, at: at, delay: g2 && at === 'target' ? 160 : 0, frames: EF[v].frames.slice() }; }
+    }
+    else if (k === 'status.id') { if (!v) delete S.status; else S.status = Object.assign({ chance: 0.5, turns: 2 }, S.status, { id: v }); }
+    else if (k === 'damage.kind') { S.damage.kind = v; if (v === 'heal') { S.react = 'heal'; if (S.target === 'enemy') S.target = 'self'; } else { if (S.react === 'heal') S.react = 'hit'; S.target = 'enemy'; } }
+    else { var path = k.split('.'), o = S; for (var i = 0; i < path.length - 1; i++) o = o[path[i]] || (o[path[i]] = {}); o[path[path.length - 1]] = v; }
+    refresh(true);
+  }
+  function syncForm() {
+    FIELDS.forEach(function (F) {
+      var el = inputs[F[0]], v;
+      if (F[0] === 'element') v = SE.Vfx.ELEMENTS[cur.element] ? cur.element : 'custom';
+      else if (F[0] === 'color') v = /^#[0-9a-f]{6}$/i.test(cur.element) ? cur.element : SE.Vfx.ELEMENTS[cur.element] ? SE.Vfx.ELEMENTS[cur.element].base : '#9a6ae0';
+      else v = getPath(cur, F[0]);
+      if (document.activeElement !== el) el.value = v == null ? '' : v;
+      var parent = F[0].split('.')[0];
+      el.disabled = (['projectile', 'effect', 'status'].indexOf(parent) >= 0 && F[0].indexOf('.') > 0 && !/\.(effect|id)$/.test(F[0]) && !cur[parent]) || (F[0] === 'color' && !!SE.Vfx.ELEMENTS[cur.element]);
+    });
+    // per-frame timing: one number per caster frame in each phase, the recovery rest, and one per effect frame
+    ed.timing.innerHTML = '';
+    var rows = [['windup', 'Wind-up'], ['impact', 'Impact'], ['recovery', 'Recovery']].map(function (r) { return [r[1] + ' (' + cur.pose + ')', cur.phases && cur.phases[r[0]] && cur.phases[r[0]].frames, ['phases', r[0], 'frames']]; });
+    if (cur.effect) rows.push(['Effect ' + cur.effect.id, cur.effect.frames, ['effect', 'frames']]);
+    rows.forEach(function (r) {
+      if (!Array.isArray(r[1])) return;
+      var row = document.createElement('div'), lab = document.createElement('span');
+      row.className = 'sk-row'; lab.textContent = r[0]; row.appendChild(lab);
+      r[1].forEach(function (ms, i) { row.appendChild(msInput(ms, r[0] + ' frame ' + (i + 1), function (v) { r[1][i] = v; })); });
+      if (r[2][1] === 'recovery') { var rs = document.createElement('span'); rs.className = 'sk-rest'; rs.textContent = '+ rest'; row.appendChild(rs); row.appendChild(msInput(cur.phases.recovery.rest || 0, 'Rest after recovery', function (v) { cur.phases.recovery.rest = v; })); }
+      ed.timing.appendChild(row);
+    });
+  }
+  function msInput(v, label, set) {
+    var el = document.createElement('input');
+    el.type = 'number'; el.min = 0; el.max = 3000; el.step = 10; el.value = v; el.inputMode = 'numeric'; el.setAttribute('aria-label', label + ' (ms)');
+    el.addEventListener('input', function () { set(el.value === '' ? NaN : +el.value); refresh(false); });
+    return el;
+  }
+  function refresh(form) {
+    var errs = SE.Skills.validate(cur);
+    ed.err.innerHTML = '';
+    errs.forEach(function (e) { var li = document.createElement('li'); li.textContent = e; ed.err.appendChild(li); });
+    ed.err.hidden = !errs.length;
+    if (!errs.length) { good = clone(cur); rebuild(); }
+    ed.note.textContent = errs.length ? errs.length + ' problem' + (errs.length > 1 ? 's' : '') + ': the preview shows the last valid version' : 'Valid ' + SE.Skills.FORMAT + ' v' + SE.Skills.VERSION;
+    if (document.activeElement !== ed.json) ed.json.value = JSON.stringify(cur, null, 2);
+    if (form) syncForm();
+  }
+  ed.json.addEventListener('input', function () {
+    var r = SE.Skills.parse(ed.json.value);
+    if (!r.skill || typeof r.skill !== 'object') { ed.err.hidden = false; ed.err.innerHTML = ''; var li = document.createElement('li'); li.textContent = r.errors[0]; ed.err.appendChild(li); return; }
+    cur = r.skill; refresh(true);
+  });
+
+  function edCaster() { return { p: SE.Rpg.applyClass(K.MASCOT, ed.hero.value || 'wizard'), x: 44, y: EH - 12, dir: 'right' }; }
+  function rebuild() {
+    var c = edCaster(), self = good.target !== 'enemy';
+    var target = self ? c : { dummy: true, x: 150, y: EH - 12, dir: 'left' };
+    edAction = new Action(good, c, target, {});
+    edCycle = edAction.end + 700;
+    var n = SE.Skills.hitCount(good), q = Math.max(1, Math.round(good.damage.power / n));
+    edAction.numbers = edAction.hitAt.map(function (h) { return { at: h, text: (good.damage.kind === 'heal' ? '+' : '') + q, color: numColor(good, false, good.damage.kind === 'heal') }; });
+    ed.cap.textContent = good.name + ': ' + good.pose + ' (' + good.trigger + ' on frame ' + (good.phases.windup.frames.length + 1) + ')' + (good.projectile ? ', ' + good.projectile.effect : '') + (good.effect ? ', ' + good.effect.id + ' at ' + good.effect.at : '') +
+      ', ' + edAction.hitAt.length + ' hit' + (edAction.hitAt.length > 1 ? 's' : '') + ', hit-stop ' + good.hitStop + ' ms, shake ' + good.shake.amp + ' px' + (good.status ? ', ' + Math.round(good.status.chance * 100) + '% ' + good.status.id : '') + ', ' + edAction.tl.total + ' ms';
+    if (edLoop) { if (still) edLoop.at = edAction.hitAt[0] + 40; edLoop.redraw(); }
+  }
+  function drawEditor(at) {
+    var A = edAction, t = at % edCycle, g = edScene.getContext('2d'), st = A.state(t), loopN = Math.floor(at / edCycle);
+    g.imageSmoothingEnabled = false;
+    background(g, EW, EH, 30);
+    var c = A.caster, look = A.targetLook(t, st), S = A.S;
+    var cv = { p: A.p, x: st.casterX, y: c.y, dir: st.dir, pose: st.pose, frame: st.frame };
+    if (A.target === c) { Object.assign(cv, { flash: look.flash, tint: look.tint }); if (S.status && st.hits) cv.status = [S.status.id]; drawUnit(g, cv, t); }
+    else {
+      drawUnit(g, cv, t);
+      drawUnit(g, Object.assign({}, A.target, { flash: look.flash, tint: look.tint, dx: look.dx, status: S.status && st.hits ? [S.status.id] : [] }), t);
+    }
+    A.drawFx(g, st);
+    // every other loop shows the critical-hit number style when the skill can crit
+    var crit = S.damage.crit > 0 && loopN % 2 === 1, who = A.target;
+    drawNumbers(g, A.numbers.map(function (n) { return { at: n.at, x: who.x, y: who.y - (who.dummy ? 46 : 52), text: crit ? String(Math.round(+n.text.replace('+', '') * 1.5)) + '!' : n.text, color: crit ? numColor(S, true) : n.color, big: crit }; }), t);
+    blit(ed.cv, edScene, st.shake);
+    drawTimeline(t);
+  }
+  /* timeline: wall-clock axis (hit-stop shown as its own band), one row per track; playhead at the preview's time */
+  var PHC = { windup: '#8a6a3a', impact: '#a3473a', recovery: '#3f5a7a' };
+  function drawTimeline(t) {
+    var cvs = ed.tlc, dpr = window.devicePixelRatio || 1, w = cvs.clientWidth || 600, h = 132;
+    if (cvs.width !== Math.round(w * dpr)) { cvs.width = Math.round(w * dpr); cvs.height = Math.round(h * dpr); }
+    var g = cvs.getContext('2d'), A = edAction, tl = A.tl, S = A.S, L = A.lead, stop = S.hitStop, h0 = tl.hitStop.at;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    var x0 = 86, span = A.end, X = function (u) { return x0 + (L + (u > h0 ? u + stop : u)) / span * (w - x0 - 8); };
+    g.font = '11px system-ui, sans-serif'; g.textBaseline = 'middle';
+    function row(y, label) { g.fillStyle = '#b8a99b'; g.fillText(label, 4, y + 7); }
+    function box(a, b, y, col, lab) { var xa = X(a), xb = X(b); g.fillStyle = col; g.fillRect(xa, y, Math.max(1, xb - xa - 1), 14); if (lab && xb - xa > 26) { g.fillStyle = '#f1e8dc'; g.fillText(lab, xa + 3, y + 7); } }
+    ['windup', 'impact', 'recovery'].forEach(function (k) { var P = tl.phases[k]; box(P[0], P[1], 4, PHC[k], k === 'windup' ? 'wind-up' : k); });
+    row(4, 'phases');
+    row(24, tl.casterAnim);
+    tl.pose.forEach(function (p, i) { box(p.at, p.at + p.ms, 24, i % 2 ? '#6a5870' : '#584a5e', p.ms + ''); });
+    if (tl.projectile) { row(44, tl.projectile.anim); box(tl.projectile.from, tl.projectile.to, 44, '#7a6a3a', (tl.projectile.to - tl.projectile.from) + ' ms'); }
+    if (tl.effect) { row(64, tl.effect.anim); tl.effect.times.forEach(function (a, i) { box(a, a + tl.effect.frames[i], 64, i % 2 ? '#4f6a5a' : '#425a4c', tl.effect.frames[i] + ''); }); }
+    row(84, 'hits / stop');
+    tl.hits.forEach(function (hh, i) { var x = X(hh) + (i ? 0 : 0); g.fillStyle = '#ffd86b'; g.beginPath(); g.moveTo(x, 84); g.lineTo(x + 5, 92); g.lineTo(x - 5, 92); g.fill(); });
+    var k = (w - x0 - 8) / span;
+    if (stop) { g.fillStyle = 'rgba(255,246,230,.35)'; g.fillRect(X(h0), 96, stop * k, 8); g.fillStyle = '#f1e8dc'; g.fillText('stop ' + stop, X(h0) + stop * k + 4, 100); }
+    if (S.shake.amp) { g.strokeStyle = '#e8b04a'; g.beginPath(); var sx0 = X(h0), sw = S.shake.ms * k; for (var i = 0; i <= 12; i++) g.lineTo(sx0 + sw * i / 12, 116 + (i % 2 ? -3 : 3) * (1 - i / 12)); g.stroke(); row(110, 'shake'); }
+    var px = x0 + Math.min(t, span) / span * (w - x0 - 8);
+    g.fillStyle = '#e8b04a'; g.fillRect(px, 0, 1.5, h);
+  }
+
+  // preset list: built-ins, then the ones saved in this browser
+  function fillPicker(sel) {
+    ed.pick.innerHTML = '';
+    [['Built-in', SE.Skills.BUILTIN], ['Saved in this browser', saved()]].forEach(function (grp) {
+      if (!grp[1].length) return;
+      var og = document.createElement('optgroup'); og.label = grp[0];
+      grp[1].forEach(function (s) { var o = document.createElement('option'); o.value = (grp[0] === 'Built-in' ? 'b:' : 'u:') + s.id; o.textContent = s.name + ' (' + s.id + ')'; og.appendChild(o); });
+      ed.pick.appendChild(og);
+    });
+    if (sel) ed.pick.value = sel;
+  }
+  function load(v) {
+    var id = v.slice(2), s = v[0] === 'b' ? SE.Skills.byId(id) : saved().filter(function (x) { return x.id === id; })[0];
+    if (s) { cur = clone(s); refresh(true); }
+  }
+  ed.pick.addEventListener('change', function () { load(ed.pick.value); });
+  function say(msg) { ed.note.textContent = msg; }
+  document.getElementById('skSave').addEventListener('click', function () {
+    if (SE.Skills.validate(cur).length) { say('Fix the problems first: only valid presets are saved'); return; }
+    if (SE.Skills.byId(cur.id)) { say('"' + cur.id + '" is a built-in id: give the copy its own id first'); inputs.id.focus(); return; }
+    var list = saved().filter(function (s) { return s.id !== cur.id; }); list.push(clone(cur));
+    if (!saveAll(list)) { say('Could not save: browser storage is full or blocked'); return; }
+    fillPicker('u:' + cur.id); say('Saved "' + cur.id + '" in this browser; it is now in the battle Skill menu'); battleSkillsChanged();
+  });
+  document.getElementById('skCopy').addEventListener('click', function () {
+    var base = cur.id.replace(/-copy(-\d+)?$/, ''), all = allSkills(), id = base + '-copy', i = 2;
+    while (all[id]) id = base + '-copy-' + i++;
+    cur = clone(cur); cur.id = id.slice(0, 32); cur.name = (cur.name + ' copy').slice(0, 32); refresh(true); say('Copied: edit it, then Save');
+  });
+  document.getElementById('skDelete').addEventListener('click', function () {
+    var list = saved(), n = list.length; list = list.filter(function (s) { return s.id !== cur.id; });
+    if (list.length === n) { say('Only presets saved in this browser can be deleted'); return; }
+    saveAll(list); fillPicker(); cur = clone(SE.Skills.BUILTIN[0]); refresh(true); say('Deleted'); battleSkillsChanged();
+  });
+  document.getElementById('skDownload').addEventListener('click', function () {
+    var a = document.createElement('a'), url = URL.createObjectURL(new Blob([JSON.stringify(cur, null, 2) + '\n'], { type: 'application/json' }));
+    a.href = url; a.download = cur.id + '.skill.json'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  });
+  document.getElementById('skFile').addEventListener('change', function (e) {
+    var f = e.target.files && e.target.files[0]; if (!f) return;
+    f.text().then(function (txt) {
+      var raw; try { raw = JSON.parse(txt); } catch (er) { say(f.name + ': ' + er.message); return; }
+      var arr = Array.isArray(raw) ? raw : [raw], ok = [], bad = [];
+      arr.forEach(function (s, i) { var er2 = SE.Skills.validate(s); if (er2.length) bad.push((s && s.id || '#' + (i + 1)) + ': ' + er2[0]); else if (SE.Skills.byId(s.id)) bad.push(s.id + ': built-in id'); else ok.push(s); });
+      if (ok.length) { var ids = ok.map(function (s) { return s.id; }), list = saved().filter(function (s) { return ids.indexOf(s.id) < 0; }).concat(ok); saveAll(list); fillPicker('u:' + ok[0].id); cur = clone(ok[0]); refresh(true); battleSkillsChanged(); }
+      say((ok.length ? 'Loaded ' + ok.length + ' preset' + (ok.length > 1 ? 's' : '') + '. ' : '') + (bad.length ? 'Refused: ' + bad.join('; ') : ''));
+      e.target.value = '';
+    });
+  });
+  var edLoop = null, edBtn = document.getElementById('skPlay');
+  fillPicker('b:' + cur.id);
+  refresh(true);
+  function fitEd() { if (fitCanvas(ed.cv, ed.sec.querySelector('.sk-stage'), EW, EH, 3) && edLoop) edLoop.redraw(); }
+  fitEd();
+  edLoop = K.loop(ed.sec, drawEditor, edAction.hitAt[0] + 40);
+  edLoop.onstate = function () { edBtn.textContent = edLoop.playing ? 'Pause' : 'Play'; };
+  edBtn.addEventListener('click', function () { edLoop.playing = !edLoop.playing; edLoop.update(); });
+  edLoop.update();
+
+  /* ================= Status effects gallery: each status on the mascot and Nova, 4 directions, both sizes ================= */
+  var stGrid = document.getElementById('statusGrid'), stBodies = [K.MASCOT, SE.presetById('nova')];
+  var stCells = SE.Status.list.map(function (id) {
+    var S = SE.Status.STATUS[id], fig = document.createElement('figure'), c = document.createElement('canvas');
+    c.width = 8 * 34 * 2; c.height = (50 + 34) * 2; c.setAttribute('role', 'img'); c.setAttribute('aria-label', S.name + ' on two characters in four directions, at 32x48 and 24x32');
+    fig.appendChild(c);
+    var cp = document.createElement('figcaption');
+    cp.innerHTML = '<b>' + S.name + '</b> · <code>' + id + '</code> · ' + S.frames.length + ' frames, loop · ' + (S.tick ? 'loses ' + Math.round(S.tick * 100) + '% HP a turn' : S.skip ? 'loses the turn' : 'damage x' + S.atk);
+    fig.appendChild(cp); stGrid.appendChild(fig);
+    return { id: id, ctx: c.getContext('2d') };
+  });
+  function smallSprite(p, dir, f) { return cached('cS|' + p.id + dir + f, function () { return toCanvas(SE.renderCharacter(p, { size: 'S', pose: 'idle', dir: dir, frame: f })); }); }
+  function smallStatus(id, dir, f) { return cached('sS|' + id + dir + f, function () { return toCanvas(SE.Status.render(id, { size: 'S', dir: dir, frame: f })); }); }
+  function drawStatus(at) {
+    stCells.forEach(function (sc) {
+      var g = sc.ctx, fr = SE.Status.STATUS[sc.id].frames, f = frameIn(fr, at, true), fi = idleFrame(at);
+      g.imageSmoothingEnabled = false; g.clearRect(0, 0, g.canvas.width, g.canvas.height);
+      stBodies.forEach(function (p, pi) {
+        SE.Poses.DIRS.forEach(function (d, di) {
+          var x = (pi * 4 + di) * 34 + 1;
+          g.drawImage(sprite(p, 'L', 'idle', d, fi), x * 2, 2, 64, 96); g.drawImage(statusSprite(sc.id, d, f), x * 2, 2, 64, 96);
+          g.drawImage(smallSprite(p, d, fi), (x + 4) * 2, 104, 48, 64); g.drawImage(smallStatus(sc.id, d, f), (x + 4) * 2, 104, 48, 64);
+        });
+      });
+    });
+  }
+  K.loop(document.getElementById('status'), drawStatus, 300);
+
+  /* ================= Battle: side view, party on the right, enemies on the left ================= */
+  var BW = 288, BH = 132, WALL = 44;
+  var bt = { sec: document.getElementById('battle'), cv: document.getElementById('btCv'), cap: document.getElementById('btCap'), menu: document.getElementById('btMenu'), order: document.getElementById('btOrder'), party: document.getElementById('btParty'), auto: document.getElementById('btAuto'), btnNew: document.getElementById('btNew') };
+  var btScene = document.createElement('canvas'); btScene.width = BW; btScene.height = BH;
+  var PARTY = [
+    { name: 'Farhan', p: SE.Rpg.applyClass(K.MASCOT, 'wizard'), hp: 100, spd: 12, attack: 'slash', skills: ['fireball', 'icespike', 'thunder'] },
+    { name: 'Nova', p: SE.Rpg.applyClass(SE.presetById('nova'), 'warrior'), hp: 125, spd: 9, attack: 'slash', skills: ['heal'] },
+    { name: 'Maya', p: SE.Rpg.applyClass(SE.presetById('maya'), 'archer'), hp: 95, spd: 14, attack: 'arrow', skills: ['poisonrain'] }
+  ];
+  var ENEMIES = [
+    { name: 'Theo', p: SE.Rpg.applyClass(SE.presetById('theo'), 'warrior'), hp: 110, spd: 10, attack: 'slash', skills: ['thunder'] },
+    { name: 'Zara', p: SE.Rpg.applyClass(SE.presetById('zara'), 'wizard'), hp: 90, spd: 11, attack: 'slash', skills: ['poisonrain', 'heal'] },
+    { name: 'Ezra', p: SE.Rpg.applyClass(SE.presetById('ezra'), 'archer'), hp: 100, spd: 8, attack: 'arrow', skills: ['icespike'] }
+  ];
+  var SPOTS = { party: [[214, 80], [236, 102], [258, 124]], enemy: [[74, 80], [52, 102], [30, 124]] };
+  var q = new URLSearchParams(location.search), seed = (+q.get('seed') >>> 0) || 7, B = null, run = null;
+  bt.auto.checked = q.get('auto') !== '0' && !still;
+
+  function newBattle() {
+    B = SE.Battle.create({ party: PARTY, enemies: ENEMIES, skills: allSkills(), seed: seed });
+    B.units.forEach(function (u) { var s = SPOTS[u.side][+u.key.slice(1)]; u.view = { p: u.p, x: s[0], y: s[1], dir: u.side === 'party' ? 'left' : 'right' }; u.shown = u.hp; u.koAt = null; });
+    run = { step: 'begin', at: btLoop ? btLoop.at : 0, numbers: [], banner: null, act: null };
+    bt.cap.textContent = 'Battle ' + seed + ': ' + PARTY.map(function (p) { return p.name; }).join(', ') + ' against ' + ENEMIES.map(function (p) { return p.name; }).join(', ') + '.';
+    renderHud();
+  }
+  function battleSkillsChanged() { if (B) B.skills = allSkills(); renderMenu(); }
+  function unitName(k) { return SE.Battle.unit(B, k).name; }
+  function say2(msg) { bt.cap.textContent = msg; }
+
+  // drives the fight on the loop's clock: begin turn -> (ticks / skip) -> choose -> act -> next
+  function advance(now) {
+    if (run.step === 'begin') {
+      var w = SE.Battle.winner(B);
+      if (w) { run.step = 'over'; run.banner = { text: w === 'party' ? 'VICTORY' : 'DEFEAT', at: now, side: w }; say2((w === 'party' ? 'Victory' : 'Defeat') + ' in round ' + B.round + '.' + (bt.auto.checked ? ' A new battle starts in a moment.' : '')); renderHud(); return; }
+      var r = SE.Battle.begin(B), u = SE.Battle.unit(B, r.unit);
+      r.ticks.forEach(function (tk, i) { u.shown = Math.max(0, u.shown - tk.amount); run.numbers.push({ at: now + i * 250, x: u.view.x, y: u.view.y - 52, text: String(tk.amount), color: SE.Vfx.element(SE.Status.STATUS[tk.status].element).core }); });
+      if (r.ko) u.koAt = now;
+      run.wait = now + (r.ticks.length ? 650 : 0) + (r.skip ? 750 : 0);
+      if (r.skip) run.numbers.push({ at: now + (r.ticks.length ? 300 : 0), x: u.view.x, y: u.view.y - 52, text: r.skip === 'freeze' ? 'FROZEN' : 'STUN', color: SE.Vfx.element(SE.Status.STATUS[r.skip].element).core });
+      run.step = r.skip || r.ko ? 'done' : 'choose'; run.turn = r;
+      if (r.skip) say2(u.name + ' is ' + (r.skip === 'freeze' ? 'frozen' : 'stunned') + ' and loses the turn.');
+      renderHud();
+    }
+    if (run.step === 'choose' && now >= run.wait) {
+      var cu = SE.Battle.current(B);
+      if (cu.side === 'enemy' || bt.auto.checked) { var a = SE.Battle.ai(B, cu.key); start(cu, a.skill, a.target, now); }
+      else if (!run.menu) { run.menu = { unit: cu.key, stage: 'root' }; renderMenu(); }
+    }
+    if (run.step === 'act' && now >= run.act.t0 + run.act.end) run.step = 'done', run.wait = now + 250;
+    if (run.step === 'done' && now >= run.wait) { SE.Battle.next(B); run.step = 'begin'; renderHud(); }
+    if (run.step === 'over' && bt.auto.checked && now - run.banner.at > 3200) { seed = (seed % 9999) + 1; newBattle(); }
+  }
+  function start(u, skillId, targetKey, now) {
+    run.menu = null; renderMenu();
+    if (skillId === 'defend') { SE.Battle.act(B, u.key, 'defend'); run.step = 'done'; run.wait = now + 500; run.numbers.push({ at: now, x: u.view.x, y: u.view.y - 52, text: 'GUARD', color: '#f1e8dc' }); say2(u.name + ' defends: half damage until their next turn.'); renderHud(); return; }
+    var S = B.skills[skillId], res = SE.Battle.act(B, u.key, skillId, targetKey), t = SE.Battle.unit(B, res.target);
+    var A = new Action(S, u.view, t.view, res);
+    A.t0 = now; A.unit = u; A.tgt = t; A.shownLeft = res.parts.slice();
+    run.act = A; run.step = 'act';
+    A.hitAt.forEach(function (h, i) { run.numbers.push({ at: now + h, x: t.view.x + (A.hitAt.length > 1 ? (i - 1) * 7 : 0), y: t.view.y - 52 - (i % 2) * 4, text: (res.heal ? '+' : '') + res.parts[i] + (res.crit && !res.heal ? '!' : ''), color: numColor(S, res.crit, res.heal), big: res.crit && !res.heal }); });
+    say2(u.name + ' uses ' + S.name + (t !== u ? ' on ' + t.name : '') + ': ' + (res.heal ? '+' : '') + res.amount + (res.heal ? ' HP' : ' damage') + (res.crit && !res.heal ? ' (critical)' : '') + (res.status ? ', ' + SE.Status.STATUS[res.status].name.toLowerCase() : '') + (res.ko ? ', ' + t.name + ' is knocked out' : '') + '.');
+  }
+  function drawBattle(at) {
+    if (!B) return;
+    advance(at);
+    var g = btScene.getContext('2d'), A = run.act && run.step === 'act' ? run.act : null, t = A ? at - A.t0 : 0, st = A ? A.state(t) : null;
+    g.imageSmoothingEnabled = false;
+    background(g, BW, BH, WALL);
+    // hits that have landed lower the shown HP
+    if (A) {
+      A.applied = A.applied || 0;
+      while (A.applied < st.hits) {
+        var part = A.res.parts[A.applied++];
+        A.tgt.shown = A.res.heal ? Math.min(A.tgt.maxHp, A.tgt.shown + part) : Math.max(0, A.tgt.shown - part);
+        if (A.res.ko && A.applied === A.hitAt.length) A.tgt.koAt = at;
+      }
+    }
+    var units = B.units.slice().sort(function (a, b) { return a.view.y - b.view.y; }), look = A ? A.targetLook(t, st) : null, banner = run.banner;
+    units.forEach(function (u, i) {
+      var V = Object.assign({}, u.view, { pose: 'idle', frame: idleFrame(at, i), status: Object.keys(u.status) });
+      if (u.koAt != null && (!A || A.tgt !== u || t >= A.hitAt[A.hitAt.length - 1])) { V.pose = 'ko'; V.frame = frameIn(SE.Poses.POSES.ko.frames, at - u.koAt); V.status = []; }
+      else if (banner && banner.side === u.side) { V.pose = 'cheer'; V.frame = frameIn(SE.Poses.POSES.cheer.frames, at, true); }
+      if (A && A.unit === u) { V.x = st.casterX; V.dir = st.dir; V.p = A.p; if (st.pose) { V.pose = st.pose; V.frame = st.frame; } }
+      if (A && A.tgt === u && look) { if (look.pose && u.koAt == null) { V.pose = look.pose; V.frame = look.frame; } V.flash = look.flash; V.tint = look.tint; V.dx = look.dx; if (A.unit === u && st.pose) { V.pose = st.pose; V.frame = st.frame; } }
+      if (u.defend && V.pose === 'idle') V.tint = ['#e8e4da', 0.18];
+      drawUnit(g, V, at);
+      // HP bar and status icons under the feet
+      var bx = Math.round(u.view.x) - 11, by = u.view.y + 2, f = u.shown / u.maxHp;
+      g.fillStyle = '#1d191e'; g.fillRect(bx - 1, by - 1, 24, 4);
+      g.fillStyle = '#43384a'; g.fillRect(bx, by, 22, 2);
+      g.fillStyle = f > 0.5 ? '#7fcf86' : f > 0.25 ? '#e8b04a' : '#e0704a'; g.fillRect(bx, by, Math.round(22 * f), 2);
+      Object.keys(u.status).forEach(function (id, k) { g.drawImage(statusIcon(id), bx + 24 + k * 7, by - 3); });
+    });
+    if (A) A.drawFx(g, st);
+    // turn order: a head per unit still to move this round, the current one raised with a gold mark
+    var cur = SE.Battle.current(B), ox = 4;
+    B.order.slice(B.turn).forEach(function (k, i) {
+      var u = SE.Battle.unit(B, k); if (!SE.Battle.alive(u)) return;
+      var head = sprite(u.p, 'L', 'idle', 'down', 0), y = i ? 3 : 1;
+      g.fillStyle = u.side === 'party' ? '#3f5a7a' : '#7a3a3a'; g.fillRect(ox - 1, y - 1, 20, 18);
+      g.drawImage(head, 6, 1, 18, 16, ox, y, 18, 16);
+      if (u === cur && !banner) { g.fillStyle = '#e8b04a'; g.fillRect(ox - 1, y + 17, 20, 2); }
+      ox += 22;
+    });
+    drawNumbers(g, run.numbers, at);
+    run.numbers = run.numbers.filter(function (n) { return at - n.at < 900; });
+    if (banner) { var z = 3, w2 = textW(banner.text, z); text(g, banner.text, (BW - w2) / 2, 52, z, banner.side === 'party' ? '#ffd86b' : '#e0704a', '#1d191e'); }
+    blit(bt.cv, btScene, st && st.shake);
+  }
+
+  // HUD (HTML): the party's HP and statuses, the turn order in words, and the action menu
+  function renderHud() {
+    if (!B) return;
+    bt.party.innerHTML = '';
+    B.units.forEach(function (u) {
+      var li = document.createElement('li'), cur = SE.Battle.current(B) === u && run && run.step !== 'over';
+      li.className = 'bt-unit ' + u.side + (cur ? ' is-turn' : '') + (u.hp ? '' : ' is-ko');
+      li.innerHTML = '<b></b> <meter min="0"></meter> <span class="hp"></span> <span class="st"></span>';
+      li.querySelector('b').textContent = u.name;
+      var m = li.querySelector('meter'); m.max = u.maxHp; m.value = u.hp; m.low = u.maxHp * 0.26; m.high = u.maxHp * 0.51; m.optimum = u.maxHp;
+      li.querySelector('.hp').textContent = u.hp + '/' + u.maxHp + (u.defend ? ' · guarding' : '');
+      li.querySelector('.st').textContent = Object.keys(u.status).map(function (id) { return SE.Status.STATUS[id].name + ' ' + u.status[id]; }).join(', ');
+      bt.party.appendChild(li);
+    });
+    bt.order.textContent = 'Round ' + B.round + ': ' + B.order.slice(B.turn).filter(function (k) { return SE.Battle.alive(SE.Battle.unit(B, k)); }).map(unitName).join(' → ');
+  }
+  function button(label, fn, cls) { var b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (cls) b.className = cls; b.addEventListener('click', fn); bt.menu.appendChild(b); return b; }
+  function renderMenu() {
+    bt.menu.innerHTML = '';
+    var m = run && run.menu; bt.menu.hidden = !m;
+    if (!m) return;
+    var u = SE.Battle.unit(B, m.unit), go = function (skill, target) { if (!btLoop.playing) { btLoop.playing = true; btLoop.update(); } start(u, skill, target, btLoop.at); };
+    var head = document.createElement('p'); head.className = 'bt-who'; head.textContent = u.name + "'s turn" + (m.stage === 'target' ? ': ' + B.skills[m.skill].name + ', pick a target' : m.stage === 'skill' ? ': pick a skill' : ''); bt.menu.appendChild(head);
+    if (m.stage === 'root') {
+      button('Attack', function () { m.stage = 'target'; m.skill = u.attack; renderMenu(); }, 'btn btn-sm');
+      button('Skill', function () { m.stage = 'skill'; renderMenu(); }, 'btn btn-sm');
+      button('Defend', function () { go('defend'); }, 'btn btn-sm');
+    } else if (m.stage === 'skill') {
+      Object.keys(B.skills).forEach(function (id) { var S = B.skills[id]; button(S.name, function () { if (S.target === 'self') go(id, u.key); else { m.stage = 'target'; m.skill = id; renderMenu(); } }); });
+      button('Back', function () { m.stage = 'root'; renderMenu(); });
+    } else {
+      SE.Battle.targets(B, u, B.skills[m.skill]).forEach(function (t) { button(t.name + ' ' + t.hp + '/' + t.maxHp, function () { go(m.skill, t.key); }); });
+      button('Back', function () { m.stage = 'root'; renderMenu(); });
+    }
+    var first = bt.menu.querySelector('button'); if (first && bt.sec.contains(document.activeElement)) first.focus();
+  }
+  bt.auto.addEventListener('change', function () { if (run && run.menu && bt.auto.checked) { run.menu = null; renderMenu(); } if (bt.auto.checked && !btLoop.playing) { btLoop.playing = true; btLoop.update(); } });
+  bt.btnNew.addEventListener('click', function () { seed = (seed % 9999) + 1; newBattle(); if (btLoop) btLoop.redraw(); });
+  var btLoop = null, btBtn = document.getElementById('btPlay');
+  function fitBt() { if (fitCanvas(bt.cv, bt.sec.querySelector('.bt-stage'), BW, BH, 4) && btLoop) btLoop.redraw(); }
+  newBattle(); fitBt();
+  btLoop = K.loop(bt.sec, drawBattle, 0);
+  btLoop.onstate = function () { btBtn.textContent = btLoop.playing ? 'Pause' : 'Play'; };
+  btBtn.addEventListener('click', function () { btLoop.playing = !btLoop.playing; btLoop.update(); });
+  btLoop.update();
+  window.addEventListener('resize', function () { fitEd(); fitBt(); });
+
+  // test hook for QA and capture scripts: loops (set .at and redraw), the editor's preset and the battle state
+  window.__rpgSkills = { editor: edLoop, battle: btLoop, preset: function () { return cur; }, action: function () { return edAction; }, fight: function () { return { B: B, run: run, seed: seed }; }, newBattle: function (s) { seed = s >>> 0 || 1; newBattle(); btLoop.redraw(); } };
+})();
