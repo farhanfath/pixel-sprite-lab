@@ -2,7 +2,7 @@
 // Writes one PNG sheet per character per size, an environment atlas and manifest.json.
 // No dependencies: the engine is loaded through engine/node-load.cjs, PNGs are written by the engine's
 // own encoder with Node's built-in zlib.
-// Usage: node export-sheet.mjs [--chars characters.json] [--out dir] [--vfx fire,ice,...] [--class wizard] [--hitbox]
+// Usage: node export-sheet.mjs [--chars characters.json] [--out dir] [--vfx fire,ice,...] [--class wizard] [--hitbox] [--skills file.json|builtin]
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -16,14 +16,36 @@ export const SIZES = { L: '32x48', S: '24x32' };
 
 export const DEFAULT_VFX = Object.keys(SE.Vfx.ELEMENTS);
 
-const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] [--vfx <list>] [--class <id>] [--hitbox]
+const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] [--vfx <list>] [--class <id>] [--hitbox] [--skills <file.json>]
   --chars  JSON array of character definitions (same fields as presets.js). Default: the built-in presets.
   --out    output folder. Default: ./export in the current directory.
   --vfx    comma-separated effect colours: ${DEFAULT_VFX.join(', ')} or name=#hex (e.g. arcane=#9a6ae0); "none" skips.
            Default: ${DEFAULT_VFX.join(',')}. Each writes vfx-32x48/<name>.png and vfx-24x32/<name>.png (${SE.Vfx.list.join(', ')}).
   --class  RPG class for every character that has no "class" of its own: ${SE.Rpg.classList.join(', ')}.
            A class only adds layers (weapon, clothes, hat); it does not change the character underneath.
-  --hitbox add a hitbox { x, y, w, h } to every frame in the manifest (off by default: it makes the manifest about 1.6x larger).`;
+  --hitbox add a hitbox { x, y, w, h } to every frame in the manifest (off by default: it makes the manifest about 1.6x larger).
+  --skills skill presets ("pixel-sprite-skill" v1: one object or an array) to check and copy into manifest.skills;
+           "builtin" copies the ${SE.Skills.BUILTIN.length} built-in presets. A preset that fails the check stops the export.
+  Status overlays (${SE.Status.list.join(', ')}) are always written: status-32x48.png and status-24x32.png.`;
+
+// --skills: reads presets from a file ("builtin" = the built-in list) and checks each one; -> { id: preset }
+export function loadSkills(file) {
+  let list = SE.Skills.BUILTIN;
+  if (file !== 'builtin') {
+    let raw;
+    try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new Error(`--skills: ${e.message}`); }
+    list = Array.isArray(raw) ? raw : [raw];
+    if (!list.length) throw new Error(`--skills ${file}: no presets`);
+  }
+  const out = {};
+  list.forEach((s, i) => {
+    const label = `${file}[${i}]${s && s.id ? ` (${s.id})` : ''}`, errs = SE.Skills.validate(s);
+    if (errs.length) throw new Error(`${label}: ${errs.join('; ')}`);
+    if (out[s.id]) throw new Error(`${label}: duplicate skill id "${s.id}"`);
+    out[s.id] = s;
+  });
+  return out;
+}
 
 // "fire,arcane=#9a6ae0" -> [{ name: 'fire', element: 'fire' }, { name: 'arcane', element: '#9a6ae0' }]
 export function parseVfx(list) {
@@ -98,14 +120,15 @@ export function withClass(presets, cls) {
   return presets.map((p) => (p.class ? p : SE.Rpg.applyClass(p, cls)));
 }
 
-export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join(',')), opt = { hitbox: false }) {
+export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join(',')), opt = { hitbox: false }, skills = null) {
   const files = {};
   // minorVersion 1 added optional fields (frame hitbox/events, the cast pose, vfx); minorVersion 2 appends the attack,
   // hurt, jump and ko poses, more events, the slash and arrow effects and optional class/weapon per character;
-  // minorVersion 3 appends the element skills icespike, thunder, poisonrain and heal (with frame events) and the light element.
+  // minorVersion 3 appends the element skills icespike, thunder, poisonrain and heal (with frame events) and the light element;
+  // minorVersion 4 adds status overlays (manifest.status, own sheets) and, with --skills, skill presets (manifest.skills).
   // Every rect an older reader uses stays where it was; readers ignore fields they do not know.
   const manifest = {
-    format: 'pixel-sprite-atlas', version: 1, minorVersion: 3, generator: 'export-sheet.mjs',
+    format: 'pixel-sprite-atlas', version: 1, minorVersion: 4, generator: 'export-sheet.mjs',
     conventions: {
       directions: SE.Poses.DIRS,
       poses: SE.Poses.list,
@@ -116,7 +139,9 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
       ...(opt.hitbox && { hitbox: 'frames[i].hitbox: { x, y, w, h } from the frame top-left; characters: opaque pixels without the ground shadow; vfx: damage area, absent when the frame does no damage' }),
       events: 'frames[i].events: [{ type, x, y }] from the frame top-left; "release" (cast, bow attack) = spawn the projectile with its anchor on (x, y) when this frame starts; "hit" (attack) = contact point, apply damage and play the slash there' + (opt.hitbox ? ' (its hitbox is the damage area)' : '') + '; "takeoff"/"land" (jump) = leaves/touches the ground, move the sprite up in between; vfx: "impact" (icespike, thunder) = the effect strikes now, damage what its frame hitbox covers; "tick" (poisonrain, heal) = one damage or heal pulse',
       vfxAnchor: 'projectiles: their centre; explosion: its centre; slash: the contact point; icespike, thunder, poisonrain, heal: the ground point, put it on the target\'s foot anchor (heal: the caster\'s)',
-      hold: 'animations with hold: true (ko) stop on their last frame instead of returning to idle'
+      hold: 'animations with hold: true (ko) stop on their last frame instead of returning to idle',
+      status: 'status.sizes[size].animations["<status>_<dir>"]: a looping overlay the size of a character frame with the same foot anchor; draw it over the character, facing the same way, while the status lasts. status.effects[id]: tick = share of max HP lost each turn, skip = the turn is lost, atk = damage multiplier',
+      ...(skills && { skills: 'skills[id]: a "pixel-sprite-skill" v1 preset (pose, trigger event, projectile/effect animations, per-phase frame ms, hit-stop, shake, damage, status); see docs/godot-mapping.md' })
     },
     teams: {},
     characters: {},
@@ -146,23 +171,35 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
       entry.sizes[label] = { sheet: rel, sheetW: sh.image.w, sheetH: sh.image.h, animations: sh.animations };
     }
   }
+  manifest.status = { effects: {}, sizes: {} };
+  for (const id of SE.Status.list) {
+    const S = SE.Status.STATUS[id];
+    manifest.status.effects[id] = { name: S.name, ...(S.tick && { tick: S.tick }), ...(S.skip && { skip: true }), ...(S.atk && { atk: S.atk }) };
+  }
+  for (const [k, label] of Object.entries(SIZES)) {
+    const sh = SE.Status.buildSheet(k), rel = `status-${label}.png`;
+    files[rel] = sh.image;
+    manifest.status.sizes[label] = { sheet: rel, sheetW: sh.image.w, sheetH: sh.image.h, frameW: sh.frameW, frameH: sh.frameH, anchor: sh.anchor, animations: sh.animations };
+  }
+  if (skills) manifest.skills = skills;
   return { manifest, files };
 }
 
 function main(argv) {
-  let out = path.resolve('export'), chars = null, vfxArg = DEFAULT_VFX.join(','), hitbox = false, cls = null;
+  let out = path.resolve('export'), chars = null, vfxArg = DEFAULT_VFX.join(','), hitbox = false, cls = null, skillsArg = null;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--help' || a === '-h') { console.log(USAGE); return 0; }
     if (a === '--hitbox') { hitbox = true; continue; }
-    if ((a === '--out' || a === '--chars' || a === '--vfx' || a === '--class') && argv[i + 1] && !argv[i + 1].startsWith('--')) {
-      if (a === '--out') out = path.resolve(argv[++i]); else if (a === '--vfx') vfxArg = argv[++i]; else if (a === '--class') cls = argv[++i]; else chars = path.resolve(argv[++i]);
+    if ((a === '--out' || a === '--chars' || a === '--vfx' || a === '--class' || a === '--skills') && argv[i + 1] && !argv[i + 1].startsWith('--')) {
+      if (a === '--out') out = path.resolve(argv[++i]); else if (a === '--vfx') vfxArg = argv[++i]; else if (a === '--class') cls = argv[++i];
+      else if (a === '--skills') skillsArg = argv[++i]; else chars = path.resolve(argv[++i]);
     } else { console.error(`Unknown or incomplete argument: ${a}\n${USAGE}`); return 2; }
   }
-  let presets, vfx;
-  try { presets = withClass(chars ? loadChars(chars) : SE.PRESETS, cls); vfx = parseVfx(vfxArg); }
+  let presets, vfx, skills = null;
+  try { presets = withClass(chars ? loadChars(chars) : SE.PRESETS, cls); vfx = parseVfx(vfxArg); if (skillsArg) skills = loadSkills(skillsArg === 'builtin' ? 'builtin' : path.resolve(skillsArg)); }
   catch (e) { console.error(`Error: ${e.message}`); return 1; }
-  const { manifest, files } = buildAll(presets, vfx, { hitbox });
+  const { manifest, files } = buildAll(presets, vfx, { hitbox }, skills);
   let n = 0, bytes = 0;
   for (const [rel, img] of Object.entries(files)) {
     const p = path.join(out, rel);
@@ -170,7 +207,7 @@ function main(argv) {
     const b = png(img); fs.writeFileSync(p, b); n++; bytes += b.length;
   }
   fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 1));
-  console.log(`exported ${presets.length} characters, ${vfx.length} VFX: ${n} PNG (${(bytes / 1024).toFixed(0)} KB) + manifest.json -> ${path.relative(process.cwd(), out) || out}`);
+  console.log(`exported ${presets.length} characters, ${vfx.length} VFX, ${SE.Status.list.length} statuses${skills ? `, ${Object.keys(skills).length} skills` : ''}: ${n} PNG (${(bytes / 1024).toFixed(0)} KB) + manifest.json -> ${path.relative(process.cwd(), out) || out}`);
   return 0;
 }
 

@@ -11,7 +11,11 @@
 // Element skills (1.3): icespike, thunder, poisonrain and heal (frame counts and sizes, impact/tick events on the right
 // frames, inside the frame and inside a damage hitbox, ground anchors), the skill registry (SE.Rpg.skills), the light
 // element, and that an unchanged 1.2 manifest (fixtures/) still validates with its rects in place.
-// Palette: every pixel of every frame (presets, examples, all classes on every preset, VFX) and of the exported sheets
+// Stage 4 (1.4): status overlays (burn, freeze, poison, stun, buff: frame count and size, inside the frame, palette, on the
+// body of the mascot and another character in every direction and size), skill presets (schema, the built-in presets valid,
+// equal to examples/skills.json and consistent with the pose/effect/skill registries, rejected mistakes, phase timing),
+// the turn-based battle rules (same seed = same fight, statuses tick/skip, a winner), and that a 1.3 manifest still validates.
+// Palette: every pixel of every frame (presets, examples, all classes on every preset, VFX, status overlays) and of the exported sheets
 // comes from the engine palette, and no debug marker colour (magenta/cyan event dots, red marks) reaches a sheet.
 // Run: node selfcheck.mjs
 import { createRequire } from 'node:module';
@@ -19,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
-import { buildAll, loadChars, parseVfx, withClass, SIZES, DEFAULT_VFX } from './skills/pixel-sprite-lab/export-sheet.mjs';
+import { buildAll, loadChars, loadSkills, parseVfx, withClass, SIZES, DEFAULT_VFX } from './skills/pixel-sprite-lab/export-sheet.mjs';
 
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -348,6 +352,156 @@ let vfxFrames = 0;
   need(JSON.stringify(parseVfx('fire,arcane=#9a6ae0')) === '[{"name":"fire","element":"fire"},{"name":"arcane","element":"#9a6ae0"}]' && parseVfx('none').length === 0, 'vfx: --vfx parsing');
 }
 
+// status overlays: 4 looping frames per direction, the size of a character frame with its foot anchor, inside the frame,
+// palette colours only, every frame different; drawn around the body (most opaque pixels within a few px of the character's
+// own pixels) on the mascot and on Nova; the 7x7 HUD icons use the palette too
+let statusFrames = 0;
+{
+  const need = (c, m) => { checks++; if (!c) fail(m); };
+  need(SE.Status.list.join() === 'burn,freeze,poison,stun,buff', `status: ${SE.Status.list.join()}`);
+  const farhan = EXAMPLES.find((e) => e.id === 'farhan'), bodies = [farhan, SE.presetById('nova')];
+  for (const id of SE.Status.list) {
+    const S = SE.Status.STATUS[id];
+    need(S.frames.length === 4 && S.frames.every((d) => Number.isInteger(d) && d >= 16), `status ${id}: 4 frames in whole ms`);
+    let el = 1; try { SE.Vfx.element(S.element); } catch (e) { el = 0; } need(el, `status ${id}: unknown element ${S.element}`);
+    need([S.tick, S.atk].every((v) => v === undefined || (typeof v === 'number' && v > 0 && v < 3)) && (S.skip === undefined || S.skip === true), `status ${id}: tick/skip/atk`);
+    const ic = SE.Status.icon(id); offPalette(`status icon ${id}`, ic.data, ic.w, ic.palette);
+    for (const size of Object.keys(SIZES)) {
+      const M = SE.METRICS[size];
+      for (const dir of SE.Poses.DIRS) {
+        const sigs = new Set();
+        for (let f = 0; f < S.frames.length; f++) {
+          statusFrames++;
+          const tag = `status ${id}/${SIZES[size]}/${dir}#${f}`, r = SE.Status.render(id, { size, dir, frame: f });
+          need(r.w === M.W && r.h === M.H && r.anchor.x === M.cx && r.anchor.y === M.footY + 1, `${tag}: frame ${r.w}x${r.h}, anchor ${r.anchor.x},${r.anchor.y}`);
+          need(!r.oob && !r.edge, `${tag}: pixels outside the frame or on its edge`);
+          offPalette(tag, r.data, r.w, r.palette);
+          let op = 0; for (let i = 3; i < r.data.length; i += 4) if (r.data[i] === 255) op++;
+          need(op >= (size === 'L' ? 12 : 6), `${tag}: (nearly) empty (${op} px)`);
+          for (const b of bodies) {
+            const c = SE.renderCharacter(b, { size, pose: 'idle', dir, frame: 0 }), near = (x, y) => { for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < M.W && Y < M.H && c.data[(Y * M.W + X) * 4 + 3] === 255) return true; } return false; };
+            let on = 0; for (let y = 0; y < M.H; y++) for (let x = 0; x < M.W; x++) if (r.data[(y * M.W + x) * 4 + 3] === 255 && near(x, y)) on++;
+            need(on >= op * 0.85, `${tag} on ${b.id}: only ${on} of ${op} px near the body`);
+          }
+          sigs.add(Buffer.from(r.data).toString('base64'));
+        }
+        need(sigs.size === S.frames.length, `status ${id}/${SIZES[size]}/${dir}: frames repeat`);
+      }
+    }
+  }
+  let bad = 0; try { SE.Status.render('sleepy'); } catch (e) { bad = 1; } need(bad, 'status: unknown id should throw');
+}
+
+// skill presets: the built-in list is valid, equals examples/skills.json, covers the skill registry and the class moves,
+// agrees with it (element, pose, trigger, effects, where it lands, reaction) and with the pose/effect frame timings;
+// broken presets are refused with the field named; timelines are ordered and hit-stop pauses playback
+{
+  const need = (c, m) => { checks++; if (!c) fail(m); };
+  const B = SE.Skills.BUILTIN, file = JSON.parse(fs.readFileSync(path.join(HERE, 'skills/pixel-sprite-lab/examples/skills.json'), 'utf8'));
+  need(JSON.stringify(file) === JSON.stringify(B), 'examples/skills.json differs from SE.Skills.BUILTIN');
+  need(new Set(B.map((s) => s.id)).size === B.length, 'skills: duplicate built-in id');
+  for (const s of B) need(SE.Skills.validate(s).length === 0, `skill ${s.id}: ${SE.Skills.validate(s).join('; ')}`);
+  for (const id of [...SE.Rpg.skillList, ...Object.values(SE.Rpg.classes).map((c) => c.skill)]) need(B.some((s) => s.id === id), `skills: no preset for "${id}"`);
+  for (const s of B) {
+    const R = SE.Rpg.skills[s.id], PD = SE.Poses.POSES[s.pose];
+    const ph = [...s.phases.windup.frames, ...s.phases.impact.frames, ...s.phases.recovery.frames];
+    need(JSON.stringify(ph) === JSON.stringify(PD.frames), `skill ${s.id}: phase frames ${ph} differ from ${s.pose} ${PD.frames}`);
+    if (s.effect) need(JSON.stringify(s.effect.frames) === JSON.stringify(SE.Vfx.EFFECTS[s.effect.id].frames), `skill ${s.id}: effect frames differ from ${s.effect.id}`);
+    if (!R) continue;
+    need(s.element === R.element && s.pose === R.pose && s.trigger === R.on && s.react === R.react, `skill ${s.id}: element/pose/trigger/react differ from SE.Rpg.skills`);
+    need((s.projectile && s.projectile.effect) === R.projectile && (s.effect && s.effect.id) === R.impact, `skill ${s.id}: effects differ from SE.Rpg.skills`);
+    need((s.effect && s.effect.at) === (R.at || 'contact'), `skill ${s.id}: effect.at ${s.effect && s.effect.at}, registry ${R.at || 'contact'}`);
+  }
+  // mistakes are refused, each naming the field
+  const fb = SE.Skills.byId('fireball'), slash = SE.Skills.byId('slash');
+  const mut = (base, fn) => { const s = JSON.parse(JSON.stringify(base)); fn(s); return SE.Skills.validate(s); };
+  for (const [what, base, fn, field] of [
+    ['unknown field', fb, (s) => { s.colour = 'red'; }, 'colour'],
+    ['format', fb, (s) => { s.format = 'skill'; }, 'format'],
+    ['version', fb, (s) => { s.version = 2; }, 'version'],
+    ['frame too short', fb, (s) => { s.phases.windup.frames[0] = 5; }, 'phases.windup.frames[0]'],
+    ['fractional ms', fb, (s) => { s.phases.impact.frames[0] = 120.5; }, 'phases.impact.frames[0]'],
+    ['windup must end on the trigger frame', fb, (s) => { s.phases.windup.frames = [180]; s.phases.impact.frames = [140, 120]; }, 'phases.windup.frames'],
+    ['all pose frames', fb, (s) => { s.phases.recovery.frames = [260, 100]; }, 'phases'],
+    ['effect frame count', fb, (s) => { s.effect.frames.pop(); }, 'effect.frames'],
+    ['unknown effect', fb, (s) => { s.effect.id = 'meteor'; }, 'effect.id'],
+    ['projectile as effect', fb, (s) => { s.effect.id = 'arrow'; }, 'effect.id'],
+    ['unknown projectile', fb, (s) => { s.projectile.effect = 'explosion'; }, 'projectile.effect'],
+    ['ground effect on contact', fb, (s) => { s.effect = { id: 'icespike', at: 'contact', delay: 0, frames: [70, 70, 110, 160, 90, 110] }; }, 'effect.at'],
+    ['unknown pose', fb, (s) => { s.pose = 'dance'; }, 'pose'],
+    ['pose without trigger', fb, (s) => { s.pose = 'idle'; }, 'pose'],
+    ['wrong trigger', fb, (s) => { s.trigger = 'hit'; }, 'trigger'],
+    ['unknown element', fb, (s) => { s.element = 'lava'; }, 'element'],
+    ['unknown status', fb, (s) => { s.status.id = 'sleep'; }, 'status.id'],
+    ['status chance', fb, (s) => { s.status.chance = 1.5; }, 'status.chance'],
+    ['hit-stop range', fb, (s) => { s.hitStop = 900; }, 'hitStop'],
+    ['shake range', fb, (s) => { s.shake.amp = 20; }, 'shake.amp'],
+    ['heal on an enemy', SE.Skills.byId('heal'), (s) => { s.target = 'enemy'; }, 'target'],
+    ['nothing to show', slash, (s) => { delete s.effect; }, 'skill'],
+    ['contact without hit', fb, (s) => { delete s.projectile; }, 'effect.at'],
+    ['bow release without bow', SE.Skills.byId('arrow'), (s) => { delete s.weapon; }, 'weapon']
+  ]) { const e = mut(base, fn); need(e.some((m) => m.startsWith(field + ':')), `skills: "${what}" not refused at ${field} (${e.join('; ') || 'no errors'})`); }
+  need(SE.Skills.parse('{').errors[0].startsWith('JSON:'), 'skills: bad JSON text');
+  // timelines: phases follow each other, hits land in the impact phase after the trigger, hit-stop pauses the clock
+  for (const s of B) for (const travel of [40, 140]) {
+    const tl = SE.Skills.timeline(s, { travel, dir: 'left' }), P = tl.phases, tag = `skill ${s.id} timeline (travel ${travel})`;
+    need(P.windup[0] === 0 && P.windup[1] === tl.trigger && P.impact[0] === tl.trigger && P.impact[1] === P.recovery[0] && P.recovery[1] === tl.end && tl.total === tl.end + s.hitStop, `${tag}: phases`);
+    need(tl.trigger === s.phases.windup.frames.reduce((a, b) => a + b, 0), `${tag}: trigger time`);
+    need(tl.hits.length === SE.Skills.hitCount(s) && tl.hits.every((h) => h >= tl.trigger && h <= P.impact[1]), `${tag}: hits ${tl.hits}`);
+    need(!s.projectile || (tl.projectile.to - tl.projectile.from === Math.round(travel / s.projectile.speed * 1000) && tl.projectile.anim === `${s.projectile.effect}_left`), `${tag}: projectile flight`);
+    need(tl.casterAnim === `${s.pose}_left` && (!tl.effect || tl.effect.anim === s.effect.id + (SE.Vfx.EFFECTS[s.effect.id].dirs ? '_left' : '')), `${tag}: animation names`);
+    const h = tl.hitStop.at;
+    need(SE.Skills.clock(tl, h - 1) === h - 1 && SE.Skills.clock(tl, h + Math.max(0, s.hitStop - 1)) === h && SE.Skills.clock(tl, h + s.hitStop + 10) === h + 10, `${tag}: hit-stop clock`);
+    let last = -1, ok = true;
+    for (let u = 0; u < tl.poseIdle; u += 10) { const f = SE.Skills.poseFrame(tl, u); if (f < last) ok = false; last = f; }
+    need(ok && last === SE.Poses.POSES[s.pose].frames.length - 1 && SE.Skills.poseFrame(tl, tl.poseIdle) === -1, `${tag}: caster frames out of order`);
+  }
+  // --skills: built-in list loads; a broken file stops with the preset named
+  need(Object.keys(loadSkills('builtin')).length === B.length, '--skills builtin');
+  const tmp = path.join(HERE, 'export-skill-check.json');
+  fs.writeFileSync(tmp, JSON.stringify([{ ...fb, id: 'bad', hitStop: -1 }]));
+  let msg = ''; try { loadSkills(tmp); } catch (e) { msg = e.message; } finally { fs.unlinkSync(tmp); }
+  need(/\[0\] \(bad\): hitStop:/.test(msg), `--skills: a broken preset should stop the export (${msg})`);
+}
+
+// battle rules: the same seed replays the same fight, another seed changes it; statuses tick and skip turns; defending
+// halves damage; bad targets throw; every fight ends with a winner
+let battleTurns = 0;
+{
+  const need = (c, m) => { checks++; if (!c) fail(m); };
+  const skills = Object.fromEntries(SE.Skills.BUILTIN.map((s) => [s.id, s]));
+  const team = () => ({ skills, party: [{ name: 'Farhan', hp: 100, spd: 12, attack: 'slash', skills: ['fireball', 'icespike', 'thunder'] }, { name: 'Rafi', hp: 120, spd: 9, attack: 'slash', skills: ['heal'] }, { name: 'Sora', hp: 95, spd: 14, attack: 'arrow', skills: ['poisonrain'] }],
+    enemies: [{ name: 'A', hp: 110, spd: 10, attack: 'slash', skills: ['thunder'] }, { name: 'B', hp: 90, spd: 11, attack: 'arrow', skills: ['poisonrain', 'heal'] }, { name: 'C', hp: 100, spd: 8, attack: 'slash', skills: ['icespike'] }] });
+  const fight = (seed) => {
+    const b = SE.Battle.create({ ...team(), seed });
+    for (let n = 0; n < 400 && !SE.Battle.winner(b); n++) {
+      battleTurns++;
+      const st = SE.Battle.begin(b), u = SE.Battle.current(b);
+      if (!st.skip && !st.ko) { const a = SE.Battle.ai(b, u.key); SE.Battle.act(b, u.key, a.skill, a.target); }
+      SE.Battle.next(b);
+    }
+    return b;
+  };
+  const logs = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => fight(seed));
+  need(logs.every((b) => !!SE.Battle.winner(b)), 'battle: a fight did not end');
+  need(JSON.stringify(fight(7).log) === JSON.stringify(logs[6].log), 'battle: the same seed should replay the same fight');
+  need(new Set(logs.map((b) => b.log.join('|'))).size >= 6, 'battle: different seeds should give different fights');
+  need(logs.some((b) => b.log.some((l) => / skips \(/.test(l))) && logs.some((b) => b.log.some((l) => / (burn|poison)-\d/.test(l))), 'battle: statuses never skipped a turn or ticked');
+  need(new Set(logs.map((b) => SE.Battle.winner(b))).size === 2, 'battle: one side always wins (tune the teams)');
+  // the order inside a round follows speed
+  const b = SE.Battle.create({ ...team(), seed: 1 });
+  need(b.order.map((k) => SE.Battle.unit(b, k).spd).every((v, i, a) => !i || a[i - 1] >= v), 'battle: turn order should follow speed');
+  // statuses: frozen loses the turn and thaws; burning loses 6% each turn; defending halves a hit; a bad target throws
+  const u = SE.Battle.current(b); u.status = { freeze: 1, burn: 2 };
+  const st = SE.Battle.begin(b);
+  need(st.skip === 'freeze' && st.ticks.length === 1 && st.ticks[0].amount === Math.round(u.maxHp * 0.06) && !u.status.freeze && u.status.burn === 1, 'battle: freeze/burn at turn start');
+  const foe = b.units.find((x) => x.side !== u.side), one = (def) => { const c = SE.Battle.create({ ...team(), seed: 3 }), t = c.units.find((x) => x.key === foe.key); t.defend = def; return SE.Battle.act(c, u.key, 'slash', foe.key).amount; };
+  need(Math.abs(one(true) - one(false) / 2) <= 1, `battle: defend should halve damage (${one(true)} vs ${one(false)})`);
+  let threw = 0; try { SE.Battle.act(b, u.key, 'slash', u.key); } catch (e) { threw = 1; } need(threw, 'battle: attacking an ally should throw');
+  const r = SE.Battle.act(SE.Battle.create({ ...team(), seed: 9 }), 'p2', 'poisonrain', 'e0');
+  need(r.parts.length === 3 && r.parts.reduce((a, c) => a + c, 0) === r.amount, 'battle: poison rain damage should split over its 3 ticks');
+}
+
 // the RPG Kit page (rpg.js) and the landing teaser (lab.js) carry a copy of the mascot from examples/farhan.json: keep them equal
 for (const f of ['rpg.js', 'lab.js']) {
   const m = fs.readFileSync(path.join(HERE, f), 'utf8').match(/var MASCOT = (\{.*\});/);
@@ -387,7 +541,7 @@ for (const id of SE.Env.list) {
 // hitbox: true = every frame must have one (--hitbox), false = none may (default export), undefined = either (1.0 fixture)
 function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbox) {
   const need = (c, m) => { checks++; if (!c) fail(`${label}: ${m}`); };
-  need(man.format === 'pixel-sprite-atlas' && man.version === 1 && [undefined, 1, 2, 3].includes(man.minorVersion), 'format/version');
+  need(man.format === 'pixel-sprite-atlas' && man.version === 1 && [undefined, 1, 2, 3, 4].includes(man.minorVersion), 'format/version');
   const poses = man.conventions.poses;
   need(poses.every((p) => SE.Poses.POSES[p]), 'unknown pose in conventions');
   need(Object.keys(man.characters).length === nChars, 'character count');
@@ -437,6 +591,20 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
     const a = boxes[i][1], b = boxes[j][1];
     if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) need(false, `env: ${boxes[i][0]} overlaps ${boxes[j][0]}`);
   }
+  // 1.4: status overlays (always) and skill presets (with --skills)
+  if (man.minorVersion >= 4) {
+    need(!!man.status && Object.keys(man.status.effects).join() === SE.Status.list.join(), 'status: effects');
+    for (const label2 of Object.values(SIZES)) {
+      const s = man.status && man.status.sizes[label2], dim = s && pngSize(s.sheet);
+      need(dim && dim.w === s.sheetW && dim.h === s.sheetH, `status/${label2}: sheet size mismatch`); if (!s) continue;
+      need(Object.keys(s.animations).length === SE.Status.list.length * SE.Poses.DIRS.length, `status/${label2}: animation count`);
+      for (const [an, a] of Object.entries(s.animations)) {
+        need(an === `${a.status}_${a.dir}` && a.loop === true && a.frames.length === SE.Status.STATUS[a.status].frames.length, `status/${an}: name/loop/frames`);
+        for (const fr of a.frames) need(fr.x + fr.w <= s.sheetW && fr.y + fr.h <= s.sheetH && fr.w === s.frameW && fr.h === s.frameH && fr.duration > 0 && fr.hitbox === undefined, `status/${an}: rect/duration`);
+      }
+    }
+  }
+  for (const [id, sk] of Object.entries(man.skills || {})) need(sk.id === id && SE.Skills.validate(sk).length === 0, `skill ${id}: invalid preset`);
   for (const [name, v] of Object.entries(man.vfx || {})) for (const label2 of Object.values(SIZES)) {
     const s = v.sizes[label2], dim = s && pngSize(s.sheet);
     need(dim && dim.w === s.sheetW && dim.h === s.sheetH, `vfx ${name}/${label2}: sheet size mismatch`); if (!s) continue;
@@ -494,12 +662,25 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
     Object.values(m.vfx).map((v) => Object.values(v.sizes).map((s) => Object.keys(v12.vfx.fire.sizes['32x48'].animations).map((k) => s.animations[k])))]);
   checks++; if (rects(now) !== rects(v12)) fail('a 1.2 rect, frame or event moved in the current export');
 }
+// an unchanged manifest written by the version-1.3 exporter (Robin, --vfx fire, no hitboxes): its rects, frames and events
+// (element skills included) must equal the current export's; 1.4 only adds status overlays and optional skills
+{
+  const v13 = JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures/manifest-v1.3.json'), 'utf8')), dims = {};
+  for (const ch of Object.values(v13.characters)) for (const s of Object.values(ch.sizes)) dims[s.sheet] = { w: s.sheetW, h: s.sheetH };
+  for (const v of Object.values(v13.vfx)) for (const s of Object.values(v.sizes)) dims[s.sheet] = { w: s.sheetW, h: s.sheetH };
+  dims[v13.env.sheet] = { w: v13.env.sheetW, h: v13.env.sheetH };
+  checks++; if (v13.minorVersion !== 3 || v13.status) fail('fixtures/manifest-v1.3.json is not a 1.3 manifest');
+  validateManifest(v13, (rel) => dims[rel], 'fixtures/manifest-v1.3.json', 1, false);
+  const now = buildAll(loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples/characters.json')).slice(0, 1), parseVfx('fire')).manifest;
+  const strip = (m) => JSON.stringify({ ...m, minorVersion: 0, status: undefined, conventions: { ...m.conventions, status: undefined } });
+  checks++; if (strip(now) !== strip(v13)) fail('a 1.3 rect, frame, event or convention changed in the current export');
+}
 const { manifest, files } = buildAll();
 validateManifest(manifest, (rel) => files[rel] && { w: files[rel].w, h: files[rel].h }, 'manifest (memory)', SE.PRESETS.length, false);
 // the exported sheets themselves (the bytes the PNGs are encoded from) hold only palette colours
 const sheetCheck = (fs2) => { for (const [rel, img] of Object.entries(fs2)) if (img.palette) offPalette(`sheet ${rel}`, img.data, img.w, img.palette); };
 sheetCheck(files);
-checks++; if (Object.keys(files).filter((k) => files[k].palette).length !== SE.PRESETS.length * 2 + DEFAULT_VFX.length * 2) fail('sheets without a palette');
+checks++; if (Object.keys(files).filter((k) => files[k].palette).length !== SE.PRESETS.length * 2 + DEFAULT_VFX.length * 2 + 2) fail('sheets without a palette');
 // --hitbox (two characters to keep the run short): every frame has one, and the default manifest is much smaller
 let hitboxRatio = 0;
 {
@@ -514,6 +695,7 @@ JSON.parse(JSON.stringify(manifest));
 {
   const two = withClass([SE.PRESETS[0], { ...SE.PRESETS[1], class: 'archer' }], 'wizard'), m = buildAll(two, parseVfx('fire'));
   const [a, b] = Object.values(m.manifest.characters);
+  validateManifest(buildAll(two.slice(0, 1), [], undefined, loadSkills('builtin')).manifest, (rel) => m.files[rel] && { w: m.files[rel].w, h: m.files[rel].h }, 'manifest --skills (memory)', 1, false);
   checks++; if (a.class !== 'wizard' || a.weapon !== 'staff' || b.class !== 'archer' || b.weapon !== 'bow') fail('--class: manifest class/weapon');
   validateManifest(m.manifest, (rel) => m.files[rel] && { w: m.files[rel].w, h: m.files[rel].h }, 'manifest --class (memory)', 2, false);
   sheetCheck(m.files);
@@ -540,8 +722,9 @@ console.log(`  characters: ${SE.PRESETS.length} presets + ${EXAMPLES.length} exa
 console.log(`  classes: ${SE.Rpg.classList.length} classes x ${SE.PRESETS.length + 1} characters (the mascot + every preset), every pose = ${classFrames} frames rendered (gear and face checks on 5)`);
 console.log(`  vfx: ${Object.keys(SE.Vfx.ELEMENTS).length} elements + 1 custom colour x ${SE.Vfx.list.length} effects x 2 sizes = ${vfxFrames} frames rendered`);
 console.log(`  palette: ${palettePx} pixels of frames and exported sheets checked against the engine palette (no debug marker colours)`);
+console.log(`  status: ${SE.Status.list.length} overlays x 4 directions x 2 sizes = ${statusFrames} frames rendered (on the mascot and Nova); skills: ${SE.Skills.BUILTIN.length} built-in presets; battle: ${battleTurns} simulated turns`);
 console.log(`  environment: ${SE.Env.list.length} items, ${envFrames} frames`);
-console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.0'))}, 1.1 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.1') || f.includes('1.1 rect'))}, 1.2 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.2') || f.includes('1.2 rect'))}, --hitbox valid=${!fails.some((f) => f.startsWith('manifest --hitbox'))} (default is ${(hitboxRatio * 100).toFixed(0)}% of its size), disk ${disk}`);
+console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.0'))}, 1.1 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.1') || f.includes('1.1 rect'))}, 1.2 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.2') || f.includes('1.2 rect'))}, 1.3 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.3') || f.includes('1.3 rect'))}, --hitbox valid=${!fails.some((f) => f.startsWith('manifest --hitbox'))} (default is ${(hitboxRatio * 100).toFixed(0)}% of its size), disk ${disk}`);
 console.log(`  checks: ${checks}, failed: ${fails.length}, time ${ms} ms`);
 console.log(fails.length ? 'RESULT: FAIL' : 'RESULT: PASS');
 process.exit(fails.length ? 1 : 0);
