@@ -73,7 +73,7 @@
   }
 
   /* Satu animasi persis seperti di manifest (rect di baris `row`), plus frame hasil render.
-     Frame: {x,y,w,h,duration} + events bila ada (mis. cast: [{type:'release',x,y}]) + hitbox bila opt.hitbox. */
+     Frame: {x,y,w,h,duration} + events bila ada (cast/attack busur: release, attack: hit, jump: takeoff/land) + hitbox bila opt.hitbox. */
   function buildAnimation(preset, size, pose, dir, row, opt) {
     var M = SE.METRICS[size], PD = SE.Poses.POSES[pose], renders = [];
     var frames = PD.frames.map(function (dur, f) {
@@ -81,10 +81,13 @@
       renders.push(r);
       var fr = { x: f * M.W, y: (row || 0) * M.H, w: M.W, h: M.H, duration: dur };
       if (opt && opt.hitbox) fr.hitbox = opaqueBox(r.data, r.w, r.h);
-      if (r.events.length) fr.events = r.events;
+      // event 'hit' membawa daerah kena (hitbox) hanya bila diminta, sama seperti hitbox frame
+      if (r.events.length) fr.events = r.events.map(function (e) { var c = { type: e.type, x: e.x, y: e.y }; if (opt && opt.hitbox && e.hitbox) c.hitbox = e.hitbox; return c; });
       return fr;
     });
-    return { anim: { pose: pose, dir: dir, loop: PD.loop, frames: frames }, renders: renders };
+    var anim = { pose: pose, dir: dir, loop: PD.loop, frames: frames };
+    if (PD.hold) anim.hold = true;  // ko: tahan frame terakhir, jangan kembali ke idle
+    return { anim: anim, renders: renders };
   }
 
   /* ---------- atlas karakter ----------

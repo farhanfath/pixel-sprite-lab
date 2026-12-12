@@ -380,7 +380,7 @@
     longskirt: {
       name: 'Rok panjang', legMat: 'leg',
       draw: function (cv, M, V, rig, sh) { drawLegs(cv, M, rig, 'leg', sh - 1); return M.hipY + rig.hipDy; },
-      over: function (cv, M, V, rig) { skirtShape(cv, M, V, rig, M.footY - M.hipY - (M.big ? 1.5 : 0.5) - rig.hipDy * (rig.sit ? 1 : 0)); }
+      over: function (cv, M, V, rig) { skirtShape(cv, M, V, rig, M.footY - M.hipY - (M.big ? 1.5 : 0.5) - rig.hipDy); }  // hipDy: duduk, berlutut (ko), jongkok (jump)
     },
     shorts: {
       name: 'Celana pendek', legMat: 'leg',
@@ -395,7 +395,8 @@
       }
     }
   };
-  function skirtShape(cv, M, V, rig, len) {
+  function skirtShape(cv, M, V, rig, len, mat) {
+    mat = mat || 'pants';
     var t = M.torso, y = M.hipY + rig.hipDy, mk = cv.mask(), fl = M.big ? 1.6 : 1;
     var x0 = V.side ? M.torsoSide.x : t.x, w = V.side ? M.torsoSide.w : t.w;
     var long = len > (M.big ? 7 : 5);
@@ -405,7 +406,7 @@
         var kn = rig.legs[rig.legs.length - 1].pts[1], th = M.big ? 5 : 3;
         mk.poly([[x0 + w, y], [x0, y], [kn[0] - (M.big ? 3 : 2), y + 1], [kn[0] - (M.big ? 3 : 2), y + th + 0.5], [x0 + w, y + th + 0.5]]);
         if (long) mk.rect(Math.round(kn[0] - (M.big ? 3 : 2)), y + th - 1, M.big ? 6 : 4, M.footY - y - th - (M.big ? 1 : 0));
-        cv.commit(mk, 'pants', { hi: 'top', sh: 'br' });
+        cv.commit(mk, mat, { hi: 'top', sh: 'br' });
         return;
       }
       len = long ? M.footY - y - (M.big ? 1.5 : 0.5) : Math.min(len, M.big ? 5 : 3);
@@ -413,10 +414,10 @@
     var sway = 0;
     if (V.side && rig.legs.length) { var nl = rig.legs[rig.legs.length - 1]; sway = (nl.foot[0] - M.legSideX) * 0.25; }
     mk.poly([[x0, y], [x0 + w, y], [x0 + w + fl + sway, y + len], [x0 - fl + sway, y + len]]);
-    cv.commit(mk, 'pants', { hi: 'top', sh: 'br' });
+    cv.commit(mk, mat, { hi: 'top', sh: 'br' });
     if (M.big) {
       var xs = V.side ? [x0 + 2, x0 + 5] : [x0 + 3, x0 + 6, x0 + 9];
-      xs.forEach(function (x) { for (var yy = y + 2; yy < y + len - 1; yy++) cv.dot(x + Math.round((yy - y) * 0.12 * (x < M.cx ? -1 : 1)), yy, 'pants', 2, true); });
+      xs.forEach(function (x) { for (var yy = y + 2; yy < y + len - 1; yy++) cv.dot(x + Math.round((yy - y) * 0.12 * (x < M.cx ? -1 : 1)), yy, mat, 2, true); });
     }
   }
 
@@ -447,6 +448,6 @@
   SE.Outfit = {
     tops: TOPS, bottoms: BOTTOMS, shoes: SHOES, drawShoe: drawShoe,
     shoeH: function (style, M) { return SHOES[style].h[M.id]; },
-    belt: belt
+    belt: belt, skirtShape: skirtShape
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

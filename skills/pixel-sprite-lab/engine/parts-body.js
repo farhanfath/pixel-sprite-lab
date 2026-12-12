@@ -85,9 +85,12 @@
 
   /* ---------- wajah ---------- */
   // e: 'open' | 'blink' | 'down' | 'happy'; mouth: 'closed'|'smile'|'open'|'wide'|'o'
+  // 'hurt' = mata terpejam menahan sakit (> <), 'ko' = mata silang (x x)
   function eyeL(cv, M, x0, y, e, outerLeft, P) {
     // mata besar 3x3: bulu mata atas, putih di sisi luar, iris + kilau
     var o = outerLeft ? 0 : 2, m = 1, inn = outerLeft ? 2 : 0;
+    if (e === 'hurt') { cv.dot(x0 + o, y, 'eye', 0); cv.dot(x0 + 1, y + 1, 'eye', 0); cv.dot(x0 + inn, y + 1, 'eye', 0); cv.dot(x0 + o, y + 2, 'eye', 0); return; }
+    if (e === 'ko') { [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]].forEach(function (q) { cv.dot(x0 + q[0], y + q[1], 'eye', 0); }); return; }
     if (e === 'blink') {
       cv.hdots(x0, x0 + 2, y + 1, 'eye', 0);
       if (P.lashes) cv.dot(x0 + (outerLeft ? -1 : 3), y, 'eye', 0);
@@ -112,6 +115,8 @@
     if (P.lashes) cv.dot(x0 + (outerLeft ? -1 : 3), y, 'eye', 0);
   }
   function eyeS(cv, M, x0, y, e, outerLeft, P) {
+    if (e === 'hurt') { cv.dot(x0 + (outerLeft ? 0 : 1), y, 'eye', 0); cv.dot(x0 + (outerLeft ? 1 : 0), y + 1, 'eye', 0); return; }
+    if (e === 'ko') { cv.dot(x0, y, 'eye', 0); cv.dot(x0 + 1, y + 1, 'eye', 0); return; }
     if (e === 'blink' || e === 'down') {
       cv.hdots(x0, x0 + 1, y + 1, 'eye', 0);
       return;
@@ -161,7 +166,9 @@
     // tampak samping (menghadap kiri secara logis)
     var h = M.head, ex = h.x + (M.big ? 2 : 1);
     if (M.big) {
-      if (e === 'blink' || e === 'down') {
+      if (e === 'hurt') { cv.dot(ex + 1, M.eyeY, 'eye', 0); cv.dot(ex, M.eyeY + 1, 'eye', 0); cv.dot(ex + 1, M.eyeY + 2, 'eye', 0); }
+      else if (e === 'ko') [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]].forEach(function (q) { cv.dot(ex + q[0], M.eyeY + q[1], 'eye', 0); });
+      else if (e === 'blink' || e === 'down') {
         cv.hdots(ex, ex + 1, M.eyeY + 1, 'eye', 0);
         if (e === 'down') { cv.dot(ex, M.eyeY + 2, 'eye', 1); cv.dot(ex + 1, M.eyeY + 2, 'white', 3); }
       } else if (e === 'happy') {
@@ -180,7 +187,8 @@
       else if (mo === 'open' || mo === 'o') { cv.dot(mx, my, 'mouth', 0); cv.dot(mx, my + 1, 'mouth', 3); }
       else if (mo === 'wide') { cv.dot(mx, my, 'mouth', 0); cv.dot(mx + 1, my, 'mouth', 0); cv.dot(mx, my + 1, 'mouth', 3); }
     } else {
-      if (e === 'blink' || e === 'down') cv.dot(ex, M.eyeY + 1, 'eye', 0);
+      if (e === 'ko') { cv.dot(ex, M.eyeY, 'eye', 0); cv.dot(ex + 1, M.eyeY + 1, 'eye', 0); }
+      else if (e === 'blink' || e === 'down' || e === 'hurt') cv.dot(ex, M.eyeY + 1, 'eye', 0);
       else if (e === 'happy') cv.dot(ex, M.eyeY, 'eye', 0);
       else { cv.dot(ex, M.eyeY, 'eye', 0); cv.dot(ex, M.eyeY + 1, 'eye', 2); }
       if (P.lashes) cv.dot(ex - 1, M.eyeY, 'eye', 0);

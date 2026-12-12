@@ -2,7 +2,7 @@
 // Writes one PNG sheet per character per size, an environment atlas and manifest.json.
 // No dependencies: the engine is loaded through engine/node-load.cjs, PNGs are written by the engine's
 // own encoder with Node's built-in zlib.
-// Usage: node export-sheet.mjs [--chars characters.json] [--out dir] [--vfx fire,ice,...] [--hitbox]
+// Usage: node export-sheet.mjs [--chars characters.json] [--out dir] [--vfx fire,ice,...] [--class wizard] [--hitbox]
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -16,11 +16,13 @@ export const SIZES = { L: '32x48', S: '24x32' };
 
 export const DEFAULT_VFX = Object.keys(SE.Vfx.ELEMENTS);
 
-const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] [--vfx <list>] [--hitbox]
+const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] [--vfx <list>] [--class <id>] [--hitbox]
   --chars  JSON array of character definitions (same fields as presets.js). Default: the built-in presets.
   --out    output folder. Default: ./export in the current directory.
   --vfx    comma-separated effect colours: ${DEFAULT_VFX.join(', ')} or name=#hex (e.g. arcane=#9a6ae0); "none" skips.
-           Default: ${DEFAULT_VFX.join(',')}. Each writes vfx-32x48/<name>.png and vfx-24x32/<name>.png (fireball + explosion).
+           Default: ${DEFAULT_VFX.join(',')}. Each writes vfx-32x48/<name>.png and vfx-24x32/<name>.png (${SE.Vfx.list.join(', ')}).
+  --class  RPG class for every character that has no "class" of its own: ${SE.Rpg.classList.join(', ')}.
+           A class only adds layers (weapon, clothes, hat); it does not change the character underneath.
   --hitbox add a hitbox { x, y, w, h } to every frame in the manifest (off by default: it makes the manifest about 1.6x larger).`;
 
 // "fire,arcane=#9a6ae0" -> [{ name: 'fire', element: 'fire' }, { name: 'arcane', element: '#9a6ae0' }]
@@ -53,6 +55,8 @@ export function loadChars(file) {
     ids.add(p.id);
     if (!SE.Hair.styles[p.hair.style]) throw new Error(`${label}: unknown hair.style "${p.hair.style}" (one of: ${SE.Hair.list.join(', ')})`);
     if (!SE.Outfit.shoes[p.shoes.style]) throw new Error(`${label}: unknown shoes.style "${p.shoes.style}" (one of: ${Object.keys(SE.Outfit.shoes).join(', ')})`);
+    if (p.class !== undefined && !SE.Rpg.classes[p.class]) throw new Error(`${label}: unknown class "${p.class}" (one of: ${SE.Rpg.classList.join(', ')})`);
+    if (p.weapon !== undefined && !SE.Rpg.weapons[p.weapon]) throw new Error(`${label}: unknown weapon "${p.weapon}" (one of: ${SE.Rpg.weaponList.join(', ')})`);
     try { SE.renderCharacter(p, { size: 'L', pose: 'idle', dir: 'down', frame: 0 }); }
     catch (e) { throw new Error(`${label}: ${e.message}`); }
     return p;
@@ -87,11 +91,20 @@ function buildEnv() {
   return { img, items };
 }
 
+// --class <id>: a copy of each character with the class applied, unless it already has one (the base stays untouched)
+export function withClass(presets, cls) {
+  if (!cls) return presets;
+  if (!SE.Rpg.classes[cls]) throw new Error(`--class: unknown class "${cls}" (one of: ${SE.Rpg.classList.join(', ')})`);
+  return presets.map((p) => (p.class ? p : SE.Rpg.applyClass(p, cls)));
+}
+
 export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join(',')), opt = { hitbox: false }) {
   const files = {};
-  // minorVersion 1 adds only optional fields (frame hitbox/events, the cast pose, vfx); version-1 readers can ignore them
+  // minorVersion 1 added optional fields (frame hitbox/events, the cast pose, vfx); minorVersion 2 appends the attack,
+  // hurt, jump and ko poses, more events, the slash and arrow effects and optional class/weapon per character.
+  // Every rect a 1.0 or 1.1 reader uses stays where it was; readers ignore fields they do not know.
   const manifest = {
-    format: 'pixel-sprite-atlas', version: 1, minorVersion: 1, generator: 'export-sheet.mjs',
+    format: 'pixel-sprite-atlas', version: 1, minorVersion: 2, generator: 'export-sheet.mjs',
     conventions: {
       directions: SE.Poses.DIRS,
       poses: SE.Poses.list,
@@ -100,15 +113,17 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
       anchor: 'foot point (bottom centre of the feet) from the frame top-left; place it on the floor and use its y for depth sorting',
       durationUnit: 'ms', tile: SE.Env.TILE,
       ...(opt.hitbox && { hitbox: 'frames[i].hitbox: { x, y, w, h } from the frame top-left; characters: opaque pixels without the ground shadow; vfx: damage area, absent when the frame does no damage' }),
-      events: 'frames[i].events: [{ type, x, y }] from the frame top-left; "release" = spawn the projectile with its anchor on (x, y) when this frame starts'
+      events: 'frames[i].events: [{ type, x, y }] from the frame top-left; "release" (cast, bow attack) = spawn the projectile with its anchor on (x, y) when this frame starts; "hit" (attack) = contact point, apply damage and play the slash there' + (opt.hitbox ? ' (its hitbox is the damage area)' : '') + '; "takeoff"/"land" (jump) = leaves/touches the ground, move the sprite up in between',
+      hold: 'animations with hold: true (ko) stop on their last frame instead of returning to idle'
     },
     teams: {},
     characters: {},
     env: null
   };
-  presets.forEach((p) => {
+  presets.forEach((p0) => {
+    const p = p0.class && !p0.gear ? SE.Rpg.applyClass(p0, p0.class) : p0;  // "class" in a --chars file: weapon and gear
     if (!manifest.teams[p.team]) manifest.teams[p.team] = { name: p.teamName, accent: p.accent };
-    const ch = { name: p.name, team: p.team, teamName: p.teamName, accent: p.accent, sizes: {} };
+    const ch = { name: p.name, team: p.team, teamName: p.teamName, accent: p.accent, ...(p.class && { class: p.class }), ...(p.weapon && { weapon: p.weapon }), sizes: {} };
     for (const [k, label] of Object.entries(SIZES)) {
       const sh = SE.Atlas.buildCharacterSheet(p, k, opt);
       const rel = `chars-${label}/${p.id}.png`;
@@ -133,17 +148,17 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
 }
 
 function main(argv) {
-  let out = path.resolve('export'), chars = null, vfxArg = DEFAULT_VFX.join(','), hitbox = false;
+  let out = path.resolve('export'), chars = null, vfxArg = DEFAULT_VFX.join(','), hitbox = false, cls = null;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--help' || a === '-h') { console.log(USAGE); return 0; }
     if (a === '--hitbox') { hitbox = true; continue; }
-    if ((a === '--out' || a === '--chars' || a === '--vfx') && argv[i + 1] && !argv[i + 1].startsWith('--')) {
-      if (a === '--out') out = path.resolve(argv[++i]); else if (a === '--vfx') vfxArg = argv[++i]; else chars = path.resolve(argv[++i]);
+    if ((a === '--out' || a === '--chars' || a === '--vfx' || a === '--class') && argv[i + 1] && !argv[i + 1].startsWith('--')) {
+      if (a === '--out') out = path.resolve(argv[++i]); else if (a === '--vfx') vfxArg = argv[++i]; else if (a === '--class') cls = argv[++i]; else chars = path.resolve(argv[++i]);
     } else { console.error(`Unknown or incomplete argument: ${a}\n${USAGE}`); return 2; }
   }
   let presets, vfx;
-  try { presets = chars ? loadChars(chars) : SE.PRESETS; vfx = parseVfx(vfxArg); }
+  try { presets = withClass(chars ? loadChars(chars) : SE.PRESETS, cls); vfx = parseVfx(vfxArg); }
   catch (e) { console.error(`Error: ${e.message}`); return 1; }
   const { manifest, files } = buildAll(presets, vfx, { hitbox });
   let n = 0, bytes = 0;

@@ -23,7 +23,14 @@
     use: { name: 'Pakai alat', frames: [380, 380], loop: true },
     sleep: { name: 'Tidur', frames: [1000, 1000], loop: true },
     // aksi: ancang-ancang, kumpulkan tenaga, lepas (frame 2 = event 'release' di titik r.release), pulih. Sekali jalan.
-    cast: { name: 'Mengeluarkan skill', frames: [180, 140, 120, 260], loop: false, release: 2 }
+    cast: { name: 'Mengeluarkan skill', frames: [180, 140, 120, 260], loop: false, release: 2 },
+    // aksi RPG (tahap 2), sekali jalan. attack: ancang-ancang, ayun, kontak (event 'hit', atau 'release' untuk busur), pulih.
+    attack: { name: 'Serang', frames: [130, 70, 110, 220], loop: false, hit: 2 },
+    hurt: { name: 'Terkena', frames: [90, 170, 220], loop: false },
+    // jump: jongkok, naik, puncak (kaki ditekuk), mendarat. Frame di udara (air) tidak menapak: game menggeser sprite ke atas.
+    jump: { name: 'Lompat', frames: [110, 150, 170, 130], loop: false, air: [1, 2], takeoff: 1, land: 3 },
+    // ko: terhuyung, berlutut, jatuh terduduk, terkulai. Frame terakhir ditahan (hold), tidak kembali ke idle.
+    ko: { name: 'KO', frames: [130, 150, 170, 900], loop: false, hold: true }
   };
   var DIRS = ['down', 'up', 'left', 'right'];
   var DIR_NAMES = { down: 'Depan', up: 'Belakang', left: 'Kiri', right: 'Kanan' };
@@ -63,7 +70,17 @@
     return [[sx, sy], e, w];
   }
 
-  function rig(M, pose, dir, f) {
+  // bend: kaki tertekuk (lutut keluar di depan/belakang, lutut maju di samping) dengan ujung kaki terangkat `lift`
+  function bentLegsFB(M, r, out, lift) {
+    var hy = M.hipY + 2 + r.hipDy, fy = M.footY - (lift || 0);
+    [[M.legX, -1], [M.W - M.legX, 1]].forEach(function (a, i) {
+      var x = a[0], k = [x + a[1] * out, (hy + fy) / 2];
+      r.legs.push({ who: i === 0 ? 'A' : 'B', pts: [[x, hy], k, [x + a[1] * out * 0.3, fy]], foot: [x + a[1] * out * 0.3, fy], lift: lift || 0 });
+    });
+  }
+
+  // opt.grip: 'swing' (pedang, tongkat, tangan kosong) | 'shoot' (busur: tarik tali, lepas panah)
+  function rig(M, pose, dir, f, opt) {
     var r = base(), side = dir === 'left' || dir === 'right', back = dir === 'up';
     var nearWho = dir === 'right' ? 'R' : 'L', farWho = nearWho === 'L' ? 'R' : 'L';
     var big = M.big, k = big ? 1 : 0.7;
@@ -90,11 +107,28 @@
     if (pose === 'use') { r.eyes = 'down'; r.body += f ? 1 : 0; }
     if (pose === 'sleep') { r.eyes = 'blink'; r.head = [0, 1]; r.body += f ? 1 : 0; r.mouth = f ? 'o' : 'closed'; }
     if (pose === 'cast') { r.body = f === 0 ? 1 : 0; r.brow = f < 3 ? -1 : 0; r.mouth = f === 2 ? 'wide' : f === 1 ? 'o' : 'closed'; }
+    var shoot = pose === 'attack' && opt && opt.grip === 'shoot', u = big ? 1 : 0.65;
+    if (pose === 'attack') { r.body = f === 1 || f === 2 ? 1 : 0; r.brow = f < 3 ? -1 : 0; r.mouth = f === 2 && !shoot ? 'wide' : 'closed'; }
+    if (pose === 'hurt') { r.eyes = f < 2 ? 'hurt' : 'open'; r.mouth = ['o', 'wide', 'closed'][f]; r.body = f === 1 ? 1 : 0; if (side && f < 2 && big) r.head = [1, 0]; }
+    if (pose === 'jump') {
+      var dj = [big ? 2 : 1, 0, 0, 1][f];
+      r.body = dj; r.hipDy = dj; r.mouth = f === 1 ? 'open' : f === 2 ? 'smile' : 'closed'; r.brow = f === 0 ? -1 : 0;
+    }
+    if (pose === 'ko') {
+      var dk = [1, big ? 4 : 2, big ? 7 : 4, big ? 7 : 4][f];
+      r.body = dk; r.hipDy = f ? dk : 0; r.sit = f >= 2;
+      r.eyes = f === 0 ? 'hurt' : f === 1 ? 'blink' : 'ko'; r.mouth = f === 0 ? 'o' : f === 3 ? 'o' : 'closed';
+      if (f === 0 && side && big) r.head = [1, 0];
+      if (f === 3) r.head = side && big ? [-1, 1] : [0, 1];
+    }
 
     if (!side) {
       // tampak depan / belakang. Lengan A = kiri layar.
       var whoA = back ? 'L' : 'R', whoB = back ? 'R' : 'L';
       if (isSit) sitLegsFB(M, r);
+      else if (pose === 'jump') { if (f === 1) legsFB(M, r, 3 * u, 3 * u); else bentLegsFB(M, r, (f === 2 ? 1.6 : 1.2) * u, f === 2 ? 4 * u : 0); }
+      else if (pose === 'ko' && f) { if (f === 1) bentLegsFB(M, r, 1.4 * u, 0); else { legsFB(M, r, 0, 0); r.legs.forEach(function (lg, i) { var dx = (i ? 1 : -1) * 1.2 * u; lg.pts[1][0] += dx; lg.foot[0] += dx; }); } }
+      else if (pose === 'hurt' && f === 1) legsFB(M, r, 0, big ? 2 : 1);
       else if (isWalk) {
         var lift = (big ? 2 : 1) + (run ? 1 : 0);
         legsFB(M, r, f === 2 ? lift : 0, f === 0 ? lift : 0);
@@ -155,6 +189,45 @@
         B = A.map(function (p) { return mx(M, p); });
         if (back && (f === 1 || f === 2)) { zA = 'back'; zB = 'back'; }
         if (f === P.release) r.release = [M.W / 2, back ? syk - 1 : syk + 2 * uk];
+      } else if (pose === 'attack' && shoot) {
+        // busur: lengan A (tangan kanan, kiri layar) memegang busur di depan dada, lengan B menarik tali
+        var sxb = M.torso.x - M.armW / 2, syb = M.shoulderY + r.body;
+        A = [[[sxb, syb], [sxb + 0.4, syb + M.upper], [sxb + 2.2 * u, syb + M.upper + 1.6 * u]],
+          [[sxb, syb], [sxb + 1 * u, syb + 2.6 * u], [sxb + 3.4 * u, syb + 3.2 * u]],
+          [[sxb, syb], [sxb + 1 * u, syb + 2.6 * u], [sxb + 3.4 * u, syb + 3.2 * u]],
+          [[sxb, syb], [sxb + 0.2, syb + M.upper], [sxb + 1.4 * u, syb + M.upper + M.fore - 1 * u]]][f];
+        B = [[[sxb, syb], [sxb + 0.2, syb + M.upper], [sxb + 1.4 * u, syb + M.upper + M.fore - 1 * u]],
+          [[sxb, syb], [sxb + 0.4, syb + 2.8 * u], [sxb + 3 * u, syb + 1.4 * u]],
+          [[sxb, syb], [sxb - 1 * u, syb + 2.4 * u], [sxb - 0.6 * u, syb + M.upper + 1 * u]],
+          [[sxb, syb], [sxb + 0.2, syb + M.upper], [sxb + 1.4 * u, syb + M.upper + M.fore - 1 * u]]][f].map(function (p) { return mx(M, p); });
+        if (back && (f === 1 || f === 2)) { zA = 'back'; zB = 'back'; }
+      } else if (pose === 'attack') {
+        // ayunan diagonal dengan tangan kanan tokoh (kiri layar dari depan, kanan layar dari belakang)
+        var sxa = M.torso.x - M.armW / 2, sya = M.shoulderY + r.body;
+        var W1 = [[[sxa, sya], [sxa - 2.2 * u, sya - 2.6 * u], [sxa - 1.6 * u, sya - 6.4 * u]],
+          [[sxa, sya], [sxa - 0.6 * u, sya - 2.8 * u], [sxa + 2.6 * u, sya - 4.2 * u]],
+          [[sxa, sya], [sxa + 0.6 * u, sya + 2.6 * u], [sxa + 3.6 * u, sya + 4.6 * u]],
+          [[sxa, sya], [sxa - 0.2, sya + M.upper], [sxa + 1 * u, sya + M.upper + M.fore - 0.6 * u]]][f];
+        var W2 = f === 0 ? [[sxa, sya], [sxa - 1 * u, sya + M.upper], [sxa - 1.8 * u, sya + M.upper + M.fore - 0.6 * u]] : armFB(M, r);
+        if (back) { A = W2; B = W1.map(function (p) { return mx(M, p); }); if (f === 2) zB = 'back'; }
+        else { A = W1; B = W2.map(function (p) { return mx(M, p); }); if (f < 2) zA = 'over'; }
+      } else if (pose === 'hurt' && f < 2) {
+        var sxh = M.torso.x - M.armW / 2, syh = M.shoulderY + r.body;
+        A = f === 0 ? [[sxh, syh], [sxh - 1.4 * u, syh + 2.6 * u], [sxh + 0.6 * u, syh + 1.4 * u]] : [[sxh, syh], [sxh - 2 * u, syh + 2.6 * u], [sxh - 3.6 * u, syh + 5 * u]];
+        B = A.map(function (p) { return mx(M, p); });
+      } else if (pose === 'jump') {
+        var sxj = M.torso.x - M.armW / 2, syj = M.shoulderY + r.body;
+        A = [[[sxj, syj], [sxj - 1 * u, syj + 3.4 * u], [sxj - 1.2 * u, syj + 7.4 * u]],
+          [[sxj, syj], [sxj - 2.2 * u, syj - 2.8 * u], [sxj - 2.6 * u, syj - 7 * u]],
+          [[sxj, syj], [sxj - 2.4 * u, syj - 1.2 * u], [sxj - 3.6 * u, syj - 2.8 * u]],
+          [[sxj, syj], [sxj - 1.4 * u, syj + 3 * u], [sxj - 2.6 * u, syj + 6 * u]]][f];
+        B = A.map(function (p) { return mx(M, p); });
+        if (back && f === 1) { zA = 'back'; zB = 'back'; }
+      } else if (pose === 'ko' && f) {
+        // lengan lemas ke tanah, sedikit keluar dari badan
+        var sxo = M.torso.x - M.armW / 2, syo = M.shoulderY + r.body;
+        A = [[sxo, syo], [sxo - 0.6 * u, syo + M.upper], [sxo - (f === 1 ? 0.4 : 1.6) * u, syo + M.upper + M.fore - (f === 1 ? 0 : 1.4 * u)]];
+        B = A.map(function (p) { return mx(M, p); });
       } else if (pose === 'sit' || pose === 'sleep') {
         var sx4 = M.torso.x - M.armW / 2, sy4 = M.shoulderY + r.body;
         A = [[sx4, sy4], [sx4 - 0.1, sy4 + M.upper], [sx4 + (big ? 2 : 1.3), sy4 + M.upper + M.fore - (big ? 1.2 : 0.8)]];
@@ -164,6 +237,8 @@
       }
       r.arms.push({ who: whoA, z: zA, pts: A });
       r.arms.push({ who: whoB, z: zB, pts: B });
+      // tangan pemegang senjata: tangan kanan tokoh (busur: lengan A); fwd = arah "keluar" lengan itu dalam x logis
+      r.hold = shoot || whoA === 'R' ? r.arms[0] : r.arms[1]; r.fwd = r.hold === r.arms[0] ? -1 : 1;
       return r;
     }
 
@@ -173,6 +248,33 @@
       var ty = M.hipY + r.hipDy + (big ? 2 : 1.3), kx = lx - (big ? 5 : 3.4);
       r.legs.push({ who: farWho, z: 'far', thigh: true, pts: [[lx + 1.5, ty - 0.5], [kx + 0.8, ty - 0.5], [kx + 0.8, M.footY]], foot: [kx + 0.8, M.footY], lift: 0, dl: -1 });
       r.legs.push({ who: nearWho, z: 'near', thigh: true, pts: [[lx + 1.5, ty], [kx, ty], [kx, M.footY]], foot: [kx, M.footY], lift: 0 });
+    } else if (pose === 'jump') {
+      var J = [
+        [[[lx, hy], [lx - 2.6 * u, hy + 2.6 * u], [lx - 0.6, M.footY]], [[lx, hy], [lx - 1.6 * u, hy + 2.6 * u], [lx + 1.2 * u, M.footY]]],
+        [[[lx, hy], [lx - 0.4 * u, hy + 4 * u], [lx + 0.6 * u, M.footY - 3 * u]], [[lx, hy], [lx + 1.2 * u, hy + 4 * u], [lx + 2.6 * u, M.footY - 2 * u]]],
+        [[[lx, hy], [lx - 3.2 * u, hy + 2 * u], [lx - 1.2 * u, M.footY - 4 * u]], [[lx, hy], [lx - 2.2 * u, hy + 2.6 * u], [lx + 0.4 * u, M.footY - 3.4 * u]]],
+        [[[lx, hy], [lx - 2.2 * u, hy + 2.2 * u], [lx - 0.6, M.footY]], [[lx, hy], [lx - 1.2 * u, hy + 2.2 * u], [lx + 1.2 * u, M.footY]]]][f];
+      r.legs.push({ who: farWho, z: 'far', dl: -1, pts: J[1], foot: J[1][2], lift: M.footY - J[1][2][1] });
+      r.legs.push({ who: nearWho, z: 'near', pts: J[0], foot: J[0][2], lift: M.footY - J[0][2][1] });
+    } else if (pose === 'ko' && f) {
+      if (f === 1) {
+        // berlutut: lutut dekat naik ke depan, kaki jauh berlutut di belakang
+        r.legs.push({ who: farWho, z: 'far', dl: -1, pts: [[lx, hy], [lx + 1.6 * u, M.footY - 0.5]], foot: [lx + 2 * u, M.footY], lift: 0 });
+        r.legs.push({ who: nearWho, z: 'near', pts: [[lx, hy], [lx - 3 * u, hy + 1.4 * u], [lx - 3 * u, M.footY]], foot: [lx - 3 * u, M.footY], lift: 0 });
+      } else {
+        // duduk di tanah, kaki lurus ke depan
+        r.legs.push({ who: farWho, z: 'far', dl: -1, pts: [[lx + 1, hy - 1], [lx - 6 * u, M.footY - 0.5]], foot: [lx - 6 * u, M.footY], lift: 0 });
+        r.legs.push({ who: nearWho, z: 'near', pts: [[lx + 1, hy], [lx - 7 * u, M.footY]], foot: [lx - 7 * u, M.footY], lift: 0 });
+      }
+    } else if (pose === 'hurt' && f === 1) {
+      r.legs.push({ who: farWho, z: 'far', dl: -1, pts: [[lx, hy], [lx - st * 0.6, M.footY]], foot: [lx - st * 0.6, M.footY], lift: 0 });
+      r.legs.push({ who: nearWho, z: 'near', pts: [[lx, hy], [lx + st, M.footY]], foot: [lx + st, M.footY], lift: 0 });
+    } else if (pose === 'attack' && !shoot && (f === 1 || f === 2)) {
+      r.legs.push({ who: farWho, z: 'far', dl: -1, pts: [[lx, hy], [lx + st, M.footY]], foot: [lx + st, M.footY], lift: 0 });
+      r.legs.push({ who: nearWho, z: 'near', pts: [[lx, hy], [lx - st * 1.2, M.footY]], foot: [lx - st * 1.2, M.footY], lift: 0 });
+    } else if (pose === 'attack' && shoot && f < 3) {
+      r.legs.push({ who: farWho, z: 'far', dl: -1, pts: [[lx, hy], [lx + st * 0.8, M.footY]], foot: [lx + st * 0.8, M.footY], lift: 0 });
+      r.legs.push({ who: nearWho, z: 'near', pts: [[lx, hy], [lx - st * 0.8, M.footY]], foot: [lx - st * 0.8, M.footY], lift: 0 });
     } else if (pose === 'cast' && (f === 1 || f === 2)) {
       // kuda-kuda: kaki dekat maju, kaki jauh di belakang
       r.legs.push({ who: farWho, z: 'far', dl: -1, pts: [[lx, hy], [lx + st, M.footY]], foot: [lx + st, M.footY], lift: 0 });
@@ -246,6 +348,44 @@
         armSide(M, r, 0.6)
       ][f];
       if (f === P.release) r.release = [near[2][0] - 2.4 * u5, near[2][1]];
+    } else if (pose === 'attack' && shoot) {
+      // busur di tangan dekat (lurus ke depan), tangan jauh menarik tali ke pipi lalu terlempar ke belakang saat lepas
+      var sxs2 = M.cx, sys2 = M.shoulderY + r.body;
+      near = [[[sxs2, sys2], [sxs2 - 1.6 * u, sys2 + 3 * u], [sxs2 - 4 * u, sys2 + 4.4 * u]],
+        [[sxs2, sys2], [sxs2 - 3 * u, sys2 + 0.6 * u], [sxs2 - 6.2 * u, sys2 + 0.6 * u]],
+        [[sxs2, sys2], [sxs2 - 3 * u, sys2 + 0.6 * u], [sxs2 - 6.2 * u, sys2 + 0.6 * u]],
+        [[sxs2, sys2], [sxs2 - 0.8 * u, sys2 + M.upper], [sxs2 - 2.8 * u, sys2 + M.upper + M.fore - 1.6 * u]]][f];
+      far = [armSide(M, r, 0.6),
+        [[sxs2 + 1, sys2], [sxs2 - 2.4 * u, sys2 + 1.6 * u], [sxs2 - 1.6 * u, sys2 - 0.4 * u]],
+        [[sxs2 + 1, sys2], [sxs2 + 2.2 * u, sys2 + 2 * u], [sxs2 + 4.4 * u, sys2 + 1.4 * u]],
+        armSide(M, r, 0.6)][f];
+    } else if (pose === 'attack') {
+      // ancang-ancang di atas bahu belakang, ayun ke depan-atas, kontak lurus ke depan, pulih ke bawah
+      var sxa2 = M.cx, sya2 = M.shoulderY + r.body;
+      near = [[[sxa2, sya2], [sxa2 + 2 * u, sya2 - 2.4 * u], [sxa2 + 1 * u, sya2 - 6 * u]],
+        [[sxa2, sya2], [sxa2 - 2.2 * u, sya2 - 2 * u], [sxa2 - 4.8 * u, sya2 - 4 * u]],
+        [[sxa2, sya2], [sxa2 - 2.6 * u, sya2 + 0.8 * u], [sxa2 - 5 * u, sya2 + 1.6 * u]],
+        [[sxa2, sya2], [sxa2 - 1 * u, sya2 + M.upper], [sxa2 - 3 * u, sya2 + M.upper + M.fore - 1.4 * u]]][f];
+      far = [armSide(M, r, -1.6), armSide(M, r, 2), armSide(M, r, 2.4), armSide(M, r, 0.6)][f];
+      if (f < 2) r.nearZ = 'over';
+    } else if (pose === 'hurt' && f < 2) {
+      var sxh2 = M.cx, syh2 = M.shoulderY + r.body;
+      near = f === 0 ? [[sxh2, syh2], [sxh2 - 2 * u, syh2 + 2.6 * u], [sxh2 - 3.4 * u, syh2 + 0.2 * u]] : [[sxh2, syh2], [sxh2 + 1.6 * u, syh2 + 3.2 * u], [sxh2 + 3.4 * u, syh2 + 5.6 * u]];
+      far = f === 0 ? [[sxh2 + 1, syh2], [sxh2 - 1.2 * u, syh2 + 2.8 * u], [sxh2 - 2.6 * u, syh2 + 0.8 * u]] : armSide(M, r, 3 * u);
+      if (f === 0) r.nearZ = 'over';
+    } else if (pose === 'jump') {
+      var sxj2 = M.cx, syj2 = M.shoulderY + r.body;
+      near = [armSide(M, r, 2.4 * u),
+        [[sxj2, syj2], [sxj2 - 1.6 * u, syj2 - 3 * u], [sxj2 - 2.4 * u, syj2 - 7 * u]],
+        [[sxj2, syj2], [sxj2 - 2.8 * u, syj2 - 0.4 * u], [sxj2 - 5.4 * u, syj2 - 1.6 * u]],
+        armSide(M, r, 1.6 * u)][f];
+      far = [armSide(M, r, 1.6 * u),
+        [[sxj2 + 1, syj2], [sxj2 - 0.6 * u, syj2 - 3 * u], [sxj2 - 0.8 * u, syj2 - 7 * u]],
+        [[sxj2 + 1, syj2], [sxj2 - 2 * u, syj2], [sxj2 - 4.4 * u, syj2 - 1]],
+        armSide(M, r, 1 * u)][f];
+      if (f === 1) r.nearZ = 'over';
+    } else if (pose === 'ko' && f) {
+      near = armSide(M, r, f === 1 ? -1.4 * u : -2.2 * u); far = armSide(M, r, f === 1 ? -0.6 * u : -1.4 * u);
     } else if (pose === 'sit' || pose === 'sleep') {
       var sx8 = M.cx, sy8 = M.shoulderY + r.body;
       near = [[sx8, sy8], [sx8 + 0.2, sy8 + M.upper], [sx8 - (big ? 3 : 2), sy8 + M.upper + M.fore - (big ? 1.5 : 1)]];
@@ -255,7 +395,8 @@
     }
     var raised = pose === 'cheer' || pose === 'stretch';
     r.arms.push({ who: farWho, z: 'back', dl: -1, pts: far });
-    r.arms.push({ who: nearWho, z: raised ? 'over' : 'front', pts: near });
+    r.arms.push({ who: nearWho, z: r.nearZ || (raised ? 'over' : 'front'), pts: near });
+    r.hold = r.arms[1]; r.fwd = -1;  // senjata di tangan dekat, menghadap ke depan (kiri logis)
     return r;
   }
 

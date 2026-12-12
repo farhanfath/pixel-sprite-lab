@@ -10,6 +10,7 @@
     "test": "node selfcheck.mjs",
     "export": "node skills/pixel-sprite-lab/export-sheet.mjs",
     "assets": "node scripts/make-assets.mjs",
-    "avatar": "node scripts/make-avatar.mjs"
+    "avatar": "node scripts/make-avatar.mjs",
+    "stamp": "node scripts/stamp.mjs"
   }
 }

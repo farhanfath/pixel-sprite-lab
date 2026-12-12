@@ -16,3 +16,9 @@ jobs:
           cd "$RUNNER_TEMP"
           node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --chars "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/examples/characters.json" --out out
           test -s out/manifest.json && test -s out/chars-32x48/robin.png && test -s out/env.png
+      - name: skill CLI exports RPG classes
+        run: |
+          cd "$RUNNER_TEMP"
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --chars "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/examples/rpg.json" --class warrior --out rpg
+          test -s rpg/chars-32x48/farhan-wizard.png && grep -q '"class": "wizard"' rpg/manifest.json
+          ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --class mage --out bad

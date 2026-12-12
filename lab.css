@@ -207,3 +207,30 @@ button:disabled, button[aria-disabled="true"] { opacity: .5; cursor: not-allowed
   *, *::before, *::after { transition: none !important; }
   .btn:hover, .chara:hover { transform: none; }
 }
+
+/* page tabs (Sprite Lab / RPG Kit), shared by index.html and rpg.html */
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 14px 0 0; font: 600 15px/1.2 var(--pixel); letter-spacing: .02em; }
+.tabs a { padding: 8px 14px; color: var(--muted); text-decoration: none; border: 2px solid transparent; border-bottom-color: var(--edge); }
+.tabs a:hover { color: var(--ink); border-bottom-color: var(--line-hi); }
+.tabs a[aria-current="page"] { color: var(--gold); border-color: var(--edge); border-bottom-color: var(--gold); background: rgba(232, 176, 74, .06); }
+.hero-sm .hero-copy { padding: 30px 0 30px; }
+.hero-sm h1 { font-size: 52px; }
+.btn-sm { padding: 6px 14px; font-size: 15px; }
+
+/* landing teaser for the RPG Kit */
+.teaser { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px 28px; align-items: center; }
+.teaser .room-box { margin: 0; }
+.teaser h2 { margin: 0 0 8px; font-size: 28px; line-height: 1.15; }
+.teaser p { margin: 0 0 16px; color: var(--muted); max-width: 60ch; }
+
+/* RPG Kit page */
+.arena-controls { display: flex; flex-wrap: wrap; justify-content: center; align-items: end; gap: 12px 20px; margin: 16px 0 0; }
+.arena-controls .field { min-width: 0; }
+.arena-controls select { width: auto; min-width: 170px; }
+.class-grid, .pose-grid, .fx-grid { display: flex; flex-wrap: wrap; gap: 22px 28px; }
+.class-grid figure, .pose-grid figure, .fx-grid figure { margin: 0; display: grid; gap: 8px; justify-items: start; }
+.class-grid canvas, .pose-grid canvas, .fx-grid canvas { max-width: 100%; height: auto; background: var(--well); border: 2px solid var(--edge); }
+.class-grid figcaption, .pose-grid figcaption, .fx-grid figcaption { font-size: 13px; color: var(--muted); max-width: 320px; }
+.class-grid figcaption b, .pose-grid figcaption b, .fx-grid figcaption b { color: var(--ink); font-family: var(--pixel); font-weight: 600; font-size: 16px; }
+.class-grid code, .pose-grid code { color: var(--code); }
+@media (max-width: 700px) { .teaser { grid-template-columns: minmax(0, 1fr); } }

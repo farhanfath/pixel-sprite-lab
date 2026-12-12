@@ -13,7 +13,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Pixel Sprite Lab">
 <meta property="og:title" content="Pixel Sprite Lab: pixel-art characters and sprite sheets from JSON">
-<meta property="og:description" content="Layered, animated pixel-art characters (14 poses, 4 directions, 2 sizes) exported as sprite sheets with a JSON manifest. No dependencies. Runs in the browser, from the CLI or as an agent skill.">
+<meta property="og:description" content="Layered, animated pixel-art characters (18 poses, 4 directions, 2 sizes) exported as sprite sheets with a JSON manifest. No dependencies. Runs in the browser, from the CLI or as an agent skill.">
 <meta property="og:url" content="https://pixel-sprite-lab.farhanfath.com/">
 <meta property="og:image" content="https://pixel-sprite-lab.farhanfath.com/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -25,10 +25,17 @@
 <meta name="twitter:image" content="https://pixel-sprite-lab.farhanfath.com/assets/og.png">
 <meta name="twitter:image:alt" content="Seven pixel-art characters rendered by Pixel Sprite Lab standing on a wooden floor under the title.">
 <link rel="preload" href="assets/fonts/pixelify-sans-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="lab.css">
+<link rel="stylesheet" href="lab.css?v=de4f87aa">
 </head>
 <body>
 <header class="hero">
+  <div class="wrap">
+    <nav class="tabs" aria-label="Pages">
+      <a href="./" aria-current="page">Sprite Lab</a>
+      <a href="rpg.html">RPG Kit</a>
+      <a href="https://github.com/farhanfath/pixel-sprite-lab">GitHub</a>
+    </nav>
+  </div>
   <div class="wrap hero-grid">
     <div class="hero-copy">
       <h1>Pixel Sprite Lab</h1>
@@ -76,15 +83,12 @@
     </div>
   </section>
 
-  <section id="arena" class="card">
-    <div class="sec-head">
-      <h2>Arena</h2>
-      <p>The <code>cast</code> pose, a fireball and an explosion from the effects generator. The fireball leaves the hand on the frame the manifest marks with a <code>release</code> event and explodes when its hitbox meets the dummy's.</p>
-    </div>
-    <div class="room-box"><canvas id="arenaCv" role="img" aria-label="Pixel-art mascot casts a fireball at a straw training dummy; it explodes and the dummy shakes, on a loop"></canvas></div>
-    <div class="arena-bar">
-      <span id="elLabel">Element</span><div class="seg" id="segElement" role="group" aria-labelledby="elLabel"></div>
-      <button type="button" id="arenaPlay">Pause</button>
+  <section id="rpg" class="card teaser">
+    <div class="room-box"><canvas id="teaserCv" role="img" aria-label="The mascot as wizard, warrior and archer, attacking in turn"></canvas></div>
+    <div>
+      <h2>RPG Kit</h2>
+      <p>Attack, hurt, jump and KO poses, swords, staves and bows, wizard, warrior and archer classes for any character, and slash, arrow, fireball and explosion effects in any element. With an arena to try them in.</p>
+      <a class="btn btn-gold" href="rpg.html">Open the RPG Kit</a>
     </div>
   </section>
 
@@ -124,7 +128,7 @@
       <ul>
         <li>write the character definitions as JSON (hair, clothes, colours, accessories, held prop),</li>
         <li>run the exporter, which needs only Node.js 18+ and no <code>npm install</code>,</li>
-        <li>hand back PNG sprite sheets at 32×48 and 24×32 (14 poses × 4 directions) plus <code>manifest.json</code> with frame rects, durations and foot anchors.</li>
+        <li>hand back PNG sprite sheets at 32×48 and 24×32 (18 poses × 4 directions) plus <code>manifest.json</code> with frame rects, durations and foot anchors.</li>
       </ul>
     </div>
     <div class="get-col">
@@ -194,8 +198,9 @@ node skills/pixel-sprite-lab/export-sheet.mjs --chars skills/pixel-sprite-lab/ex
       <li>Animation name: <code>&lt;pose&gt;_&lt;dir&gt;</code>, for example <code>walk_left</code> (down = facing the viewer, up = back view).</li>
       <li>Anchor = bottom centre of the feet: <code>{x:16, y:46}</code> for 32×48 and <code>{x:12, y:30}</code> for 24×32. Use it to place the character on the floor and for depth sorting.</li>
       <li>One environment atlas, <code>export/env.png</code>, with anchors, footprints, seats and <code>onDesk</code> flags per item.</li>
-      <li>The third <code>cast</code> frame carries a <code>release</code> event with the point where the projectile appears; <code>--hitbox</code> adds a <code>hitbox</code> to every frame.</li>
-      <li>Effect sheets per element (<code>--vfx fire,ice,electric,poison</code> or <code>name=#hex</code>): <code>export/vfx-32x48/fire.png</code> holds a looping fireball in 4 directions and a one-shot explosion, listed under <code>vfx</code> in the manifest.</li>
+      <li>The third <code>cast</code> frame carries a <code>release</code> event with the point where the projectile appears, the third <code>attack</code> frame a <code>hit</code> event (or <code>release</code> with a bow); <code>--hitbox</code> adds a <code>hitbox</code> to every frame.</li>
+      <li><code>--class wizard|warrior|archer</code> (or <code>"class"</code> per character) adds a weapon and class clothes on top of each character; see the <a href="rpg.html">RPG Kit</a>.</li>
+      <li>Effect sheets per element (<code>--vfx fire,ice,electric,poison</code> or <code>name=#hex</code>): <code>export/vfx-32x48/fire.png</code> holds a looping fireball and arrow in 4 directions, a one-shot slash in 4 directions and a one-shot explosion, listed under <code>vfx</code> in the manifest.</li>
     </ul>
     <pre><code id="manifestSample"></code></pre>
   </section>
@@ -207,18 +212,19 @@ node skills/pixel-sprite-lab/export-sheet.mjs --chars skills/pixel-sprite-lab/ex
   <p id="err" class="err" hidden></p>
 </footer>
 
-<script src="skills/pixel-sprite-lab/engine/palette.js"></script>
-<script src="skills/pixel-sprite-lab/engine/raster.js"></script>
-<script src="skills/pixel-sprite-lab/engine/parts-body.js"></script>
-<script src="skills/pixel-sprite-lab/engine/parts-hair.js"></script>
-<script src="skills/pixel-sprite-lab/engine/parts-outfit.js"></script>
-<script src="skills/pixel-sprite-lab/engine/parts-acc.js"></script>
-<script src="skills/pixel-sprite-lab/engine/poses.js"></script>
-<script src="skills/pixel-sprite-lab/engine/character.js"></script>
-<script src="skills/pixel-sprite-lab/engine/env-kit.js"></script>
-<script src="skills/pixel-sprite-lab/engine/atlas.js"></script>
-<script src="skills/pixel-sprite-lab/engine/vfx.js"></script>
-<script src="skills/pixel-sprite-lab/presets.js"></script>
-<script src="lab.js"></script>
+<script src="skills/pixel-sprite-lab/engine/palette.js?v=be23cdc7"></script>
+<script src="skills/pixel-sprite-lab/engine/raster.js?v=eb9073e7"></script>
+<script src="skills/pixel-sprite-lab/engine/parts-body.js?v=35600d91"></script>
+<script src="skills/pixel-sprite-lab/engine/parts-hair.js?v=dd4ccf52"></script>
+<script src="skills/pixel-sprite-lab/engine/parts-outfit.js?v=968be76d"></script>
+<script src="skills/pixel-sprite-lab/engine/parts-acc.js?v=9918e6b7"></script>
+<script src="skills/pixel-sprite-lab/engine/poses.js?v=68e8fa22"></script>
+<script src="skills/pixel-sprite-lab/engine/rpg.js?v=ebe8252f"></script>
+<script src="skills/pixel-sprite-lab/engine/character.js?v=52a9c232"></script>
+<script src="skills/pixel-sprite-lab/engine/env-kit.js?v=85ed1676"></script>
+<script src="skills/pixel-sprite-lab/engine/atlas.js?v=c7e9c6f5"></script>
+<script src="skills/pixel-sprite-lab/engine/vfx.js?v=1ec32679"></script>
+<script src="skills/pixel-sprite-lab/presets.js?v=e690cd59"></script>
+<script src="lab.js?v=6a74dce5"></script>
 </body>
 </html>
