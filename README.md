@@ -6,7 +6,7 @@ A small, dependency-free engine that builds layered pixel-art characters and exp
 
 ![Example characters](docs/screenshot-characters.png)
 
-Each character is assembled from layers (body, hair, top, bottom, shoes, accessories), shaded automatically from one base colour per material, and animated in 18 poses × 4 directions at two sizes (32×48 and 24×32), including the one-shot actions `cast`, `attack`, `hurt`, `jump` and `ko` whose key frames (`release`, `hit`, `takeoff`, `land`) are marked in the manifest. RPG classes (wizard, warrior, archer) add a weapon (staff, sword or bow) and class clothes on top of any character. The same engine draws a 16 px environment kit (floors, walls, desks, chairs, monitors, plants, sofa, shelves) and effects (fireball, explosion, slash and arrow) in any element colour.
+Each character is assembled from layers (body, hair, top, bottom, shoes, accessories), shaded automatically from one base colour per material, and animated in 18 poses × 4 directions at two sizes (32×48 and 24×32), including the one-shot actions `cast`, `attack`, `hurt`, `jump` and `ko` whose key frames (`release`, `hit`, `takeoff`, `land`) are marked in the manifest. RPG classes (wizard, warrior, archer) add a weapon (staff, sword or bow) and class clothes on top of any character. The same engine draws a 16 px environment kit (floors, walls, desks, chairs, monitors, plants, sofa, shelves), effects (fireball, explosion, slash, arrow, ice spike, thunder, poison rain, heal) in any element colour, and status effects (burn, freeze, poison, stun, power up) that sit on any character. Skills are JSON presets (pose, effect, timing, hit-stop, shake, damage, status) that the RPG Kit edits, plays in a turn-based battle and the exporter can ship; [docs/godot-mapping.md](docs/godot-mapping.md) maps all of it to Godot 4.
 
 ## Use it in the browser
 
@@ -20,12 +20,12 @@ python -m http.server 8000   # then open http://localhost:8000/
 
 The page has a stage (pick character, pose, direction, size, zoom; mix body parts and clothes; download a sheet PNG), a grid of the example characters, an animated sample room, the environment kit and a small teaser for the RPG Kit.
 
-`rpg.html` (the **RPG Kit** tab in the page header; live at <https://pixel-sprite-lab.farhanfath.com/rpg.html>) has the arena (pick a character, a class and a move: slash, arrow, the element skills fireball, ice spike, thunder bolt, poison rain and heal, explosion, hurt, KO or jump, in one of five elements; picking a skill picks its element, and the element buttons recolour it. The dummy reacts when the effect's hitbox meets its own, each skill in its own way: knocked back by fire, frozen blue by ice, flickering and shaking from thunder, green and twitching on every poison tick, while heal makes the hero glow green and white), the three classes on the mascot and on Nova, the four action poses in four directions, every effect from the engine's effect registry, and the export commands. Animations run only while on screen and while the tab is visible, the arena has a Pause button, and everything starts on a still frame when the system asks for reduced motion.
+`rpg.html` (the **RPG Kit** tab in the page header; live at <https://pixel-sprite-lab.farhanfath.com/rpg.html>) has the arena (pick a character, a class and a move: slash, arrow, the element skills fireball, ice spike, thunder bolt, poison rain and heal, explosion, hurt, KO or jump, in one of five elements; picking a skill picks its element, and the element buttons recolour it. The dummy reacts when the effect's hitbox meets its own, each skill in its own way: knocked back by fire, frozen blue by ice, flickering and shaking from thunder, green and twitching on every poison tick, while heal makes the hero glow green and white), the **Skill Editor** (every field of a skill preset and the milliseconds of every frame in its wind-up, impact and recovery, checked as you type, with a live preview, a phase timeline, editable JSON, copy, save in the browser, download and load), the **Battle** (a side-view, turn-based fight: Farhan, Nova and Maya on the right against Theo, Zara and Ezra on the left, speed order, Attack / Skill / Defend and a target, HP bars, turn order, status overlays and icons, damage numbers, hit-stop and shake; enemies act on their own and Autoplay runs both sides), the five **Status effects** on the mascot and Nova in four directions and both sizes, the three classes on the mascot and on Nova, the four action poses in four directions, every effect from the engine's effect registry, and the export commands. Animations run only while on screen and while the tab is visible, the arena has a Pause button, and everything starts on a still frame when the system asks for reduced motion.
 
 Optional URL parameters, handy for repeatable screenshots:
 `?char=nova&pose=walk&dir=left&size=S&zoom=3&view=dirs&grid=walk&focus=scene`
 (`size`: `S` = 24×32, `L` = 32×48; `view`: `single`, `compare`, `dirs`; `focus`: `studio`, `rpg`, `characters`, `scene`, `kit`, `notes`, `format`).
-On `rpg.html`: `?char=nova&class=archer&move=arrow&el=ice&focus=arena` (`class`: `none`, `wizard`, `warrior`, `archer`; `move`: `slash`, `arrow`, `fireball`, `icespike`, `thunder`, `poisonrain`, `heal`, `explosion`, `hurt`, `ko`, `jump`; `el`: `fire`, `ice`, `electric`, `poison`, `light`; `focus`: `arena`, `classes`, `poses`, `effects`, `use`).
+On `rpg.html`: `?char=nova&class=archer&move=arrow&el=ice&focus=arena` (`class`: `none`, `wizard`, `warrior`, `archer`; `move`: `slash`, `arrow`, `fireball`, `icespike`, `thunder`, `poisonrain`, `heal`, `explosion`, `hurt`, `ko`, `jump`; `el`: `fire`, `ice`, `electric`, `poison`, `light`; `focus`: `arena`, `skills`, `battle`, `status`, `classes`, `poses`, `effects`, `use`), `?skill=thunder` (preset opened in the Skill Editor), `?seed=12` (battle number) and `?auto=0` (battle starts with Autoplay off).
 
 The local scripts and the stylesheet are linked with `?v=<hash>` so a new deploy is not hidden behind the browser cache. After changing a `.js` or `.css` file the page loads, run `npm run stamp` (`npm test` fails while a stamp is stale).
 
@@ -54,6 +54,7 @@ node skills/pixel-sprite-lab/export-sheet.mjs --chars my.json --out out/fx --vfx
 node skills/pixel-sprite-lab/export-sheet.mjs --hitbox                                                 # per-frame hitboxes in the manifest
 node skills/pixel-sprite-lab/export-sheet.mjs --class wizard --out out/wizards                         # every character as a wizard
 node skills/pixel-sprite-lab/export-sheet.mjs --chars skills/pixel-sprite-lab/examples/rpg.json --out out/rpg   # classes per character
+node skills/pixel-sprite-lab/export-sheet.mjs --skills my-skills.json --out out/game                    # check skill presets, copy them into the manifest
 node skills/pixel-sprite-lab/export-sheet.mjs --help
 npm test                                          # node selfcheck.mjs
 ```
@@ -61,12 +62,14 @@ npm test                                          # node selfcheck.mjs
 `--chars` and `--out` are relative to the current directory, and `./export` is created in the current directory. Output of the first command:
 
 ```
-exported 27 characters, 5 VFX: 65 PNG (2125 KB) + manifest.json -> export
+exported 27 characters, 5 VFX, 5 statuses: 67 PNG (2134 KB) + manifest.json -> export
 ```
 
 `--vfx` takes a comma-separated list of effect colours: the built-in elements `fire`, `ice`, `electric`, `poison`, `light` (the green and white of healing), or `name=#hex` for any other colour (`arcane=#9a6ae0`; the name becomes the file name). Every sheet holds every effect in that colour, so `--vfx ice` also gives a blue fireball and `--vfx fire` a fiery ice spike. The default is all five elements; `--vfx none` writes no effects.
 
 `--hitbox` adds a `hitbox` to every character and effect frame in the manifest. It is off by default because it makes the manifest about 1.6 times larger (default export: about 2.2 MB; with `--hitbox`: about 3.6 MB). The PNGs are the same either way. Without `--hitbox` the `hit` events still carry their point, only the damage box is left out.
+
+`--skills <file.json>` reads skill presets (one object or an array; see [Skill presets](#skill-presets)), checks each one and copies them into `manifest.skills`; the first broken preset stops the export with its index, id and every problem (`Error: my-skills.json[0] (frost): hitStop: 900 must be a whole number from 0 to 500`). `--skills builtin` copies the seven built-in presets. Without `--skills` the manifest has no `skills`.
 
 `--class <id>` gives every character that has no `class` of its own the class `wizard`, `warrior` or `archer` (see [RPG classes](#rpg-classes)); an unknown id stops the export with an error.
 
@@ -81,6 +84,8 @@ export/
   vfx-32x48/<name>.png     # 288×492: fireball 16×16 (4 rows: down, up, left, right), explosion 32×32, slash 32×32 (4 rows), arrow 16×16 (4 rows),
                            #          icespike 32×32, thunder 32×64, poisonrain 48×60, heal 32×48
   vfx-24x32/<name>.png     # 216×369: the same at 3/4 scale (thunder 24×48, poisonrain 36×45, heal 24×36)
+  status-32x48.png         # 128×960: 4 columns × 20 rows (5 statuses × 4 directions) of 32×48 overlays
+  status-24x32.png         # 96×640
 ```
 
 ### Character definition (`--chars`)
@@ -120,12 +125,64 @@ A class only adds or replaces layers; the body, face, hair and clothes underneat
 
 Override a class colour in the character's `colors` (`"colors": { "robe": "#2d5a3d" }`). The weapon is held in the hand in `idle`, `walk`, `run`, `attack`, `hurt` and `jump` (the staff also in `cast`, but on the back in `jump`); in the other poses, `ko` included, it is stowed on the back or at the hip. `skills/pixel-sprite-lab/examples/rpg.json` has the mascot in all three classes, Robin as an archer with darker leather and Sam Lee as a warrior with a staff instead of a sword.
 
+### Skill presets
+
+A skill preset is one JSON object (`skills/pixel-sprite-lab/examples/skills.json` holds the seven built-in ones: fireball, icespike, thunder, poisonrain, heal, slash, arrow). It puts a caster pose, a projectile and/or an effect, the feel of the hit and a status into one move, timed in three phases:
+
+- **wind-up**: the caster's frames before the trigger frame (`cast`: `release`; `attack`: `hit`, or `release` with a bow);
+- **impact**: from the trigger frame on: the caster's remaining impact frames, the projectile's flight, the effect and its damage frames (the caster holds its last impact frame until they are done);
+- **recovery**: the caster's remaining frames, then `rest` ms of idle before the next actor.
+
+```json
+{
+  "format": "pixel-sprite-skill", "version": 1,
+  "id": "fireball", "name": "Fireball", "element": "fire", "target": "enemy",
+  "pose": "cast", "trigger": "release",
+  "phases": { "windup": { "frames": [180, 140] }, "impact": { "frames": [120] }, "recovery": { "frames": [260], "rest": 240 } },
+  "projectile": { "effect": "fireball", "speed": 150 },
+  "effect": { "id": "explosion", "at": "contact", "delay": 0, "frames": [60, 80, 90, 110, 130, 150] },
+  "hitStop": 70, "shake": { "amp": 2, "ms": 220 },
+  "damage": { "kind": "damage", "power": 26, "crit": 0.1 },
+  "status": { "id": "burn", "chance": 0.5, "turns": 3 },
+  "react": "hit"
+}
+```
+
+| Field | Required | Values |
+|---|---|---|
+| `format`, `version` | yes | `"pixel-sprite-skill"`, `1` |
+| `id`, `name` | yes | id: lowercase letters, digits, `-` (up to 32); name: 1 to 32 characters |
+| `element` | yes | `fire`, `ice`, `electric`, `poison`, `light` or a hex colour: the effect colour (the vfx sheet to use) and the damage number colour |
+| `target` | yes | `enemy` (damage), `ally` or `self` (heal) |
+| `pose`, `trigger` | yes | `cast` + `release`, or `attack` + `hit` (`release` with `"weapon": "bow"`) |
+| `weapon` | no | `sword`, `staff`, `bow`: the weapon the move needs (lent to a caster without it) |
+| `phases` | yes | `windup.frames` (exactly the frames before the trigger: 2 for `cast` and `attack`), `impact.frames` and `recovery.frames` (at least 1 each; together all 4 frames of the pose), `recovery.rest`; every frame 16 to 2000 ms, `rest` 0 to 3000 |
+| `projectile` | one of the two | `{ effect: "fireball" \| "arrow", speed: 40..800 px/s }`; needs `trigger: "release"` |
+| `effect` | one of the two | `{ id, at, delay, frames }`: `id` any non-projectile effect; `at`: `contact` (where the move connects: the weapon's hit point or where the projectile lands), `target` (target's feet for ground effects, centre otherwise), `self` (caster's feet; ground effects only); `delay` 0 to 2000 ms after the trigger or landing; `frames`: one ms value per effect frame |
+| `hitStop` | yes | 0 to 500 ms: everything freezes at the first hit |
+| `shake` | yes | `{ amp: 0..8 px, ms: 0..1500 }` from the first hit (off under reduced motion) |
+| `damage` | yes | `{ kind: "damage" \| "heal", power: 0..999, crit: 0..1 }`; the amount is split over the hits (the effect's `impact`/`tick` frames, else one hit) |
+| `status` | no | `{ id: burn \| freeze \| poison \| stun \| buff, chance: 0..1, turns: 1..9 }` |
+| `react` | yes | `hit`, `freeze`, `shock`, `poison`, `heal` (heal moves react with `heal`, damage never does) |
+
+Unknown fields, missing references (a pose, effect or status that does not exist), wrong frame counts and out-of-range numbers are refused with the field named: `SE.Skills.validate(preset)` returns the list, the Skill Editor shows it as you type, `--skills` stops on it and `npm test` checks every built-in preset. `SE.Skills.timeline(preset, { travel, dir })` turns a preset into times: phase bounds, caster frames, projectile flight, effect frames, hit times, hit-stop and shake; the Godot mapping uses the same numbers.
+
+To make a skill with an agent or the CLI: copy a preset from `examples/skills.json`, change it, and run `node skills/pixel-sprite-lab/export-sheet.mjs --skills my-skills.json --vfx fire --out out/check`; the export fails with every problem listed until the preset is valid. Or build it in the Skill Editor and use Download JSON. Load JSON there (or Save) puts it in the battle's Skill menu.
+
+### Status effects
+
+`burn`, `freeze`, `poison`, `stun` and `buff` are looping overlays drawn from the body metrics of each size (flames along the sides and feet, an ice shell over the feet with frost on the shoulders, bubbles beside the head and drips, stars circling the head, a ring of light at the feet with rising light), 4 frames in four directions at 32×48 and 24×32, the size of a character frame with the same foot anchor: draw one on top of any character, facing the same way. They are always exported (`status-*.png`, `manifest.status`). What they do in a fight is data too: `tick` (burn 6 %, poison 8 % of max HP at the start of each turn), `skip` (freeze, stun: the turn is lost), `atk` (buff: damage × 1.3). A new status is one entry in `STATUS` in `engine/status.js` (`frames`, `element`, `draw`, the rules, a 5×5 `icon`); sheets, manifest, gallery and battle follow.
+
+### Battle rules
+
+`engine/battle.js` holds the turn-based rules without drawing, so they run in Node: each round orders the living units by speed; at the start of a unit's turn its statuses tick, a skip status loses the turn and every status counts down; an action rolls the crit, a 0.9 to 1.1 spread, defend (half damage until the unit's next turn), buff and the status chance from one seeded generator, so the same seed and the same choices replay the same fight. The enemy AI heals below 40 % HP (never twice in a row) and otherwise picks a damaging move and, 60 % of the time, the weakest target. The page only animates what these functions return.
+
 ## Manifest format
 
 `manifest.json` as written by `export-sheet.mjs`:
 
-- `format`: `"pixel-sprite-atlas"`; `version`: `1`; `minorVersion`: `3`; `generator`: `"export-sheet.mjs"`.
-  Minor versions only add optional fields and append rows at the end of each sheet, so every rect an older reader uses is unchanged. 1.1 added the `cast` pose, `hitbox`, `events` and `vfx`; 1.2 adds the `attack`, `hurt`, `jump` and `ko` poses, the `hit`, `takeoff` and `land` events, `hold`, the `slash` and `arrow` effects, and `class` and `weapon` per character; 1.3 adds the element skills `icespike`, `thunder`, `poisonrain` and `heal` with their `impact` and `tick` events, the `light` element and `conventions.vfxAnchor`. A 1.0 manifest has no `minorVersion`; it stays valid, and so do 1.1 and 1.2 ones (`fixtures/manifest-v1.0.json`, `manifest-v1.1.json` and `manifest-v1.2.json` are unchanged exports that `npm test` validates; the 1.1 and 1.2 rects, frames and events must also match a current export). Readers should ignore fields they do not know.
+- `format`: `"pixel-sprite-atlas"`; `version`: `1`; `minorVersion`: `4`; `generator`: `"export-sheet.mjs"`.
+  Minor versions only add optional fields and append rows at the end of each sheet, so every rect an older reader uses is unchanged. 1.1 added the `cast` pose, `hitbox`, `events` and `vfx`; 1.2 adds the `attack`, `hurt`, `jump` and `ko` poses, the `hit`, `takeoff` and `land` events, `hold`, the `slash` and `arrow` effects, and `class` and `weapon` per character; 1.3 adds the element skills `icespike`, `thunder`, `poisonrain` and `heal` with their `impact` and `tick` events, the `light` element and `conventions.vfxAnchor`; 1.4 adds `status` (the status overlays, in their own sheets) and, with `--skills`, `skills`. A 1.0 manifest has no `minorVersion`; it stays valid, and so do 1.1, 1.2 and 1.3 ones (`fixtures/manifest-v1.0.json` to `manifest-v1.3.json` are unchanged exports that `npm test` validates; the 1.1, 1.2 and 1.3 rects, frames and events must also match a current export). Readers should ignore fields they do not know.
 - `conventions`:
   - `directions`: `["down", "up", "left", "right"]` (`down` faces the viewer, `up` is the back view).
   - `poses`: `["idle", "walk", "sit", "type", "talk", "read", "run", "cheer", "stretch", "play", "game", "use", "sleep", "cast", "attack", "hurt", "jump", "ko"]` (1.0 manifests stop at `sleep`, 1.1 at `cast`).
@@ -151,6 +208,8 @@ Override a class colour in the character's `colors` (`"colors": { "robe": "#2d5a
     - `poisonrain`: 6 frames (90, 90, 100, 100, 120, 150 ms), 48×60 (36×45), the widest area. A cloud forms, drops fall over the whole area, a bubbling puddle spreads and gives off smoke, then dries up. `tick` on frames 3, 4 and 5 (one damage pulse each).
     - `heal`: 6 frames (80, 80, 90, 100, 110, 130 ms), 32×48 (24×36), the size of a character. Rings of light rise from the feet to the head with plus signs and sparkles. `tick` on frames 3 and 4 (one heal pulse each).
   - Each animation: `{ effect, dir?, loop, frameW, frameH, anchor, frames: [{ x, y, w, h, duration, events?, hitbox? }] }`. `anchor` is the centre of the ball (fireball), of the blast (explosion), the apex of the arc (slash), the arrow head (arrow) or the ground point (element skills). `events` (1.3, element skills only): `[{ type, x, y }]` from the frame's top-left; `impact` = the effect strikes now, damage what its frame `hitbox` covers; `tick` = one damage or heal pulse; the point lies inside the frame's hitbox (show a hit number or play a sound there). `hitbox` (only with `--hitbox`) is the damage area (heal: the area that is healed); explosion frames after the third, the last slash frame and the build-up and fade-out frames of the element skills have none.
+- `status` (1.4): `{ effects, sizes }`. `effects[id]`: `{ name, tick?, skip?, atk? }` (the rules above). `sizes["32x48" | "24x32"]`: `{ sheet, sheetW, sheetH, frameW, frameH, anchor, animations }` with `<status>_<dir>: { status, dir, loop: true, frames: [{ x, y, w, h, duration }] }` (burn 4 × 110 ms, freeze 170/140/170/140, poison 4 × 150, stun 4 × 100, buff 4 × 120); frame size and `anchor` equal the character's, so draw the overlay at the character's position.
+- `skills` (1.4, only with `--skills`): `{ <id>: <skill preset> }`, each exactly as in [Skill presets](#skill-presets).
 - `env`: `{ sheet: "env.png", sheetW, sheetH, tile, items }`. Each item:
   - `name` (a human-readable label, currently in Indonesian), `kind` (`"tile"` for floors/walls, drawn without outline so they join; `"prop"` for furniture, with 1 px transparent padding).
   - `frames`: `[{ x, y, w, h, duration }]` in the atlas; `duration` is `260` for animated items, otherwise `0`. `loop`: true when there is more than one frame (e.g. `monitor_front`).
@@ -218,18 +277,23 @@ Everything the exporter needs lives in `skills/pixel-sprite-lab/` (the folder an
 | `skills/pixel-sprite-lab/engine/atlas.js` | CRC32, PNG encoder, sheet builder, per-animation manifest entries (`buildAnimation`: frames with events, and hitboxes on request) |
 | `skills/pixel-sprite-lab/engine/vfx.js` | effects (`fireball`, `explosion`, `slash`, `arrow`, `icespike`, `thunder`, `poisonrain`, `heal`) in the `EFFECTS` registry: `Vfx.render(effect, { element, size, dir, frame })`, `Vfx.buildSheet(element, size)`; elements `fire`, `ice`, `electric`, `poison` or a hex colour |
 | `skills/pixel-sprite-lab/engine/rpg.js` | weapons (`sword`, `staff`, `bow`), class gear (robe, wizard hat, armour, pauldrons, quiver, bracer) and classes: `Rpg.applyClass(preset, id)`; the element skills (`Rpg.skills`: pose, effect, element, reaction) that the RPG Kit arena lists |
+| `skills/pixel-sprite-lab/engine/status.js` | status overlays (`burn`, `freeze`, `poison`, `stun`, `buff`) in the `STATUS` registry: `Status.render(id, { size, dir, frame })`, `Status.buildSheet(size)`, `Status.icon(id)`, and their battle rules (`tick`, `skip`, `atk`) |
+| `skills/pixel-sprite-lab/engine/skills.js` | skill presets: `Skills.BUILTIN`, `Skills.validate(preset)`, `Skills.timeline(preset, { travel, dir })`, `Skills.clock` (hit-stop) |
+| `skills/pixel-sprite-lab/engine/battle.js` | turn-based rules: `Battle.create`, `begin`, `act`, `ai`, `next`, `winner`, seeded |
 | `skills/pixel-sprite-lab/engine/node-load.cjs` | loads the engine in Node (no DOM) |
 | `skills/pixel-sprite-lab/presets.js` | example characters and team colours |
 | `index.html`, `lab.css`, `lab.js` | the browser page |
-| `rpg.html`, `rpg.js` | the RPG Kit page (arena, classes, action poses, effects); shares `lab.css` |
+| `rpg.html`, `rpg.js`, `rpg-skills.js` | the RPG Kit page (arena, classes, action poses, effects; `rpg-skills.js`: Skill Editor, battle, status gallery); shares `lab.css` |
+| `docs/godot-mapping.md` | how sheets, manifest, status overlays and skill presets map to Godot 4 (`SpriteFrames`, `AnimationPlayer`, scene layout) and the plan for a `--godot` exporter |
 | `scripts/stamp.mjs` | `npm run stamp`: writes `?v=<hash>` on the local script and stylesheet links of `index.html` and `rpg.html` |
 | `skills/pixel-sprite-lab/export-sheet.mjs` | CLI exporter |
 | `skills/pixel-sprite-lab/examples/characters.json` | two-character `--chars` example |
 | `skills/pixel-sprite-lab/examples/rpg.json` | `--chars` example with classes: the mascot as wizard, warrior and archer, an archer and a warrior with a staff |
+| `skills/pixel-sprite-lab/examples/skills.json` | the seven built-in skill presets (equal to `Skills.BUILTIN`; `--skills` example) |
 | `skills/pixel-sprite-lab/examples/farhan.json` | `--chars` example: the author's mascot `farhan` (variant C with the `quiff` haircut), the earlier variants A, B and C, and C with the `frenchcrop` and `comma` haircuts |
 | `scripts/make-avatar.mjs` | `node scripts/make-avatar.mjs --chars <file> --out <dir>`: a larger bust portrait (avatar, logo, favicons) for characters in `flannel` or `tee`; hair `textured`, `crop`, `frenchcrop`, `quiff` or `comma`; optional `face` `v1` (closed smile as on the sprite, default), `v2` (wider smile, no teeth) or `v3` (bolder brows, lash flick) |
 | `selfcheck.mjs` | `npm test` |
-| `fixtures/manifest-v1.0.json`, `fixtures/manifest-v1.1.json` | unchanged manifests from the 1.0 and 1.1 exporters (one character each), kept to prove old manifests still validate |
+| `fixtures/manifest-v1.0.json` to `manifest-v1.3.json` | unchanged manifests from the 1.0 to 1.3 exporters (one character each), kept to prove old manifests still validate |
 | `scripts/make-assets.mjs` | `npm run assets`: renders `favicon.ico` and `assets/` (favicon, apple-touch-icon, 1200×630 social preview) with the engine |
 | `skills/pixel-sprite-lab/SKILL.md` | instructions for coding agents |
 
@@ -237,7 +301,7 @@ Engine comments and some palette keys are in Indonesian.
 
 ## Self-check
 
-`npm test` renders every preset and every character in `examples/` × pose × direction × frame at both sizes in Node and checks frame size, empty frames, pixels outside or touching the frame edge, feet on the anchor, that animations actually move, every environment item, and that every style and accessory is drawn by some preset or example, the flannel check (both colours, moves with the body), the sides of the sling bag and the watch, the `cast` release event (one per direction, on the release frame, inside the frame, in front of the body from the side, mirrored left/right), the action poses (frame counts, one-shot, `hold`, the `hit`/`release`/`takeoff`/`land` events per frame and direction, inside the frame, mirrored), every class on the mascot and every preset in every pose, direction and size (inside the frame, feet on the anchor; on the mascot and four presets also gear actually drawn, face unchanged, base character not changed; unknown class or weapon rejected), that every pixel of every frame and exported sheet comes from the engine palette (opaque: a ramp step of a material the frame defined; semi-transparent: the ground shadow) and that no debug marker colour (the magenta/cyan event dots or red marks of preview overlays) reaches a sheet, every effect frame for every element and size (frame count and size, not empty, inside the frame, hitbox inside the frame, elements differ; the element skills' `impact`/`tick` events on the right frames, inside the frame and its hitbox, nothing drawn below a ground anchor), the skill registry (each skill's pose has its trigger event, its effects and element exist, every element skill has its own effect), that the page copies of the mascot (`lab.js`, `rpg.js`) match `examples/farhan.json`, that `index.html` and `rpg.html` have the nav tabs and up-to-date `?v=` stamps, and the manifest (in memory with and without `--hitbox` and with `--class`, the 1.0, 1.1 and 1.2 fixtures, and `export/manifest.json` on disk if it exists; the default has no hitboxes and stays well under the `--hitbox` size; hitboxes and events must lie inside their frames). If `export/` holds an older or `--chars` export, the disk check fails as stale: run `npm run export` again or delete `export/`.
+`npm test` renders every preset and every character in `examples/` × pose × direction × frame at both sizes in Node and checks frame size, empty frames, pixels outside or touching the frame edge, feet on the anchor, that animations actually move, every environment item, and that every style and accessory is drawn by some preset or example, the flannel check (both colours, moves with the body), the sides of the sling bag and the watch, the `cast` release event (one per direction, on the release frame, inside the frame, in front of the body from the side, mirrored left/right), the action poses (frame counts, one-shot, `hold`, the `hit`/`release`/`takeoff`/`land` events per frame and direction, inside the frame, mirrored), every class on the mascot and every preset in every pose, direction and size (inside the frame, feet on the anchor; on the mascot and four presets also gear actually drawn, face unchanged, base character not changed; unknown class or weapon rejected), that every pixel of every frame and exported sheet comes from the engine palette (opaque: a ramp step of a material the frame defined; semi-transparent: the ground shadow) and that no debug marker colour (the magenta/cyan event dots or red marks of preview overlays) reaches a sheet, every effect frame for every element and size (frame count and size, not empty, inside the frame, hitbox inside the frame, elements differ; the element skills' `impact`/`tick` events on the right frames, inside the frame and its hitbox, nothing drawn below a ground anchor), the skill registry (each skill's pose has its trigger event, its effects and element exist, every element skill has its own effect), the status overlays (4 looping frames in every direction and size, inside the frame, palette only, every frame different, drawn on and around the body of the mascot and Nova), the skill presets (all built-ins valid, equal to `examples/skills.json`, consistent with the skill registry and with the pose and effect frame timings; 24 kinds of broken preset refused at the right field; timelines in order, hits inside the impact phase, hit-stop pausing the clock; `--skills` stopping on a broken file), the battle rules (the same seed replays the same fight, other seeds differ, every fight ends, turn order by speed, freeze skips, burn ticks, defend halves, poison rain splits its damage over three ticks), that the page copies of the mascot (`lab.js`, `rpg.js`) match `examples/farhan.json`, that `index.html` and `rpg.html` have the nav tabs and up-to-date `?v=` stamps, and the manifest (in memory with and without `--hitbox` and with `--class`, with `--skills`, the 1.0, 1.1, 1.2 and 1.3 fixtures, and `export/manifest.json` on disk if it exists; the default has no hitboxes and stays well under the `--hitbox` size; hitboxes and events must lie inside their frames). If `export/` holds an older or `--chars` export, the disk check fails as stale: run `npm run export` again or delete `export/`.
 
 ## Fonts
 

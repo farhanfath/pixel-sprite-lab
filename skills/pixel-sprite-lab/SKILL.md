@@ -1,6 +1,6 @@
 ---
 name: pixel-sprite-lab
-description: Generate pixel-art character sprite sheets (32x48 and 24x32, 18 poses x 4 directions, including cast, attack, hurt, jump and KO actions) with optional RPG classes (wizard with staff, warrior with sword, archer with bow), plus effect sheets in any element colour (fireball, explosion, slash, arrow and the element skills ice spike, thunder bolt, poison rain and heal) and a JSON manifest with frame events (and hitboxes with --hitbox), using Pixel Sprite Lab's dependency-free Node CLI. Use when someone wants game-ready pixel characters, walk cycles, RPG heroes, attack or spell effects or a sprite atlas built from a description of hair, clothes, colours and accessories.
+description: Generate pixel-art character sprite sheets (32x48 and 24x32, 18 poses x 4 directions, including cast, attack, hurt, jump and KO actions) with optional RPG classes (wizard with staff, warrior with sword, archer with bow), plus effect sheets in any element colour (fireball, explosion, slash, arrow and the element skills ice spike, thunder bolt, poison rain and heal), status effect overlays (burn, freeze, poison, stun, power up), validated JSON skill presets (pose, effect, timing, hit-stop, shake, damage, status) and a JSON manifest with frame events (and hitboxes with --hitbox), using Pixel Sprite Lab's dependency-free Node CLI. Use when someone wants game-ready pixel characters, walk cycles, RPG heroes, attack or spell effects, skill or status data for a turn-based battle, or a sprite atlas built from a description of hair, clothes, colours and accessories.
 ---
 
 # Pixel Sprite Lab
@@ -53,7 +53,7 @@ Allowed values (exact strings):
 node <skill-dir>/export-sheet.mjs --chars <skill-dir>/examples/characters.json --out out/custom
 ```
 
-Prints `exported 2 characters, 5 VFX: 15 PNG (221 KB) + manifest.json -> out/custom` (path separator depends on the OS) and exits 0. `--chars` and `--out` are relative to the current directory. Without `--chars` it exports the 27 built-in example characters; without `--out` it writes to `./export` in the current directory.
+Prints `exported 2 characters, 5 VFX, 5 statuses: 17 PNG (230 KB) + manifest.json -> out/custom` (path separator depends on the OS) and exits 0. `--chars` and `--out` are relative to the current directory. Without `--chars` it exports the 27 built-in example characters; without `--out` it writes to `./export` in the current directory.
 
 Effects (fireball, explosion, slash, arrow, icespike, thunder, poisonrain, heal) come in the colours given by `--vfx`: built-in elements `fire`, `ice`, `electric`, `poison`, `light` (healing green and white), or `name=#hex` for any colour. Each sheet holds every effect in that colour. Default: all five elements. `--vfx none` skips effects. Each element has its own skill: fire = fireball + explosion, ice = icespike, electric = thunder, poison = poisonrain, light = heal.
 
@@ -64,6 +64,8 @@ node <skill-dir>/export-sheet.mjs --chars sprites/characters.json --out out/game
 `--hitbox` adds `hitbox: { x, y, w, h }` to every frame in the manifest, and the damage box to each `hit` event (off by default; it makes the manifest about 1.6 times larger). Use it when the game needs collision boxes from the manifest.
 
 `--class wizard|warrior|archer` gives that class to every character without a `class` of its own (`node <skill-dir>/export-sheet.mjs --class warrior --out out/warriors` turns all 27 built-in characters into warriors). The manifest records `class` and `weapon` per character.
+
+`--skills <file.json>` checks skill presets (see [Skill presets](#skill-presets)) and copies them into `manifest.skills`; `--skills builtin` uses the seven built-in ones.
 
 An unknown class fails with `Error: --class: unknown class "mage" (one of: wizard, warrior, archer)`; an unknown element fails with `Error: unknown element: lava (one of: fire, ice, electric, poison, light, or a hex colour)` before anything is written.
 
@@ -77,13 +79,15 @@ An unknown class fails with `Error: --class: unknown class "mage" (one of: wizar
 <out>/vfx-32x48/<name>.png    # 288x492: fireball 16x16 (rows down, up, left, right; 4 frames), explosion 32x32 (6 frames), slash 32x32 (4 rows, 4 frames), arrow 16x16 (4 rows, 2 frames),
                               #          icespike 32x32 (6), thunder 32x64 (5), poisonrain 48x60 (6), heal 32x48 (6)
 <out>/vfx-24x32/<name>.png    # 216x369: the same at 3/4 scale
+<out>/status-32x48.png        # 128x960: 4 frames x 20 rows (burn, freeze, poison, stun, buff x down, up, left, right)
+<out>/status-24x32.png        # 96x640
 ```
 
 Read frame rects from the manifest instead of computing them:
 `manifest.characters[id].sizes["32x48"].animations["walk_left"].frames` -> `[{ x, y, w, h, duration }]` (duration in ms).
 Anchor (feet) is `sizes[...].anchor`: `{16, 46}` at 32x48, `{12, 30}` at 24x32. Poses: idle, walk, sit, type, talk, read, run, cheer, stretch, play, game, use, sleep, cast, attack, hurt, jump, ko. Directions: down (front), up (back), left, right. `manifest.conventions` restates the layout, anchor and duration unit; `manifest.env` describes the environment atlas (`items[id].frames`, `anchor`, `footprint`, `seats`).
 
-Manifest `version: 1, minorVersion: 3`. Additions over 1.0 are optional fields only, and older rects do not move (new pose rows come after `cast`, new effect rows after the existing effects):
+Manifest `version: 1, minorVersion: 4`. Additions over 1.0 are optional fields only, and older rects do not move (new pose rows come after `cast`, new effect rows after the existing effects):
 
 - With `--hitbox`, every character frame has `hitbox: { x, y, w, h }` (opaque pixels, from the frame top-left).
 - `cast_<dir>` (4 frames: 180, 140, 120, 260 ms, `loop: false`) has `events: [{ type: "release", x, y }]` on frame index 2: spawn the projectile with its anchor on that point when the frame starts. Play `cast` once, then return to `idle`.
@@ -91,11 +95,35 @@ Manifest `version: 1, minorVersion: 3`. Additions over 1.0 are optional fields o
 - `hurt_<dir>` (3 frames: 90, 170, 220 ms, one-shot). `jump_<dir>` (4 frames: 110, 150, 170, 130 ms, one-shot) has `takeoff` on frame index 1 and `land` on index 3 (foot point): raise the sprite between them. `ko_<dir>` (4 frames: 130, 150, 170, 900 ms) has `hold: true`: stay on the last frame.
 - `manifest.characters[id].class` / `.weapon` are present when set.
 - Element skills (1.3, one-shot, one row each): `icespike` (spikes grow from the ground under the target, hold, shatter; `impact` on frame index 2), `thunder` (bolt from a cloud down to the target, flash, sparks; `impact` on index 1), `poisonrain` (cloud, rain over a wide area, bubbling puddle and smoke; `tick` on indexes 2, 3, 4), `heal` (rings and plus signs rising around the caster; `tick` on indexes 2, 3). Their `anchor` is a ground point: put it on the target's foot anchor (heal: the caster's). Frame `events: [{ type, x, y }]` mark when damage (or healing) applies; with `--hitbox` those frames also carry the area. `conventions.vfxAnchor` restates where each effect's anchor goes.
+- Status overlays (1.4, always): `manifest.status.effects[id]` = `{ name, tick?, skip?, atk? }` (tick: share of max HP lost at the start of each turn, burn 0.06, poison 0.08; skip: the turn is lost, freeze and stun; atk: damage multiplier, buff 1.3) and `manifest.status.sizes["32x48" | "24x32"]` = `{ sheet, frameW, frameH, anchor, animations }` with looping `<status>_<dir>` animations. Frame size and anchor equal the character's: draw the overlay over the character at the same position and facing.
+- `manifest.skills` (1.4, only with `--skills`): the skill presets by id.
 - `manifest.vfx[name].sizes["32x48" | "24x32"]` = `{ sheet, sheetW, sheetH, animations }` with `fireball_<dir>` (loop), `explosion` (one-shot), `slash_<dir>` (one-shot crescent, 50/60/70/90 ms) and `arrow_<dir>` (loop, 2 x 80 ms); each animation has `frameW`, `frameH`, `anchor` (ball/blast centre, slash apex, arrow head) and, with `--hitbox`, frames with `hitbox` (damage area; late explosion frames and the last slash frame have none). `base`/`core` give the colours used.
 
 Spell loop for a game: play `cast_right`; at the `release` frame put `vfx.fire...fireball_right` at `characterTopLeft + event`; move it; when its frame `hitbox` (needs `--hitbox`) overlaps the target's `hitbox`, play `explosion` once at the contact point. Melee: play `attack_right`; at the `hit` frame play `slash_right` with its anchor on the event and test the event `hitbox`. Bow: at `release` spawn `arrow_right` and move it like the fireball. The target plays `hurt`, or `ko` when it runs out of health. Element skill: play `cast_right`; at `release` play `icespike` (or `thunder`, `poisonrain`) once on the target's feet and apply damage on each frame with an `impact` or `tick` event; `heal` goes on the caster's own feet and restores health on each `tick`.
 
 Adding an effect (source repository): one entry in `EFFECTS` in `engine/vfx.js`, appended after the existing ones (`frames` in ms, `loop`, `dirs`, `size: { L, S }`, optional `h` for a non-square frame and `ground` for a ground anchor, and `draw(cv, k, frame, dir)` returning `{ anchor, hitbox, events }`), plus its frame count, size and event frames in `VFX_SPEC` in `selfcheck.mjs`. Sheets, manifest and the RPG Kit Effects gallery follow automatically. A skill for the arena is one entry in `SKILLS` in `engine/rpg.js` (`element`, `pose`, `on`, `projectile`/`impact`, `at: 'target' | 'self'`, `react`); a new element is one entry in `ELEMENTS` in `engine/vfx.js`.
+
+## Skill presets
+
+A skill preset is one JSON object that combines a caster pose, a projectile and/or effect, timing and the hit. `<skill-dir>/examples/skills.json` holds fireball, icespike, thunder, poisonrain, heal, slash and arrow; copy one and change it.
+
+```json
+{ "format": "pixel-sprite-skill", "version": 1, "id": "frostbolt", "name": "Frost Bolt", "element": "ice", "target": "enemy",
+  "pose": "cast", "trigger": "release",
+  "phases": { "windup": { "frames": [180, 140] }, "impact": { "frames": [120] }, "recovery": { "frames": [260], "rest": 240 } },
+  "projectile": { "effect": "fireball", "speed": 180 },
+  "effect": { "id": "explosion", "at": "contact", "delay": 0, "frames": [60, 80, 90, 110, 130, 150] },
+  "hitStop": 80, "shake": { "amp": 1, "ms": 160 },
+  "damage": { "kind": "damage", "power": 24, "crit": 0.1 },
+  "status": { "id": "freeze", "chance": 0.3, "turns": 1 }, "react": "freeze" }
+```
+
+- `element`: `fire`, `ice`, `electric`, `poison`, `light` or `#hex`; `target`: `enemy` (damage) or `ally`/`self` (heal); `pose` + `trigger`: `cast` + `release` or `attack` + `hit` (`release` with `"weapon": "bow"`).
+- `phases`: the pose's 4 frames split into wind-up (the 2 frames before the trigger), impact (from the trigger) and recovery (at least 1 frame), each 16 to 2000 ms; `recovery.rest` 0 to 3000 ms of idle afterwards.
+- `projectile` (`fireball` or `arrow`, `speed` 40 to 800 px/s, needs `release`) and/or `effect` (`id`, `at`: `contact`, `target` or `self` (ground effects only), `delay` 0 to 2000 ms, `frames`: one ms value per effect frame). At least one of the two.
+- `hitStop` 0 to 500 ms; `shake` `{ amp 0..8, ms 0..1500 }`; `damage` `{ kind: damage|heal, power 0..999, crit 0..1 }` (split over the effect's `impact`/`tick` frames); optional `status` `{ id, chance 0..1, turns 1..9 }`; `react`: `hit`, `freeze`, `shock`, `poison` or `heal` (heal moves only).
+
+Check presets with `node <skill-dir>/export-sheet.mjs --skills my-skills.json --vfx none --out out/check` (one object or an array): a bad preset fails before anything is written, with every problem and its field, e.g. `Error: my-skills.json[0] (frostbolt): hitStop: 900 must be a whole number from 0 to 500`. Unknown fields are refused too. The RPG Kit page has a Skill Editor that builds the same JSON with a live preview and timeline. Mapping to Godot 4 (SpriteFrames, AnimationPlayer tracks, status overlay child, hit-stop and shake): `docs/godot-mapping.md` in the source repository.
 
 ## 4. Verify
 
@@ -115,6 +143,7 @@ In the source repository, `npm test` additionally checks the engine and built-in
 | `Unknown or incomplete argument` (exit 2) | `--chars`, `--out`, `--vfx` and `--class` each need a value |
 | `unknown class "..."` / `unknown weapon "..."` | class: wizard, warrior, archer; weapon: sword, staff, bow |
 | `unknown element: ...` / `--vfx: bad name` | use fire, ice, electric, poison, light or `name=#hex` (name: letters, digits, `-`) |
+| `<file>[i] (id): <field>: ...` with `--skills` | fix that field of the preset; the message names the allowed values or range |
 | `Cannot find module .../export-sheet.mjs` | `<skill-dir>` is wrong; use the folder that holds this `SKILL.md` |
 | `npm test` (source repo only) reports `export/manifest.json is stale` | `./export` holds an older or custom export; run `npm run export` again or delete `export/` (use `--out` elsewhere for custom exports) |
 
