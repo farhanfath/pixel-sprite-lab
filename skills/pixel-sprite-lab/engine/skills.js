@@ -7,7 +7,8 @@
  * Format "pixel-sprite-skill" version 1 (see README "Skill presets"). Validate with Skills.validate(obj) -> [errors];
  * Skills.timeline(preset, {travel, dir}) turns a preset into absolute times (ms) for players and engines (Godot mapping:
  * docs/godot-mapping.md). BUILTIN holds the built-in presets; examples/skills.json is the same list as a file (npm test
- * checks they match, and that each agrees with SE.Rpg.skills and the effect/pose registries).
+ * checks they match, and that each agrees with SE.Rpg.skills and the effect/pose registries). The optional `sfx`
+ * { cast, travel, impact } holds procedural sounds (engine/sfx.js); a preset without it uses its element's kit.
  */
 (function (g) {
   'use strict';
@@ -16,23 +17,23 @@
   var FORMAT = 'pixel-sprite-skill', VERSION = 1;
   var CAST = { windup: { frames: [180, 140] }, impact: { frames: [120] }, recovery: { frames: [260], rest: 240 } };
   var ATTACK = { windup: { frames: [130, 70] }, impact: { frames: [110] }, recovery: { frames: [220], rest: 240 } };
-  function P(o, ph) { return Object.assign({ format: FORMAT, version: VERSION }, o, { phases: JSON.parse(JSON.stringify(ph)) }); }
+  function P(o, ph, kit) { return Object.assign({ format: FORMAT, version: VERSION }, o, { phases: JSON.parse(JSON.stringify(ph)), sfx: JSON.parse(JSON.stringify(SE.Sfx.KITS[kit])) }); }
   // key order matters only for readability; examples/skills.json holds the same objects
   var BUILTIN = [
-    P({ id: 'fireball', name: 'Fireball', element: 'fire', target: 'enemy', pose: 'cast', trigger: 'release', projectile: { effect: 'fireball', speed: 150 }, effect: { id: 'explosion', at: 'contact', delay: 0, frames: [60, 80, 90, 110, 130, 150] }, hitStop: 70, shake: { amp: 2, ms: 220 }, damage: { kind: 'damage', power: 26, crit: 0.1 }, status: { id: 'burn', chance: 0.5, turns: 3 }, react: 'hit' }, CAST),
-    P({ id: 'icespike', name: 'Ice spike', element: 'ice', target: 'enemy', pose: 'cast', trigger: 'release', effect: { id: 'icespike', at: 'target', delay: 160, frames: [70, 70, 110, 160, 90, 110] }, hitStop: 90, shake: { amp: 1, ms: 160 }, damage: { kind: 'damage', power: 22, crit: 0.1 }, status: { id: 'freeze', chance: 0.35, turns: 1 }, react: 'freeze' }, CAST),
-    P({ id: 'thunder', name: 'Thunder bolt', element: 'electric', target: 'enemy', pose: 'cast', trigger: 'release', effect: { id: 'thunder', at: 'target', delay: 160, frames: [70, 60, 70, 90, 120] }, hitStop: 110, shake: { amp: 3, ms: 260 }, damage: { kind: 'damage', power: 28, crit: 0.15 }, status: { id: 'stun', chance: 0.3, turns: 1 }, react: 'shock' }, CAST),
-    P({ id: 'poisonrain', name: 'Poison rain', element: 'poison', target: 'enemy', pose: 'cast', trigger: 'release', effect: { id: 'poisonrain', at: 'target', delay: 160, frames: [90, 90, 100, 100, 120, 150] }, hitStop: 0, shake: { amp: 1, ms: 120 }, damage: { kind: 'damage', power: 18, crit: 0.05 }, status: { id: 'poison', chance: 0.9, turns: 3 }, react: 'poison' }, CAST),
-    P({ id: 'heal', name: 'Heal', element: 'light', target: 'self', pose: 'cast', trigger: 'release', effect: { id: 'heal', at: 'self', delay: 0, frames: [80, 80, 90, 100, 110, 130] }, hitStop: 0, shake: { amp: 0, ms: 0 }, damage: { kind: 'heal', power: 30, crit: 0 }, status: { id: 'buff', chance: 0.5, turns: 2 }, react: 'heal' }, CAST),
-    P({ id: 'slash', name: 'Slash', element: '#d3dae3', target: 'enemy', pose: 'attack', trigger: 'hit', effect: { id: 'slash', at: 'contact', delay: 0, frames: [50, 60, 70, 90] }, hitStop: 60, shake: { amp: 1, ms: 120 }, damage: { kind: 'damage', power: 20, crit: 0.2 }, react: 'hit' }, ATTACK),
-    P({ id: 'arrow', name: 'Arrow', element: '#d3dae3', target: 'enemy', pose: 'attack', trigger: 'release', weapon: 'bow', projectile: { effect: 'arrow', speed: 200 }, hitStop: 40, shake: { amp: 1, ms: 100 }, damage: { kind: 'damage', power: 16, crit: 0.25 }, react: 'hit' }, ATTACK)
+    P({ id: 'fireball', name: 'Fireball', element: 'fire', target: 'enemy', pose: 'cast', trigger: 'release', projectile: { effect: 'fireball', speed: 150 }, effect: { id: 'explosion', at: 'contact', delay: 0, frames: [60, 80, 90, 110, 130, 150] }, hitStop: 70, shake: { amp: 2, ms: 220 }, damage: { kind: 'damage', power: 26, crit: 0.1 }, status: { id: 'burn', chance: 0.5, turns: 3 }, react: 'hit' }, CAST, 'fire'),
+    P({ id: 'icespike', name: 'Ice spike', element: 'ice', target: 'enemy', pose: 'cast', trigger: 'release', effect: { id: 'icespike', at: 'target', delay: 160, frames: [70, 70, 110, 160, 90, 110] }, hitStop: 90, shake: { amp: 1, ms: 160 }, damage: { kind: 'damage', power: 22, crit: 0.1 }, status: { id: 'freeze', chance: 0.35, turns: 1 }, react: 'freeze' }, CAST, 'ice'),
+    P({ id: 'thunder', name: 'Thunder bolt', element: 'electric', target: 'enemy', pose: 'cast', trigger: 'release', effect: { id: 'thunder', at: 'target', delay: 160, frames: [70, 60, 70, 90, 120] }, hitStop: 110, shake: { amp: 3, ms: 260 }, damage: { kind: 'damage', power: 28, crit: 0.15 }, status: { id: 'stun', chance: 0.3, turns: 1 }, react: 'shock' }, CAST, 'electric'),
+    P({ id: 'poisonrain', name: 'Poison rain', element: 'poison', target: 'enemy', pose: 'cast', trigger: 'release', effect: { id: 'poisonrain', at: 'target', delay: 160, frames: [90, 90, 100, 100, 120, 150] }, hitStop: 0, shake: { amp: 1, ms: 120 }, damage: { kind: 'damage', power: 18, crit: 0.05 }, status: { id: 'poison', chance: 0.9, turns: 3 }, react: 'poison' }, CAST, 'poison'),
+    P({ id: 'heal', name: 'Heal', element: 'light', target: 'self', pose: 'cast', trigger: 'release', effect: { id: 'heal', at: 'self', delay: 0, frames: [80, 80, 90, 100, 110, 130] }, hitStop: 0, shake: { amp: 0, ms: 0 }, damage: { kind: 'heal', power: 30, crit: 0 }, status: { id: 'buff', chance: 0.5, turns: 2 }, react: 'heal' }, CAST, 'light'),
+    P({ id: 'slash', name: 'Slash', element: '#d3dae3', target: 'enemy', pose: 'attack', trigger: 'hit', effect: { id: 'slash', at: 'contact', delay: 0, frames: [50, 60, 70, 90] }, hitStop: 60, shake: { amp: 1, ms: 120 }, damage: { kind: 'damage', power: 20, crit: 0.2 }, react: 'hit' }, ATTACK, 'slash'),
+    P({ id: 'arrow', name: 'Arrow', element: '#d3dae3', target: 'enemy', pose: 'attack', trigger: 'release', weapon: 'bow', projectile: { effect: 'arrow', speed: 200 }, hitStop: 40, shake: { amp: 1, ms: 100 }, damage: { kind: 'damage', power: 16, crit: 0.25 }, react: 'hit' }, ATTACK, 'arrow')
   ];
 
   // allowed values; ranges are inclusive [min, max]
   var LIMIT = { frame: [16, 2000], delay: [0, 2000], rest: [0, 3000], hitStop: [0, 500], amp: [0, 8], shakeMs: [0, 1500], speed: [40, 800], power: [0, 999], turns: [1, 9] };
   var TARGETS = ['enemy', 'ally', 'self'], ATS = ['contact', 'target', 'self'], KINDS = ['damage', 'heal'], REACTS = ['hit', 'freeze', 'shock', 'poison', 'heal'];
   var KEYS = {
-    top: ['format', 'version', 'id', 'name', 'element', 'target', 'pose', 'trigger', 'weapon', 'phases', 'projectile', 'effect', 'hitStop', 'shake', 'damage', 'status', 'react'],
+    top: ['format', 'version', 'id', 'name', 'element', 'target', 'pose', 'trigger', 'weapon', 'phases', 'projectile', 'effect', 'hitStop', 'shake', 'damage', 'status', 'react', 'sfx'],
     phases: ['windup', 'impact', 'recovery'], phase: ['frames'], recovery: ['frames', 'rest'], projectile: ['effect', 'speed'],
     effect: ['id', 'at', 'delay', 'frames'], shake: ['amp', 'ms'], damage: ['kind', 'power', 'crit'], status: ['id', 'chance', 'turns']
   };
@@ -126,6 +127,7 @@
       int(S.status.turns, LIMIT.turns, 'status.turns');
     }
     one(S.react, REACTS, 'react');
+    if (S.sfx !== undefined) E = E.concat(SE.Sfx.validate(S.sfx, S));
     return E;
   }
   // JSON text -> { skill, errors }
@@ -163,13 +165,17 @@
     ph.windup.frames.concat(ph.impact.frames).forEach(function (ms, i) { pose.push({ frame: i, at: tt, ms: ms }); tt += ms; });
     tt = impactEnd;
     ph.recovery.frames.forEach(function (ms, i) { pose.push({ frame: ph.windup.frames.length + ph.impact.frames.length + i, at: tt, ms: ms }); tt += ms; });
-    var end = tt + (ph.recovery.rest || 0);
+    var end = tt + (ph.recovery.rest || 0), kit = SE.Sfx.forSkill(S), sounds = [];
+    // sounds (the preset's sfx, else its element's kit): cast as the wind-up starts, travel as the projectile leaves, impact on each hit
+    if (kit.cast) sounds.push({ event: 'cast', at: 0 });
+    if (kit.travel && S.projectile) sounds.push({ event: 'travel', at: trig });
+    if (kit.impact) hits.forEach(function (h) { sounds.push({ event: 'impact', at: h }); });
     return {
       dir: dir, casterAnim: S.pose + '_' + dir, trigger: trig, pose: pose, poseIdle: tt,
       phases: { windup: [0, trig], impact: [trig, impactEnd], recovery: [impactEnd, end] },
       projectile: S.projectile ? { from: trig, to: arrive, anim: S.projectile.effect + '_' + dir } : null,
       effect: fx, hits: hits, hitStop: { at: hits[0], ms: S.hitStop }, shake: { at: hits[0], amp: S.shake.amp, ms: S.shake.ms },
-      end: end, total: end + S.hitStop
+      sounds: sounds, end: end, total: end + S.hitStop
     };
   }
   // wall-clock ms since the skill started -> timeline ms (playback stands still for hitStop.ms at the first hit)

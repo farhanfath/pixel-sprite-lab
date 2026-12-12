@@ -45,6 +45,11 @@
         "frames": [260],
         "rest": 240
       }
+    },
+    "sfx": {
+      "cast": { "wave": "saw", "freq": 180, "slide": 12, "attack": 30, "hold": 80, "release": 180, "noise": 0.3, "filter": 2200, "volume": 0.45 },
+      "travel": { "wave": "noise", "freq": 700, "slide": -5, "attack": 40, "hold": 220, "release": 220, "noise": 0.6, "filter": 1600, "volume": 0.3 },
+      "impact": { "wave": "noise", "freq": 420, "slide": -24, "attack": 2, "hold": 50, "release": 420, "noise": 1, "filter": 2600, "volume": 0.8 }
     }
   },
   {
@@ -89,6 +94,10 @@
         "frames": [260],
         "rest": 240
       }
+    },
+    "sfx": {
+      "cast": { "wave": "triangle", "freq": 880, "slide": 12, "attack": 10, "hold": 60, "release": 220, "noise": 0.1, "filter": 7000, "volume": 0.4 },
+      "impact": { "wave": "square", "freq": 1568, "slide": -2, "attack": 0, "hold": 20, "release": 300, "noise": 0.35, "filter": 9000, "volume": 0.4 }
     }
   },
   {
@@ -133,6 +142,10 @@
         "frames": [260],
         "rest": 240
       }
+    },
+    "sfx": {
+      "cast": { "wave": "square", "freq": 220, "slide": 24, "attack": 20, "hold": 140, "release": 120, "noise": 0.2, "filter": 3000, "volume": 0.3 },
+      "impact": { "wave": "noise", "freq": 2400, "slide": -40, "attack": 0, "hold": 90, "release": 560, "noise": 0.8, "filter": 6000, "volume": 0.8 }
     }
   },
   {
@@ -177,6 +190,10 @@
         "frames": [260],
         "rest": 240
       }
+    },
+    "sfx": {
+      "cast": { "wave": "triangle", "freq": 260, "slide": -7, "attack": 20, "hold": 80, "release": 200, "noise": 0.2, "filter": 1800, "volume": 0.45 },
+      "impact": { "wave": "square", "freq": 150, "slide": -12, "attack": 10, "hold": 120, "release": 320, "noise": 0.45, "filter": 900, "volume": 0.6 }
     }
   },
   {
@@ -221,6 +238,10 @@
         "frames": [260],
         "rest": 240
       }
+    },
+    "sfx": {
+      "cast": { "wave": "sine", "freq": 523, "slide": 12, "attack": 40, "hold": 120, "release": 260, "noise": 0, "filter": 6000, "volume": 0.45 },
+      "impact": { "wave": "triangle", "freq": 784, "slide": 12, "attack": 10, "hold": 160, "release": 480, "noise": 0.05, "filter": 8000, "volume": 0.5 }
     }
   },
   {
@@ -260,6 +281,10 @@
         "frames": [220],
         "rest": 240
       }
+    },
+    "sfx": {
+      "cast": { "wave": "noise", "freq": 3200, "slide": -12, "attack": 10, "hold": 20, "release": 130, "noise": 1, "filter": 7000, "volume": 0.35 },
+      "impact": { "wave": "square", "freq": 170, "slide": -24, "attack": 0, "hold": 30, "release": 150, "noise": 0.6, "filter": 2400, "volume": 0.6 }
     }
   },
   {
@@ -298,6 +323,11 @@
         "frames": [220],
         "rest": 240
       }
+    },
+    "sfx": {
+      "cast": { "wave": "triangle", "freq": 620, "slide": -24, "attack": 0, "hold": 20, "release": 110, "noise": 0.1, "filter": 5000, "volume": 0.45 },
+      "travel": { "wave": "noise", "freq": 4200, "slide": -12, "attack": 20, "hold": 60, "release": 160, "noise": 1, "filter": 5000, "volume": 0.18 },
+      "impact": { "wave": "square", "freq": 300, "slide": -36, "attack": 0, "hold": 15, "release": 110, "noise": 0.4, "filter": 3000, "volume": 0.55 }
     }
   }
 ]
