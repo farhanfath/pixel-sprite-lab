@@ -2,7 +2,8 @@
 // A larger bust portrait (80x80) for avatars, profile pictures and logos, drawn with the engine's own
 // canvas (materials, automatic shading, ambient occlusion, selective outline). Pure pixels, no anti-aliasing.
 // Reads the same character JSON as export-sheet.mjs. Supported: top.style flannel or tee (other tops are drawn
-// as a plain tee), hair.style textured, crop, frenchcrop, quiff or comma (others fall back to crop), acc watch and sling.
+// as a plain tee), hair.style textured, crop, frenchcrop, quiff or comma (others fall back to crop), acc watch and sling,
+// face v1, v2 or v3 (see BUST_FACES; default v1).
 // Usage: node scripts/make-avatar.mjs --chars <file.json> --out <dir> [--bg #rrggbb]
 // Per character it writes, scaled only by whole numbers (nearest neighbour):
 //   <id>/avatar-80.png (native), avatar-400.png (5x), avatar-400-bg.png (5x on a solid colour),
@@ -139,37 +140,47 @@ function drawHair(cv, P) {
 }
 
 /* ---------- face ---------- */
+// The face follows the 32x48 sprite at about 2.2x: big eyes (dark upper lid, white on the outer side, a light
+// glint top-left of the iris), short straight brows, one-pixel nose, small closed smile. Faces (P.face):
+// v1 closed smile as on the sprite (default), v2 a slightly wider smile, lips parted, no teeth,
+// v3 the v1 smile with a bolder brow and a lash flick at the outer corner.
+// Eye grids, screen-left eye (outer corner left); '#' lid, 'W'/'w' white, '1'-'3' iris, 'H' glint, '.' skin untouched.
+const EYE = ['#######', 'WWWH111', 'WWWH112', 'WWw1122', 'ww12233', '.w2333.'];
+const SMILE = [[35, 38, 1, 3], [44, 38, 1, 3], [36, 39, 1, 2], [43, 39, 1, 2], [37, 40, 6, 1]];
+export const BUST_FACES = {
+  v1: { brow: [[27, 25, 33, 25], [28, 26, 33, 26]], mouth: SMILE },
+  v2: { brow: [[27, 25, 33, 25], [28, 26, 33, 26]], mouth: [[33, 37, 1, 2], [46, 37, 1, 2], [34, 38, 2, 1], [44, 38, 2, 1], [36, 39, 8, 0], [37, 40, 6, 0], [39, 40, 2, 2, 'tongue'], [38, 41, 4, 1]] },
+  v3: { brow: [[27, 25, 34, 24], [27, 26, 34, 25], [28, 27, 32, 27]], lash: true, mouth: SMILE }
+};
 function drawFace(cv, P, o) {
-  const blink = o.blink;
-  // brows: thick, hair coloured, slight arch
-  [[27, 27], [28, 26], [29, 26], [30, 26], [31, 26], [32, 26], [33, 27]].forEach(([x, y]) => { cv.dot(x, y, 'hair', 2); cv.dot(x, y + 1, 'hair', 1); });
-  [[47, 27], [48, 26], [49, 26], [50, 26], [51, 26], [52, 26], [53, 27]].forEach(([x, y]) => { cv.dot(x, y, 'hair', 2); cv.dot(x, y + 1, 'hair', 1); });
-  const eye = (x0, outerLeft) => {
-    if (blink) {
-      // happy closed eyes: upward arcs
-      cv.dot(x0, 33, 'eye', 0); cv.hdots(x0 + 1, x0 + 3, 32, 'eye', 0); cv.dot(x0 + 4, 33, 'eye', 0);
-      return;
+  const F = BUST_FACES[P.face] || BUST_FACES.v1, mirror = (x) => 79 - x;
+  // brows: hair coloured, [x0, y0, x1, y1] lines on the left, mirrored on the right
+  F.brow.forEach(([x0, y0, x1, y1], row) => {
+    for (let x = x0; x <= x1; x++) {
+      const y = Math.round(y0 + (y1 - y0) * (x - x0) / Math.max(1, x1 - x0)), lv = row ? 1 : 2;
+      cv.dot(x, y, 'hair', lv); cv.dot(mirror(x), y, 'hair', lv);
     }
-    cv.hdots(x0, x0 + 4, 30, 'eye', 0);
-    cv.dot(outerLeft ? x0 - 1 : x0 + 5, 31, 'eye', 0);
-    const ow = outerLeft ? x0 : x0 + 4, ir = outerLeft ? x0 + 1 : x0;
-    cv.vdots(ow, 31, 33, 'white', 4); cv.dot(ow, 33, 'white', 2);
-    for (let y = 31; y <= 33; y++) for (let x = ir; x < ir + 4; x++) cv.dot(x, y, 'eye', y === 31 ? 1 : y === 32 ? 2 : 3);
-    cv.dot(ir + 1, 31, 'white', 4); cv.dot(ir + 2, 33, 'eye', 4);
-    cv.hdots(x0, x0 + 4, 34, 'skin', 2);  // lower lid, squinting a little from the smile
-  };
-  eye(27, true); eye(48, false);
-  // nose
-  cv.dot(40, 36, 'skin', 2); cv.dot(41, 37, 'skin', 2); cv.dot(39, 38, 'skin', 1); cv.dot(42, 38, 'skin', 1); cv.dot(40, 38, 'skin', 4);
-  // wide smile with teeth
-  cv.dot(33, 40, 'mouth', 1); cv.dot(47, 40, 'mouth', 1);
-  cv.hdots(34, 46, 41, 'mouth', 0);
-  cv.hdots(35, 45, 42, 'white', 4); cv.dot(35, 42, 'white', 3); cv.dot(45, 42, 'white', 3);
-  cv.hdots(36, 44, 43, 'mouth', 1); cv.hdots(38, 42, 43, 'tongue', 3);
-  cv.hdots(37, 43, 44, 'mouth', 0);
-  cv.hdots(38, 42, 45, 'skin', 4);  // lower lip catches the light
-  // cheeks
-  [[26, 38], [27, 38], [28, 39], [52, 39], [53, 38], [54, 38]].forEach(([x, y]) => cv.dot(x, y, 'blush', 3));
+  });
+  const X0 = 28, Y0 = 29;
+  if (o.blink) {
+    // happy closed eyes: upward arcs
+    for (const m of [(x) => x, mirror]) { cv.dot(m(X0), 32, 'eye', 0); cv.hdots(Math.min(m(X0 + 1), m(X0 + 5)), Math.max(m(X0 + 1), m(X0 + 5)), 31, 'eye', 0); cv.dot(m(X0 + 6), 32, 'eye', 0); }
+  } else {
+    const MAT = { '#': ['eye', 0], W: ['white', 4], w: ['white', 2], H: ['white', 4], 1: ['eye', 1], 2: ['eye', 2], 3: ['eye', 3] };
+    const iris = EYE[1].indexOf('H');
+    EYE.forEach((row, j) => [...row].forEach((c, i) => {
+      if (c === '.') return;
+      cv.dot(X0 + i, Y0 + j, ...MAT[c]);
+      // right eye: mirrored, but the glint stays top-left of the iris (light from the top left)
+      cv.dot(mirror(X0 + i), Y0 + j, ...MAT[c === 'H' ? '1' : c]);
+    }));
+    EYE.forEach((row, j) => { if (row[iris] === 'H') cv.dot(mirror(X0 + row.length - 1), Y0 + j, 'white', 4); });
+    if (F.lash) for (const m of [(x) => x, mirror]) { cv.dot(m(X0 - 1), Y0, 'eye', 0); cv.dot(m(X0 - 2), Y0 - 1, 'eye', 0); }
+  }
+  // nose: one shaded pixel pair like the sprite's
+  cv.dot(40, 35, 'skin', 2); cv.dot(40, 36, 'skin', 1);
+  // mouth: [x, y, length, level, material] runs
+  F.mouth.forEach(([x, y, n, lv, mat = 'mouth']) => cv.hdots(x, x + n - 1, y, mat, lv));
 }
 
 /* ---------- clothes ---------- */

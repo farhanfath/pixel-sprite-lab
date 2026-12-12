@@ -145,6 +145,20 @@ for (const [what, all, got] of [['hair', SE.Hair.list, used((p) => [p.hair.style
     }
     need(cells === 0, `bust ${style}: ${cells} checkerboard cells on the sides of the head`);
   }
+  // bust faces (as on the 32x48 sprite): each eye has a light glint and a dark iris, the smile shows no teeth,
+  // and the three faces differ
+  const lum = (r, x, y) => { const i = (y * r.w + x) * 4; return r.data[i] * 0.3 + r.data[i + 1] * 0.59 + r.data[i + 2] * 0.11; };
+  const faces = new Set();
+  for (const face of Object.keys(AV.BUST_FACES)) {
+    const r = AV.renderBust({ ...C, hair: { ...C.hair, style: 'quiff' }, face }), box = (x0, x1, y0, y1, f) => { let n = 0; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (f(lum(r, x, y))) n++; return n; };
+    for (const [x0, x1] of [[28, 34], [45, 51]]) {
+      need(box(x0, x1, 30, 32, (v) => v > 220) >= 2, `bust face ${face}: eye at x ${x0} has no glint`);
+      need(box(x0, x1, 30, 34, (v) => v < 50) >= 8, `bust face ${face}: eye at x ${x0} has no dark iris`);
+    }
+    need(box(32, 47, 36, 43, (v) => v > 200) === 0, `bust face ${face}: teeth in the smile`);
+    faces.add(Buffer.from(r.data).toString('base64'));
+  }
+  need(faces.size === Object.keys(AV.BUST_FACES).length, 'bust: two faces look the same');
   // favicon 16x16: hair reaches the top row and both side columns (nothing cut off), the mouth is still in
   for (const style of CUTS) {
     const f = AV.faviconHead({ ...C, hair: { ...C.hair, style } }), A = (x, y) => f.data[(y * 16 + x) * 4 + 3];

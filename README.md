@@ -219,7 +219,7 @@ Everything the exporter needs lives in `skills/pixel-sprite-lab/` (the folder an
 | `skills/pixel-sprite-lab/examples/characters.json` | two-character `--chars` example |
 | `skills/pixel-sprite-lab/examples/rpg.json` | `--chars` example with classes: the mascot as wizard, warrior and archer, an archer and a warrior with a staff |
 | `skills/pixel-sprite-lab/examples/farhan.json` | `--chars` example: the author's mascot `farhan` (variant C with the `quiff` haircut), the earlier variants A, B and C, and C with the `frenchcrop` and `comma` haircuts |
-| `scripts/make-avatar.mjs` | `node scripts/make-avatar.mjs --chars <file> --out <dir>`: a larger bust portrait (avatar, logo, favicons) for characters in `flannel` or `tee`; hair `textured`, `crop`, `frenchcrop`, `quiff` or `comma` |
+| `scripts/make-avatar.mjs` | `node scripts/make-avatar.mjs --chars <file> --out <dir>`: a larger bust portrait (avatar, logo, favicons) for characters in `flannel` or `tee`; hair `textured`, `crop`, `frenchcrop`, `quiff` or `comma`; optional `face` `v1` (closed smile as on the sprite, default), `v2` (wider smile, no teeth) or `v3` (bolder brows, lash flick) |
 | `selfcheck.mjs` | `npm test` |
 | `fixtures/manifest-v1.0.json`, `fixtures/manifest-v1.1.json` | unchanged manifests from the 1.0 and 1.1 exporters (one character each), kept to prove old manifests still validate |
 | `scripts/make-assets.mjs` | `npm run assets`: renders `favicon.ico` and `assets/` (favicon, apple-touch-icon, 1200×630 social preview) with the engine |
