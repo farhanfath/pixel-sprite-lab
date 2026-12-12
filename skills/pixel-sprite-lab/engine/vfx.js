@@ -133,7 +133,7 @@
     var dir = o.dir || 'right'; if (E.dirs && !DV[dir]) throw new Error('unknown dir: ' + dir);
     var m = E.draw(cv, k, f, DV[dir]);
     var data = cv.render({ ao: false });
-    return { w: W, h: W, data: data, anchor: m.anchor || { x: W / 2, y: W / 2 }, hitbox: m.hitbox || null, oob: cv.oob, edge: !!cv.edgeTouch };
+    return { w: W, h: W, data: data, anchor: m.anchor || { x: W / 2, y: W / 2 }, hitbox: m.hitbox || null, palette: cv.palette(), oob: cv.oob, edge: !!cv.edgeTouch };
   }
 
   /* Sheet per elemen per ukuran: baris fireball_down/up/left/right, lalu explosion. Kolom = frame. */
@@ -143,11 +143,13 @@
     var W = 0, H = 0;
     rows.forEach(function (r) { var E = EFFECTS[r[0]], s = E.size[size]; W = Math.max(W, s * E.frames.length); H += s; });
     var img = new SE.Atlas.Image(W, H), anims = {}, y = 0;
+    img.palette = [];
     rows.forEach(function (row) {
       var fx = row[0], E = EFFECTS[fx], s = E.size[size], frames = [], anchor;
       E.frames.forEach(function (dur, f) {
         var r = render(fx, { element: el, size: size, dir: row[1] || undefined, frame: f });
         img.blit(r.data, r.w, r.h, f * s, y, 1);
+        img.palette = SE.Atlas.mergePalette(img.palette, r.palette);
         var fr = { x: f * s, y: y, w: s, h: s, duration: dur };
         if (opt && opt.hitbox && r.hitbox) fr.hitbox = r.hitbox;
         frames.push(fr); anchor = r.anchor;
