@@ -79,7 +79,8 @@
     function running() { return L.playing && L.visible && !document.hidden; }
     function tick(now) {
       if (!running()) { L.raf = 0; return; }
-      try { L.at += Math.min(100, now - L.last); L.last = now; draw(L.at); }
+      // the first rAF time can be earlier than the performance.now() update() took: never step the clock back
+      try { L.at += Math.max(0, Math.min(100, now - L.last)); L.last = now; draw(L.at); }
       catch (e) { L.raf = 0; showErr((e && e.stack) || String(e)); return; }
       L.raf = requestAnimationFrame(tick);
     }
