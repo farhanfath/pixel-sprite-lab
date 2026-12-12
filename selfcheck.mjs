@@ -276,7 +276,7 @@ for (const page of ['index.html', 'rpg.html']) {
   const html = fs.readFileSync(path.join(HERE, page), 'utf8'), refs = [...html.matchAll(/(?:src|href)="([^"#:?]+\.(?:js|css))(\?v=([0-9a-f]+))?"/g)];
   checks++; if (!refs.length) fail(`${page}: no scripts found`);
   for (const [, file, , v] of refs) {
-    const want = crypto.createHash('sha1').update(fs.readFileSync(path.join(HERE, file))).digest('hex').slice(0, 8);
+    const want = crypto.createHash('sha1').update(fs.readFileSync(path.join(HERE, file), 'utf8').replace(/\r\n/g, '\n')).digest('hex').slice(0, 8);
     checks++; if (v !== want) fail(`${page}: ${file}?v=${v || '(none)'} should be ?v=${want} (run npm run stamp)`);
   }
   checks++; if (!/<nav[^>]*>[\s\S]*href="\.\/"[\s\S]*href="rpg\.html"[\s\S]*<\/nav>/.test(html)) fail(`${page}: the nav needs the Sprite Lab and RPG Kit tabs`);
