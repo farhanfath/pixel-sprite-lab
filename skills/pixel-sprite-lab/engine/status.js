@@ -5,7 +5,8 @@
  * Colours come from an element ramp (SE.Vfx.element), so the overlay uses the same palette rules as everything else.
  * A new status is one entry in STATUS (frames in ms, element, draw, and what it does in a turn-based fight):
  *   tick: share of max HP lost at the start of each turn (burn, poison); skip: the turn is lost (freeze, stun);
- *   atk: damage multiplier while it lasts (buff). Sheets, manifest, RPG Kit gallery and battle arena follow the registry.
+ *   atk: damage multiplier while it lasts (buff); sfx: its procedural sound (burn hiss, freeze clink, poison bubble,
+ *   stun buzz, buff chime). Sheets, manifest, RPG Kit gallery and battle arena follow the registry.
  * Status.render(id, {size, dir, frame}) -> {w,h,data,anchor,events,palette,oob,edge}
  * Status.buildSheet(size, {}) -> {image, animations}: one row per status x direction, frames in columns.
  */
@@ -105,12 +106,13 @@
 
   /* Registry. frames: ms per frame (always a loop). element: colour (built-in element name or hex). Gameplay hints for a
      turn-based fight (read by engine/battle.js and written to the manifest): tick, skip, atk. */
+  var snd = SE.Sfx.sound;  // sfx: the sound when the status lands, ticks or costs a turn (engine/sfx.js)
   var STATUS = {
-    burn: { name: 'Burn', element: 'fire', frames: [110, 110, 110, 110], tick: 0.06, draw: burn, icon: ['..#..', '.##..', '.###.', '##.##', '.###.'] },
-    freeze: { name: 'Freeze', element: 'ice', frames: [170, 140, 170, 140], skip: true, draw: freeze, icon: ['#.#.#', '.###.', '##.##', '.###.', '#.#.#'] },
-    poison: { name: 'Poison', element: 'poison', frames: [150, 150, 150, 150], tick: 0.08, draw: poison, icon: ['..#..', '.###.', '#####', '#####', '.###.'] },
-    stun: { name: 'Stun', element: 'electric', frames: [100, 100, 100, 100], skip: true, draw: stun, icon: ['..#..', '.###.', '#####', '.###.', '.#.#.'] },
-    buff: { name: 'Power up', element: '#e8b04a', frames: [120, 120, 120, 120], atk: 1.3, draw: buff, icon: ['..#..', '.###.', '#####', '..#..', '..#..'] }
+    burn: { name: 'Burn', element: 'fire', frames: [110, 110, 110, 110], tick: 0.06, sfx: snd('noise', 5200, -12, 30, 120, 260, 1, 4500, 0.3), draw: burn, icon: ['..#..', '.##..', '.###.', '##.##', '.###.'] },
+    freeze: { name: 'Freeze', element: 'ice', frames: [170, 140, 170, 140], skip: true, sfx: snd('triangle', 2637, 0, 0, 10, 220, 0.05, 12000, 0.4), draw: freeze, icon: ['#.#.#', '.###.', '##.##', '.###.', '#.#.#'] },
+    poison: { name: 'Poison', element: 'poison', frames: [150, 150, 150, 150], tick: 0.08, sfx: snd('sine', 240, 19, 5, 40, 120, 0, 3000, 0.45), draw: poison, icon: ['..#..', '.###.', '#####', '#####', '.###.'] },
+    stun: { name: 'Stun', element: 'electric', frames: [100, 100, 100, 100], skip: true, sfx: snd('saw', 110, 0, 10, 220, 120, 0.15, 1400, 0.3), draw: stun, icon: ['..#..', '.###.', '#####', '.###.', '.#.#.'] },
+    buff: { name: 'Power up', element: '#e8b04a', frames: [120, 120, 120, 120], atk: 1.3, sfx: snd('triangle', 660, 12, 10, 80, 320, 0, 8000, 0.4), draw: buff, icon: ['..#..', '.###.', '#####', '..#..', '..#..'] }
   };
 
   function canvasFor(el, w, h) {

@@ -26,6 +26,7 @@ const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] 
   --hitbox add a hitbox { x, y, w, h } to every frame in the manifest (off by default: it makes the manifest about 1.6x larger).
   --skills skill presets ("pixel-sprite-skill" v1: one object or an array) to check and copy into manifest.skills;
            "builtin" copies the ${SE.Skills.BUILTIN.length} built-in presets. A preset that fails the check stops the export.
+           Also writes each skill's and status's procedural sounds to sfx/*.wav (16-bit PCM mono, 44.1 kHz) and manifest.sfx.
   Status overlays (${SE.Status.list.join(', ')}) are always written: status-32x48.png and status-24x32.png.`;
 
 // --skills: reads presets from a file ("builtin" = the built-in list) and checks each one; -> { id: preset }
@@ -141,7 +142,8 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
       vfxAnchor: 'projectiles: their centre; explosion: its centre; slash: the contact point; icespike, thunder, poisonrain, heal: the ground point, put it on the target\'s foot anchor (heal: the caster\'s)',
       hold: 'animations with hold: true (ko) stop on their last frame instead of returning to idle',
       status: 'status.sizes[size].animations["<status>_<dir>"]: a looping overlay the size of a character frame with the same foot anchor; draw it over the character, facing the same way, while the status lasts. status.effects[id]: tick = share of max HP lost each turn, skip = the turn is lost, atk = damage multiplier',
-      ...(skills && { skills: 'skills[id]: a "pixel-sprite-skill" v1 preset (pose, trigger event, projectile/effect animations, per-phase frame ms, hit-stop, shake, damage, status); see docs/godot-mapping.md' })
+      ...(skills && { skills: 'skills[id]: a "pixel-sprite-skill" v1 preset (pose, trigger event, projectile/effect animations, per-phase frame ms, hit-stop, shake, damage, status, sfx); see docs/godot-mapping.md' }),
+      ...(skills && { sfx: 'sfx.sounds[name]: a WAV file; "<skill>_cast" plays as the wind-up starts, "<skill>_travel" as the projectile leaves, "<skill>_impact" on every hit, "status_<id>" when the status lands, ticks or costs a turn' })
     },
     teams: {},
     characters: {},
@@ -181,8 +183,16 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
     files[rel] = sh.image;
     manifest.status.sizes[label] = { sheet: rel, sheetW: sh.image.w, sheetH: sh.image.h, frameW: sh.frameW, frameH: sh.frameH, anchor: sh.anchor, animations: sh.animations };
   }
-  if (skills) manifest.skills = skills;
-  return { manifest, files };
+  const sounds = {};
+  if (skills) {
+    manifest.skills = skills;
+    // procedural SFX: the preset's sfx (else its element's kit) and each status's sound, as 16-bit mono WAV
+    manifest.sfx = { rate: SE.Sfx.RATE, bits: 16, channels: 1, sounds: {} };
+    const add = (name, s) => { const rel = `sfx/${name}.wav`; sounds[rel] = SE.Sfx.wav(SE.Sfx.synth(s)); manifest.sfx.sounds[name] = { file: rel, ms: SE.Sfx.duration(s) }; };
+    for (const [id, S] of Object.entries(skills)) for (const [ev, s] of Object.entries(SE.Sfx.forSkill(S))) add(`${id}_${ev}`, s);
+    for (const id of SE.Status.list) add(`status_${id}`, SE.Status.STATUS[id].sfx);
+  }
+  return { manifest, files, sounds };
 }
 
 function main(argv) {
@@ -199,15 +209,17 @@ function main(argv) {
   let presets, vfx, skills = null;
   try { presets = withClass(chars ? loadChars(chars) : SE.PRESETS, cls); vfx = parseVfx(vfxArg); if (skillsArg) skills = loadSkills(skillsArg === 'builtin' ? 'builtin' : path.resolve(skillsArg)); }
   catch (e) { console.error(`Error: ${e.message}`); return 1; }
-  const { manifest, files } = buildAll(presets, vfx, { hitbox }, skills);
+  const { manifest, files, sounds } = buildAll(presets, vfx, { hitbox }, skills);
   let n = 0, bytes = 0;
   for (const [rel, img] of Object.entries(files)) {
     const p = path.join(out, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     const b = png(img); fs.writeFileSync(p, b); n++; bytes += b.length;
   }
+  let w = 0;
+  for (const [rel, b] of Object.entries(sounds)) { const p = path.join(out, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, b); w++; bytes += b.length; }
   fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 1));
-  console.log(`exported ${presets.length} characters, ${vfx.length} VFX, ${SE.Status.list.length} statuses${skills ? `, ${Object.keys(skills).length} skills` : ''}: ${n} PNG (${(bytes / 1024).toFixed(0)} KB) + manifest.json -> ${path.relative(process.cwd(), out) || out}`);
+  console.log(`exported ${presets.length} characters, ${vfx.length} VFX, ${SE.Status.list.length} statuses${skills ? `, ${Object.keys(skills).length} skills` : ''}: ${n} PNG${w ? ` + ${w} WAV` : ''} (${(bytes / 1024).toFixed(0)} KB) + manifest.json -> ${path.relative(process.cwd(), out) || out}`);
   return 0;
 }
 

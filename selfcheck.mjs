@@ -14,7 +14,8 @@
 // Stage 4 (1.4): status overlays (burn, freeze, poison, stun, buff: frame count and size, inside the frame, palette, on the
 // body of the mascot and another character in every direction and size), skill presets (schema, the built-in presets valid,
 // equal to examples/skills.json and consistent with the pose/effect/skill registries, rejected mistakes, phase timing),
-// the turn-based battle rules (same seed = same fight, statuses tick/skip, a winner), and that a 1.3 manifest still validates.
+// the turn-based battle rules (same seed = same fight, statuses tick/skip, a winner), procedural SFX (valid, deterministic,
+// not silent, no clipping or NaN, valid 16-bit WAV, presets without sfx still valid) and that a 1.3 manifest still validates.
 // Palette: every pixel of every frame (presets, examples, all classes on every preset, VFX, status overlays) and of the exported sheets
 // comes from the engine palette, and no debug marker colour (magenta/cyan event dots, red marks) reaches a sheet.
 // Run: node selfcheck.mjs
@@ -464,6 +465,65 @@ let statusFrames = 0;
   need(/\[0\] \(bad\): hitStop:/.test(msg), `--skills: a broken preset should stop the export (${msg})`);
 }
 
+// procedural SFX: every kit, status and built-in sound is valid, renders the same samples twice, lasts its duration,
+// is not silent, never clips and has no NaN; its WAV has a valid 16-bit mono 44.1 kHz header and decodes to the same
+// level; bad sounds are refused with the field named; presets without sfx stay valid and fall back to their kit
+let sfxCount = 0;
+{
+  const need = (c, m) => { checks++; if (!c) fail(m); };
+  const X = SE.Sfx, all = [];
+  for (const [k, kit] of Object.entries(X.KITS)) for (const [e, snd] of Object.entries(kit)) all.push([`kit ${k}.${e}`, snd]);
+  for (const id of SE.Status.list) all.push([`status ${id}`, SE.Status.STATUS[id].sfx]);
+  for (const S of SE.Skills.BUILTIN) { need(!!S.sfx && X.validate(S.sfx, S).length === 0, `sfx: built-in ${S.id} has no valid sfx`); for (const [e, snd] of Object.entries(S.sfx || {})) all.push([`skill ${S.id}.${e}`, snd]); }
+  for (const [tag, snd] of all) {
+    const errs = X.validateSound(snd, tag); need(errs.length === 0, `sfx ${tag}: ${errs.join('; ')}`); if (errs.length) continue;
+    const a = X.synth(snd), b = X.synth(snd), n = Math.round(X.duration(snd) / 1000 * X.RATE);
+    let same = a.length === b.length, nan = 0, peak = 0, sq = 0;
+    for (let i = 0; i < a.length; i++) { if (a[i] !== b[i]) same = false; if (!Number.isFinite(a[i])) nan++; peak = Math.max(peak, Math.abs(a[i])); sq += a[i] * a[i]; }
+    const rms = Math.sqrt(sq / a.length);
+    need(same, `sfx ${tag}: two renders differ`);
+    need(a.length === n, `sfx ${tag}: ${a.length} samples, expected ${n}`);
+    need(nan === 0 && peak < 0.99, `sfx ${tag}: NaN ${nan}, peak ${peak.toFixed(3)} (clips)`);
+    need(rms > 0.02 && peak > 0.1, `sfx ${tag}: too quiet (rms ${rms.toFixed(4)}, peak ${peak.toFixed(3)})`);
+    const w = Buffer.from(X.wav(a)), str = (o, l) => w.toString('latin1', o, o + l);
+    need(w.length === 44 + 2 * n && str(0, 4) === 'RIFF' && w.readUInt32LE(4) === 36 + 2 * n && str(8, 4) === 'WAVE' && str(12, 4) === 'fmt ' && w.readUInt32LE(16) === 16, `sfx ${tag}: RIFF header`);
+    need(w.readUInt16LE(20) === 1 && w.readUInt16LE(22) === 1 && w.readUInt32LE(24) === 44100 && w.readUInt32LE(28) === 88200 && w.readUInt16LE(32) === 2 && w.readUInt16LE(34) === 16, `sfx ${tag}: fmt is not PCM 16-bit mono 44.1 kHz`);
+    need(str(36, 4) === 'data' && w.readUInt32LE(40) === 2 * n, `sfx ${tag}: data chunk`);
+    let wsq = 0, wpk = 0; for (let i = 0; i < n; i++) { const v = w.readInt16LE(44 + 2 * i) / 32767; wsq += v * v; wpk = Math.max(wpk, Math.abs(v)); }
+    need(Math.abs(Math.sqrt(wsq / n) - rms) < 1e-3 && wpk < 1, `sfx ${tag}: WAV level differs from the samples`);
+    sfxCount++;
+  }
+  need(new Set(all.filter(([t]) => t.startsWith('status')).map(([, s]) => JSON.stringify(s))).size === SE.Status.list.length, 'sfx: two statuses share a sound');
+  // presets without sfx (made before sounds) stay valid; they play their element's kit
+  for (const S of SE.Skills.BUILTIN) {
+    const old = JSON.parse(JSON.stringify(S)); delete old.sfx;
+    need(SE.Skills.validate(old).length === 0, `sfx: ${S.id} without sfx is refused`);
+    const kit = X.forSkill(old); need(X.validate(kit, old).length === 0 && !!kit.cast && !!kit.impact && !!kit.travel === !!S.projectile, `sfx: fallback kit for ${S.id}`);
+    // timeline sounds: cast as the wind-up starts, travel as the projectile leaves, impact on every hit
+    const tl = SE.Skills.timeline(S, { travel: 100 }), at = (e) => tl.sounds.filter((x) => x.event === e).map((x) => x.at);
+    need(at('cast').join() === '0' && at('travel').join() === (S.projectile ? String(tl.trigger) : '') && at('impact').join() === tl.hits.join(), `sfx: ${S.id} timeline sounds ${JSON.stringify(tl.sounds)}`);
+  }
+  const fb = SE.Skills.byId('fireball'), ice = SE.Skills.byId('icespike');
+  for (const [what, base, fn, field] of [
+    ['unknown sound field', fb, (s) => { s.sfx.cast.pitch = 2; }, 'sfx.cast.pitch'],
+    ['unknown wave', fb, (s) => { s.sfx.cast.wave = 'pulse'; }, 'sfx.cast.wave'],
+    ['freq range', fb, (s) => { s.sfx.impact.freq = 0; }, 'sfx.impact.freq'],
+    ['volume range', fb, (s) => { s.sfx.impact.volume = 2; }, 'sfx.impact.volume'],
+    ['filter range', fb, (s) => { s.sfx.impact.filter = 50; }, 'sfx.impact.filter'],
+    ['too short', fb, (s) => { Object.assign(s.sfx.cast, { attack: 0, hold: 0, release: 5 }); }, 'sfx.cast'],
+    ['not a number', fb, (s) => { s.sfx.cast.slide = '12'; }, 'sfx.cast.slide'],
+    ['unknown event', fb, (s) => { s.sfx.land = s.sfx.cast; }, 'sfx.land'],
+    ['empty sfx', fb, (s) => { s.sfx = {}; }, 'sfx'],
+    ['travel without projectile', ice, (s) => { s.sfx.travel = fb.sfx.travel; }, 'sfx.travel']
+  ]) { const s = JSON.parse(JSON.stringify(base)); fn(s); const e = SE.Skills.validate(s); need(e.some((m) => m.startsWith(field + ':')), `sfx: "${what}" not refused at ${field} (${e.join('; ') || 'no errors'})`); }
+  // --skills writes every skill's and status's sound as a WAV listed in manifest.sfx
+  const r = buildAll(SE.PRESETS.slice(0, 1), [], undefined, loadSkills('builtin')), names = Object.keys(r.manifest.sfx.sounds);
+  const want = SE.Skills.BUILTIN.reduce((n, S) => n + Object.keys(S.sfx).length, 0) + SE.Status.list.length;
+  need(names.length === want && Object.keys(r.sounds).length === want, `--skills: ${names.length} sounds, expected ${want}`);
+  for (const [name, e] of Object.entries(r.manifest.sfx.sounds)) need(r.sounds[e.file] && r.sounds[e.file].length === 44 + 2 * Math.round(e.ms / 1000 * 44100) && e.file === `sfx/${name}.wav`, `--skills: sound ${name}`);
+  need(Object.keys(buildAll(SE.PRESETS.slice(0, 1), []).sounds).length === 0, 'sfx: written without --skills');
+}
+
 // battle rules: the same seed replays the same fight, another seed changes it; statuses tick and skip turns; defending
 // halves damage; bad targets throw; every fight ends with a winner
 let battleTurns = 0;
@@ -722,7 +782,7 @@ console.log(`  characters: ${SE.PRESETS.length} presets + ${EXAMPLES.length} exa
 console.log(`  classes: ${SE.Rpg.classList.length} classes x ${SE.PRESETS.length + 1} characters (the mascot + every preset), every pose = ${classFrames} frames rendered (gear and face checks on 5)`);
 console.log(`  vfx: ${Object.keys(SE.Vfx.ELEMENTS).length} elements + 1 custom colour x ${SE.Vfx.list.length} effects x 2 sizes = ${vfxFrames} frames rendered`);
 console.log(`  palette: ${palettePx} pixels of frames and exported sheets checked against the engine palette (no debug marker colours)`);
-console.log(`  status: ${SE.Status.list.length} overlays x 4 directions x 2 sizes = ${statusFrames} frames rendered (on the mascot and Nova); skills: ${SE.Skills.BUILTIN.length} built-in presets; battle: ${battleTurns} simulated turns`);
+console.log(`  status: ${SE.Status.list.length} overlays x 4 directions x 2 sizes = ${statusFrames} frames rendered (on the mascot and Nova); skills: ${SE.Skills.BUILTIN.length} built-in presets; battle: ${battleTurns} simulated turns; sfx: ${sfxCount} sounds rendered and checked as WAV`);
 console.log(`  environment: ${SE.Env.list.length} items, ${envFrames} frames`);
 console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.0'))}, 1.1 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.1') || f.includes('1.1 rect'))}, 1.2 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.2') || f.includes('1.2 rect'))}, 1.3 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.3') || f.includes('1.3 rect'))}, --hitbox valid=${!fails.some((f) => f.startsWith('manifest --hitbox'))} (default is ${(hitboxRatio * 100).toFixed(0)}% of its size), disk ${disk}`);
 console.log(`  checks: ${checks}, failed: ${fails.length}, time ${ms} ms`);
