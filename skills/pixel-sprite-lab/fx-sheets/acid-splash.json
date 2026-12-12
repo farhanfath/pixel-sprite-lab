@@ -1,0 +1,302 @@
+{
+ "frames": [
+  {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 95
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 112,
+    "y": 0,
+    "w": 112,
+    "h": 95
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 224,
+    "y": 0,
+    "w": 112,
+    "h": 95
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 336,
+    "y": 0,
+    "w": 112,
+    "h": 95
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 448,
+    "y": 0,
+    "w": 112,
+    "h": 95
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 95,
+    "w": 112,
+    "h": 95
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 112,
+    "y": 95,
+    "w": 112,
+    "h": 95
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 224,
+    "y": 95,
+    "w": 112,
+    "h": 95
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "tick",
+     "x": 55,
+     "y": 81
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 336,
+    "y": 95,
+    "w": 112,
+    "h": 95
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 448,
+    "y": 95,
+    "w": 112,
+    "h": 95
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 190,
+    "w": 112,
+    "h": 95
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 112,
+    "y": 190,
+    "w": 112,
+    "h": 95
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 224,
+    "y": 190,
+    "w": 112,
+    "h": 95
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 336,
+    "y": 190,
+    "w": 112,
+    "h": 95
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "tick",
+     "x": 55,
+     "y": 81
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 448,
+    "y": 190,
+    "w": 112,
+    "h": 95
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 285,
+    "w": 112,
+    "h": 95
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 112,
+    "y": 285,
+    "w": 112,
+    "h": 95
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 224,
+    "y": 285,
+    "w": 112,
+    "h": 95
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 336,
+    "y": 285,
+    "w": 112,
+    "h": 95
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 448,
+    "y": 285,
+    "w": 112,
+    "h": 95
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "tick",
+     "x": 55,
+     "y": 81
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 380,
+    "w": 112,
+    "h": 95
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 112,
+    "y": 380,
+    "w": 112,
+    "h": 95
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 224,
+    "y": 380,
+    "w": 112,
+    "h": 95
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 336,
+    "y": 380,
+    "w": 112,
+    "h": 95
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "acid-splash.png",
+  "size": {
+   "w": 560,
+   "h": 475
+  },
+  "frameTags": [
+   {
+    "name": "acid-splash",
+    "from": 0,
+    "to": 23,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "nature/acid-splash",
+   "fps": 15,
+   "loop": false,
+   "frames": 24,
+   "frameSize": [
+    112,
+    95
+   ],
+   "pivot": [
+    55,
+    81
+   ],
+   "columns": 5
+  },
+  "spriteLab": {
+   "format": "pixel-sprite-vfx-sheet",
+   "version": 1,
+   "element": "poison",
+   "skill": "poisonrain",
+   "ramp": [
+    "#2b2e2f",
+    "#3d5333",
+    "#4c7238",
+    "#5f9a3e",
+    "#9abe80",
+    "#d8f08a",
+    "#ffffff"
+   ],
+   "hitStop": 0,
+   "shake": {
+    "amp": 1,
+    "ms": 120
+   },
+   "source": {
+    "lib": "pixelfx",
+    "repo": "https://github.com/patch-gg/pixelfx",
+    "commit": "5294518ce7c72e48b6100a744596e0acf57f2826",
+    "effect": "nature/acid-splash",
+    "seed": 6,
+    "opts": {},
+    "license": "MIT",
+    "notice": "NOTICE.md"
+   },
+   "sha1": "7af41a9f0c44b31868e9fcd3acec6e291581c792"
+  }
+ }
+}

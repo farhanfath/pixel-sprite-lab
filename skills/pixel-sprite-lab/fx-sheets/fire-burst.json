@@ -1,0 +1,263 @@
+{
+ "frames": [
+  {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 206,
+    "h": 184
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 206,
+    "y": 0,
+    "w": 206,
+    "h": 184
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "impact",
+     "x": 102,
+     "y": 140
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 412,
+    "y": 0,
+    "w": 206,
+    "h": 184
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 618,
+    "y": 0,
+    "w": 206,
+    "h": 184
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 824,
+    "y": 0,
+    "w": 206,
+    "h": 184
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 184,
+    "w": 206,
+    "h": 184
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 206,
+    "y": 184,
+    "w": 206,
+    "h": 184
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 412,
+    "y": 184,
+    "w": 206,
+    "h": 184
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 618,
+    "y": 184,
+    "w": 206,
+    "h": 184
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 824,
+    "y": 184,
+    "w": 206,
+    "h": 184
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 368,
+    "w": 206,
+    "h": 184
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 206,
+    "y": 368,
+    "w": 206,
+    "h": 184
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 412,
+    "y": 368,
+    "w": 206,
+    "h": 184
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 618,
+    "y": 368,
+    "w": 206,
+    "h": 184
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 824,
+    "y": 368,
+    "w": 206,
+    "h": 184
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 552,
+    "w": 206,
+    "h": 184
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 206,
+    "y": 552,
+    "w": 206,
+    "h": 184
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 412,
+    "y": 552,
+    "w": 206,
+    "h": 184
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 618,
+    "y": 552,
+    "w": 206,
+    "h": 184
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 824,
+    "y": 552,
+    "w": 206,
+    "h": 184
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 736,
+    "w": 206,
+    "h": 184
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "fire-burst.png",
+  "size": {
+   "w": 1030,
+   "h": 920
+  },
+  "frameTags": [
+   {
+    "name": "fire-burst",
+    "from": 0,
+    "to": 20,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "explosions/small-explosion",
+   "fps": 15,
+   "loop": false,
+   "frames": 21,
+   "frameSize": [
+    206,
+    184
+   ],
+   "pivot": [
+    102,
+    140
+   ],
+   "columns": 5
+  },
+  "spriteLab": {
+   "format": "pixel-sprite-vfx-sheet",
+   "version": 1,
+   "element": "fire",
+   "skill": "fireball",
+   "ramp": [
+    "#462631",
+    "#7b3f39",
+    "#a75441",
+    "#e0704a",
+    "#eba487",
+    "#ffd86b",
+    "#ffffff"
+   ],
+   "hitStop": 70,
+   "shake": {
+    "amp": 2,
+    "ms": 220
+   },
+   "source": {
+    "lib": "pixelfx",
+    "repo": "https://github.com/patch-gg/pixelfx",
+    "commit": "5294518ce7c72e48b6100a744596e0acf57f2826",
+    "effect": "explosions/small-explosion",
+    "seed": 7,
+    "opts": {
+     "stone": "dark"
+    },
+    "license": "MIT",
+    "notice": "NOTICE.md"
+   },
+   "sha1": "b329c6392cdab4c7c63c216da247ef5ccb99918b"
+  }
+ }
+}

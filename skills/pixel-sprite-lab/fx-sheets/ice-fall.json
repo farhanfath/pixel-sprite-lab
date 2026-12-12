@@ -1,0 +1,207 @@
+{
+ "frames": [
+  {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 132,
+    "h": 112
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 132,
+    "y": 0,
+    "w": 132,
+    "h": 112
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 264,
+    "y": 0,
+    "w": 132,
+    "h": 112
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 396,
+    "y": 0,
+    "w": 132,
+    "h": 112
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 112,
+    "w": 132,
+    "h": 112
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 132,
+    "y": 112,
+    "w": 132,
+    "h": 112
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 264,
+    "y": 112,
+    "w": 132,
+    "h": 112
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "impact",
+     "x": 65,
+     "y": 96
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 396,
+    "y": 112,
+    "w": 132,
+    "h": 112
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 224,
+    "w": 132,
+    "h": 112
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 132,
+    "y": 224,
+    "w": 132,
+    "h": 112
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 264,
+    "y": 224,
+    "w": 132,
+    "h": 112
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 396,
+    "y": 224,
+    "w": 132,
+    "h": 112
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 336,
+    "w": 132,
+    "h": 112
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 132,
+    "y": 336,
+    "w": 132,
+    "h": 112
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 264,
+    "y": 336,
+    "w": 132,
+    "h": 112
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "ice-fall.png",
+  "size": {
+   "w": 528,
+   "h": 448
+  },
+  "frameTags": [
+   {
+    "name": "ice-fall",
+    "from": 0,
+    "to": 14,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "ice/icicle-fall",
+   "fps": 15,
+   "loop": false,
+   "frames": 15,
+   "frameSize": [
+    132,
+    112
+   ],
+   "pivot": [
+    65,
+    96
+   ],
+   "columns": 4
+  },
+  "spriteLab": {
+   "format": "pixel-sprite-vfx-sheet",
+   "version": 1,
+   "element": "ice",
+   "skill": "icespike",
+   "ramp": [
+    "#282e4e",
+    "#35537c",
+    "#4172a3",
+    "#4f9ad6",
+    "#90bedf",
+    "#e4f7ff",
+    "#ffffff"
+   ],
+   "hitStop": 90,
+   "shake": {
+    "amp": 1,
+    "ms": 160
+   },
+   "source": {
+    "lib": "pixelfx",
+    "repo": "https://github.com/patch-gg/pixelfx",
+    "commit": "5294518ce7c72e48b6100a744596e0acf57f2826",
+    "effect": "ice/icicle-fall",
+    "seed": 4,
+    "opts": {},
+    "license": "MIT",
+    "notice": "NOTICE.md"
+   },
+   "sha1": "d7b122359609cbf9eb438865e653b5c3c60de374"
+  }
+ }
+}

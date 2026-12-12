@@ -1,0 +1,214 @@
+{
+ "frames": [
+  {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 200,
+    "h": 105
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 200,
+    "y": 0,
+    "w": 200,
+    "h": 105
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 400,
+    "y": 0,
+    "w": 200,
+    "h": 105
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 105,
+    "w": 200,
+    "h": 105
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 200,
+    "y": 105,
+    "w": 200,
+    "h": 105
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "impact",
+     "x": 100,
+     "y": 71
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 400,
+    "y": 105,
+    "w": 200,
+    "h": 105
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 210,
+    "w": 200,
+    "h": 105
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 200,
+    "y": 210,
+    "w": 200,
+    "h": 105
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 400,
+    "y": 210,
+    "w": 200,
+    "h": 105
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "impact",
+     "x": 100,
+     "y": 71
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 315,
+    "w": 200,
+    "h": 105
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 200,
+    "y": 315,
+    "w": 200,
+    "h": 105
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 400,
+    "y": 315,
+    "w": 200,
+    "h": 105
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 420,
+    "w": 200,
+    "h": 105
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 200,
+    "y": 420,
+    "w": 200,
+    "h": 105
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 400,
+    "y": 420,
+    "w": 200,
+    "h": 105
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "fire-ring.png",
+  "size": {
+   "w": 600,
+   "h": 525
+  },
+  "frameTags": [
+   {
+    "name": "fire-ring",
+    "from": 0,
+    "to": 14,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "fire/fire-ring",
+   "fps": 15,
+   "loop": false,
+   "frames": 15,
+   "frameSize": [
+    200,
+    105
+   ],
+   "pivot": [
+    100,
+    71
+   ],
+   "columns": 3
+  },
+  "spriteLab": {
+   "format": "pixel-sprite-vfx-sheet",
+   "version": 1,
+   "element": "fire",
+   "skill": null,
+   "ramp": [
+    "#462631",
+    "#7b3f39",
+    "#a75441",
+    "#e0704a",
+    "#eba487",
+    "#ffd86b",
+    "#ffffff"
+   ],
+   "hitStop": 100,
+   "shake": {
+    "amp": 3,
+    "ms": 280
+   },
+   "source": {
+    "lib": "pixelfx",
+    "repo": "https://github.com/patch-gg/pixelfx",
+    "commit": "5294518ce7c72e48b6100a744596e0acf57f2826",
+    "effect": "fire/fire-ring",
+    "seed": 6,
+    "opts": {},
+    "license": "MIT",
+    "notice": "NOTICE.md"
+   },
+   "sha1": "de419a256a13390bf755408e0cccbb40c23caaad"
+  }
+ }
+}
