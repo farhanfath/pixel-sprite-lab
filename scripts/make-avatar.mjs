@@ -78,15 +78,23 @@ const BUST_HAIR = {
     hl: [[27, 12], [28, 11], [29, 11], [30, 11], [31, 11], [33, 11], [34, 11], [35, 11], [36, 11], [26, 13]],
     after: (cv) => { for (let y = 12; y < 19; y++) for (let x = 25; x < 56; x++) if ((x * 3 + y * 5) % 7 === 0 && cv.matAt(x, y) === 'hair') cv.shade(x, y, -1, 'hair'); }
   },
-  // short sides, the front swept up and back into a low quiff, forehead open
+  // short sides, the front swept up and back into a low quiff, forehead open. Drawn after the 32x48 sprite:
+  // flat-topped lift front-left, a shoulder where it sweeps back on the right, stacked light arcs on top
   quiff: {
-    dome: [25, 15.5], fade: true,
-    line: (x) => (x < 30 || x > 50 ? 22 : 21),
-    extra: (mk) => mk.poly([[21, 20], [22.5, 11], [26, 6.5], [31, 3.5], [37, 2.5], [43, 4], [49, 7], [54, 10.5], [58, 15], [59, 20]]),
-    strokes: [[29, 6, -2, 6], [35, 4, -2, 8], [41, 5, -2, 9], [47, 7, -2, 9], [52, 10, -2, 7], [56, 14, -1, 5]],
-    hl: [[25, 9], [26, 8], [27, 7], [28, 6], [30, 5], [31, 5], [32, 5], [34, 4], [35, 4], [36, 4], [24, 11]],
-    // shadow under the front roll
-    after: (cv) => { for (let x = 27; x <= 52; x++) if (cv.matAt(x, 20) === 'hair') cv.shade(x, 20, -1, 'hair'); }
+    dome: [26, 14], fade: true,
+    line: (x) => (x >= 29 && x <= 50 ? 21 : x >= 26 && x <= 53 ? 23 : 25),
+    extra: (mk) => mk.poly([[20, 22], [20, 13], [22, 9.5], [25, 6.5], [28.5, 4.5], [31, 3], [43.5, 3], [47, 4.5], [49.5, 7], [50.5, 8.5], [56, 8.5], [59, 10.5], [60, 13], [60, 22]]),
+    // strands combed up and back to the right, between the light bands and the hairline
+    strokes: [[34, 12, -3, 7], [40, 12, -3, 7], [46, 12, -3, 7], [52, 11, -3, 7], [57, 12, -2, 5]],
+    hl: [],
+    after: (cv) => {
+      // two broad light bands arcing over the lift, the sprite's grey streaks at 2.2x
+      const band = (pts) => pts.forEach(([x0, x1, y]) => { for (let x = x0; x <= x1; x++) cv.dot(x, y, 'hair', 4, true); });
+      band([[32, 42, 5], [31, 43, 6], [28, 31, 7], [27, 30, 8], [25, 26, 9], [24, 25, 10], [23, 23, 11], [22, 22, 12]]);
+      band([[33, 42, 10], [32, 42, 11], [28, 31, 12], [27, 30, 13], [53, 55, 11], [52, 54, 12], [47, 48, 8]]);
+      // dark band under the front lift, along the hairline
+      for (let x = 25; x <= 54; x++) for (const y of [18, 19, 20, 21, 22]) if (cv.matAt(x, y) === 'hair' && cv.matAt(x, y + 1) === 'skin') { cv.shade(x, y, -2, 'hair'); cv.shade(x, y - 1, -1, 'hair'); }
+    }
   },
   // fringe swept to screen left from a part on the right, its tip curling in like a comma
   comma: {
@@ -117,9 +125,9 @@ function drawHair(cv, P) {
   // short sides sit in the shade of the volume above
   for (let y = 20; y < 33; y++) for (const x of [20, 21, 22, 23, 24, 55, 56, 57, 58, 59]) if (cv.matAt(x, y) === 'hair') cv.shade(x, y, -1, 'hair');
   if (st.fade) {
-    // faded sides: hair and skin tone alternate (dither), shorter than the top
-    for (let y = 22; y <= 32; y++) for (const x0 of [20, 55]) for (let x = x0; x < x0 + 5; x++)
-      if (cv.matAt(x, y) === 'hair' && ((x + y) % 2 === 0 || y > 28)) cv.dot(x, y, 'fade', y > 28 ? 2 : 3, true);
+    // faded sides: flat blocks, dark hair above, one fade tone at the sideburn (no dither, it reads as a pattern)
+    for (let y = 22; y <= 32; y++) for (const x0 of [19, 55]) for (let x = x0; x < x0 + 6; x++)
+      if (cv.matAt(x, y) === 'hair') { if (y > 27) cv.dot(x, y, 'fade', 2, true); else cv.dot(x, y, 'hair', 1, true); }
   }
   // texture: dark strand strokes + light tips, deterministic
   st.strokes.forEach(([x, y, dx, n]) => {

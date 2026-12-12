@@ -134,6 +134,17 @@ for (const [what, all, got] of [['hair', SE.Hair.list, used((p) => [p.hair.style
   need(CUTS.every((s) => AV.BUST_HAIR_STYLES.includes(s)), 'bust: a haircut falls back to crop');
   const busts = new Set(CUTS.map((style) => Buffer.from(AV.renderBust({ ...C, hair: { ...C.hair, style } }).data).toString('base64')));
   need(busts.size === CUTS.length, `bust: only ${busts.size} of ${CUTS.length} haircuts look different`);
+  // bust sides of the head: flat tones, no checkerboard (a 2x2 cell with equal diagonals that differ from each other)
+  const rgb = (r, x, y) => Array.from(r.data.subarray((y * r.w + x) * 4, (y * r.w + x) * 4 + 4)).join(',');
+  for (const style of CUTS) {
+    const r = AV.renderBust({ ...C, hair: { ...C.hair, style } });
+    let cells = 0;
+    for (const x0 of [18, 54]) for (let y = 18; y < 33; y++) for (let x = x0; x < x0 + 7; x++) {
+      const a = rgb(r, x, y), b = rgb(r, x + 1, y);
+      if (a !== b && a === rgb(r, x + 1, y + 1) && b === rgb(r, x, y + 1)) cells++;
+    }
+    need(cells === 0, `bust ${style}: ${cells} checkerboard cells on the sides of the head`);
+  }
   // favicon 16x16: hair reaches the top row and both side columns (nothing cut off), the mouth is still in
   for (const style of CUTS) {
     const f = AV.faviconHead({ ...C, hair: { ...C.hair, style } }), A = (x, y) => f.data[(y * 16 + x) * 4 + 3];
