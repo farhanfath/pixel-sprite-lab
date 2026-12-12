@@ -79,6 +79,11 @@
     var stop = S.hitStop, lead = this.lead;
     this.hitAt = this.tl.hits.map(function (h, i) { return lead + (i ? h + stop : h); });
     this.end = lead + this.tl.total + lead;
+    // sounds at wall-clock ms since the start: the preset's sfx (else its element's kit), the status sound after the first hit
+    var kit = SE.Sfx.forSkill(S), hitAt = this.hitAt, k = 0;
+    this.sounds = this.tl.sounds.map(function (x) { return { at: x.event === 'impact' ? hitAt[k++] : lead + x.at, sound: kit[x.event] }; });
+    var st = 'status' in this.res ? this.res.status : S.status && S.status.id;  // battle: if it landed; editor: always
+    if (st) this.sounds.push({ at: hitAt[0] + 120, sound: SE.Status.STATUS[st].sfx });
   }
   Action.prototype.state = function (t) {
     var A = this, S = A.S, tl = A.tl, ts = t - A.lead, u = SE.Skills.clock(tl, ts), st = { u: u, casterX: A.stand, dir: A.caster.dir };
@@ -195,7 +200,10 @@
     else if (k === 'color') S.element = v;
     else if (k === 'pose') { S.pose = v; S.trigger = v === 'cast' ? 'release' : S.weapon === 'bow' ? 'release' : 'hit'; S.phases = poseDefaults(v); }
     else if (k === 'weapon') { if (v) S.weapon = v; else delete S.weapon; if (S.pose === 'attack') S.trigger = v === 'bow' ? 'release' : 'hit'; }
-    else if (k === 'projectile.effect') { if (!v) delete S.projectile; else S.projectile = { effect: v, speed: (S.projectile && S.projectile.speed) || 150 }; }
+    else if (k === 'projectile.effect') {
+      if (v) S.projectile = { effect: v, speed: (S.projectile && S.projectile.speed) || 150 };
+      else { delete S.projectile; if (S.sfx) { delete S.sfx.travel; if (!Object.keys(S.sfx).length) delete S.sfx; } }  // no flight, no travel sound
+    }
     else if (k === 'effect.id') {
       if (!v) delete S.effect;
       else { var g2 = EF[v].ground, at = S.effect && S.effect.at; if (!at || (g2 && at === 'contact') || (!g2 && at === 'self')) at = g2 ? (S.target === 'self' ? 'self' : 'target') : 'contact'; S.effect = { id: v, at: at, delay: g2 && at === 'target' ? 160 : 0, frames: EF[v].frames.slice() }; }
@@ -227,7 +235,45 @@
       if (r[2][1] === 'recovery') { var rs = document.createElement('span'); rs.className = 'sk-rest'; rs.textContent = '+ rest'; row.appendChild(rs); row.appendChild(msInput(cur.phases.recovery.rest || 0, 'Rest after recovery', function (v) { cur.phases.recovery.rest = v; })); }
       ed.timing.appendChild(row);
     });
+    syncSfx();
   }
+  /* sound: one event at a time (cast, travel, impact). A preset without sfx plays its element's kit; editing a field
+     copies the kit into the preset first */
+  var sfx = { ev: document.getElementById('skSfxEv'), use: document.getElementById('skSfxUse'), box: document.getElementById('skSfx'), note: document.getElementById('skSfxNote'), play: document.getElementById('skSfxPlay'), wav: document.getElementById('skSfxWav') }, sfxIn = {};
+  var SF = [['wave', 'Wave', 'select', SE.Sfx.WAVES], ['freq', 'Pitch Hz', 'number', 20, 8000, 10], ['slide', 'Slide (semitones)', 'number', -48, 48, 1], ['attack', 'Attack ms', 'number', 0, 1000, 5], ['hold', 'Hold ms', 'number', 0, 2000, 5], ['release', 'Release ms', 'number', 0, 2000, 5], ['noise', 'Noise 0-1', 'number', 0, 1, 0.05], ['filter', 'Low-pass Hz', 'number', 100, 20000, 100], ['volume', 'Volume 0-1', 'number', 0, 1, 0.05]];
+  sfx.ev.value = 'impact';
+  SF.forEach(function (F) {
+    var lab = document.createElement('label'), sp = document.createElement('span'), el;
+    lab.className = 'field'; sp.textContent = F[1]; lab.appendChild(sp);
+    if (F[2] === 'select') { el = document.createElement('select'); F[3].forEach(function (v) { var o = document.createElement('option'); o.value = v; o.textContent = v; el.appendChild(o); }); }
+    else { el = document.createElement('input'); el.type = 'number'; el.min = F[3]; el.max = F[4]; el.step = F[5]; el.inputMode = 'decimal'; }
+    el.addEventListener(F[2] === 'select' ? 'change' : 'input', function () { var s = ownSfx()[sfx.ev.value]; if (!s) return; s[F[0]] = F[2] === 'select' ? el.value : el.value === '' ? NaN : +el.value; refresh(false); syncSfx(); });
+    lab.appendChild(el); sfx.box.appendChild(lab); sfxIn[F[0]] = el;
+  });
+  function ownSfx() { if (!cur.sfx) cur.sfx = clone(SE.Sfx.kitFor(cur)); return cur.sfx; }
+  function curSound() { return (cur.sfx || SE.Sfx.kitFor(cur))[sfx.ev.value]; }
+  function syncSfx() {
+    var s = curSound(), ev = sfx.ev.value, bad = s ? SE.Sfx.validateSound(s, ev) : [];
+    sfx.use.checked = !!s;
+    SF.forEach(function (F) { var el = sfxIn[F[0]]; if (document.activeElement !== el) el.value = s ? s[F[0]] : ''; el.disabled = !s; });
+    sfx.play.disabled = sfx.wav.disabled = !s || bad.length > 0;
+    sfx.note.textContent = (cur.sfx ? '' : 'This preset has no sounds of its own, so it plays its element\'s kit; changing a field copies the kit into the preset. ') +
+      (s ? (bad.length ? bad[0] : SE.Sfx.duration(s) + ' ms, 16-bit WAV at 44.1 kHz.') : 'No ' + ev + ' sound.') + (ev === 'travel' && !cur.projectile ? ' Travel plays only when a projectile flies.' : '');
+  }
+  sfx.ev.addEventListener('change', syncSfx);
+  sfx.use.addEventListener('change', function () {
+    var o = ownSfx(), ev = sfx.ev.value;
+    if (sfx.use.checked) o[ev] = clone(SE.Sfx.kitFor(Object.assign({}, cur, { projectile: cur.projectile || {} }))[ev] || SE.Sfx.KITS.fire[ev]); else delete o[ev];
+    refresh(true);
+  });
+  sfx.play.addEventListener('click', function () { var s = curSound(); if (s && !SE.Sfx.validateSound(s, '').length) K.play(s, true); });
+  sfx.wav.addEventListener('click', function () {
+    var s = curSound(); if (!s || SE.Sfx.validateSound(s, '').length) return;
+    var a = document.createElement('a'), url = URL.createObjectURL(new Blob([SE.Sfx.wav(SE.Sfx.synth(s))], { type: 'audio/wav' }));
+    a.href = url; a.download = cur.id + '_' + sfx.ev.value + '.wav'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  });
+
   function msInput(v, label, set) {
     var el = document.createElement('input');
     el.type = 'number'; el.min = 0; el.max = 3000; el.step = 10; el.value = v; el.inputMode = 'numeric'; el.setAttribute('aria-label', label + ' (ms)');
@@ -264,6 +310,7 @@
   }
   function drawEditor(at) {
     var A = edAction, t = at % edCycle, g = edScene.getContext('2d'), st = A.state(t), loopN = Math.floor(at / edCycle);
+    K.cue(edCue, t, A.sounds, edLoop);
     g.imageSmoothingEnabled = false;
     background(g, EW, EH, 30);
     var c = A.caster, look = A.targetLook(t, st), S = A.S;
@@ -283,7 +330,7 @@
   /* timeline: wall-clock axis (hit-stop shown as its own band), one row per track; playhead at the preview's time */
   var PHC = { windup: '#8a6a3a', impact: '#a3473a', recovery: '#3f5a7a' };
   function drawTimeline(t) {
-    var cvs = ed.tlc, dpr = window.devicePixelRatio || 1, w = cvs.clientWidth || 600, h = 132;
+    var cvs = ed.tlc, dpr = window.devicePixelRatio || 1, w = cvs.clientWidth || 600, h = 150;
     if (cvs.width !== Math.round(w * dpr)) { cvs.width = Math.round(w * dpr); cvs.height = Math.round(h * dpr); }
     var g = cvs.getContext('2d'), A = edAction, tl = A.tl, S = A.S, L = A.lead, stop = S.hitStop, h0 = tl.hitStop.at;
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
@@ -302,6 +349,9 @@
     var k = (w - x0 - 8) / span;
     if (stop) { g.fillStyle = 'rgba(255,246,230,.35)'; g.fillRect(X(h0), 96, stop * k, 8); g.fillStyle = '#f1e8dc'; g.fillText('stop ' + stop, X(h0) + stop * k + 4, 100); }
     if (S.shake.amp) { g.strokeStyle = '#e8b04a'; g.beginPath(); var sx0 = X(h0), sw = S.shake.ms * k; for (var i = 0; i <= 12; i++) g.lineTo(sx0 + sw * i / 12, 116 + (i % 2 ? -3 : 3) * (1 - i / 12)); g.stroke(); row(110, 'shake'); }
+    // sounds: when each starts and how long it rings (cast, travel, impact)
+    row(130, 'sound'); var kit = SE.Sfx.forSkill(S);
+    tl.sounds.forEach(function (x) { var d = SE.Sfx.duration(kit[x.event]); box(x.at, x.at + d, 130, x.event === 'impact' ? '#7a4a6a' : '#5a4a7a', x.event); });
     var px = x0 + Math.min(t, span) / span * (w - x0 - 8);
     g.fillStyle = '#e8b04a'; g.fillRect(px, 0, 1.5, h);
   }
@@ -356,7 +406,7 @@
       e.target.value = '';
     });
   });
-  var edLoop = null, edBtn = document.getElementById('skPlay');
+  var edCue = { t: 0 }, edLoop = null, edBtn = document.getElementById('skPlay');
   fillPicker('b:' + cur.id);
   refresh(true);
   function fitEd() { if (fitCanvas(ed.cv, ed.sec.querySelector('.sk-stage'), EW, EH, 3) && edLoop) edLoop.redraw(); }
@@ -415,7 +465,7 @@
   function newBattle() {
     B = SE.Battle.create({ party: PARTY, enemies: ENEMIES, skills: allSkills(), seed: seed });
     B.units.forEach(function (u) { var s = SPOTS[u.side][+u.key.slice(1)]; u.view = { p: u.p, x: s[0], y: s[1], dir: u.side === 'party' ? 'left' : 'right' }; u.shown = u.hp; u.koAt = null; });
-    run = { step: 'begin', at: btLoop ? btLoop.at : 0, numbers: [], banner: null, act: null };
+    run = { step: 'begin', at: btLoop ? btLoop.at : 0, numbers: [], sounds: [], banner: null, act: null };
     bt.cap.textContent = 'Battle ' + seed + ': ' + PARTY.map(function (p) { return p.name; }).join(', ') + ' against ' + ENEMIES.map(function (p) { return p.name; }).join(', ') + '.';
     renderHud();
   }
@@ -429,9 +479,10 @@
       var w = SE.Battle.winner(B);
       if (w) { run.step = 'over'; run.banner = { text: w === 'party' ? 'VICTORY' : 'DEFEAT', at: now, side: w }; say2((w === 'party' ? 'Victory' : 'Defeat') + ' in round ' + B.round + '.' + (bt.auto.checked ? ' A new battle starts in a moment.' : '')); renderHud(); return; }
       var r = SE.Battle.begin(B), u = SE.Battle.unit(B, r.unit);
-      r.ticks.forEach(function (tk, i) { u.shown = Math.max(0, u.shown - tk.amount); run.numbers.push({ at: now + i * 250, x: u.view.x, y: u.view.y - 52, text: String(tk.amount), color: SE.Vfx.element(SE.Status.STATUS[tk.status].element).core }); });
+      r.ticks.forEach(function (tk, i) { run.sounds.push({ at: now + i * 250, sound: SE.Status.STATUS[tk.status].sfx }); u.shown = Math.max(0, u.shown - tk.amount); run.numbers.push({ at: now + i * 250, x: u.view.x, y: u.view.y - 52, text: String(tk.amount), color: SE.Vfx.element(SE.Status.STATUS[tk.status].element).core }); });
       if (r.ko) u.koAt = now;
       run.wait = now + (r.ticks.length ? 650 : 0) + (r.skip ? 750 : 0);
+      if (r.skip) run.sounds.push({ at: now + (r.ticks.length ? 300 : 0), sound: SE.Status.STATUS[r.skip].sfx });
       if (r.skip) run.numbers.push({ at: now + (r.ticks.length ? 300 : 0), x: u.view.x, y: u.view.y - 52, text: r.skip === 'freeze' ? 'FROZEN' : 'STUN', color: SE.Vfx.element(SE.Status.STATUS[r.skip].element).core });
       run.step = r.skip || r.ko ? 'done' : 'choose'; run.turn = r;
       if (r.skip) say2(u.name + ' is ' + (r.skip === 'freeze' ? 'frozen' : 'stunned') + ' and loses the turn.');
@@ -452,6 +503,7 @@
     var S = B.skills[skillId], res = SE.Battle.act(B, u.key, skillId, targetKey), t = SE.Battle.unit(B, res.target);
     var A = new Action(S, u.view, t.view, res);
     A.t0 = now; A.unit = u; A.tgt = t; A.shownLeft = res.parts.slice();
+    A.sounds.forEach(function (x) { run.sounds.push({ at: now + x.at, sound: x.sound }); });
     run.act = A; run.step = 'act';
     A.hitAt.forEach(function (h, i) { run.numbers.push({ at: now + h, x: t.view.x + (A.hitAt.length > 1 ? (i - 1) * 7 : 0), y: t.view.y - 52 - (i % 2) * 4, text: (res.heal ? '+' : '') + res.parts[i] + (res.crit && !res.heal ? '!' : ''), color: numColor(S, res.crit, res.heal), big: res.crit && !res.heal }); });
     say2(u.name + ' uses ' + S.name + (t !== u ? ' on ' + t.name : '') + ': ' + (res.heal ? '+' : '') + res.amount + (res.heal ? ' HP' : ' damage') + (res.crit && !res.heal ? ' (critical)' : '') + (res.status ? ', ' + SE.Status.STATUS[res.status].name.toLowerCase() : '') + (res.ko ? ', ' + t.name + ' is knocked out' : '') + '.');
@@ -459,6 +511,8 @@
   function drawBattle(at) {
     if (!B) return;
     advance(at);
+    // due sounds play while the loop runs; ones left behind by a jump in time are dropped
+    if (run.sounds.length) run.sounds = run.sounds.filter(function (e) { if (e.at > at) return true; if (at - e.at < 250 && btLoop && btLoop.playing) K.play(e.sound); return false; });
     var g = btScene.getContext('2d'), A = run.act && run.step === 'act' ? run.act : null, t = A ? at - A.t0 : 0, st = A ? A.state(t) : null;
     g.imageSmoothingEnabled = false;
     background(g, BW, BH, WALL);
