@@ -1,6 +1,6 @@
 ---
 name: pixel-sprite-lab
-description: Generate pixel-art character sprite sheets (32x48 and 24x32, 18 poses x 4 directions, including cast, attack, hurt, jump and KO actions) with optional RPG classes (wizard with staff, warrior with sword, archer with bow), plus effect sheets in any element colour (fireball, explosion, slash, arrow and the element skills ice spike, thunder bolt, poison rain and heal), status effect overlays (burn, freeze, poison, stun, power up), validated JSON skill presets (pose, effect, timing, hit-stop, shake, damage, status, procedural sound effects exported as WAV) and a JSON manifest with frame events (and hitboxes with --hitbox), using Pixel Sprite Lab's dependency-free Node CLI. Use when someone wants game-ready pixel characters, walk cycles, RPG heroes, attack or spell effects, skill or status data for a turn-based battle, or a sprite atlas built from a description of hair, clothes, colours and accessories.
+description: Generate pixel-art character sprite sheets (32x48 and 24x32, 18 poses x 4 directions, including cast, attack, hurt, jump and KO actions) with optional RPG classes (wizard with staff, warrior with sword, archer with bow), plus effect sheets in any element colour (fireball, explosion, slash, arrow and the element skills ice spike, thunder bolt, poison rain and heal), status effect overlays (burn, freeze, poison, stun, power up), validated JSON skill presets (pose, effect, timing, hit-stop, shake, damage, status, procedural sound effects exported as WAV), non-human foes (slime, mushroom, wild boar and elite boar from blob and quadruped families, facing right, idle/attack/cast/hurt/KO) and a JSON manifest with frame events (and hitboxes with --hitbox), using Pixel Sprite Lab's dependency-free Node CLI. Use when someone wants game-ready pixel characters, walk cycles, RPG heroes, attack or spell effects, enemy monsters, skill or status data for a turn-based battle, or a sprite atlas built from a description of hair, clothes, colours and accessories.
 ---
 
 # Pixel Sprite Lab
@@ -74,6 +74,8 @@ node <skill-dir>/export-sheet.mjs --chars sprites/characters.json --out out/game
 
 It copies `fx-sheets/<id>.png` into `<out>`. Off by default: everything else the tool makes needs no attribution. Unlike characters, these sheets hold alpha and glow; their own checks (15 fps, one-shot ending empty, hits as `impact`/`tick` events, colours near the element's ramp) run in the source repository's `npm test`.
 
+`--foes builtin` (or `--foes <file.json>`: `"pixel-sprite-foe"` v1 presets, one object or an array; see [Foes](#foes)) adds non-human foes: one sheet each at `foes-<WxH>/<id>.png`, `manifest.foes`, and their skill presets in `manifest.skills` (manifest minorVersion 8).
+
 An unknown class fails with `Error: --class: unknown class "mage" (one of: wizard, warrior, archer)`; an unknown element fails with `Error: unknown element: lava (one of: fire, ice, electric, poison, light, or a hex colour)` before anything is written.
 
 ## 3. Output
@@ -89,6 +91,7 @@ An unknown class fails with `Error: --class: unknown class "mage" (one of: wizar
 <out>/status-32x48.png        # 128x960: 4 frames x 20 rows (burn, freeze, poison, stun, buff x down, up, left, right)
 <out>/status-24x32.png        # 96x640
 <out>/fx-sheets/<id>.png      # with --fx-sheets: one sheet effect per file (frames in a grid; rects in manifest.fxSheets[id].frames)
+<out>/foes-<WxH>/<id>.png     # with --foes: one sheet per foe, rows = its poses (idle, attack, cast, hurt, ko), 4 frame columns, facing right
 <out>/fx-sheets/NOTICE.md     # with --fx-sheets and a pixelfx id: pixelfx licence and credits, keep it with the sheets
 ```
 
@@ -96,7 +99,7 @@ Read frame rects from the manifest instead of computing them:
 `manifest.characters[id].sizes["32x48"].animations["walk_left"].frames` -> `[{ x, y, w, h, duration }]` (duration in ms).
 Anchor (feet) is `sizes[...].anchor`: `{16, 46}` at 32x48, `{12, 30}` at 24x32. Poses: idle, walk, sit, type, talk, read, run, cheer, stretch, play, game, use, sleep, cast, attack, hurt, jump, ko. Directions: down (front), up (back), left, right. `manifest.conventions` restates the layout, anchor and duration unit; `manifest.env` describes the environment atlas (`items[id].frames`, `anchor`, `footprint`, `seats`).
 
-Manifest `version: 1, minorVersion: 7`. Additions over 1.0 are optional fields only, and older rects do not move (new pose rows come after `cast`, new effect rows after the existing effects):
+Manifest `version: 1, minorVersion: 8`. Additions over 1.0 are optional fields only, and older rects do not move (new pose rows come after `cast`, new effect rows after the existing effects):
 
 - With `--hitbox`, every character frame has `hitbox: { x, y, w, h }` (opaque pixels, from the frame top-left).
 - `cast_<dir>` (4 frames: 180, 140, 120, 260 ms, `loop: false`) has `events: [{ type: "release", x, y }]` on frame index 2: spawn the projectile with its anchor on that point when the frame starts. Play `cast` once, then return to `idle`.
@@ -107,6 +110,7 @@ Manifest `version: 1, minorVersion: 7`. Additions over 1.0 are optional fields o
 - Status overlays (1.4, always): `manifest.status.effects[id]` = `{ name, tick?, skip?, atk? }` (tick: share of max HP lost at the start of each turn, burn 0.06, poison 0.08; skip: the turn is lost, freeze and stun; atk: damage multiplier, buff 1.3) and `manifest.status.sizes["32x48" | "24x32"]` = `{ sheet, frameW, frameH, anchor, animations }` with looping `<status>_<dir>` animations. Frame size and anchor equal the character's: draw the overlay over the character at the same position and facing.
 - `manifest.skills` (1.4, only with `--skills`): the skill presets by id.
 - `manifest.fxSheets[id]` (1.5, only with `--fx-sheets`): `{ sheet, sheetW, sheetH, element, skill, fps: 15, loop: false, frameW, frameH, anchor, blend: "mix", hitStop, shake, frames: [{ x, y, w, h, duration, events? }], source }`. Put `anchor` on the target's feet (`heal-pillar`: the caster's; `hit-spark`: the weapon's contact point), mirror for left. Line the first `impact`/`tick` frame up with the skill's first hit; the skill preset's `hitStop`/`shake` win over the suggestions here. Draw with normal alpha blending (`"add"` glows more on dark backgrounds). `source.lib` is `"pixel-sprite-lab"` for our own sheets (1.6: `generator`, `effect`, `seed`, `license: "MIT"`) or `"pixelfx"` (effect, commit, licence, notice). `at: "group"` (1.7, `black-hole`): play it once on the middle of the targets' feet; otherwise an area skill plays it on each target. Godot importer: `docs/godot/fx_sheet.gd` in the source repository.
+- `manifest.foes[id]` (1.8, only with `--foes`): `{ name, family, element, stats?: { hp, spd }, skills: [skill ids in manifest.skills], poses, directions: ["right"], sizes: { "WxH": { sheet, sheetW, sheetH, frameW, frameH, anchor, center, top, animations } } }`. One size per foe, drawn facing right only (mirror it yourself if a foe must face left). Animations `<pose>_right` use the character timings and events (`attack` `hit` / `cast` `release` on frame index 2, `ko` `hold: true`); `idle` is 4 looping frames (240, 180, 240, 180 ms). `anchor` = bottom centre of the feet (`{ W/2, H-2 }`), put it on the characters' floor line; `center` = where an effect at the target lands; `top` = top of the body, draw damage numbers and the status icon above it.
 - `manifest.vfx[name].sizes["32x48" | "24x32"]` = `{ sheet, sheetW, sheetH, animations }` with `fireball_<dir>` (loop), `explosion` (one-shot), `slash_<dir>` (one-shot crescent, 50/60/70/90 ms) and `arrow_<dir>` (loop, 2 x 80 ms); each animation has `frameW`, `frameH`, `anchor` (ball/blast centre, slash apex, arrow head) and, with `--hitbox`, frames with `hitbox` (damage area; late explosion frames and the last slash frame have none). `base`/`core` give the colours used.
 
 Spell loop for a game: play `cast_right`; at the `release` frame put `vfx.fire...fireball_right` at `characterTopLeft + event`; move it; when its frame `hitbox` (needs `--hitbox`) overlaps the target's `hitbox`, play `explosion` once at the contact point. Melee: play `attack_right`; at the `hit` frame play `slash_right` with its anchor on the event and test the event `hitbox`. Bow: at `release` spawn `arrow_right` and move it like the fireball. The target plays `hurt`, or `ko` when it runs out of health. Element skill: play `cast_right`; at `release` play `icespike` (or `thunder`, `poisonrain`) once on the target's feet and apply damage on each frame with an `impact` or `tick` event; `heal` goes on the caster's own feet and restores health on each `tick`.
@@ -136,6 +140,22 @@ A skill preset is one JSON object that combines a caster pose, a projectile and/
 - Optional `sfx` `{ cast, travel, impact }`: sounds played when the wind-up starts, when the projectile leaves (needs a projectile) and on every hit. Each sound is `{ wave: square|saw|triangle|sine|noise, freq 20..8000 Hz, slide -48..48 semitones, attack 0..1000, hold 0..2000, release 0..2000 ms (sum 10..3000), noise 0..1, filter 100..20000 Hz, volume 0..1 }`. Without `sfx` the preset plays its element's built-in kit.
 
 Check presets with `node <skill-dir>/export-sheet.mjs --skills my-skills.json --vfx none --out out/check` (one object or an array): a bad preset fails before anything is written, with every problem and its field, e.g. `Error: my-skills.json[0] (frostbolt): hitStop: 900 must be a whole number from 0 to 500`. Unknown fields are refused too. The RPG Kit page has a Skill Editor that builds the same JSON with a live preview and timeline. Mapping to Godot 4 (SpriteFrames, AnimationPlayer tracks, status overlay child, hit-stop and shake): `docs/godot-mapping.md` in the source repository.
+
+## Foes
+
+A foe preset picks a family, colours, parts, one frame size (drawn native, never scaled), its poses and skills. `<skill-dir>/examples/foes.json` holds the four built-ins: `lendir-lumut` (moss slime, 32x24, skill `tabrak`), `jamur-racun` (poison mushroom, 32x32, cast only, `semburan-spora`), `babi-hutan` (wild boar, 48x32, `seruduk`) and `babi-hutan-raja` (elite boar, 64x40, `seruduk-raja`).
+
+```json
+{ "format": "pixel-sprite-foe", "version": 1, "id": "lendir-lumut", "name": "Lendir Lumut", "family": "blob", "size": "32x24", "element": "#6fae4a",
+  "colors": { "body": "#4fb39a", "belly": "#9ee0c8", "accent": "#93b33c", "eye": "#2a2234" },
+  "parts": { "cap": "none", "tuft": "moss", "spots": 0 }, "stats": { "hp": 30, "spd": 8 }, "poses": ["idle", "attack", "hurt", "ko"], "skills": ["tabrak"] }
+```
+
+- `family`: `blob` (colours `body`, `belly`, `accent`, `eye`; parts `cap` `none`/`dome`, `tuft` `none`/`moss`, `spots` 0..6; at least 24x20) or `quadruped` (colours `body`, `snout`, `mane`, `tusk`, `hoof`, `eye`; parts `tusks` `short`/`long`, `mane` `ridge`/`crest`; at least 40x28). Colours are `#rrggbb`; every one the family lists is required.
+- `size` `"WxH"` (16..96 each); `element` as in skill presets; optional `stats` `{ hp 1..9999, spd 1..99 }` (damage lives in the skill).
+- `poses`: `idle`, `hurt`, `ko` required, plus `attack` and/or `cast`; `skills`: 1 to 4 ids of foe skills (`tabrak`, `seruduk`, `seruduk-raja`, `semburan-spora`) or built-in skills, each skill's pose must be listed.
+
+A bad foe stops the export with its field, e.g. `Error: foes.json[0] (lendir-lumut): skills[0]: semburan-spora uses the cast pose, which poses does not list`.
 
 ## 4. Verify
 

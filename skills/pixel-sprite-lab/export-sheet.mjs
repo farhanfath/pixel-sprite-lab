@@ -2,7 +2,7 @@
 // Writes one PNG sheet per character per size, an environment atlas and manifest.json.
 // No dependencies: the engine is loaded through engine/node-load.cjs, PNGs are written by the engine's
 // own encoder with Node's built-in zlib.
-// Usage: node export-sheet.mjs [--chars characters.json] [--out dir] [--vfx fire,ice,...] [--class wizard] [--hitbox] [--skills file.json|builtin] [--fx-sheets all|id,id]
+// Usage: node export-sheet.mjs [--chars characters.json] [--out dir] [--vfx fire,ice,...] [--class wizard] [--hitbox] [--skills file.json|builtin] [--fx-sheets all|id,id] [--foes file.json|builtin]
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -17,7 +17,7 @@ export const SIZES = { L: '32x48', S: '24x32' };
 
 export const DEFAULT_VFX = Object.keys(SE.Vfx.ELEMENTS);
 
-const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] [--vfx <list>] [--class <id>] [--hitbox] [--skills <file.json>] [--fx-sheets <list>]
+const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] [--vfx <list>] [--class <id>] [--hitbox] [--skills <file.json>] [--fx-sheets <list>] [--foes <file.json>]
   --chars  JSON array of character definitions (same fields as presets.js). Default: the built-in presets.
   --out    output folder. Default: ./export in the current directory.
   --vfx    comma-separated effect colours: ${DEFAULT_VFX.join(', ')} or name=#hex (e.g. arcane=#9a6ae0); "none" skips.
@@ -31,6 +31,8 @@ const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] 
   --fx-sheets  sheet effects, opt-in: "all" or a comma list of ${SE.VfxSheet.list.join(', ')}.
            Our own: ${SE.VfxSheet.own.join(', ')}; the rest are rendered from pixelfx (MIT).
            Copies fx-sheets/<id>.png (and fx-sheets/NOTICE.md with any pixelfx sheet: keep it with them) and adds manifest.fxSheets.
+  --foes   non-human foes ("pixel-sprite-foe" v1: one object or an array), opt-in; "builtin" = ${SE.Foes.list.join(', ')}.
+           Each writes foes-<WxH>/<id>.png (facing right only) and manifest.foes; their skill presets go into manifest.skills.
   Status overlays (${SE.Status.list.join(', ')}) are always written: status-32x48.png and status-24x32.png.`;
 
 // --fx-sheets: "all" or a comma list of registry ids -> [id]
@@ -59,6 +61,25 @@ export function loadSkills(file) {
     out[s.id] = s;
   });
   return out;
+}
+
+// --foes: reads foe presets from a file ("builtin" = the built-in list) and checks each one; -> [preset]
+export function loadFoes(file) {
+  let list = SE.Foes.BUILTIN;
+  if (file !== 'builtin') {
+    let raw;
+    try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new Error(`--foes: ${e.message}`); }
+    list = Array.isArray(raw) ? raw : [raw];
+    if (!list.length) throw new Error(`--foes ${file}: no presets`);
+  }
+  const ids = new Set();
+  list.forEach((f, i) => {
+    const label = `${file}[${i}]${f && f.id ? ` (${f.id})` : ''}`, errs = SE.Foes.validate(f);
+    if (errs.length) throw new Error(`${label}: ${errs.join('; ')}`);
+    if (ids.has(f.id)) throw new Error(`${label}: duplicate foe id "${f.id}"`);
+    ids.add(f.id);
+  });
+  return list;
 }
 
 // "fire,arcane=#9a6ae0" -> [{ name: 'fire', element: 'fire' }, { name: 'arcane', element: '#9a6ae0' }]
@@ -134,18 +155,21 @@ export function withClass(presets, cls) {
   return presets.map((p) => (p.class ? p : SE.Rpg.applyClass(p, cls)));
 }
 
-export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join(',')), opt = { hitbox: false }, skills = null, fxSheets = null) {
+export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join(',')), opt = { hitbox: false }, skills = null, fxSheets = null, foes = null) {
   const files = {}, raw = {};
+  // a foe's skills travel with it: added to manifest.skills (and their sounds to manifest.sfx)
+  if (foes) for (const f of foes) for (const id of f.skills) if (!(skills && skills[id])) skills = { ...skills, [id]: SE.Foes.skillById(id) };
   // minorVersion 1 added optional fields (frame hitbox/events, the cast pose, vfx); minorVersion 2 appends the attack,
   // hurt, jump and ko poses, more events, the slash and arrow effects and optional class/weapon per character;
   // minorVersion 3 appends the element skills icespike, thunder, poisonrain and heal (with frame events) and the light element;
   // minorVersion 4 adds status overlays (manifest.status, own sheets) and, with --skills, skill presets (manifest.skills);
   // minorVersion 5 adds, with --fx-sheets, sheet effects rendered from pixelfx (manifest.fxSheets, own sheets);
   // minorVersion 6 lets fxSheets hold our original effects too (source.lib "pixel-sprite-lab" with a seed, no notice);
-  // minorVersion 7 adds fxSheets[id].at "group" and, in skill presets, area, multiHit, moves and projectile.path (round 5).
+  // minorVersion 7 adds fxSheets[id].at "group" and, in skill presets, area, multiHit, moves and projectile.path (round 5);
+  // minorVersion 8 adds, with --foes, non-human foes (manifest.foes, own sheets foes-<WxH>/<id>.png; round A1).
   // Every rect an older reader uses stays where it was; readers ignore fields they do not know.
   const manifest = {
-    format: 'pixel-sprite-atlas', version: 1, minorVersion: 7, generator: 'export-sheet.mjs',
+    format: 'pixel-sprite-atlas', version: 1, minorVersion: 8, generator: 'export-sheet.mjs',
     conventions: {
       directions: SE.Poses.DIRS,
       poses: SE.Poses.list,
@@ -160,6 +184,7 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
       status: 'status.sizes[size].animations["<status>_<dir>"]: a looping overlay the size of a character frame with the same foot anchor; draw it over the character, facing the same way, while the status lasts. status.effects[id]: tick = share of max HP lost each turn, skip = the turn is lost, atk = damage multiplier',
       ...(skills && { skills: 'skills[id]: a "pixel-sprite-skill" v1 preset (pose, trigger event, projectile/effect animations, per-phase frame ms, hit-stop, shake, damage, status, sfx; optional area = every foe, multiHit = strikes on one target, moves = caster/target keyframes, projectile.path "up"); see docs/godot-mapping.md' }),
       ...(fxSheets && { fxSheets: 'fxSheets[id]: a one-shot spell effect, source.lib "pixel-sprite-lab" (our own, drawn by fx-forge.mjs) or "pixelfx" (rendered from pixelfx, MIT; keep fx-sheets/NOTICE.md with it): one sheet, frames { x, y, w, h, duration } at fps, anchor = the effect origin (ground point or contact point), drawn facing right (mirror for left), straight alpha with glow (blend "mix"; "add" glows more on dark stages). Frame events "impact"/"tick" are its hits; line the first one up with the skill preset\'s first hit (a multiHit or area preset: every event is a strike, with hit-stop and shake on each). at "group": play it once on the middle of the targets\' feet; otherwise an area skill plays it on each target, area.stagger ms apart. hitStop/shake are suggestions, the preset decides' }),
+      ...(foes && { foes: 'foes[id]: a non-human foe ("pixel-sprite-foe" v1): family, element, stats { hp, spd } (power is in its skills), skills = ids in manifest.skills, poses. Drawn facing right only (directions ["right"]), one size: sizes["WxH"] with its own sheet, row = pose (idle, attack, cast, hurt, ko: the ones it has), column = frame, animations "<pose>_right" with the character events (attack "hit", cast "release" on frame 2) and ko hold. anchor = bottom centre of the feet, put it on the characters\' floor line; center = where an effect at the target lands; top = the top of the body, draw damage numbers and the status icon above it' }),
       ...(skills && { sfx: 'sfx.sounds[name]: a WAV file; "<skill>_cast" plays as the wind-up starts, "<skill>_travel" as the projectile leaves, "<skill>_impact" on every hit, "status_<id>" when the status lands, ticks or costs a turn' })
     },
     teams: {},
@@ -209,6 +234,15 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
     }
     if (fxSheets.some((id) => SE.VfxSheet.SHEETS[id].lib === 'pixelfx')) raw['fx-sheets/NOTICE.md'] = fs.readFileSync(new URL('./fx-sheets/NOTICE.md', import.meta.url));
   }
+  if (foes) {
+    manifest.foes = {};
+    for (const f of foes) {
+      const sh = SE.Foes.buildSheet(f, opt), rel = `foes-${f.size}/${f.id}.png`;
+      files[rel] = sh.image;
+      manifest.foes[f.id] = { name: f.name, family: f.family, element: f.element, ...(f.stats && { stats: f.stats }), skills: f.skills, poses: SE.Foes.ORDER.filter((p) => f.poses.includes(p)), directions: ['right'],
+        sizes: { [f.size]: { sheet: rel, sheetW: sh.image.w, sheetH: sh.image.h, frameW: sh.frameW, frameH: sh.frameH, anchor: sh.anchor, center: sh.center, top: sh.top, animations: sh.animations } } };
+    }
+  }
   const sounds = {};
   if (skills) {
     manifest.skills = skills;
@@ -222,20 +256,20 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
 }
 
 function main(argv) {
-  let out = path.resolve('export'), chars = null, vfxArg = DEFAULT_VFX.join(','), hitbox = false, cls = null, skillsArg = null, fxArg = null;
+  let out = path.resolve('export'), chars = null, vfxArg = DEFAULT_VFX.join(','), hitbox = false, cls = null, skillsArg = null, fxArg = null, foesArg = null;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--help' || a === '-h') { console.log(USAGE); return 0; }
     if (a === '--hitbox') { hitbox = true; continue; }
-    if ((a === '--out' || a === '--chars' || a === '--vfx' || a === '--class' || a === '--skills' || a === '--fx-sheets') && argv[i + 1] && !argv[i + 1].startsWith('--')) {
+    if ((a === '--out' || a === '--chars' || a === '--vfx' || a === '--class' || a === '--skills' || a === '--fx-sheets' || a === '--foes') && argv[i + 1] && !argv[i + 1].startsWith('--')) {
       if (a === '--out') out = path.resolve(argv[++i]); else if (a === '--vfx') vfxArg = argv[++i]; else if (a === '--class') cls = argv[++i];
-      else if (a === '--skills') skillsArg = argv[++i]; else if (a === '--fx-sheets') fxArg = argv[++i]; else chars = path.resolve(argv[++i]);
+      else if (a === '--skills') skillsArg = argv[++i]; else if (a === '--fx-sheets') fxArg = argv[++i]; else if (a === '--foes') foesArg = argv[++i]; else chars = path.resolve(argv[++i]);
     } else { console.error(`Unknown or incomplete argument: ${a}\n${USAGE}`); return 2; }
   }
-  let presets, vfx, skills = null, fxSheets = null;
-  try { presets = withClass(chars ? loadChars(chars) : SE.PRESETS, cls); vfx = parseVfx(vfxArg); if (skillsArg) skills = loadSkills(skillsArg === 'builtin' ? 'builtin' : path.resolve(skillsArg)); if (fxArg) fxSheets = parseFxSheets(fxArg); }
+  let presets, vfx, skills = null, fxSheets = null, foes = null;
+  try { presets = withClass(chars ? loadChars(chars) : SE.PRESETS, cls); vfx = parseVfx(vfxArg); if (skillsArg) skills = loadSkills(skillsArg === 'builtin' ? 'builtin' : path.resolve(skillsArg)); if (fxArg) fxSheets = parseFxSheets(fxArg); if (foesArg) foes = loadFoes(foesArg === 'builtin' ? 'builtin' : path.resolve(foesArg)); }
   catch (e) { console.error(`Error: ${e.message}`); return 1; }
-  const { manifest, files, sounds } = buildAll(presets, vfx, { hitbox }, skills, fxSheets);
+  const { manifest, files, sounds } = buildAll(presets, vfx, { hitbox }, skills, fxSheets, foes);
   let n = 0, bytes = 0;
   for (const [rel, img] of Object.entries(files)) {
     const p = path.join(out, rel);
@@ -245,7 +279,7 @@ function main(argv) {
   let w = 0;
   for (const [rel, b] of Object.entries(sounds)) { const p = path.join(out, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, b); if (rel.endsWith('.wav')) w++; bytes += b.length; }
   fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 1));
-  console.log(`exported ${presets.length} characters, ${vfx.length} VFX, ${SE.Status.list.length} statuses${skills ? `, ${Object.keys(skills).length} skills` : ''}${fxSheets ? `, ${fxSheets.length} sheet effects${fxSheets.some((id) => SE.VfxSheet.SHEETS[id].lib === 'pixelfx') ? ' (pixelfx ones, MIT: see fx-sheets/NOTICE.md)' : ''}` : ''}: ${n + (fxSheets ? fxSheets.length : 0)} PNG${w ? ` + ${w} WAV` : ''} (${(bytes / 1024).toFixed(0)} KB) + manifest.json -> ${path.relative(process.cwd(), out) || out}`);
+  console.log(`exported ${presets.length} characters, ${vfx.length} VFX, ${SE.Status.list.length} statuses${foes ? `, ${foes.length} foes` : ''}${manifest.skills ? `, ${Object.keys(manifest.skills).length} skills` : ''}${fxSheets ? `, ${fxSheets.length} sheet effects${fxSheets.some((id) => SE.VfxSheet.SHEETS[id].lib === 'pixelfx') ? ' (pixelfx ones, MIT: see fx-sheets/NOTICE.md)' : ''}` : ''}: ${n + (fxSheets ? fxSheets.length : 0)} PNG${w ? ` + ${w} WAV` : ''} (${(bytes / 1024).toFixed(0)} KB) + manifest.json -> ${path.relative(process.cwd(), out) || out}`);
   return 0;
 }
 

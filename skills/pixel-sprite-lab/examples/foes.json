@@ -1,0 +1,136 @@
+[
+  {
+    "format": "pixel-sprite-foe",
+    "version": 1,
+    "id": "lendir-lumut",
+    "name": "Lendir Lumut",
+    "family": "blob",
+    "size": "32x24",
+    "element": "#6fae4a",
+    "colors": {
+      "body": "#4fb39a",
+      "belly": "#9ee0c8",
+      "accent": "#93b33c",
+      "eye": "#2a2234"
+    },
+    "parts": {
+      "cap": "none",
+      "tuft": "moss",
+      "spots": 0
+    },
+    "stats": {
+      "hp": 30,
+      "spd": 8
+    },
+    "poses": [
+      "idle",
+      "attack",
+      "hurt",
+      "ko"
+    ],
+    "skills": [
+      "tabrak"
+    ]
+  },
+  {
+    "format": "pixel-sprite-foe",
+    "version": 1,
+    "id": "jamur-racun",
+    "name": "Jamur Racun",
+    "family": "blob",
+    "size": "32x32",
+    "element": "#a865c9",
+    "colors": {
+      "body": "#9a4fb8",
+      "belly": "#efe0c4",
+      "accent": "#d8f07a",
+      "eye": "#2a2234"
+    },
+    "parts": {
+      "cap": "dome",
+      "tuft": "none",
+      "spots": 5
+    },
+    "stats": {
+      "hp": 35,
+      "spd": 7
+    },
+    "poses": [
+      "idle",
+      "cast",
+      "hurt",
+      "ko"
+    ],
+    "skills": [
+      "semburan-spora"
+    ]
+  },
+  {
+    "format": "pixel-sprite-foe",
+    "version": 1,
+    "id": "babi-hutan",
+    "name": "Babi Hutan",
+    "family": "quadruped",
+    "size": "48x32",
+    "element": "#8a5a3a",
+    "colors": {
+      "body": "#6e4a32",
+      "snout": "#c08a78",
+      "mane": "#33231c",
+      "tusk": "#f1e6cc",
+      "hoof": "#2e2228",
+      "eye": "#e0a040"
+    },
+    "parts": {
+      "tusks": "short",
+      "mane": "ridge"
+    },
+    "stats": {
+      "hp": 60,
+      "spd": 9
+    },
+    "poses": [
+      "idle",
+      "attack",
+      "hurt",
+      "ko"
+    ],
+    "skills": [
+      "seruduk"
+    ]
+  },
+  {
+    "format": "pixel-sprite-foe",
+    "version": 1,
+    "id": "babi-hutan-raja",
+    "name": "Babi Hutan Raja",
+    "family": "quadruped",
+    "size": "64x40",
+    "element": "#6a3a2a",
+    "colors": {
+      "body": "#4e3a3a",
+      "snout": "#a07070",
+      "mane": "#2a1e24",
+      "tusk": "#fff4d6",
+      "hoof": "#221a20",
+      "eye": "#ff6a3a"
+    },
+    "parts": {
+      "tusks": "long",
+      "mane": "crest"
+    },
+    "stats": {
+      "hp": 160,
+      "spd": 11
+    },
+    "poses": [
+      "idle",
+      "attack",
+      "hurt",
+      "ko"
+    ],
+    "skills": [
+      "seruduk-raja"
+    ]
+  }
+]
