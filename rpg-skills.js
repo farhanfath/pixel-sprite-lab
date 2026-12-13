@@ -5,7 +5,7 @@
  * paused on a still frame under prefers-reduced-motion (where the screen shake is also off). */
 (function () {
   'use strict';
-  var K = window.RpgKit, SE = K.SE, M = SE.METRICS.L, FOOT = M.footY + 1, still = K.still;
+  var K = window.RpgKit, SE = K.SE, M = SE.METRICS.L, FOOT = M.footY + 1, still = K.still, GHOST = 220;
   var sprite = K.sprite, fxSprite = K.fxSprite, frameIn = K.frameIn, total = K.total, cached = K.cached, toCanvas = K.toCanvas;
 
   /* ---------- pixel font (3x5, rows as octal digits) for damage numbers and banners ---------- */
@@ -99,7 +99,7 @@
       var from = { x: p.x, y: p.y, dir: p.dir };
       if (m.do === 'blink') { p.x = A.target.x + m.x * A.sign; p.y = A.target.y + m.y; p.dir = (p.x < A.target.x) ? 'right' : 'left'; }
       else { p.x = A.home; p.y = A.caster.y; p.dir = A.caster.dir; }
-      if (u - m.at < 180) p.ghosts.push({ x: from.x, y: from.y, dir: from.dir, age: u - m.at });
+      if (u - m.at < GHOST) p.ghosts.push({ x: from.x, y: from.y, dir: from.dir, tx: p.x, ty: p.y, age: u - m.at });
     });
     return p;
   };
@@ -190,11 +190,24 @@
     (st.fxs || []).forEach(function (o) { var s = fxSprite(S.effect.id, el, d, o.f), p = A.fxAts[o.i]; g.drawImage(s, Math.round(p.x - s.meta.anchor.x), Math.round(p.y - s.meta.anchor.y)); });
   };
   // afterimages of a blinking caster: the sprite where they were, in the skill's colour, fading
+  // a blink leaves a fading trail: a smear of three streaks (shoulder, waist, knee) from the old spot to the new, and three
+  // afterimages stepping back along the dash, the nearest the new spot lightest and most opaque, in the effect's ramp
+  // (its sheet element's, or the skill colour); all fade over GHOST ms. Only moves skills (flash cut) have ghosts.
   Action.prototype.drawGhosts = function (g, st) {
-    var A = this, E = SE.Vfx.element(A.S.element);
+    var A = this, R = SE.VfxSheet.SHEETS[SE.VfxSheet.DEMO[A.S.id]], ramp = R ? SE.VfxSheet.ramp(R.element) : null, base = SE.Vfx.element(A.S.element).base;
+    var col = function (k) { return ramp ? ramp[k] : base; };
     (st.ghosts || []).forEach(function (h) {
-      var spr = K.tinted(sprite(A.p, 'L', A.S.pose, h.dir, A.S.phases.windup.frames.length), E.base, 0.6);
-      g.globalAlpha = 0.7 * (1 - h.age / 180); g.drawImage(spr, Math.round(h.x - M.cx), Math.round(h.y - FOOT)); g.globalAlpha = 1;
+      var life = 1 - h.age / GHOST, src = sprite(A.p, 'L', A.S.pose, h.dir, A.S.phases.windup.frames.length);
+      [[26, 5, 0.9], [17, 4, 0.7], [8, 3, 0.5]].forEach(function (s) {  // smear: height above the feet, ramp step, alpha
+        var x0 = h.x, y0 = h.y - s[0], x1 = h.tx, y1 = h.ty - s[0], n = Math.max(1, Math.round(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
+        g.fillStyle = col(s[1]);
+        for (var i = 0; i <= n; i++) { g.globalAlpha = s[2] * life * (0.25 + 0.75 * i / n); g.fillRect(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), 1, 1); }
+      });
+      [[0.15, 2, 0.3], [0.4, 3, 0.45], [0.65, 4, 0.65]].forEach(function (c) {  // copies: share of the way to the new spot, ramp step, alpha
+        g.globalAlpha = c[2] * life;
+        g.drawImage(K.tinted(src, col(c[1]), 0.7), Math.round(h.x + (h.tx - h.x) * c[0] - M.cx), Math.round(h.y + (h.ty - h.y) * c[0] - FOOT));
+      });
+      g.globalAlpha = 1;
     });
   };
   // floating numbers: one per hit (damage split over ticks), rising and fading
