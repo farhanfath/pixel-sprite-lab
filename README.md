@@ -273,7 +273,7 @@ A mistake stops the export with the field named, e.g. `skills[0]: semburan-spora
 
 The foe skills are plain `"pixel-sprite-skill"` v1 presets that use existing effects (`slash` with `moves` blink and home, `poisonrain`); they are not built-in, so the Battle and `examples/skills.json` are unchanged, and `--foes` copies them into `manifest.skills` (and their sounds into `manifest.sfx`). The RPG Kit battle does not field foes yet.
 
-Spike, not yet a preset: `SE.Foes.SPIKES` holds `naga-gua` (family `serpent` in `SE.Foes.SPIKE_FAMILIES`, idle only), drawn from a 96×96 plan and tested at 96×96 and 96×80. `Foes.validate` refuses the family, so it is not in `--foes`, the manifest or Battle yet; `foes.html` shows it after the built-ins.
+Spike, not yet a preset: `SE.Foes.SPIKES` holds `naga-gua` (family `serpent` in `SE.Foes.SPIKE_FAMILIES`, idle only), 96×80, the size chosen against the Battle stage. `Foes.validate` refuses the family, so it is not in `--foes`, the manifest or Battle yet; `foes.html` shows it after the built-ins.
 
 ### Sheet effects (pixelfx)
 

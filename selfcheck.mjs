@@ -1017,9 +1017,8 @@ function foeErrors(F, R) {
       need(g >= 8 && t >= 20, `babi-hutan-raja/${p}#${f}: boss markers missing (${g} crown px, ${t} tusk px)`);
     });
   }
-  // spikes (naga spike): the frame rules on the poses they have, at both measured sizes; the family is refused as a preset until accepted
-  for (const S of SE.Foes.SPIKES) for (const size of ['96x96', '96x80']) {
-    const F = { ...S, size };
+  // spikes (naga spike): the frame rules on the poses they have; the family is refused as a preset until accepted
+  for (const F of SE.Foes.SPIKES) {
     for (const e of foeErrors(F, R0(F))) fail(e);
     foeFrames += F.poses.reduce((n, p) => n + SE.Foes.POSES[p].frames.length, 0);
     need(SE.Foes.validate(F).some((m) => m.startsWith('family:')), `spike ${F.id}: Foes.validate should refuse the spike family "${F.family}"`);
@@ -1165,7 +1164,7 @@ console.log(`  vfx: ${Object.keys(SE.Vfx.ELEMENTS).length} elements + 1 custom c
 console.log(`  palette: ${palettePx} pixels of frames and exported sheets checked against the engine palette (no debug marker colours)`);
 console.log(`  status: ${SE.Status.list.length} overlays x 4 directions x 2 sizes = ${statusFrames} frames rendered (on the mascot and Nova); skills: ${SE.Skills.BUILTIN.length} built-in presets; battle: ${battleTurns} simulated turns; sfx: ${sfxCount} sounds rendered and checked as WAV`);
 console.log(`  sheet effects: ${SE.VfxSheet.pixelfx.length} from pixelfx + ${SE.VfxSheet.own.length} original (${(fxSheetPx / 1e6).toFixed(2)} Mpx) passed the VFX sheet rules; the originals drawn again by fx-forge.mjs (${fxOwnFrames} frames), byte for byte; ${fxMutations} mutations each caught`);
-console.log(`  foes: ${SE.Foes.BUILTIN.length} built-in (${Object.keys(SE.Foes.FAMILIES).join(', ')}) + ${SE.Foes.SPIKES.length} spike (${Object.keys(SE.Foes.SPIKE_FAMILIES).join(', ')}, idle at 96x96 and 96x80) = ${foeFrames} frames checked against the foe frame rules; ${foeMutations} mutations each caught; ${SE.Foes.SKILLS.length} foe skill presets`);
+console.log(`  foes: ${SE.Foes.BUILTIN.length} built-in (${Object.keys(SE.Foes.FAMILIES).join(', ')}) + ${SE.Foes.SPIKES.length} spike (${Object.keys(SE.Foes.SPIKE_FAMILIES).join(', ')}, idle only) = ${foeFrames} frames checked against the foe frame rules; ${foeMutations} mutations each caught; ${SE.Foes.SKILLS.length} foe skill presets`);
 console.log(`  environment: ${SE.Env.list.length} items, ${envFrames} frames`);
 console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.0'))}, 1.1 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.1') || f.includes('1.1 rect'))}, 1.2 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.2') || f.includes('1.2 rect'))}, 1.3 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.3') || f.includes('1.3 rect'))}, 1.4 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.4') || f.includes('1.4 rect'))}, 1.5 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.5'))}, 1.6 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.6'))}, 1.7 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.7'))}, 1.8 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.8'))}, --hitbox valid=${!fails.some((f) => f.startsWith('manifest --hitbox'))} (default is ${(hitboxRatio * 100).toFixed(0)}% of its size), disk ${disk}`);
 console.log(`  checks: ${checks}, failed: ${fails.length}, time ${ms} ms`);

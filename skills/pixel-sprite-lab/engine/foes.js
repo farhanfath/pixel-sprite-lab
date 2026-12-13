@@ -255,7 +255,7 @@
   }
 
   /* ---------- serpent (spike, round A3 preview): a cave dragon as a chain of circles on an animated spline ----------
-     Plan 96x96 (ground row 93): the tail lies on the floor, the body coils up and back, the neck rises forward to a head with
+     Drawn on a 96x96 plan (ground row 93) scaled to the frame (the boss is 96x80): the tail lies on the floor, the body coils up and back, the neck rises forward to a head with
      a Javanese naga crown (makuta). Each section is one part (later sections overlap earlier ones, AO draws the seam); every
      pixel is shaded as a tube lit from the top left, the belly side gets pale plates. per frame: ph = breathing phase (0..3). */
   var SERP = { idle: [{ ph: 0 }, { ph: 1 }, { ph: 2 }, { ph: 3 }] };
@@ -321,12 +321,6 @@
       var mp = cv.commit(fm, 'fin', { hi: 'tl', sh: 'br', behind: true });
       if (i % 2) each(cv, mp, function (x, y, j) { if (cv.l[j] === 3) cv.l[j] = 2; });
     });
-    // gold collar where the neck leaves the coil
-    var cc = catmull(P, 10, 0.3), cn = catmull(P, 10, 0.4), ctx = cn[0] - cc[0], cty = cn[1] - cc[1], cl = Math.hypot(ctx, cty) || 1;
-    ctx /= cl; cty /= cl;
-    var col = cv.mask().seg(cc[0] - cty * cc[2] * 1.1, cc[1] + ctx * cc[2] * 1.1, cc[0] + cty * cc[2] * 1.1, cc[1] - ctx * cc[2] * 1.1, 2.2 * s);
-    var cpid = cv.commit(col, 'accent', { hi: 'tl', sh: 'br', over: true });
-    each(cv, cpid, function (x, y, j) { if ((x + y) % 3 === 0) cv.l[j] = 4; });
     // head (facing right) at the end of the neck
     var hx = P[P.length - 1][0] - X(64), hy = P[P.length - 1][1] - Y(22);
     function HP(list) { return list.map(function (p) { return [X(p[0]) + hx, Y(p[1]) + hy]; }); }
@@ -492,10 +486,10 @@
       parts: { tusks: 'great', mane: 'crest', crown: 'gold' }, stats: { hp: 160, spd: 11 }, poses: ['idle', 'attack', 'hurt', 'ko'], skills: ['seruduk-raja'] })
   ];
 
-  /* spike (round A3 preview): the cave dragon boss, phase 1, idle only, to measure 96x96 against the battle stage. Not a built-in:
+  /* spike (round A3 preview): the cave dragon boss, phase 1, idle only, at its chosen size, 96x80 (measured against the battle stage). Not a built-in:
      --foes and the manifest leave it out, and Foes.validate refuses its family until it has every pose and skill. */
   var SPIKES = [
-    F({ id: 'naga-gua', name: 'Naga Gua', family: 'serpent', size: '96x96', element: '#c64a2a', colors: { body: '#2f6a5e', belly: '#e2cf8e', accent: '#e0b448', fin: '#b8402e', fang: '#f4ecd6', gem: '#d83a3a', eye: '#ffd25a' },
+    F({ id: 'naga-gua', name: 'Naga Gua', family: 'serpent', size: '96x80', element: '#c64a2a', colors: { body: '#34508a', belly: '#e2cf8e', accent: '#e0b448', fin: '#b8402e', fang: '#f4ecd6', gem: '#d83a3a', eye: '#ffd25a' },
       parts: { crown: 'makuta' }, stats: { hp: 400, spd: 10 }, poses: ['idle'], skills: [] })
   ];
 
