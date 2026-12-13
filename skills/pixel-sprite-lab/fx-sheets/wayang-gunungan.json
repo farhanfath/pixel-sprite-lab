@@ -1,0 +1,230 @@
+{
+ "frames": [
+  {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 57,
+    "y": 0,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 114,
+    "y": 0,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 171,
+    "y": 0,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 228,
+    "y": 0,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 285,
+    "y": 0,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 342,
+    "y": 0,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 118,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 57,
+    "y": 118,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 114,
+    "y": 118,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "impact",
+     "x": 30,
+     "y": 113
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 171,
+    "y": 118,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 228,
+    "y": 118,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 285,
+    "y": 118,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 342,
+    "y": 118,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 236,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 57,
+    "y": 236,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 114,
+    "y": 236,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 171,
+    "y": 236,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "wayang-gunungan.png",
+  "size": {
+   "w": 399,
+   "h": 354
+  },
+  "frameTags": [
+   {
+    "name": "wayang-gunungan",
+    "from": 0,
+    "to": 17,
+    "direction": "forward"
+   }
+  ],
+  "sheet": {
+   "fps": 15,
+   "loop": false,
+   "frames": 18,
+   "frameSize": [
+    57,
+    118
+   ],
+   "pivot": [
+    30,
+    113
+   ],
+   "columns": 7
+  },
+  "spriteLab": {
+   "format": "pixel-sprite-vfx-sheet",
+   "version": 1,
+   "element": "shadow",
+   "skill": "wayang",
+   "ramp": [
+    "#2b1e40",
+    "#3c2d5b",
+    "#4a3a74",
+    "#5d4a92",
+    "#998cb4",
+    "#ffc65e",
+    "#ffffff"
+   ],
+   "hitStop": 100,
+   "shake": {
+    "amp": 2,
+    "ms": 240
+   },
+   "source": {
+    "lib": "pixel-sprite-lab",
+    "generator": "skills/pixel-sprite-lab/fx-forge.mjs",
+    "effect": "wayang-gunungan",
+    "seed": 5,
+    "license": "MIT"
+   },
+   "sha1": "ae1abc887b6b16aed2cbd050f69143e78d17cdf8"
+  }
+ }
+}

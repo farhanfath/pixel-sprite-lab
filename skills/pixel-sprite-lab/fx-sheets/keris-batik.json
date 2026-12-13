@@ -1,0 +1,176 @@
+{
+ "frames": [
+  {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 57,
+    "h": 107
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 57,
+    "y": 0,
+    "w": 57,
+    "h": 107
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "impact",
+     "x": 40,
+     "y": 52
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 114,
+    "y": 0,
+    "w": 57,
+    "h": 107
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 171,
+    "y": 0,
+    "w": 57,
+    "h": 107
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 228,
+    "y": 0,
+    "w": 57,
+    "h": 107
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 107,
+    "w": 57,
+    "h": 107
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 57,
+    "y": 107,
+    "w": 57,
+    "h": 107
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 114,
+    "y": 107,
+    "w": 57,
+    "h": 107
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 171,
+    "y": 107,
+    "w": 57,
+    "h": 107
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 228,
+    "y": 107,
+    "w": 57,
+    "h": 107
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 214,
+    "w": 57,
+    "h": 107
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 57,
+    "y": 214,
+    "w": 57,
+    "h": 107
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "keris-batik.png",
+  "size": {
+   "w": 285,
+   "h": 321
+  },
+  "frameTags": [
+   {
+    "name": "keris-batik",
+    "from": 0,
+    "to": 11,
+    "direction": "forward"
+   }
+  ],
+  "sheet": {
+   "fps": 15,
+   "loop": false,
+   "frames": 12,
+   "frameSize": [
+    57,
+    107
+   ],
+   "pivot": [
+    40,
+    52
+   ],
+   "columns": 5
+  },
+  "spriteLab": {
+   "format": "pixel-sprite-vfx-sheet",
+   "version": 1,
+   "element": "batik",
+   "skill": "keris",
+   "ramp": [
+    "#3a232c",
+    "#60392c",
+    "#7f4c2e",
+    "#a8642f",
+    "#c89c76",
+    "#f6e7c8",
+    "#ffffff"
+   ],
+   "hitStop": 80,
+   "shake": {
+    "amp": 2,
+    "ms": 160
+   },
+   "source": {
+    "lib": "pixel-sprite-lab",
+    "generator": "skills/pixel-sprite-lab/fx-forge.mjs",
+    "effect": "keris-batik",
+    "seed": 3,
+    "license": "MIT"
+   },
+   "sha1": "6849ff80c515e58974a799e08686069385692e40"
+  }
+ }
+}

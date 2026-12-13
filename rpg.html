@@ -104,7 +104,7 @@
     <div class="bt-stage"><div class="room-box"><canvas id="btCv" role="img" aria-label="Turn-based battle: three heroes on the right against three foes on the left, with health bars, damage numbers and status effects"></canvas></div></div>
     <div class="bt-bar">
       <label class="bt-auto"><input type="checkbox" id="btAuto"> Autoplay</label>
-      <label class="bt-auto" title="Fireball and Thunder bolt use effects rendered from pixelfx instead of the engine's; timing, damage and sounds stay the preset's"><input type="checkbox" id="btSheets"> Sheet effects</label>
+      <label class="bt-auto" title="Fireball uses our own blast and Thunder bolt the pixelfx strike instead of the engine's effects, and warriors and wizards also get the Keris and Wayang shadow skills; timing, damage and sounds stay the presets'"><input type="checkbox" id="btSheets"> Sheet effects</label>
       <button type="button" id="btPlay" class="btn btn-sm">Pause</button>
       <button type="button" id="btNew" class="btn btn-sm">New battle</button>
       <button type="button" class="btn btn-sm snd-btn" aria-pressed="false" title="Sounds are made in your browser from numbers, no audio files. Off until you turn them on.">Sound off</button>
@@ -147,10 +147,21 @@
     <div class="fx-grid" id="fxGrid"></div>
   </section>
 
+  <section id="ownfx" class="card">
+    <div class="sec-head">
+      <h2>Original effects</h2>
+      <p>Our own sheet effects, drawn by Sprite Lab's effect forge (<code>fx-forge.mjs</code>): crisp pixels in the element's ramp with ordered dithering, an additive light layer for glow, seeded particles stepped at 60 Hz, timed to the skill preset's hit. The fireball blast stands next to the pixelfx sheet it is measured against (left pixelfx, right ours); the keris and the wayang effects are not in any effect library. 15 fps, 1:1, facing right, first hits together, at a training dummy. They load when you reach this section; in the battle, <b>Sheet effects</b> uses them and gives warriors the <code>keris</code> and wizards the <code>wayang</code> skill.</p>
+    </div>
+    <div class="bt-bar sh-bar"><div class="field field-inline"><span id="lblOwnBlend">Blend</span><div class="seg seg-inline" id="segOwnBlend" role="group" aria-labelledby="lblOwnBlend"></div></div></div>
+    <p class="stage-cap" id="ownNote" aria-live="polite"></p>
+    <div class="fx-grid" id="ownGrid"></div>
+    <p class="sh-credit">Original work, MIT like the rest of Sprite Lab: no third-party code or notice. Export them with <code>--fx-sheets</code>; their presets are in <code>examples/skills-sheets.json</code>.</p>
+  </section>
+
   <section id="sheets" class="card">
     <div class="sec-head">
       <h2>Sheet effects</h2>
-      <p>Bigger spell effects rendered from <a href="https://github.com/patch-gg/pixelfx">pixelfx</a> (MIT) in our element colours plus white, at 15 fps and 1:1, with glow and soft alpha. Each stands next to the engine effect it can replace, both timed so their first hit lands together, at a training dummy for scale. They load only when you reach this section. The engine still draws every effect above, the status overlays and the skills; in the battle, <b>Sheet effects</b> swaps two of them in.</p>
+      <p>Bigger spell effects rendered from <a href="https://github.com/patch-gg/pixelfx">pixelfx</a> (MIT) in our element colours plus white, at 15 fps and 1:1, with glow and soft alpha. Each stands next to the engine effect it can replace, both timed so their first hit lands together, at a training dummy for scale. They load only when you reach this section. The engine still draws every effect above, the status overlays and the skills; in the battle, <b>Sheet effects</b> swaps Thunder bolt's in (Fireball uses our own blast above).</p>
     </div>
     <div class="bt-bar sh-bar"><div class="field field-inline"><span id="lblBlend">Blend</span><div class="seg seg-inline" id="segBlend" role="group" aria-labelledby="lblBlend"></div></div></div>
     <p class="stage-cap" id="sheetNote" aria-live="polite"></p>
@@ -190,14 +201,14 @@ node skills/pixel-sprite-lab/export-sheet.mjs --class warrior --vfx fire,ice --o
 <script src="skills/pixel-sprite-lab/engine/env-kit.js?v=086da19e"></script>
 <script src="skills/pixel-sprite-lab/engine/atlas.js?v=8bf176ff"></script>
 <script src="skills/pixel-sprite-lab/engine/vfx.js?v=caf5eb7c"></script>
-<script src="skills/pixel-sprite-lab/engine/vfx-sheet.js?v=8bda77f3"></script>
+<script src="skills/pixel-sprite-lab/engine/vfx-sheet.js?v=e30ed0d6"></script>
 <script src="skills/pixel-sprite-lab/engine/sfx.js?v=d1c29f3c"></script>
 <script src="skills/pixel-sprite-lab/engine/status.js?v=31a8d795"></script>
-<script src="skills/pixel-sprite-lab/engine/skills.js?v=747c30c0"></script>
+<script src="skills/pixel-sprite-lab/engine/skills.js?v=cba6898e"></script>
 <script src="skills/pixel-sprite-lab/engine/battle.js?v=a7f78519"></script>
 <script src="skills/pixel-sprite-lab/presets.js?v=4446af15"></script>
 <script src="rpg.js?v=e8290e41"></script>
-<script src="rpg-sheets.js?v=89beaa0a"></script>
-<script src="rpg-skills.js?v=4123a341"></script>
+<script src="rpg-sheets.js?v=dbf18b38"></script>
+<script src="rpg-skills.js?v=6417b9ee"></script>
 </body>
 </html>

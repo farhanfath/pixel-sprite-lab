@@ -1,0 +1,239 @@
+{
+ "frames": [
+  {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 138,
+    "h": 133
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 138,
+    "y": 0,
+    "w": 138,
+    "h": 133
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "impact",
+     "x": 63,
+     "y": 112
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 276,
+    "y": 0,
+    "w": 138,
+    "h": 133
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 414,
+    "y": 0,
+    "w": 138,
+    "h": 133
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 552,
+    "y": 0,
+    "w": 138,
+    "h": 133
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 133,
+    "w": 138,
+    "h": 133
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 138,
+    "y": 133,
+    "w": 138,
+    "h": 133
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 276,
+    "y": 133,
+    "w": 138,
+    "h": 133
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 414,
+    "y": 133,
+    "w": 138,
+    "h": 133
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 552,
+    "y": 133,
+    "w": 138,
+    "h": 133
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 266,
+    "w": 138,
+    "h": 133
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 138,
+    "y": 266,
+    "w": 138,
+    "h": 133
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 276,
+    "y": 266,
+    "w": 138,
+    "h": 133
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 414,
+    "y": 266,
+    "w": 138,
+    "h": 133
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 552,
+    "y": 266,
+    "w": 138,
+    "h": 133
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 399,
+    "w": 138,
+    "h": 133
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 138,
+    "y": 399,
+    "w": 138,
+    "h": 133
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 276,
+    "y": 399,
+    "w": 138,
+    "h": 133
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 414,
+    "y": 399,
+    "w": 138,
+    "h": 133
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "fireball-blast.png",
+  "size": {
+   "w": 690,
+   "h": 532
+  },
+  "frameTags": [
+   {
+    "name": "fireball-blast",
+    "from": 0,
+    "to": 18,
+    "direction": "forward"
+   }
+  ],
+  "sheet": {
+   "fps": 15,
+   "loop": false,
+   "frames": 19,
+   "frameSize": [
+    138,
+    133
+   ],
+   "pivot": [
+    63,
+    112
+   ],
+   "columns": 5
+  },
+  "spriteLab": {
+   "format": "pixel-sprite-vfx-sheet",
+   "version": 1,
+   "element": "fire",
+   "skill": "fireball",
+   "ramp": [
+    "#462631",
+    "#7b3f39",
+    "#a75441",
+    "#e0704a",
+    "#eba487",
+    "#ffd86b",
+    "#ffffff"
+   ],
+   "hitStop": 70,
+   "shake": {
+    "amp": 2,
+    "ms": 220
+   },
+   "source": {
+    "lib": "pixel-sprite-lab",
+    "generator": "skills/pixel-sprite-lab/fx-forge.mjs",
+    "effect": "fireball-blast",
+    "seed": 11,
+    "license": "MIT"
+   },
+   "sha1": "0d96baa541bd762043a0f127bc6511cea1c3d61b"
+  }
+ }
+}

@@ -21,6 +21,9 @@
 // coloured pixels near the element's hue, PNG sha1 as rendered, licence and notice present); each rule is shown to fail on a
 // mutated copy; --fx-sheets exports them (manifest.fxSheets) and a 1.4 manifest still validates. Sheet effects keep alpha and glow,
 // so they are not held to the character palette rule below.
+// Original sheet effects (1.6): drawn by fx-forge.mjs, they pass the same rules plus their own (layout in meta.sheet, never under
+// pixelfx's name or in its notice, seed recorded, ramp = the element's, hits on the registry's frames, each shown to fail on a
+// mutated copy), are drawn again byte for byte, and their opt-in presets (keris, wayang) are valid; the 1.5 and 1.6 samples validate.
 // Palette: every pixel of every frame (presets, examples, all classes on every preset, VFX, status overlays) and of the exported sheets
 // comes from the engine palette, and no debug marker colour (magenta/cyan event dots, red marks) reaches a sheet.
 // Run: node selfcheck.mjs
@@ -31,6 +34,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { buildAll, loadChars, loadSkills, parseVfx, parseFxSheets, withClass, SIZES, DEFAULT_VFX } from './skills/pixel-sprite-lab/export-sheet.mjs';
 import { readSheet, checkSheet, sha1, DIR as FX_DIR } from './skills/pixel-sprite-lab/fx-sheets.mjs';
+import { forgeSheet } from './skills/pixel-sprite-lab/fx-forge.mjs';
 
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -607,7 +611,7 @@ for (const id of SE.Env.list) {
 // hitbox: true = every frame must have one (--hitbox), false = none may (default export), undefined = either (1.0 fixture)
 function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbox) {
   const need = (c, m) => { checks++; if (!c) fail(`${label}: ${m}`); };
-  need(man.format === 'pixel-sprite-atlas' && man.version === 1 && [undefined, 1, 2, 3, 4, 5].includes(man.minorVersion), 'format/version');
+  need(man.format === 'pixel-sprite-atlas' && man.version === 1 && [undefined, 1, 2, 3, 4, 5, 6].includes(man.minorVersion), 'format/version');
   const poses = man.conventions.poses;
   need(poses.every((p) => SE.Poses.POSES[p]), 'unknown pose in conventions');
   need(Object.keys(man.characters).length === nChars, 'character count');
@@ -675,7 +679,8 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
     const dim = pngSize(x.sheet);
     need(man.minorVersion >= 5 && SE.VfxSheet.SHEETS[id] && dim && dim.w === x.sheetW && dim.h === x.sheetH, `fxSheets ${id}: unknown or sheet size mismatch`);
     need(x.fps === SE.VfxSheet.FPS && x.loop === false && x.anchor.x >= 0 && x.anchor.x < x.frameW && x.anchor.y >= 0 && x.anchor.y < x.frameH, `fxSheets ${id}: fps/loop/anchor`);
-    need(x.source && x.source.lib === 'pixelfx' && x.source.license === 'MIT' && x.source.notice === 'fx-sheets/NOTICE.md', `fxSheets ${id}: source/licence`);
+    const own = SE.VfxSheet.SHEETS[id] && SE.VfxSheet.SHEETS[id].lib === 'spritelab';
+    need(x.source && x.source.license === 'MIT' && (own ? x.source.lib === 'pixel-sprite-lab' && Number.isInteger(x.source.seed) && !x.source.notice && man.minorVersion >= 6 : x.source.lib === 'pixelfx' && x.source.notice === 'fx-sheets/NOTICE.md'), `fxSheets ${id}: source/licence`);
     need(x.frames.some((f) => f.events && f.events.length), `fxSheets ${id}: no impact/tick event`);
     for (const f of x.frames) {
       need(f.x >= 0 && f.y >= 0 && f.x + f.w <= x.sheetW && f.y + f.h <= x.sheetH && f.w === x.frameW && f.h === x.frameH && f.duration === Math.round(1000 / x.fps), `fxSheets ${id}: rect/duration`);
@@ -766,19 +771,32 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
   const now = buildAll(loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples/characters.json')).slice(0, 1), parseVfx('fire')).manifest;
   checks++; if (JSON.stringify({ ...now, minorVersion: 4 }) !== JSON.stringify(v14)) fail('a 1.4 rect, frame, event or convention changed in the current export');
 }
-// the 1.5 sample (Robin, --vfx fire, --fx-sheets all): the current exporter writes exactly this
+// the 1.5 sample (Robin, --vfx fire, --fx-sheets with the seven pixelfx sheets): still valid, and the current exporter writes the
+// same sheets, rects, frames and events for it (1.6 only adds original sheets and says so in the fxSheets convention)
 {
   const v15 = JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures/manifest-v1.5.json'), 'utf8'));
-  const m = buildAll(loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples/characters.json')).slice(0, 1), parseVfx('fire'), undefined, null, parseFxSheets('all'));
+  const m = buildAll(loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples/characters.json')).slice(0, 1), parseVfx('fire'), undefined, null, SE.VfxSheet.pixelfx.slice());
   const size = (rel) => (m.files[rel] ? { w: m.files[rel].w, h: m.files[rel].h } : m.sounds[rel] ? { w: m.sounds[rel].readUInt32BE(16), h: m.sounds[rel].readUInt32BE(20) } : null);
   validateManifest(v15, size, 'fixtures/manifest-v1.5.json', 1, false);
-  checks++; if (v15.minorVersion !== 5 || Object.keys(v15.fxSheets || {}).join() !== SE.VfxSheet.list.join()) fail('fixtures/manifest-v1.5.json is not a 1.5 manifest with every sheet effect');
-  checks++; if (JSON.stringify(m.manifest) !== JSON.stringify(v15)) fail('fixtures/manifest-v1.5.json differs from the current --fx-sheets export (regenerate it if the change is intended)');
+  checks++; if (v15.minorVersion !== 5 || Object.keys(v15.fxSheets || {}).join() !== SE.VfxSheet.pixelfx.join()) fail('fixtures/manifest-v1.5.json is not a 1.5 manifest with the pixelfx sheets');
+  const now = { ...m.manifest, minorVersion: 5, conventions: { ...m.manifest.conventions, fxSheets: v15.conventions.fxSheets } };
+  checks++; if (JSON.stringify(now) !== JSON.stringify(v15)) fail('a 1.5 fxSheets rect, frame, event or field changed in the current --fx-sheets export');
+}
+// the 1.6 sample (Robin, --vfx fire, --fx-sheets all): the current exporter writes exactly this
+{
+  const v16 = JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures/manifest-v1.6.json'), 'utf8'));
+  const m = buildAll(loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples/characters.json')).slice(0, 1), parseVfx('fire'), undefined, null, parseFxSheets('all'));
+  const size = (rel) => (m.files[rel] ? { w: m.files[rel].w, h: m.files[rel].h } : m.sounds[rel] ? { w: m.sounds[rel].readUInt32BE(16), h: m.sounds[rel].readUInt32BE(20) } : null);
+  validateManifest(v16, size, 'fixtures/manifest-v1.6.json', 1, false);
+  checks++; if (v16.minorVersion !== 6 || Object.keys(v16.fxSheets || {}).join() !== SE.VfxSheet.list.join()) fail('fixtures/manifest-v1.6.json is not a 1.6 manifest with every sheet effect');
+  checks++; if (JSON.stringify(m.manifest) !== JSON.stringify(v16)) fail('fixtures/manifest-v1.6.json differs from the current --fx-sheets export (regenerate it if the change is intended)');
   checks++; if (!m.sounds['fx-sheets/NOTICE.md'] || SE.VfxSheet.list.some((id) => !m.sounds[`fx-sheets/${id}.png`])) fail('--fx-sheets: sheets or NOTICE.md not exported');
+  const mo = buildAll([], [], undefined, null, SE.VfxSheet.own.slice());
+  checks++; if (mo.sounds['fx-sheets/NOTICE.md'] || Object.values(mo.manifest.fxSheets).some((x) => x.source.lib !== 'pixel-sprite-lab')) fail('--fx-sheets with only original sheets should carry no pixelfx notice');
   let threw = 0; try { parseFxSheets('fire-burst,nope'); } catch (e) { threw = 1; } checks++; if (!threw) fail('--fx-sheets: an unknown id should be rejected');
 }
 // sheet effects: every registered sheet passes the VFX sheet rules, nothing unregistered sits in fx-sheets/, the licence is there
-let fxSheetPx = 0, fxMutations = 0;
+let fxSheetPx = 0, fxMutations = 0, fxOwnFrames = 0;
 {
   const notice = fs.readFileSync(path.join(FX_DIR, 'NOTICE.md'), 'utf8'), sheets = {};
   for (const id of SE.VfxSheet.list) {
@@ -822,6 +840,41 @@ let fxSheetPx = 0, fxMutations = 0;
     }
     checks++; if (sha1(base.png) !== base.json.meta.spriteLab.sha1) fail('fx-sheets: sha1');
   }
+  // original sheets: fx-forge.mjs draws them again, byte for byte (deterministic for their seed, no pixelfx needed)
+  for (const id of SE.VfxSheet.own) {
+    const s = sheets[id]; if (!s) continue;
+    const r = forgeSheet(id); fxOwnFrames += r.frames.length;
+    checks++; if (!r.png.equals(s.png) || JSON.stringify(r.json) !== JSON.stringify(s.json)) fail(`fx-sheets/${id}: fx-forge.mjs draws different bytes than the committed sheet (run npm run fx-sheets if the change is intended)`);
+  }
+  // their own rules: each catches an original broken in its own way
+  const ob = sheets['keris-batik'];
+  if (ob) {
+    const copy = () => ({ id: ob.id, json: JSON.parse(JSON.stringify(ob.json)), png: ob.png, img: { ...ob.img, data: Uint8Array.from(ob.img.data) } });
+    const OMUT = [
+      ['original under pixelfx\'s name', /meta\.sheet/, (s) => { s.json.meta.pixelfx = s.json.meta.sheet; delete s.json.meta.sheet; }],
+      ['original credited to pixelfx', /must name pixel-sprite-lab/, (s) => { s.json.meta.spriteLab.source.lib = 'pixelfx'; }],
+      ['original without its seed', /its seed/, (s) => { delete s.json.meta.spriteLab.source.seed; }],
+      ['original listed in NOTICE.md', /lists this original/, (s) => { s.notice = notice + '\n| `keris-batik` | ours |'; }],
+      ['hit on another frame', /the registry says/, (s) => { const f = s.json.frames; f[2].events = f[1].events; delete f[1].events; }],
+      ['ramp not the element\'s', /ramp differs/, (s) => { s.json.meta.spriteLab.ramp[0] = '#000000'; }],
+      ['hue off the batik ramp', /off the batik hue/, (s) => { const d = s.img.data; for (let i = 0; i < d.length; i += 4) { const r = d[i]; d[i] = d[i + 2]; d[i + 2] = r; } }],
+      ['last frame not empty', /last frame/, (s) => { const r = s.json.frames[s.json.frames.length - 1].frame; s.img.data.set([200, 150, 100, 255], ((r.y + 5) * s.img.w + r.x + 5) * 4); }]
+    ];
+    checks++; if (checkSheet(copy(), notice).length) fail('fx-sheets original mutation test: the unmutated copy should pass');
+    for (const [what, re, mutate] of OMUT) {
+      const s = copy(); mutate(s); fxMutations++;
+      const errs = checkSheet(s, s.notice || notice);
+      checks++; if (!errs.some((e) => re.test(e))) fail(`fx-sheets mutation "${what}" was not caught (${errs.join('; ') || 'no error'})`);
+    }
+  }
+  // the opt-in presets the originals are timed by: valid, not built-in, equal to examples/skills-sheets.json
+  const opt = JSON.parse(fs.readFileSync(path.join(HERE, 'skills/pixel-sprite-lab/examples/skills-sheets.json'), 'utf8'));
+  checks++; if (JSON.stringify(opt) !== JSON.stringify(SE.Skills.OPTIN)) fail('examples/skills-sheets.json differs from SE.Skills.OPTIN');
+  for (const S of SE.Skills.OPTIN) {
+    checks++; if (SE.Skills.validate(S).length || SE.Skills.BUILTIN.some((b) => b.id === S.id)) fail(`opt-in skill ${S.id}: invalid or also built-in`);
+    checks++; if (!SE.VfxSheet.DEMO[S.id] || SE.VfxSheet.SHEETS[SE.VfxSheet.DEMO[S.id]].skill !== S.id) fail(`opt-in skill ${S.id}: no sheet effect for it`);
+  }
+  for (const id of SE.VfxSheet.own) { const R = SE.VfxSheet.SHEETS[id]; checks++; if (!SE.Skills.byId(R.skill) || !(R.vs ? SE.VfxSheet.SHEETS[R.vs] && SE.VfxSheet.SHEETS[R.vs].lib === 'pixelfx' : R.origin)) fail(`${id}: needs its skill preset and a pixelfx sheet to compare (vs) or an origin`); }
 }
 const { manifest, files } = buildAll();
 validateManifest(manifest, (rel) => files[rel] && { w: files[rel].w, h: files[rel].h }, 'manifest (memory)', SE.PRESETS.length, false);
@@ -871,7 +924,7 @@ console.log(`  classes: ${SE.Rpg.classList.length} classes x ${SE.PRESETS.length
 console.log(`  vfx: ${Object.keys(SE.Vfx.ELEMENTS).length} elements + 1 custom colour x ${SE.Vfx.list.length} effects x 2 sizes = ${vfxFrames} frames rendered`);
 console.log(`  palette: ${palettePx} pixels of frames and exported sheets checked against the engine palette (no debug marker colours)`);
 console.log(`  status: ${SE.Status.list.length} overlays x 4 directions x 2 sizes = ${statusFrames} frames rendered (on the mascot and Nova); skills: ${SE.Skills.BUILTIN.length} built-in presets; battle: ${battleTurns} simulated turns; sfx: ${sfxCount} sounds rendered and checked as WAV`);
-console.log(`  sheet effects: ${SE.VfxSheet.list.length} sheets from pixelfx (${(fxSheetPx / 1e6).toFixed(2)} Mpx) passed the VFX sheet rules; ${fxMutations} mutations each caught`);
+console.log(`  sheet effects: ${SE.VfxSheet.pixelfx.length} from pixelfx + ${SE.VfxSheet.own.length} original (${(fxSheetPx / 1e6).toFixed(2)} Mpx) passed the VFX sheet rules; the originals drawn again by fx-forge.mjs (${fxOwnFrames} frames), byte for byte; ${fxMutations} mutations each caught`);
 console.log(`  environment: ${SE.Env.list.length} items, ${envFrames} frames`);
 console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.0'))}, 1.1 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.1') || f.includes('1.1 rect'))}, 1.2 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.2') || f.includes('1.2 rect'))}, 1.3 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.3') || f.includes('1.3 rect'))}, 1.4 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.4') || f.includes('1.4 rect'))}, 1.5 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.5'))}, --hitbox valid=${!fails.some((f) => f.startsWith('manifest --hitbox'))} (default is ${(hitboxRatio * 100).toFixed(0)}% of its size), disk ${disk}`);
 console.log(`  checks: ${checks}, failed: ${fails.length}, time ${ms} ms`);
