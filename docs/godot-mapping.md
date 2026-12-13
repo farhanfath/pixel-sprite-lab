@@ -25,6 +25,15 @@ Frame events (`frames[i].events: [{ type, x, y }]`) do not exist in `SpriteFrame
 - Playing sheet animations directly: connect `AnimatedSprite2D.frame_changed`, look up `(animation, frame)` in a table built from the manifest, and react (`release`: spawn the projectile at `position - anchor + Vector2(x, y)`; `hit`: apply damage there; `impact`/`tick` on an effect: apply one hit or pulse).
 - Playing a skill: the skill preset already turns those events into times (section 3), so an `AnimationPlayer` calls the methods at the right moment.
 
+## 1a. Foes (`--foes`, manifest 1.8)
+
+**Not built yet:** nothing in Godot reads `manifest.foes` today, and the planned `--godot` exporter does not cover foes yet. The plan:
+
+- **Same structure as characters.** `manifest.foes[id].sizes["WxH"]` is built like a character size: `sheet`, `frameW`/`frameH`, `anchor`, `animations` with frames, durations, `loop`, `hold` and events (`hit` on attack frame 2 with its hitbox, `release` on cast frame 2). Build its `SpriteFrames` the same way as in section 1.
+- **One size and one direction.** Each foe has exactly one size, the one key of `sizes` (for example `"32x24"`, `"64x40"`). Read the key rather than assuming `32x48`. The only direction is `right` (`idle_right`, `attack_right`, ...). Foes stand on the left of the battle facing right; a foe that has to face left can use `flip_h` with `offset.x = anchor.x - frameW`.
+- **`center` and `top` on each size.** `center` is the middle of the body: aim projectiles and hit effects there. `top` is the highest drawn row: put damage numbers and status icons above it. A big foe (a boss) is taller than a character, so the character's fixed offsets do not fit it.
+- **Skills and stats.** `skills` lists ids from `manifest.skills` (copied there by `--foes`), so section 3 applies unchanged. `stats` (`hp`, `spd`) is optional data for the battle rules.
+
 ## 2. Status overlays
 
 `manifest.status.sizes["32x48"]` is a sheet of looping overlays the size of a character frame with the character's anchor, in four directions (`burn_left`, `freeze_down`, ...). Give every unit a second `AnimatedSprite2D` child named `Status`, with a `SpriteFrames` built from the status sheet, the same `offset` as the body and `z_index` one above it. While a status lasts, play `<status>_<dir>` with the unit's facing; hide it when the status ends. One status is shown at a time in this plan (the newest); the HUD can show icons for all of them.

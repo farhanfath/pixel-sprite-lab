@@ -158,7 +158,13 @@ export function withClass(presets, cls) {
 export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join(',')), opt = { hitbox: false }, skills = null, fxSheets = null, foes = null) {
   const files = {}, raw = {};
   // a foe's skills travel with it: added to manifest.skills (and their sounds to manifest.sfx)
-  if (foes) for (const f of foes) for (const id of f.skills) if (!(skills && skills[id])) skills = { ...skills, [id]: SE.Foes.skillById(id) };
+  // a --skills preset with the same id must be that skill unchanged: the foe was validated against its own
+  const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort()) : x));  // key order does not matter
+  if (foes) for (const f of foes) for (const id of f.skills) {
+    const own = SE.Foes.skillById(id);
+    if (skills && skills[id] && canon(skills[id]) !== canon(own)) throw new Error(`--skills: "${id}" would replace the skill of foe ${f.id}; give the --skills preset another id`);
+    if (!(skills && skills[id])) skills = { ...skills, [id]: own };
+  }
   // minorVersion 1 added optional fields (frame hitbox/events, the cast pose, vfx); minorVersion 2 appends the attack,
   // hurt, jump and ko poses, more events, the slash and arrow effects and optional class/weapon per character;
   // minorVersion 3 appends the element skills icespike, thunder, poisonrain and heal (with frame events) and the light element;
@@ -269,7 +275,9 @@ function main(argv) {
   let presets, vfx, skills = null, fxSheets = null, foes = null;
   try { presets = withClass(chars ? loadChars(chars) : SE.PRESETS, cls); vfx = parseVfx(vfxArg); if (skillsArg) skills = loadSkills(skillsArg === 'builtin' ? 'builtin' : path.resolve(skillsArg)); if (fxArg) fxSheets = parseFxSheets(fxArg); if (foesArg) foes = loadFoes(foesArg === 'builtin' ? 'builtin' : path.resolve(foesArg)); }
   catch (e) { console.error(`Error: ${e.message}`); return 1; }
-  const { manifest, files, sounds } = buildAll(presets, vfx, { hitbox }, skills, fxSheets, foes);
+  let built;
+  try { built = buildAll(presets, vfx, { hitbox }, skills, fxSheets, foes); } catch (e) { console.error(`Error: ${e.message}`); return 1; }  // --skills over a foe skill
+  const { manifest, files, sounds } = built;
   let n = 0, bytes = 0;
   for (const [rel, img] of Object.entries(files)) {
     const p = path.join(out, rel);
