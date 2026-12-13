@@ -116,17 +116,17 @@ All files are 16-bit PCM mono at 44.1 kHz. `manifest.sfx.sounds[name]` gives `{ 
 - **Status sounds:** play `status_<id>` from the `Status` child when the status lands (about 120 ms after the hit), when it ticks (burn, poison) or when it costs a turn (freeze, stun).
 - **Volume and mute:** route the players to an `SFX` bus, keep its default low (the page uses a 0.35 master gain) and give players a mute toggle.
 
-## 3b. Sheet effects (`--fx-sheets`, rendered from pixelfx)
+## 3b. Sheet effects (`--fx-sheets`: our own, and rendered from pixelfx)
 
-`--fx-sheets all` (or a list of ids) copies the sheet effects to `<out>/fx-sheets/<id>.png` with `fx-sheets/NOTICE.md` (pixelfx is MIT: keep the notice with the sheets and credit Patch and Hugo Duprez) and adds `manifest.fxSheets[id]`: `sheet`, `frameW`/`frameH`, `anchor`, `fps` (15), `loop` (false), `frames[]` `{ x, y, w, h, duration }` with `events` (`impact`/`tick`), `element`, `skill`, suggested `hitStop` and `shake`, `blend` and `source`. They are bigger effects for the moments that should feel big (a fireball blast, a bolt from the sky, a pillar of light); characters, small effects and status overlays stay on the engine's sheets above.
+`--fx-sheets all` (or a list of ids) copies the sheet effects to `<out>/fx-sheets/<id>.png`, with `fx-sheets/NOTICE.md` when a pixelfx sheet is among them (pixelfx is MIT: keep the notice with the sheets and credit Patch and Hugo Duprez; our own `fireball-blast`, `keris-batik` and `wayang-gunungan` need no notice) and adds `manifest.fxSheets[id]`: `sheet`, `frameW`/`frameH`, `anchor`, `fps` (15), `loop` (false), `frames[]` `{ x, y, w, h, duration }` with `events` (`impact`/`tick`), `element`, `skill`, suggested `hitStop` and `shake`, `blend` and `source`. They are bigger effects for the moments that should feel big (a fireball blast, a bolt from the sky, a pillar of light); characters, small effects and status overlays stay on the engine's sheets above.
 
-The tested importer is [`docs/godot/fx_sheet.gd`](godot/fx_sheet.gd) (class `FxSheet`, tested on Godot 4.8 with `gl_compatibility`: frames, 15 fps, events, pivot and flip by viewport readback, a one-shot that frees itself, and the hit keys called by a real `AnimationPlayer`). It reads the sheet's own JSON (`skills/pixel-sprite-lab/fx-sheets/<id>.json`, Aseprite-style frames plus `meta.pixelfx` and `meta.spriteLab`) and raw pixelfx sheets.
+The tested importer is [`docs/godot/fx_sheet.gd`](godot/fx_sheet.gd) (class `FxSheet`, tested on Godot 4.8 with `gl_compatibility`: frames, 15 fps, events, pivot and flip by viewport readback, a one-shot that frees itself, and the hit keys called by a real `AnimationPlayer`). It reads the sheet's own JSON (`skills/pixel-sprite-lab/fx-sheets/<id>.json`, Aseprite-style frames plus `meta.spriteLab` and the playback block: `meta.sheet` in our own sheets, `meta.pixelfx` in the pixelfx ones, same fields) and raw pixelfx sheets. Tested again on Godot 4.8 with the three originals.
 
 | Sheet field | Godot |
 |---|---|
 | `frames[i].frame` | `AtlasTexture.region`, one `SpriteFrames` frame of duration 1.0 |
-| `meta.pixelfx.fps` (15) | `set_animation_speed(anim, 15)`. Do not sum `duration` (67 ms rounds 1/15 s) |
-| `meta.pixelfx.pivot` | `centered = false`, `offset = -pivot`. The pivot is a ground point (put it on the target's feet, or the caster's for heal) except `hit-spark` (contact point) |
+| `meta.sheet.fps` / `meta.pixelfx.fps` (15) | `set_animation_speed(anim, 15)`. Do not sum `duration` (67 ms rounds 1/15 s) |
+| `meta.sheet.pivot` / `meta.pixelfx.pivot` | `centered = false`, `offset = -pivot`. The pivot is a ground point (put it on the target's feet, or the caster's for heal) except `hit-spark` (contact point) |
 | facing left | `flip_h = true`, `offset.x = -(w - pivot.x)`: sheets face right |
 | `loop: false`, last frame empty | connect `animation_finished` to `queue_free`; the effect may outlive the skill's `Animation`, so parent it under `Effects`, not the `AnimationPlayer` |
 | `frames[i].events` | the effect's hits: `apply_hit(i)` at `effect_start + frame / 15` |
@@ -146,7 +146,9 @@ With a sheet, use its events for the hit times instead of the engine effect's. T
 
 **Blend.** The sheets hold straight alpha with soft glow (pixelfx's own sheet writer premultiplies; the render script undoes that, so the default Mix blend shows no dark fringe). For more glow on a dark stage, give the sprite `FxSheet.glow_material()` (`CanvasItemMaterial`, `BLEND_MODE_ADD`): light adds to what is behind it. Add washes out over light floors and walls, so keep Mix there.
 
-**Making more.** `npm run fx-sheets -- --pixelfx <clone>` re-renders every registered sheet (`engine/vfx-sheet.js`) from a pixelfx clone at the pinned commit; `--check` confirms the committed sheets are byte-identical. A new sheet is one registry entry (pixelfx effect, element, skill, hit frames, cut length), then a render; `npm test` applies the VFX sheet rules to it.
+**Opt-in skills.** `examples/skills-sheets.json` holds `keris` (warrior, hit at 200 ms, `keris-batik` on the contact point) and `wayang` (wizard, hit at 950 ms, `wayang-gunungan` on the target). They map like any preset (section 3); their own `effect` is the engine's `slash` and `thunder`, the sheet replaces it when the game has it: the sheet's `impact` frame lines up with the preset's hit, and the preset's `hitStop` and `shake` win.
+
+**Making more.** `npm run fx-sheets` re-renders our own sheets from `fx-forge.mjs` (seeded, no clone needed); `npm run fx-sheets -- --pixelfx <clone>` re-renders every registered sheet (`engine/vfx-sheet.js`) from a pixelfx clone at the pinned commit; `--check` confirms the committed sheets are byte-identical. A new sheet is one registry entry (pixelfx effect, element, skill, hit frames, cut length), then a render; `npm test` applies the VFX sheet rules to it.
 
 ## 4. Suggested scene for a turn-based battle
 
