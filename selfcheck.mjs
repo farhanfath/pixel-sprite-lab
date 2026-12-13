@@ -1128,6 +1128,11 @@ function foeErrors(F, R) {
   bad(L, (c) => { c.poses = ['idle', 'attack', 'hurt']; }, /^poses: needs idle, hurt, ko \(missing ko\)/, 'ko missing');
   bad(L, (c) => { c.poses = ['idle', 'idle', 'hurt', 'ko', 'attack']; }, /^poses\[1\]: "idle" is listed twice/, 'pose twice');
   bad(L, (c) => { c.poses.push('walk'); }, /^poses\[4\]: "walk" must be one of/, 'unknown pose');
+  // names of Object.prototype members are refused by field, never read off the prototype (a TypeError before)
+  bad(L, (c) => { c.family = 'constructor'; }, /^family: "constructor" must be one of/, 'family "constructor"');
+  bad(L, (c) => { c.family = '__proto__'; }, /^family: "__proto__" must be one of/, 'family "__proto__"');
+  bad(L, (c) => { c.parts = { toString: 'x' }; }, /^parts\.toString: unknown field/, 'parts.toString');
+  bad(L, (c) => { c.element = 'constructor'; }, /^element: unknown element: constructor/, 'element "constructor"');
   // a pose the family has no frames for (a flyer has no cast): refused by field, never a TypeError from the renderer
   bad(SE.Foes.byId('kelelawar-gua'), (c) => { c.poses = ['idle', 'attack', 'cast', 'hurt', 'ko']; }, /^poses\[2\]: a flyer has no cast pose/, 'flyer with a cast pose');
   bad(SE.Foes.byId('kelelawar-gua'), (c) => { c.poses = ['idle', 'cast', 'hurt', 'ko']; c.skills = ['kulit-batu']; }, /^poses\[1\]: a flyer has no cast pose/, 'flyer with a cast pose and a cast skill');
@@ -1178,7 +1183,7 @@ function foeErrors(F, R) {
   need(JSON.stringify(JSON.parse(fs.readFileSync(ex, 'utf8'))) === JSON.stringify(SE.Foes.BUILTIN), 'examples/foes.json differs from SE.Foes.BUILTIN');
   need(JSON.stringify(loadFoes(ex)) === JSON.stringify(loadFoes('builtin')), '--foes examples/foes.json differs from --foes builtin');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'psl-foes-')), bf = path.join(tmp, 'bad.json');
-  for (const [body, re] of [[[{ ...L, size: '8x8' }], /\(lendir-lumut\): size: 8x8/], [[L, L], /duplicate foe id "lendir-lumut"/], [[{ ...SE.Foes.byId('kelelawar-gua'), poses: ['idle', 'attack', 'cast', 'hurt', 'ko'] }], /\(kelelawar-gua\): poses\[2\]: a flyer has no cast pose/]]) {
+  for (const [body, re] of [[[{ ...L, size: '8x8' }], /\(lendir-lumut\): size: 8x8/], [[L, L], /duplicate foe id "lendir-lumut"/], [[{ ...SE.Foes.byId('kelelawar-gua'), poses: ['idle', 'attack', 'cast', 'hurt', 'ko'] }], /\(kelelawar-gua\): poses\[2\]: a flyer has no cast pose/], [[{ ...L, family: 'toString' }], /\(lendir-lumut\): family: "toString" must be one of/]]) {
     fs.writeFileSync(bf, JSON.stringify(body));
     let msg = ''; try { loadFoes(bf); } catch (e) { msg = e.message; }
     need(re.test(msg), `--foes: a broken file should be refused (${msg || 'accepted'})`);

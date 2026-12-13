@@ -631,7 +631,8 @@
     if (P.version !== VERSION) err('version', 'must be ' + VERSION);
     if (typeof P.id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,31}$/.test(P.id)) err('id', 'lowercase letters, digits and "-", up to 32');
     if (typeof P.name !== 'string' || !P.name.trim() || P.name.length > 32) err('name', 'a name of 1 to 32 characters');
-    var fam = FAMILIES[P.family];
+    // own keys only: "constructor" or "__proto__" must be refused, not read off the prototype
+    var own = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); }, fam = own(FAMILIES, P.family) ? FAMILIES[P.family] : null;
     if (!fam) err('family', JSON.stringify(P.family) + ' must be one of: ' + Object.keys(FAMILIES).join(', '));
     var m = typeof P.size === 'string' && /^([1-9]\d*)x([1-9]\d*)$/.exec(P.size);
     if (!m) err('size', JSON.stringify(P.size) + ' must be "WxH", e.g. "32x24"');
@@ -643,7 +644,7 @@
       fam.colors.forEach(function (k) { if (typeof P.colors[k] !== 'string' || !/^#[0-9a-f]{6}$/i.test(P.colors[k])) err('colors.' + k, JSON.stringify(P.colors[k]) + ' must be a colour "#rrggbb"'); });
     }
     if (P.parts !== undefined && obj(P.parts, 'parts') && fam) Object.keys(P.parts).forEach(function (k) {
-      var allowed = fam.parts[k];
+      var allowed = own(fam.parts, k) ? fam.parts[k] : null;
       if (!allowed) err('parts.' + k, 'unknown field (a ' + P.family + ' has: ' + Object.keys(fam.parts).join(', ') + ')');
       else if (allowed.indexOf(P.parts[k]) < 0) err('parts.' + k, JSON.stringify(P.parts[k]) + ' must be one of: ' + allowed.join(', '));
     });

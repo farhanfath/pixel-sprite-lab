@@ -26,7 +26,7 @@
   var DV = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] };
 
   function element(spec) {
-    if (ELEMENTS[spec]) return ELEMENTS[spec];
+    if (Object.prototype.hasOwnProperty.call(ELEMENTS, spec)) return ELEMENTS[spec];  // own keys only: not "constructor"
     if (/^#?[0-9a-f]{3}([0-9a-f]{3})?$/i.test(String(spec))) { var b = spec.charAt(0) === '#' ? spec : '#' + spec; return { base: b, core: SE.mixHex(b, '#fff3c4', 0.7) }; }
     throw new Error('unknown element: ' + spec + ' (one of: ' + Object.keys(ELEMENTS).join(', ') + ', or a hex colour)');
   }
