@@ -254,7 +254,134 @@
     ev.release = { x: Math.round(X(40 + hx)), y: Math.round(Y(22 + hy)) };
   }
 
+  /* ---------- serpent (spike, round A3 preview): a cave dragon as a chain of circles on an animated spline ----------
+     Plan 96x96 (ground row 93): the tail lies on the floor, the body coils up and back, the neck rises forward to a head with
+     a Javanese naga crown (makuta). Each section is one part (later sections overlap earlier ones, AO draws the seam); every
+     pixel is shaded as a tube lit from the top left, the belly side gets pale plates. per frame: ph = breathing phase (0..3). */
+  var SERP = { idle: [{ ph: 0 }, { ph: 1 }, { ph: 2 }, { ph: 3 }] };
+  //            x    y    radius
+  // tail on the floor behind (right), a coil (left, up, over the top, down the front), then the neck rising to the head
+  var SPINE = [[80, 90, 1.2], [68, 90.5, 3], [52, 89.5, 5.4], [34, 87, 7.4], [19, 79, 8.6], [17, 64, 9], [29, 55, 9], [46, 58, 8.6],
+    [56, 70, 8], [66, 62, 7.2], [66, 47, 6.4], [59, 36, 5.8], [60, 26, 5.4], [64, 22, 5.2]];
+  var CUTS = [5, 9, 14];  // sections: tail..P4, P4..P8, P8..neck end (index into SPINE, exclusive ends); later ones overlap
+  function catmull(P, i, t) {
+    var a = P[Math.max(0, i - 1)], b = P[i], c = P[Math.min(P.length - 1, i + 1)], d = P[Math.min(P.length - 1, i + 2)], t2 = t * t, t3 = t2 * t;
+    return [0, 1, 2].map(function (k) { return 0.5 * (2 * b[k] + (-a[k] + c[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t2 + (-a[k] + 3 * b[k] - 3 * c[k] + d[k]) * t3); });
+  }
+  function serpent(cv, M, F, q) {
+    var k = M.W / 96, kh = M.H / 96, s = Math.min(k, kh), ph = (q.ph || 0) * Math.PI / 2;
+    function X(x) { return M.cx + (x - 48) * k; }
+    function Y(y) { return M.footY - (93 - y) * kh; }
+    // breathing: the neck and head rise and sink, a ripple runs down the coil, the tail tip flicks
+    var P = SPINE.map(function (p, i) {
+      var u = i / (SPINE.length - 1), lift = i >= 9 ? Math.sin(ph) * 1.8 * (i - 8) / 5 : 0;
+      var rip = i >= 4 && i <= 8 ? Math.sin(ph + i) * 0.8 : 0, flick = i === 0 ? Math.sin(ph + Math.PI) * 1.4 : 0;
+      return [X(p[0] + rip * 0.6), Y(p[1] - lift + flick + rip * 0.5), p[2] * s * (1 + (i >= 4 && i <= 8 ? Math.sin(ph) * 0.03 : 0)), u];
+    });
+    cv.groundShadow(M.cx - 4 * k, M.footY + 1.3, 36 * k, 2 * kh, 84);
+    // rasterise each section: owner, light level and belly per pixel, then commit it as one part and set the levels
+    var W = M.W, H = M.H, arc = 0, last = null, fins = [];
+    var sec0 = 0;
+    CUTS.forEach(function (end, si) {
+      var lvl = new Int8Array(W * H), bel = new Uint8Array(W * H), mk = cv.mask();
+      for (var i = sec0; i < end && i < P.length - 1; i++) for (var t = 0; t < 1; t += 0.04) {
+        var c = catmull(P, i, t), n = catmull(P, i, t + 0.04), tx = n[0] - c[0], ty = n[1] - c[1], tl = Math.hypot(tx, ty) || 1;
+        tx /= tl; ty /= tl;
+        var nx = -ty, ny = tx, r = c[2];  // (nx, ny): the belly side
+        if (last) arc += Math.hypot(c[0] - last[0], c[1] - last[1]);
+        last = c;
+        if (i >= 2 && Math.round(arc) % Math.round(5 * s) === 0 && (!fins.length || arc - fins[fins.length - 1].arc > 3 * s)) fins.push({ x: c[0] - nx * r, y: c[1] - ny * r, nx: -nx, ny: -ny, tx: tx, ty: ty, r: r, arc: arc, sec: si });
+        for (var y = Math.floor(c[1] - r - 1); y <= Math.ceil(c[1] + r + 1); y++) for (var x = Math.floor(c[0] - r - 1); x <= Math.ceil(c[0] + r + 1); x++) {
+          if (x < 0 || y < 0 || x >= W || y >= H || y > M.footY) continue;
+          var dx = x + 0.5 - c[0], dy = y + 0.5 - c[1], d2 = dx * dx + dy * dy;
+          if (d2 > r * r) continue;
+          var j = y * W + x, ux = dx / r, uy = dy / r, li = -0.62 * ux - 0.78 * uy, side = ux * nx + uy * ny;
+          mk.d[j] = 1;
+          lvl[j] = li > 0.45 ? 4 : li > -0.25 ? 3 : li > -0.7 ? 2 : 1;
+          bel[j] = side > 0.38 ? 1 + (Math.round(arc / (2.2 * s)) % 2) : 0;
+        }
+      }
+      var pid = cv.commit(mk, 'body', { hi: 'none', sh: 'none' });
+      var belly = cv.mi('belly');
+      each(cv, pid, function (x, y, j) {
+        cv.l[j] = lvl[j] || 3;
+        if (bel[j]) { cv.m[j] = belly; cv.l[j] = Math.max(1, Math.min(4, lvl[j] + (bel[j] === 2 ? -1 : 0))); }
+      });
+      // scales: a sparse darker stagger on the back side, riding with the arc
+      each(cv, pid, function (x, y, j) { if (!bel[j] && cv.l[j] === 3 && (x * 2 + y * 3) % 7 === 0) cv.l[j] = 2; });
+      sec0 = end - 1;
+    });
+    // dorsal fins along the back, behind the body (tail end small, neck tall)
+    fins.forEach(function (f, i) {
+      if (f.arc < 14 * s) return;
+      var hgt = (2 + 3.2 * Math.min(1, f.arc / (110 * s))) * s, w = 1.8 * s;
+      var bx = f.x - f.nx * 0.8, by = f.y - f.ny * 0.8;
+      var fm = cv.mask().poly([[bx - f.tx * w, by - f.ty * w], [bx + f.tx * w, by + f.ty * w], [bx + f.nx * hgt - f.tx * w * 1.3, by + f.ny * hgt - f.ty * w * 1.3]]);
+      ground(fm, M);
+      var mp = cv.commit(fm, 'fin', { hi: 'tl', sh: 'br', behind: true });
+      if (i % 2) each(cv, mp, function (x, y, j) { if (cv.l[j] === 3) cv.l[j] = 2; });
+    });
+    // gold collar where the neck leaves the coil
+    var cc = catmull(P, 10, 0.3), cn = catmull(P, 10, 0.4), ctx = cn[0] - cc[0], cty = cn[1] - cc[1], cl = Math.hypot(ctx, cty) || 1;
+    ctx /= cl; cty /= cl;
+    var col = cv.mask().seg(cc[0] - cty * cc[2] * 1.1, cc[1] + ctx * cc[2] * 1.1, cc[0] + cty * cc[2] * 1.1, cc[1] - ctx * cc[2] * 1.1, 2.2 * s);
+    var cpid = cv.commit(col, 'accent', { hi: 'tl', sh: 'br', over: true });
+    each(cv, cpid, function (x, y, j) { if ((x + y) % 3 === 0) cv.l[j] = 4; });
+    // head (facing right) at the end of the neck
+    var hx = P[P.length - 1][0] - X(64), hy = P[P.length - 1][1] - Y(22);
+    function HP(list) { return list.map(function (p) { return [X(p[0]) + hx, Y(p[1]) + hy]; }); }
+    function HX(x) { return X(x) + hx; } function HY(y) { return Y(y) + hy; }
+    // open jaws: the mouth and the lower jaw behind, then the skull and upturned snout over them
+    var mouth = cv.mask().poly(HP([[66, 24], [86, 23.5], [84, 28], [68, 29]]));
+    cv.commit(mouth, 'fin', { lv: 1, cast: false });
+    var jaw = cv.mask().poly(HP([[62, 27], [72, 28.5], [84, 28.2], [86.5, 29], [84, 32], [74, 33.5], [64, 32.5]]));
+    var jpid = cv.commit(jaw, 'body', { hi: 'none', sh: 'br' });
+    each(cv, jpid, function (x, y, j) { if (y >= HY(31.5)) { cv.m[j] = cv.mi('belly'); cv.l[j] = 2; } });
+    var skull = cv.mask().ell(HX(66), HY(20), 8 * s, 7 * s).poly(HP([[62, 13.5], [76, 14.5], [85, 17], [90, 18], [91.5, 20.5], [89.5, 23.5], [82, 24], [70, 25.5], [60, 25]]));
+    var spid = cv.commit(skull, 'body', { hi: 'top', sh: 'br', deep: true });
+    form(cv, spid, 0.8, 0.9);
+    // fangs (upper down, lower up), nostril, snout ridges
+    [[87, 24.4, 2], [81, 24.6, 2], [75, 25.2, 1]].forEach(function (f) { for (var q2 = 0; q2 < Math.max(1, Math.round(f[2] * s)); q2++) cv.dot(HX(f[0]), HY(f[1]) + q2, 'fang', q2 ? 3 : 4); });
+    [[84, 27.6], [78, 27.8]].forEach(function (f) { cv.dot(HX(f[0]), HY(f[1]), 'fang', 4); if (s > 0.9) cv.dot(HX(f[0]), HY(f[1]) - 1, 'fang', 3); });
+    cv.dot(HX(89.5), HY(19.5), 'body', 1, true); cv.dot(HX(88.5), HY(19.5), 'body', 1, true);
+    [[79, 16.2], [82, 16.9]].forEach(function (p) { cv.dot(HX(p[0]), HY(p[1]), 'body', 4, true); });
+    // glowing eye under a heavy brow
+    var ex = HX(71), ey = HY(17.5);
+    cv.dot(ex, ey, 'eye', 4); cv.dot(ex + 1, ey, 'eye', 4); cv.dot(ex + 2, ey, 'eye', 3); cv.dot(ex, ey + 1, 'eye', 3); cv.dot(ex + 1, ey + 1, 'eye', 2); cv.dot(ex + 2, ey + 1, 'eye', 2);
+    cv.dot(ex + 1, ey, 'body', 1); cv.dot(ex + 1, ey + 1, 'body', 1);  // slit pupil
+    var brow = cv.mask().path(HP([[76, 15.6], [71, 14.6], [66, 14.8], [62, 15.6]]), 1.6 * s);
+    cv.commit(brow, 'body', { lv: 1, over: true, cast: false });
+    // whisker (barbel) from the upper lip, curling down and back under the jaw
+    var wk = cv.mask().path(HP([[86, 25.5], [84, 31], [80.5, 35.5], [78, 40]]), Math.max(1, 1.1 * s));
+    cv.commit(ground(wk, M), 'accent', { hi: 'tl', sh: 'none', lv: 3, cast: false });
+    // ear ornament (sumping): a gold curl behind the jaw
+    var sm = cv.mask().path(HP([[61, 22], [57, 25], [56.5, 29.5], [59, 31.5], [61, 30]]), 1.8 * s);
+    cv.commit(sm, 'accent', { hi: 'tl', sh: 'br' });
+    // two horns swept back behind the head: the dragon silhouette, crown or not
+    [[[60, 14], [54, 10.5], [48.5, 9.5]], [[62, 12], [57, 7.5], [52, 5.5]]].forEach(function (h, i) {
+      var hm = cv.mask().path(HP(h), (i ? 2.4 : 2) * s);
+      cv.commit(hm, 'fang', { hi: 'tl', sh: 'br', behind: true, lv: i ? 3 : 2 });
+    });
+    // crown (makuta): a peaked tier leaning back, a three-point front plate (jamang), a band over the brow
+    if ((F.parts || {}).crown !== 'none') {
+      var tierM = cv.mask().poly(HP([[58.5, 13.5], [69, 13], [68, 9], [64.5, 6], [61, 4], [59.5, 7], [57.5, 10]]));
+      var tp = cv.commit(tierM, 'accent', { hi: 'tl', sh: 'br' });
+      each(cv, tp, function (x, y, j) { if (Math.abs(y + 0.5 - HY(9.6)) < 0.55) cv.l[j] = 1; });
+      var plate = cv.mask().poly(HP([[66, 14.2], [75, 14.2], [75.5, 10.5], [74, 11.6], [73.2, 7.6], [71.6, 11], [70.2, 8.2], [69, 11.4], [67, 10]]));
+      var pp = cv.commit(plate, 'accent', { hi: 'tl', sh: 'br' });
+      each(cv, pp, function (x, y, j) { if (y >= HY(12.8)) cv.l[j] = 2; });
+      var band = cv.mask().rect(Math.round(HX(57)), Math.round(HY(13)), Math.round(18 * k), Math.max(1, Math.round(1.2 * kh)));
+      cv.commit(band, 'accent', { lv: 4, over: true, cast: false });
+      var gx = HX(71), gy = HY(11.4);
+      cv.dot(gx, gy, 'gem', 4); cv.dot(gx + 1, gy, 'gem', 2); cv.dot(gx, gy + 1, 'gem', 2); cv.dot(gx + 1, gy + 1, 'gem', 1);
+    }
+  }
+
   /* ---------- registry ---------- */
+  // families still in spike: drawn and tested for the poses they have, not yet accepted in a preset (Foes.validate refuses them)
+  var SPIKE_FAMILIES = {
+    serpent: { name: 'Serpent (spike)', colors: ['body', 'belly', 'accent', 'fin', 'fang', 'gem', 'eye'], parts: { crown: ['makuta', 'none'] }, min: [64, 64], poses: SERP, air: {}, draw: serpent }
+  };
   var FAMILIES = {
     blob: {
       name: 'Blob', colors: ['body', 'belly', 'accent', 'eye'], parts: { cap: ['none', 'dome'], tuft: ['none', 'moss'], spots: [0, 1, 2, 3, 4, 5, 6] },
@@ -280,7 +407,7 @@
 
   function render(F, o) {
     o = o || {};
-    var fam = FAMILIES[F.family];
+    var fam = FAMILIES[F.family] || SPIKE_FAMILIES[F.family];
     if (!fam) throw new Error('unknown family: ' + F.family);
     var d = dims(F.size), pose = o.pose || 'idle', PD = POSES[pose];
     if (!PD) throw new Error('unknown foe pose: ' + pose);
@@ -365,6 +492,13 @@
       parts: { tusks: 'great', mane: 'crest', crown: 'gold' }, stats: { hp: 160, spd: 11 }, poses: ['idle', 'attack', 'hurt', 'ko'], skills: ['seruduk-raja'] })
   ];
 
+  /* spike (round A3 preview): the cave dragon boss, phase 1, idle only, to measure 96x96 against the battle stage. Not a built-in:
+     --foes and the manifest leave it out, and Foes.validate refuses its family until it has every pose and skill. */
+  var SPIKES = [
+    F({ id: 'naga-gua', name: 'Naga Gua', family: 'serpent', size: '96x96', element: '#c64a2a', colors: { body: '#2f6a5e', belly: '#e2cf8e', accent: '#e0b448', fin: '#b8402e', fang: '#f4ecd6', gem: '#d83a3a', eye: '#ffd25a' },
+      parts: { crown: 'makuta' }, stats: { hp: 400, spd: 10 }, poses: ['idle'], skills: [] })
+  ];
+
   /* Strict check -> ["field: problem"], same style as Skills.validate */
   var KEYS = ['format', 'version', 'id', 'name', 'family', 'size', 'element', 'colors', 'parts', 'stats', 'poses', 'skills'];
   function validate(P) {
@@ -429,7 +563,7 @@
   }
 
   SE.Foes = {
-    FORMAT: FORMAT, VERSION: VERSION, ORDER: ORDER, NEED: NEED, POSES: POSES, FAMILIES: FAMILIES, BUILTIN: BUILTIN, SKILLS: SKILLS,
+    FORMAT: FORMAT, VERSION: VERSION, ORDER: ORDER, NEED: NEED, POSES: POSES, FAMILIES: FAMILIES, BUILTIN: BUILTIN, SKILLS: SKILLS, SPIKE_FAMILIES: SPIKE_FAMILIES, SPIKES: SPIKES,
     list: BUILTIN.map(function (f) { return f.id; }),
     byId: function (id) { return BUILTIN.filter(function (f) { return f.id === id; })[0] || null; },
     skillById: skillById, validate: validate, render: render, buildSheet: buildSheet, dims: dims

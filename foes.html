@@ -44,7 +44,7 @@
 <script src="skills/pixel-sprite-lab/engine/palette.js?v=f5c20520"></script>
 <script src="skills/pixel-sprite-lab/engine/raster.js?v=5879944c"></script>
 <script src="skills/pixel-sprite-lab/engine/poses.js?v=0e1d0f7c"></script>
-<script src="skills/pixel-sprite-lab/engine/foes.js?v=30c91418"></script>
+<script src="skills/pixel-sprite-lab/engine/foes.js?v=e75899cc"></script>
 <script>
 (function () {
   'use strict';
@@ -72,12 +72,15 @@
     p.t -= dur; p.f = (p.f + 1) % p.PD.frames.length; paint(p.c, p.frames[p.f], p.z);
   }
   try {
-    SE.Foes.BUILTIN.forEach(function (F) {
+    // spikes (not yet presets) at both sizes measured against the Battle stage, after the built-in foes
+    var spikes = [];
+    SE.Foes.SPIKES.forEach(function (F) { ['96x96', '96x80'].forEach(function (size) { spikes.push(Object.assign({}, F, { size: size, id: F.id + '-' + size, name: F.name + ' (spike, ' + size + ')' })); }); });
+    SE.Foes.BUILTIN.concat(spikes).forEach(function (F) {
       var sec = document.createElement('section'); sec.className = 'card'; sec.id = F.id;
       var S = SE.Foes.skillById(F.skills[0]);
       sec.innerHTML = '<div class="sec-head"><h2></h2><p></p></div><div class="foe-grid"></div><div class="foe-one"></div>';
       sec.querySelector('h2').textContent = F.name;
-      sec.querySelector('p').textContent = F.family + ', ' + F.size + ' px · HP ' + F.stats.hp + ', speed ' + F.stats.spd + ' · skill ' + S.name + ' (power ' + S.damage.power + (S.status ? ', ' + S.status.id + ' ' + Math.round(S.status.chance * 100) + '%' : '') + ')';
+      sec.querySelector('p').textContent = F.family + ', ' + F.size + ' px · HP ' + F.stats.hp + ', speed ' + F.stats.spd + (S ? ' · skill ' + S.name + ' (power ' + S.damage.power + (S.status ? ', ' + S.status.id + ' ' + Math.round(S.status.chance * 100) + '%' : '') + ')' : ' · idle only, not yet a preset');
       var grid = sec.querySelector('.foe-grid'), one = sec.querySelector('.foe-one');
       SE.Foes.ORDER.filter(function (p) { return F.poses.indexOf(p) >= 0; }).forEach(function (pose) {
         var cell = document.createElement('div'); cell.className = 'foe-cell';
