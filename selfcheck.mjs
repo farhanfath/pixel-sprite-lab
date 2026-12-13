@@ -1069,9 +1069,12 @@ function foeErrors(F, R) {
   bad(L, (c) => { c.size = '032x24'; }, /^size: "032x24" must be "WxH"/, 'size with a leading zero');
   bad(L, (c) => { c.skills = ['tabrak', 'tabrak']; }, /^skills\[1\]: "tabrak" is listed twice/, 'skill twice');
   // the size has to hold every listed pose off the frame edge: a mushroom's spores (cast) and ko need height, a slime's squash width
-  bad(J, (c) => { c.size = '32x28'; }, /^size: 32x28: the cast pose \(frame 3\) does not fit/, 'mushroom too low for its spores');
-  bad(J, (c) => { c.size = '32x29'; }, /^size: 32x29: the ko pose \(frame 3\) does not fit/, 'mushroom too low for its ko');
-  bad(L, (c) => { c.size = '31x24'; }, /^size: 31x24: the attack pose \(frame 0\) does not fit/, 'slime too narrow for its attack');
+  bad(J, (c) => { c.size = '32x28'; }, /^size: 32x28: the cast pose \(frame 3\) draws pixels on or past the frame edge/, 'mushroom too low for its spores');
+  bad(J, (c) => { c.size = '32x29'; }, /^size: 32x29: the ko pose \(frame 3\) draws pixels on or past the frame edge/, 'mushroom too low for its ko');
+  bad(L, (c) => { c.size = '31x24'; }, /^size: 31x24: the attack pose \(frame 0\) draws pixels on or past the frame edge/, 'slime too narrow for its attack');
+  // larger is not always safer (the README examples): fit depends on width and height together and on the poses listed
+  bad(L, (c) => { c.size = '35x96'; }, /^size: 35x96: the hurt pose \(frame 0\) draws pixels on or past the frame edge/, 'tall odd-width slime');
+  bad(B, (c) => { c.size = '60x28'; c.poses.push('cast'); }, /^size: 60x28: the cast pose \(frame 2\) draws pixels on or past/, 'wide low quadruped with a cast');
   // and what it accepts really fits: every size around those limits is either refused or passes the frame rules
   for (const [F, sizes] of [[J, ['32x26', '32x28', '32x29', '32x30', '24x30', '48x30']], [L, ['30x24', '31x24', '32x22', '33x24', '34x24']]]) for (const size of sizes) {
     const c = { ...F, size };
