@@ -17,6 +17,7 @@
   var FORMAT = 'pixel-sprite-skill', VERSION = 1;
   var CAST = { windup: { frames: [180, 140] }, impact: { frames: [120] }, recovery: { frames: [260], rest: 240 } };
   var ATTACK = { windup: { frames: [130, 70] }, impact: { frames: [110] }, recovery: { frames: [220], rest: 240 } };
+  function quiet(S, ev) { delete S.sfx[ev]; return S; }  // a kit sound the move has no use for (no projectile, no travel)
   function P(o, ph, kit) { return Object.assign({ format: FORMAT, version: VERSION }, o, { phases: JSON.parse(JSON.stringify(ph)), sfx: JSON.parse(JSON.stringify(SE.Sfx.KITS[kit])) }); }
   // key order matters only for readability; examples/skills.json holds the same objects
   var BUILTIN = [
@@ -34,16 +35,30 @@
      the arsenic treatment of the blade, may poison); wayang: a wizard's shadow-puppet spell that may leave the target stunned. */
   var OPTIN = [
     P({ id: 'keris', name: 'Keris', element: '#a8642f', target: 'enemy', pose: 'attack', trigger: 'hit', effect: { id: 'slash', at: 'contact', delay: 0, frames: [50, 60, 70, 90] }, hitStop: 80, shake: { amp: 2, ms: 160 }, damage: { kind: 'damage', power: 24, crit: 0.2 }, status: { id: 'poison', chance: 0.3, turns: 2 }, react: 'hit' }, ATTACK, 'slash'),
-    P({ id: 'wayang', name: 'Wayang shadow', element: '#5d4a92', target: 'enemy', pose: 'cast', trigger: 'release', effect: { id: 'thunder', at: 'target', delay: 560, frames: [70, 60, 70, 90, 120] }, hitStop: 100, shake: { amp: 2, ms: 240 }, damage: { kind: 'damage', power: 27, crit: 0.1 }, status: { id: 'stun', chance: 0.3, turns: 1 }, react: 'shock' }, CAST, 'poison')
+    P({ id: 'wayang', name: 'Wayang shadow', element: '#5d4a92', target: 'enemy', pose: 'cast', trigger: 'release', effect: { id: 'thunder', at: 'target', delay: 560, frames: [70, 60, 70, 90, 120] }, hitStop: 100, shake: { amp: 2, ms: 240 }, damage: { kind: 'damage', power: 27, crit: 0.1 }, status: { id: 'stun', chance: 0.3, turns: 1 }, react: 'shock' }, CAST, 'poison'),
+    /* round 5: four moves that each bring a motion the others lack. meteor: shadows mark every foe, meteors fall one after
+       another (area, 200 ms apart, a shake on each); flashcut: the warrior blinks to four points around one foe and cuts at
+       each (multiHit, a hit-stop on each cut, moves); arrowrain: one arrow shot straight up (projectile path "up") breaks
+       into a volley on every foe, three arrows each; blackhole: the wizard's finisher, a vortex at the foes' centre pulls them
+       in (moves) and bursts on all at once */
+    quiet(P({ id: 'meteor', name: 'Meteor rain', element: '#c64a2a', target: 'enemy', area: { stagger: 200 }, pose: 'cast', trigger: 'release', effect: { id: 'thunder', at: 'target', delay: 520, frames: [70, 60, 70, 90, 120] }, hitStop: 60, shake: { amp: 3, ms: 220 }, damage: { kind: 'damage', power: 15, crit: 0.1 }, status: { id: 'burn', chance: 0.3, turns: 2 }, react: 'hit' }, CAST, 'fire'), 'travel'),
+    P({ id: 'flashcut', name: 'Flash cut', element: '#3f7fd6', target: 'enemy', pose: 'attack', trigger: 'hit', effect: { id: 'slash', at: 'contact', delay: 0, frames: [50, 60, 70, 90] }, multiHit: { count: 4, every: 134 }, moves: [{ at: 166, who: 'caster', do: 'blink', x: -16, y: 0 }, { at: 300, who: 'caster', do: 'blink', x: 16, y: 1 }, { at: 434, who: 'caster', do: 'blink', x: -10, y: -18 }, { at: 568, who: 'caster', do: 'blink', x: 15, y: 5 }, { at: 700, who: 'caster', do: 'home' }], hitStop: 50, shake: { amp: 1, ms: 100 }, damage: { kind: 'damage', power: 30, crit: 0.2 }, react: 'hit' }, ATTACK, 'slash'),
+    P({ id: 'arrowrain', name: 'Arrow rain', element: '#8a6a3a', target: 'enemy', area: { stagger: 100 }, pose: 'attack', trigger: 'release', weapon: 'bow', projectile: { effect: 'arrow', speed: 320, path: 'up' }, effect: { id: 'thunder', at: 'target', delay: 230, frames: [70, 60, 70, 90, 120] }, multiHit: { count: 3, every: 134 }, hitStop: 0, shake: { amp: 1, ms: 80 }, damage: { kind: 'damage', power: 13, crit: 0.15 }, react: 'hit' }, ATTACK, 'arrow'),
+    P({ id: 'blackhole', name: 'Black hole', element: '#5b2d8e', target: 'enemy', area: { stagger: 0 }, pose: 'cast', trigger: 'release', effect: { id: 'thunder', at: 'target', delay: 1080, frames: [70, 60, 70, 90, 120] }, moves: [{ at: 620, who: 'target', do: 'pull', x: 9, ms: 820 }, { at: 1470, who: 'target', do: 'home', ms: 140 }], hitStop: 120, shake: { amp: 4, ms: 380 }, damage: { kind: 'damage', power: 22, crit: 0.1 }, status: { id: 'stun', chance: 0.25, turns: 1 }, react: 'shock' }, CAST, 'electric')
   ];
 
   // allowed values; ranges are inclusive [min, max]
-  var LIMIT = { frame: [16, 2000], delay: [0, 2000], rest: [0, 3000], hitStop: [0, 500], amp: [0, 8], shakeMs: [0, 1500], speed: [40, 800], power: [0, 999], turns: [1, 9] };
+  var LIMIT = { frame: [16, 2000], delay: [0, 2000], rest: [0, 3000], hitStop: [0, 500], amp: [0, 8], shakeMs: [0, 1500], speed: [40, 800], power: [0, 999], turns: [1, 9],
+    stagger: [0, 1000], count: [2, 8], every: [40, 1000], moves: [1, 12], moveAt: [0, 5000], moveXY: [-64, 64], moveMs: [0, 2000] };
   var TARGETS = ['enemy', 'ally', 'self'], ATS = ['contact', 'target', 'self'], KINDS = ['damage', 'heal'], REACTS = ['hit', 'freeze', 'shock', 'poison', 'heal'];
+  // optional (round 5): area = every living unit on the target side; multiHit = the hit repeated; projectile.path "up" = shot
+  // straight up off the stage; moves = keyframes for the caster (blink beside the target, home) and the targets (pull, home)
+  var PATHS = ['up'], MOVES = { caster: ['blink', 'home'], target: ['pull', 'home'] };
   var KEYS = {
-    top: ['format', 'version', 'id', 'name', 'element', 'target', 'pose', 'trigger', 'weapon', 'phases', 'projectile', 'effect', 'hitStop', 'shake', 'damage', 'status', 'react', 'sfx'],
-    phases: ['windup', 'impact', 'recovery'], phase: ['frames'], recovery: ['frames', 'rest'], projectile: ['effect', 'speed'],
-    effect: ['id', 'at', 'delay', 'frames'], shake: ['amp', 'ms'], damage: ['kind', 'power', 'crit'], status: ['id', 'chance', 'turns']
+    top: ['format', 'version', 'id', 'name', 'element', 'target', 'area', 'pose', 'trigger', 'weapon', 'phases', 'projectile', 'effect', 'multiHit', 'moves', 'hitStop', 'shake', 'damage', 'status', 'react', 'sfx'],
+    phases: ['windup', 'impact', 'recovery'], phase: ['frames'], recovery: ['frames', 'rest'], projectile: ['effect', 'speed', 'path'],
+    effect: ['id', 'at', 'delay', 'frames'], shake: ['amp', 'ms'], damage: ['kind', 'power', 'crit'], status: ['id', 'chance', 'turns'],
+    area: ['stagger'], multiHit: ['count', 'every'], move: ['at', 'who', 'do', 'x', 'y', 'ms']
   };
   // pose -> index of its trigger frame and the events it can raise there
   function triggerOf(pose) {
@@ -101,6 +116,7 @@
       int(S.projectile.speed, LIMIT.speed, 'projectile.speed');
       if (S.trigger !== 'release') err('projectile', 'needs trigger "release"');
       if (S.target === 'self') err('projectile', 'a projectile cannot target self');
+      if (S.projectile.path !== undefined && one(S.projectile.path, PATHS, 'projectile.path') && !(S.effect && S.effect.at === 'target')) err('projectile.path', '"up" leaves the stage: it needs an effect at the target');
     }
     if (S.effect !== undefined && obj(S.effect, 'effect')) {
       keys(S.effect, KEYS.effect, 'effect');
@@ -116,6 +132,34 @@
       frames(S.effect.frames, F ? F.frames.length : null, 'effect.frames');
     }
     if (S.projectile === undefined && S.effect === undefined) err('skill', 'needs a projectile, an effect or both');
+    if (S.area !== undefined && obj(S.area, 'area')) {
+      keys(S.area, KEYS.area, 'area');
+      int(S.area.stagger, LIMIT.stagger, 'area.stagger');
+      if (S.target === 'self') err('area', 'an area skill hits a side (enemy or ally), not self');
+    }
+    if (S.multiHit !== undefined && obj(S.multiHit, 'multiHit')) {
+      keys(S.multiHit, KEYS.multiHit, 'multiHit');
+      int(S.multiHit.count, LIMIT.count, 'multiHit.count');
+      int(S.multiHit.every, LIMIT.every, 'multiHit.every');
+      if (S.effect && EF[S.effect.id] && !EF[S.effect.id].projectile && eventFrames(S.effect.id).filter(Boolean).length > 1) err('multiHit', S.effect.id + ' has hits of its own: use an effect with one hit');
+    }
+    if (S.moves !== undefined) {
+      if (!Array.isArray(S.moves) || S.moves.length < LIMIT.moves[0] || S.moves.length > LIMIT.moves[1]) err('moves', 'an array of ' + LIMIT.moves.join(' to ') + ' keyframes');
+      else S.moves.forEach(function (m, i) {
+        var p = 'moves[' + i + ']';
+        if (!obj(m, p)) return;
+        keys(m, KEYS.move, p);
+        int(m.at, LIMIT.moveAt, p + '.at');
+        if (i && m.at < S.moves[i - 1].at) err(p + '.at', 'keyframes go in time order');
+        if (!one(m.who, Object.keys(MOVES), p + '.who') || !one(m.do, MOVES[m.who], p + '.do')) return;
+        var want = m.do === 'blink' ? ['x', 'y'] : m.do === 'pull' ? ['x', 'ms'] : m.who === 'target' ? ['ms'] : [];
+        ['x', 'y', 'ms'].forEach(function (k) {
+          if (want.indexOf(k) < 0) { if (m[k] !== undefined) err(p + '.' + k, 'not used by ' + m.who + ' ' + m.do); }
+          else int(m[k], k === 'ms' ? LIMIT.moveMs : LIMIT.moveXY, p + '.' + k);
+        });
+      });
+      if (S.target === 'self') err('moves', 'moves are staged around a target');
+    }
     int(S.hitStop, LIMIT.hitStop, 'hitStop');
     if (obj(S.shake, 'shake')) { keys(S.shake, KEYS.shake, 'shake'); int(S.shake.amp, LIMIT.amp, 'shake.amp'); int(S.shake.ms, LIMIT.shakeMs, 'shake.ms'); }
     if (obj(S.damage, 'damage')) {
@@ -152,24 +196,40 @@
     if (!evCache[fx]) evCache[fx] = SE.Vfx.EFFECTS[fx].frames.map(function (_, f) { return SE.Vfx.render(fx, { frame: f }).events.length > 0; });
     return evCache[fx];
   }
-  function hitCount(S) { if (!S.effect) return 1; var n = eventFrames(S.effect.id).filter(Boolean).length; return n || 1; }
+  // hits on one target (an area skill lands this many on each)
+  function hitCount(S) { if (S.multiHit) return S.multiHit.count; if (!S.effect) return 1; var n = eventFrames(S.effect.id).filter(Boolean).length; return n || 1; }
 
-  /* Absolute times (ms from the start of the windup) for a valid preset. o.travel: projectile flight in px (default 96),
-     o.dir: facing (animation names). Times are without hit-stop; hitStop.at/ms says where playback pauses (see clock). */
+  /* Absolute times (ms from the start of the windup) for a valid preset. o.travel: projectile flight in px (default 96; path
+     "up": the climb off the stage), o.dir: facing (animation names), o.targets: units an area skill hits (default 1).
+     Times are without hit-stop: playback stands still for stops[i].ms at stops[i].at (see clock). hits = the hits on the
+     first target; strikes = every hit on every target { at, target, hit } (target i of an area skill: area.stagger * i
+     later). Hit-stop and shake come on the first hit, or on every strike for an area or multiHit skill. */
   function timeline(S, o) {
     o = o || {};
-    var dir = o.dir || 'right', EF = SE.Vfx.EFFECTS, ph = S.phases;
+    var dir = o.dir || 'right', EF = SE.Vfx.EFFECTS, ph = S.phases, n = S.area ? Math.max(1, o.targets || 1) : 1;
     var trig = sum(ph.windup.frames), poseImpactEnd = trig + sum(ph.impact.frames);
     var travel = S.projectile ? Math.round(Math.max(0, o.travel == null ? 96 : o.travel) / S.projectile.speed * 1000) : 0;
-    var arrive = trig + travel, fx = null, hits = [];
+    var arrive = trig + travel, fx = null, hits = [], every = S.multiHit ? S.multiHit.every : 0, reps = S.multiHit ? S.multiHit.count : 1;
+    var repeat = [], stag = S.area ? S.area.stagger : 0, lastOff = 0;
+    for (var r = 0; r < reps; r++) repeat.push(r * every);
     if (S.effect) {
       var start = arrive + (S.effect.delay || 0), t = start, ev = eventFrames(S.effect.id);
       var times = S.effect.frames.map(function (d) { var a = t; t += d; return a; });
       ev.forEach(function (e, i) { if (e) hits.push(times[i]); });
       if (!hits.length) hits.push(start);
-      fx = { id: S.effect.id, at: S.effect.at, start: start, end: t, times: times, frames: S.effect.frames.slice(), anim: S.effect.id + (EF[S.effect.id].dirs ? '_' + dir : '') };
-    } else hits.push(arrive);
-    var impactEnd = Math.max(poseImpactEnd, arrive, fx ? fx.end : 0), pose = [], tt = 0;
+      // multiHit: the effect (one hit) plays again every `every` ms; an area skill plays it on target i stagger * i later
+      lastOff = repeat[reps - 1] + (n - 1) * stag;
+      fx = { id: S.effect.id, at: S.effect.at, start: start, end: t, times: times, frames: S.effect.frames.slice(), anim: S.effect.id + (EF[S.effect.id].dirs ? '_' + dir : ''), repeat: repeat };
+    } else { hits.push(arrive); lastOff = repeat[reps - 1] + (n - 1) * stag; }
+    if (reps > 1) hits = repeat.map(function (d) { return hits[0] + d; });
+    var strikes = [];
+    for (var ti = 0; ti < n; ti++) hits.forEach(function (h, k) { strikes.push({ at: h + ti * stag, target: ti, hit: k }); });
+    strikes.sort(function (a, b) { return a.at - b.at || a.target - b.target; });
+    var every1 = !!(S.area || S.multiHit), when = [];
+    (every1 ? strikes : strikes.slice(0, 1)).forEach(function (s) { if (when.indexOf(s.at) < 0) when.push(s.at); });
+    var stops = S.hitStop ? when.map(function (a) { return { at: a, ms: S.hitStop }; }) : [];
+    var shakes = S.shake.amp && S.shake.ms ? when.map(function (a) { return { at: a, amp: S.shake.amp, ms: S.shake.ms }; }) : [];
+    var impactEnd = Math.max(poseImpactEnd, arrive, fx ? fx.end + lastOff : 0, strikes[strikes.length - 1].at), pose = [], tt = 0;
     ph.windup.frames.concat(ph.impact.frames).forEach(function (ms, i) { pose.push({ frame: i, at: tt, ms: ms }); tt += ms; });
     tt = impactEnd;
     ph.recovery.frames.forEach(function (ms, i) { pose.push({ frame: ph.windup.frames.length + ph.impact.frames.length + i, at: tt, ms: ms }); tt += ms; });
@@ -177,17 +237,25 @@
     // sounds (the preset's sfx, else its element's kit): cast as the wind-up starts, travel as the projectile leaves, impact on each hit
     if (kit.cast) sounds.push({ event: 'cast', at: 0 });
     if (kit.travel && S.projectile) sounds.push({ event: 'travel', at: trig });
-    if (kit.impact) hits.forEach(function (h) { sounds.push({ event: 'impact', at: h }); });
+    if (kit.impact) { var heard = []; strikes.forEach(function (s) { if (heard.indexOf(s.at) < 0) { heard.push(s.at); sounds.push({ event: 'impact', at: s.at }); } }); }
     return {
       dir: dir, casterAnim: S.pose + '_' + dir, trigger: trig, pose: pose, poseIdle: tt,
       phases: { windup: [0, trig], impact: [trig, impactEnd], recovery: [impactEnd, end] },
-      projectile: S.projectile ? { from: trig, to: arrive, anim: S.projectile.effect + '_' + dir } : null,
-      effect: fx, hits: hits, hitStop: { at: hits[0], ms: S.hitStop }, shake: { at: hits[0], amp: S.shake.amp, ms: S.shake.ms },
-      sounds: sounds, end: end, total: end + S.hitStop
+      projectile: S.projectile ? { from: trig, to: arrive, anim: S.projectile.effect + '_' + (S.projectile.path === 'up' ? 'up' : dir), path: S.projectile.path || 'target' } : null,
+      effect: fx, hits: hits, strikes: strikes, targets: n, stagger: stag,
+      hitStop: { at: hits[0], ms: S.hitStop }, shake: { at: hits[0], amp: S.shake.amp, ms: S.shake.ms }, stops: stops, shakes: shakes,
+      moves: (S.moves || []).map(function (m) { return Object.assign({}, m); }),
+      sounds: sounds, end: end, total: end + stops.reduce(function (a, s) { return a + s.ms; }, 0)
     };
   }
-  // wall-clock ms since the skill started -> timeline ms (playback stands still for hitStop.ms at the first hit)
-  function clock(tl, t) { var h = tl.hitStop.at, s = tl.hitStop.ms; return t < h ? t : t < h + s ? h : t - s; }
+  // wall-clock ms since the skill started -> timeline ms (playback stands still for each stop's ms at its time)
+  function clock(tl, t) {
+    var s = tl.stops || [tl.hitStop];
+    for (var i = 0; i < s.length; i++) { if (t < s[i].at) return t; if (t < s[i].at + s[i].ms) return s[i].at; t -= s[i].ms; }
+    return t;
+  }
+  // timeline ms -> wall-clock ms (the stops before it added): when a hit at timeline ms u is seen
+  function wall(tl, u) { return (tl.stops || [tl.hitStop]).reduce(function (a, s) { return s.at < u ? a + s.ms : a; }, u); }
   // caster frame at timeline ms u: -1 = idle (before the start or after the recovery frames); between the last impact
   // frame and the end of the impact phase the caster holds that frame
   function poseFrame(tl, u) {
@@ -198,8 +266,8 @@
   }
 
   SE.Skills = {
-    FORMAT: FORMAT, VERSION: VERSION, BUILTIN: BUILTIN, OPTIN: OPTIN, LIMIT: LIMIT, TARGETS: TARGETS, ATS: ATS, KINDS: KINDS, REACTS: REACTS,
+    FORMAT: FORMAT, VERSION: VERSION, BUILTIN: BUILTIN, OPTIN: OPTIN, LIMIT: LIMIT, TARGETS: TARGETS, ATS: ATS, KINDS: KINDS, REACTS: REACTS, PATHS: PATHS, MOVES: MOVES,
     byId: function (id) { return BUILTIN.concat(OPTIN).filter(function (s) { return s.id === id; })[0] || null; },
-    validate: validate, parse: parse, timeline: timeline, clock: clock, poseFrame: poseFrame, hitCount: hitCount, eventFrames: eventFrames
+    validate: validate, parse: parse, timeline: timeline, clock: clock, wall: wall, poseFrame: poseFrame, hitCount: hitCount, eventFrames: eventFrames
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -141,10 +141,11 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
   // minorVersion 3 appends the element skills icespike, thunder, poisonrain and heal (with frame events) and the light element;
   // minorVersion 4 adds status overlays (manifest.status, own sheets) and, with --skills, skill presets (manifest.skills);
   // minorVersion 5 adds, with --fx-sheets, sheet effects rendered from pixelfx (manifest.fxSheets, own sheets);
-  // minorVersion 6 lets fxSheets hold our original effects too (source.lib "pixel-sprite-lab" with a seed, no notice).
+  // minorVersion 6 lets fxSheets hold our original effects too (source.lib "pixel-sprite-lab" with a seed, no notice);
+  // minorVersion 7 adds fxSheets[id].at "group" and, in skill presets, area, multiHit, moves and projectile.path (round 5).
   // Every rect an older reader uses stays where it was; readers ignore fields they do not know.
   const manifest = {
-    format: 'pixel-sprite-atlas', version: 1, minorVersion: 6, generator: 'export-sheet.mjs',
+    format: 'pixel-sprite-atlas', version: 1, minorVersion: 7, generator: 'export-sheet.mjs',
     conventions: {
       directions: SE.Poses.DIRS,
       poses: SE.Poses.list,
@@ -157,8 +158,8 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
       vfxAnchor: 'projectiles: their centre; explosion: its centre; slash: the contact point; icespike, thunder, poisonrain, heal: the ground point, put it on the target\'s foot anchor (heal: the caster\'s)',
       hold: 'animations with hold: true (ko) stop on their last frame instead of returning to idle',
       status: 'status.sizes[size].animations["<status>_<dir>"]: a looping overlay the size of a character frame with the same foot anchor; draw it over the character, facing the same way, while the status lasts. status.effects[id]: tick = share of max HP lost each turn, skip = the turn is lost, atk = damage multiplier',
-      ...(skills && { skills: 'skills[id]: a "pixel-sprite-skill" v1 preset (pose, trigger event, projectile/effect animations, per-phase frame ms, hit-stop, shake, damage, status, sfx); see docs/godot-mapping.md' }),
-      ...(fxSheets && { fxSheets: 'fxSheets[id]: a one-shot spell effect, source.lib "pixel-sprite-lab" (our own, drawn by fx-forge.mjs) or "pixelfx" (rendered from pixelfx, MIT; keep fx-sheets/NOTICE.md with it): one sheet, frames { x, y, w, h, duration } at fps, anchor = the effect origin (ground point or contact point), drawn facing right (mirror for left), straight alpha with glow (blend "mix"; "add" glows more on dark stages). Frame events "impact"/"tick" are its hits; line the first one up with the skill preset\'s first hit. hitStop/shake are suggestions, the preset decides' }),
+      ...(skills && { skills: 'skills[id]: a "pixel-sprite-skill" v1 preset (pose, trigger event, projectile/effect animations, per-phase frame ms, hit-stop, shake, damage, status, sfx; optional area = every foe, multiHit = strikes on one target, moves = caster/target keyframes, projectile.path "up"); see docs/godot-mapping.md' }),
+      ...(fxSheets && { fxSheets: 'fxSheets[id]: a one-shot spell effect, source.lib "pixel-sprite-lab" (our own, drawn by fx-forge.mjs) or "pixelfx" (rendered from pixelfx, MIT; keep fx-sheets/NOTICE.md with it): one sheet, frames { x, y, w, h, duration } at fps, anchor = the effect origin (ground point or contact point), drawn facing right (mirror for left), straight alpha with glow (blend "mix"; "add" glows more on dark stages). Frame events "impact"/"tick" are its hits; line the first one up with the skill preset\'s first hit (a multiHit or area preset: every event is a strike, with hit-stop and shake on each). at "group": play it once on the middle of the targets\' feet; otherwise an area skill plays it on each target, area.stagger ms apart. hitStop/shake are suggestions, the preset decides' }),
       ...(skills && { sfx: 'sfx.sounds[name]: a WAV file; "<skill>_cast" plays as the wind-up starts, "<skill>_travel" as the projectile leaves, "<skill>_impact" on every hit, "status_<id>" when the status lands, ticks or costs a turn' })
     },
     teams: {},

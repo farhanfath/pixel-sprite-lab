@@ -59,32 +59,60 @@
   }
   function idleFrame(t, seed) { return frameIn(SE.Poses.POSES.idle.frames, t + (seed || 0) * 370, true); }
 
-  /* One skill played from a caster to a target (both unit views). Melee moves (trigger "hit", no projectile) dash to the
-     target first and back after. state(t) says, for t ms since the start, where everything is; hit i lands at hitAt[i]. */
-  function Action(S, caster, target, res) {
-    var dir = caster.dir, sign = dir === 'right' ? 1 : -1, self = S.target === 'self' || target === caster;
-    var melee = S.trigger === 'hit' && !S.projectile && !self;
-    this.S = S; this.caster = caster; this.target = self ? caster : target; this.res = res || {}; this.sign = sign;
+  /* One skill played from a caster to a target (both unit views; an area skill gets the list of target views). Melee moves
+     (trigger "hit", no projectile, no moves) dash to the target first and back after. state(t) says, for t ms since the start,
+     where everything is; hit i on the first target lands at hitAt[i], strike s on target s.target at strikes[k].at (hit-stops
+     before it included). top: the stage's top in scene y (a projectile with path "up" flies off it). */
+  function Action(S, caster, target, res, top) {
+    var dir = caster.dir, sign = dir === 'right' ? 1 : -1, tgs = Array.isArray(target) ? target : [target], self = S.target === 'self' || tgs[0] === caster;
+    var melee = S.trigger === 'hit' && !S.projectile && !self && !S.moves;
+    this.S = S; this.caster = caster; this.target = self ? caster : tgs[0]; this.tgts = self ? [caster] : tgs; this.res = res || {}; this.sign = sign;
     this.p = castPreset(caster.p, S);
     this.home = caster.x; this.stand = melee ? this.target.x - sign * 22 : caster.x; this.lead = melee ? 260 : 0;
     var tf = S.phases.windup.frames.length, ev = sprite(this.p, 'L', S.pose, dir, tf).events[0] || { x: M.cx + sign * 8, y: 26 };
     this.spawn = { x: this.stand - M.cx + ev.x, y: caster.y - FOOT + ev.y };
-    var front = this.target.x - sign * 7;
-    this.tl = SE.Skills.timeline(S, { travel: S.projectile ? Math.abs(front - this.spawn.x) : 0, dir: dir });
-    this.contact = S.projectile ? { x: front, y: this.spawn.y } : this.spawn;
+    var front = this.target.x - sign * 7, up = S.projectile && S.projectile.path === 'up';
+    this.tl = SE.Skills.timeline(S, { travel: up ? this.spawn.y - (top || 0) + 16 : S.projectile ? Math.abs(front - this.spawn.x) : 0, dir: dir, targets: this.tgts.length });
+    this.contact = S.projectile && !up ? { x: front, y: this.spawn.y } : this.spawn;
     if (S.effect) {
-      var E = SE.Vfx.EFFECTS[S.effect.id], at = S.effect.at, T = at === 'self' ? { x: this.stand, y: caster.y } : this.target;
-      this.fxAt = at === 'contact' ? this.contact : E.ground ? { x: T.x, y: T.y - 1 } : { x: T.x, y: T.y - 22 };
+      var E = SE.Vfx.EFFECTS[S.effect.id], at = S.effect.at, A0 = this;
+      this.fxAts = this.tgts.map(function (Tg) { var T = at === 'self' ? { x: A0.stand, y: caster.y } : Tg; return at === 'contact' ? A0.contact : E.ground ? { x: T.x, y: T.y - 1 } : { x: T.x, y: T.y - 22 }; });
+      this.fxAt = this.fxAts[0];
     }
-    var stop = S.hitStop, lead = this.lead;
-    this.hitAt = this.tl.hits.map(function (h, i) { return lead + (i ? h + stop : h); });
-    this.end = lead + this.tl.total + lead;
+    var lead = this.lead, tl = this.tl;
+    this.strikes = tl.strikes.map(function (s) { return { at: lead + SE.Skills.wall(tl, s.at), target: s.target, hit: s.hit }; });
+    this.hitAt = this.hitsOf(0);
+    this.end = lead + tl.total + lead;
     // sounds at wall-clock ms since the start: the preset's sfx (else its element's kit), the status sound after the first hit
-    var kit = SE.Sfx.forSkill(S), hitAt = this.hitAt, k = 0;
-    this.sounds = this.tl.sounds.map(function (x) { return { at: x.event === 'impact' ? hitAt[k++] : lead + x.at, sound: kit[x.event] }; });
-    var st = 'status' in this.res ? this.res.status : S.status && S.status.id;  // battle: if it landed; editor: always
-    if (st) this.sounds.push({ at: hitAt[0] + 120, sound: SE.Status.STATUS[st].sfx });
+    var kit = SE.Sfx.forSkill(S);
+    this.sounds = tl.sounds.map(function (x) { return { at: lead + SE.Skills.wall(tl, x.at), sound: kit[x.event] }; });
+    var st = 'status' in this.res ? this.res.status || (this.res.all || []).map(function (r) { return r.status; }).filter(Boolean)[0] : S.status && S.status.id;  // battle: if it landed; editor: always
+    if (st) this.sounds.push({ at: this.hitAt[0] + 120, sound: SE.Status.STATUS[st].sfx });
   }
+  Action.prototype.hitsOf = function (i) { return this.strikes.filter(function (s) { return s.target === i; }).map(function (s) { return s.at; }); };
+  // the caster's place at timeline ms u from the preset's moves: a blink puts them beside the target (x along their facing,
+  // facing the target), home brings them back; every blink leaves an afterimage where they were
+  Action.prototype.placeAt = function (u) {
+    var A = this, p = { x: A.stand, y: A.caster.y, dir: A.caster.dir, ghosts: [] };
+    (A.S.moves || []).forEach(function (m) {
+      if (m.who !== 'caster' || u < m.at) return;
+      var from = { x: p.x, y: p.y, dir: p.dir };
+      if (m.do === 'blink') { p.x = A.target.x + m.x * A.sign; p.y = A.target.y + m.y; p.dir = (p.x < A.target.x) ? 'right' : 'left'; }
+      else { p.x = A.home; p.y = A.caster.y; p.dir = A.caster.dir; }
+      if (u - m.at < 180) p.ghosts.push({ x: from.x, y: from.y, dir: from.dir, age: u - m.at });
+    });
+    return p;
+  };
+  // how far the targets are pulled (0..1 of the pull's x) at timeline ms u
+  Action.prototype.pullAt = function (u) {
+    var f = 0, px = 0, last = null;
+    (this.S.moves || []).forEach(function (m) {
+      if (m.who !== 'target' || u < m.at) return;
+      if (m.do === 'pull') { last = m; px = m.x; f = Math.min(1, (u - m.at) / Math.max(1, m.ms)); }
+      else { var f0 = last ? Math.min(1, (m.at - last.at) / Math.max(1, last.ms)) : 0; f = f0 * (1 - Math.min(1, (u - m.at) / Math.max(1, m.ms))); }
+    });
+    return f * px;
+  };
   Action.prototype.state = function (t) {
     var A = this, S = A.S, tl = A.tl, ts = t - A.lead, u = SE.Skills.clock(tl, ts), st = { u: u, casterX: A.stand, dir: A.caster.dir };
     if (t < A.lead) { st.casterX = A.home + (A.stand - A.home) * t / A.lead; st.pose = 'run'; st.frame = frameIn(SE.Poses.POSES.run.frames, t, true); }
@@ -93,29 +121,43 @@
       st.casterX = A.lead ? A.stand + (A.home - A.stand) * back : A.home;
       if (A.lead && back < 1) { st.pose = 'run'; st.frame = frameIn(SE.Poses.POSES.run.frames, ts, true); st.dir = A.caster.dir === 'right' ? 'left' : 'right'; }
     } else { var f = SE.Skills.poseFrame(tl, u); if (f >= 0) { st.pose = S.pose; st.frame = f; } }
+    if (S.moves) { var pl = A.placeAt(u); if (ts < tl.total) { st.casterX = pl.x; st.casterY = pl.y; st.dir = pl.dir; } st.ghosts = pl.ghosts; st.pull = A.pullAt(u); }
     if (tl.projectile && u >= tl.projectile.from && u < tl.projectile.to) {
-      var E = SE.Vfx.EFFECTS[S.projectile.effect];
-      st.projectile = { x: A.spawn.x + A.sign * (u - tl.projectile.from) / 1000 * S.projectile.speed, y: A.spawn.y, frame: frameIn(E.frames, u - tl.projectile.from, true) };
+      var E = SE.Vfx.EFFECTS[S.projectile.effect], d = (u - tl.projectile.from) / 1000 * S.projectile.speed;
+      st.projectile = tl.projectile.path === 'up' ? { x: A.spawn.x, y: A.spawn.y - d, frame: frameIn(E.frames, u - tl.projectile.from, true), dir: 'up' } : { x: A.spawn.x + A.sign * d, y: A.spawn.y, frame: frameIn(E.frames, u - tl.projectile.from, true) };
     }
-    if (tl.effect && u >= tl.effect.start && u < tl.effect.end) st.fx = frameIn(S.effect.frames, u - tl.effect.start);
-    st.stopped = ts >= tl.hitStop.at && ts < tl.hitStop.at + S.hitStop;
-    st.hits = A.hitAt.filter(function (h) { return t >= h; }).length;
-    var since = t - A.hitAt[0];
-    if (!still && since >= 0 && since < S.shake.ms && S.shake.amp) {
-      var a = Math.max(1, Math.round(S.shake.amp * (1 - since / S.shake.ms))), q = Math.floor(since / 32);
+    // the engine effect: once per hit of a multiHit skill, on every target of an area skill (target i stagger * i later)
+    if (tl.effect) {
+      st.fxs = [];
+      for (var i = 0; i < A.tgts.length; i++) tl.effect.repeat.forEach(function (r) { var s = tl.effect.start + r + i * tl.stagger; if (u >= s && u < s + (tl.effect.end - tl.effect.start)) st.fxs.push({ i: i, f: frameIn(S.effect.frames, u - s) }); });
+      if (st.fxs.length && st.fxs[0].i === 0) st.fx = st.fxs[0].f;
+    }
+    st.stopped = tl.stops.some(function (s) { var w = A.lead + SE.Skills.wall(tl, s.at); return t >= w && t < w + s.ms; });
+    st.hitsBy = A.tgts.map(function (_, i) { return A.hitsOf(i).filter(function (h) { return t >= h; }).length; });
+    st.hits = st.hitsBy[0];
+    // shake from the last shake that has started (the first hit, or every strike of an area or multiHit skill)
+    var sh = null;
+    tl.shakes.forEach(function (s) { var w = A.lead + SE.Skills.wall(tl, s.at); if (t >= w) sh = { since: t - w, amp: s.amp, ms: s.ms }; });
+    if (!still && sh && sh.since < sh.ms) {
+      var a = Math.max(1, Math.round(sh.amp * (1 - sh.since / sh.ms))), q = Math.floor(sh.since / 32);
       st.shake = [[1, -1, 1, 0, -1, 1][q % 6] * a, [0, 1, -1, 1, 0, -1][q % 6] * Math.ceil(a / 2)];
     }
     return st;
   };
-  // what the target looks like t ms into the action (after its first hit): hurt pose and flash, reaction tint, knockback
-  Action.prototype.targetLook = function (t, st) {
-    var A = this, S = A.S, since = t - A.hitAt[0], r = {};
+  // what target i (default the first) looks like t ms into the action (after its first hit): hurt pose and flash, reaction
+  // tint, knockback; pulled toward the others' middle (or the caster, alone) while a pull lasts
+  Action.prototype.targetLook = function (t, st, i) {
+    var A = this, S = A.S, hitAt = i ? A.hitsOf(i) : A.hitAt, n = i ? st.hitsBy[i] : st.hits, since = t - hitAt[0], r = {};
+    if (st.pull) {
+      var me = A.tgts[i || 0], cx = 0; A.tgts.forEach(function (v) { cx += v.x; }); cx /= A.tgts.length;
+      var to = A.tgts.length > 1 ? cx - me.x : st.casterX - me.x; r.dx = Math.round(Math.sign(to) * Math.min(Math.abs(to), st.pull));
+    }
     if (since < 0) return r;
-    var E = SE.Vfx.element(S.element), react = S.react;
+    var E = SE.Vfx.element(S.element), react = S.react, res = A.res.all ? A.res.all[i || 0] : A.res;
     if (st.stopped) r.flash = true;
     if (react === 'heal') { var on = Math.floor(since / 90) % 2; if (since < 700) r.tint = [on ? E.core : E.base, on ? 0.3 : 0.4]; return r; }
-    var last = t - A.hitAt[st.hits - 1];
-    if (A.res.ko && since >= 0) r.ko = since;
+    var last = t - hitAt[n - 1];
+    if (res.ko && since >= 0) r.ko = since;
     else if (last < 480) { r.pose = 'hurt'; r.frame = frameIn(SE.Poses.POSES.hurt.frames, last); }
     if (last < 90) r.flash = true;
     if (react === 'freeze' && since < 900) r.tint = [E.base, 0.55];
@@ -125,22 +167,35 @@
     return r;
   };
   // battle, "Sheet effects" ticked: a sheet effect (rpg-sheets.js) stands in for the preset's effect. The preset keeps the
-  // timing: the sheet's first impact/tick frame plays on the preset's first hit, and it freezes with the hit-stop.
+  // timing: the sheet's first impact/tick frame plays on the preset's first hit, and it freezes with the hit-stop. An area
+  // skill plays it on every target (stagger * i later), or once on the middle of their feet when the sheet is at 'group'.
   Action.prototype.useSheet = function (sh) {
-    var VS = SE.VfxSheet, R = VS.SHEETS[sh.id], T = R.at === 'contact' ? this.contact : this.S.target === 'self' ? { x: this.stand, y: this.caster.y } : { x: this.target.x, y: this.target.y - 1 };
-    this.sheet = sh; this.sheetAt = T; this.sheetStart = this.tl.hits[0] - K.Sheet.firstHit(sh) * K.Sheet.STEP;
-    this.end = Math.max(this.end, this.lead + this.sheetStart + this.S.hitStop + sh.json.frames.length * K.Sheet.STEP + 100);
+    var A = this, VS = SE.VfxSheet, R = VS.SHEETS[sh.id], n = A.tgts.length, start = A.tl.hits[0] - K.Sheet.firstHit(sh) * K.Sheet.STEP;
+    var mid = { x: A.tgts.reduce(function (s, v) { return s + v.x; }, 0) / n, y: A.tgts.reduce(function (s, v) { return s + v.y; }, 0) / n - 1 };
+    A.sheet = sh;
+    A.sheets = R.at === 'group' ? [{ at: mid, start: start }] : A.tgts.map(function (v, i) {
+      return { at: R.at === 'contact' ? A.contact : A.S.target === 'self' ? { x: A.stand, y: A.caster.y } : { x: v.x, y: v.y - 1 }, start: start + i * A.tl.stagger };
+    });
+    A.sheetAt = A.sheets[0].at; A.sheetStart = start;
+    var lastStart = A.sheets[A.sheets.length - 1].start;
+    A.end = Math.max(A.end, A.lead + lastStart + (A.tl.total - A.tl.end) + sh.json.frames.length * K.Sheet.STEP + 100);
   };
   Action.prototype.drawFx = function (g, st) {
-    var S = this.S, el = S.element, d = this.caster.dir;
-    if (this.sheet) {
-      var f = Math.floor((st.u - this.sheetStart) / K.Sheet.STEP);
-      if (st.projectile) { var p0 = fxSprite(S.projectile.effect, el, d, st.projectile.frame); g.drawImage(p0, Math.round(st.projectile.x - p0.meta.anchor.x), Math.round(st.projectile.y - p0.meta.anchor.y)); }
-      if (f >= 0 && f < this.sheet.json.frames.length) K.Sheet.draw(g, this.sheet, f, this.sheetAt.x, this.sheetAt.y, d === 'left');
+    var A = this, S = A.S, el = S.element, d = A.caster.dir;
+    if (st.projectile) { var pr = fxSprite(S.projectile.effect, el, st.projectile.dir || d, st.projectile.frame); g.drawImage(pr, Math.round(st.projectile.x - pr.meta.anchor.x), Math.round(st.projectile.y - pr.meta.anchor.y)); }
+    if (A.sheet) {
+      A.sheets.forEach(function (o) { var f = Math.floor((st.u - o.start) / K.Sheet.STEP); if (f >= 0 && f < A.sheet.json.frames.length) K.Sheet.draw(g, A.sheet, f, o.at.x, o.at.y, d === 'left'); });
       return;
     }
-    if (st.projectile) { var pr = fxSprite(S.projectile.effect, el, d, st.projectile.frame); g.drawImage(pr, Math.round(st.projectile.x - pr.meta.anchor.x), Math.round(st.projectile.y - pr.meta.anchor.y)); }
-    if (st.fx != null) { var s = fxSprite(S.effect.id, el, d, st.fx); g.drawImage(s, Math.round(this.fxAt.x - s.meta.anchor.x), Math.round(this.fxAt.y - s.meta.anchor.y)); }
+    (st.fxs || []).forEach(function (o) { var s = fxSprite(S.effect.id, el, d, o.f), p = A.fxAts[o.i]; g.drawImage(s, Math.round(p.x - s.meta.anchor.x), Math.round(p.y - s.meta.anchor.y)); });
+  };
+  // afterimages of a blinking caster: the sprite where they were, in the skill's colour, fading
+  Action.prototype.drawGhosts = function (g, st) {
+    var A = this, E = SE.Vfx.element(A.S.element);
+    (st.ghosts || []).forEach(function (h) {
+      var spr = K.tinted(sprite(A.p, 'L', A.S.pose, h.dir, A.S.phases.windup.frames.length), E.base, 0.6);
+      g.globalAlpha = 0.7 * (1 - h.age / 180); g.drawImage(spr, Math.round(h.x - M.cx), Math.round(h.y - FOOT)); g.globalAlpha = 1;
+    });
   };
   // floating numbers: one per hit (damage split over ticks), rising and fading
   function drawNumbers(g, list, t) {
@@ -152,14 +207,14 @@
       g.globalAlpha = 1;
     });
   }
-  function background(g, W, H, wallH) {
-    for (var tx = 0; tx < W; tx += 16) { for (var wy = wallH - 32; wy > -32; wy -= 32) g.drawImage(K.envSprite('wall'), tx, wy); for (var ty = wallH; ty < H; ty += 16) g.drawImage(K.envSprite('floor_wood_a'), tx, ty); }
+  function background(g, W, H, wallH, top) {
+    for (var tx = 0; tx < W; tx += 16) { for (var wy = wallH - 32; wy > -32 - (top || 0); wy -= 32) g.drawImage(K.envSprite('wall'), tx, wy); for (var ty = wallH; ty < H; ty += 16) g.drawImage(K.envSprite('floor_wood_a'), tx, ty); }
     g.fillStyle = 'rgba(40,24,40,0.22)'; g.fillRect(0, wallH, W, 3);
   }
   function fitCanvas(cv, box, W, H, maxZ) {
     var cs = getComputedStyle(box), w = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     var z = Math.max(1, Math.min(maxZ, Math.floor((w - 4) / W)));
-    if (cv.width !== W * z) { cv.width = W * z; cv.height = H * z; return true; }
+    if (cv.width !== W * z || cv.height !== H * z) { cv.width = W * z; cv.height = H * z; return true; }
     return false;
   }
   function blit(cv, scene, shake) {
@@ -458,7 +513,9 @@
   K.loop(document.getElementById('status'), drawStatus, 300);
 
   /* ================= Battle: side view, party on the right, enemies on the left ================= */
-  var BW = 288, BH = 132, WALL = 44;
+  // HEAD: wall added above the stage while "Sheet effects" is on, so tall sheets (meteors, arrows from the sky, the fireball's
+  // smoke) are not cut at the stage top; off, the stage is exactly as before
+  var BW = 288, BH = 132, WALL = 44, HEAD_ON = 56, HEAD = 0;
   var bt = { sec: document.getElementById('battle'), cv: document.getElementById('btCv'), cap: document.getElementById('btCap'), menu: document.getElementById('btMenu'), order: document.getElementById('btOrder'), party: document.getElementById('btParty'), auto: document.getElementById('btAuto'), sheets: document.getElementById('btSheets'), btnNew: document.getElementById('btNew') };
   var btScene = document.createElement('canvas'); btScene.width = BW; btScene.height = BH;
   var PARTY = [
@@ -486,16 +543,18 @@
   function battleSkillsChanged() { optIn(); renderMenu(); }
   // the opt-in presets of the original sheet effects (SE.Skills.OPTIN): with "Sheet effects" on and their sheets loaded,
   // warriors also know keris and wizards wayang; off, the battle has exactly its usual skills
-  var OPT_CLASS = { warrior: 'keris', wizard: 'wayang' };
+  var OPT_CLASS = { warrior: ['keris', 'flashcut'], wizard: ['wayang', 'meteor', 'blackhole'], archer: ['arrowrain'] };
   function optIn() {
     if (!B) return;
     var on = bt.sheets.checked && SE.Skills.OPTIN.every(function (S) { return K.Sheet.get(SE.VfxSheet.DEMO[S.id]); });
     B.skills = allSkills();
     if (on) SE.Skills.OPTIN.forEach(function (S) { B.skills[S.id] = S; });
     B.units.forEach(function (u) {
-      var id = OPT_CLASS[u.p.class], i = id ? u.skills.indexOf(id) : -1;
-      if (id && on && i < 0) u.skills.push(id);
-      if (id && !on && i >= 0) u.skills.splice(i, 1);
+      (OPT_CLASS[u.p.class] || []).forEach(function (id) {
+        var i = u.skills.indexOf(id);
+        if (on && i < 0) u.skills.push(id);
+        if (!on && i >= 0) u.skills.splice(i, 1);
+      });
     });
   }
   function unitName(k) { return SE.Battle.unit(B, k).name; }
@@ -528,14 +587,19 @@
   function start(u, skillId, targetKey, now) {
     run.menu = null; renderMenu();
     if (skillId === 'defend') { SE.Battle.act(B, u.key, 'defend'); run.step = 'done'; run.wait = now + 500; run.numbers.push({ at: now, x: u.view.x, y: u.view.y - 52, text: 'GUARD', color: '#f1e8dc' }); say2(u.name + ' defends: half damage until their next turn.'); renderHud(); return; }
-    var S = B.skills[skillId], res = SE.Battle.act(B, u.key, skillId, targetKey), t = SE.Battle.unit(B, res.target);
-    var A = new Action(S, u.view, t.view, res), shId = bt.sheets.checked && SE.VfxSheet.DEMO[S.id], sh = shId && K.Sheet.get(shId);
+    var S = B.skills[skillId], res = SE.Battle.act(B, u.key, skillId, targetKey), all = res.all || [res], t = SE.Battle.unit(B, res.target);
+    var tgs = all.map(function (r) { return SE.Battle.unit(B, r.target); });
+    var A = new Action(S, u.view, res.all ? tgs.map(function (x) { return x.view; }) : t.view, res, -HEAD), shId = bt.sheets.checked && SE.VfxSheet.DEMO[S.id], sh = shId && K.Sheet.get(shId);
     if (sh) A.useSheet(sh);
-    A.t0 = now; A.unit = u; A.tgt = t; A.shownLeft = res.parts.slice();
+    A.t0 = now; A.unit = u; A.tgt = t; A.tg = tgs.map(function (x, i) { return { u: x, res: all[i], applied: 0, hitAt: A.hitsOf(i) }; });
     A.sounds.forEach(function (x) { run.sounds.push({ at: now + x.at, sound: x.sound }); });
     run.act = A; run.step = 'act';
-    A.hitAt.forEach(function (h, i) { run.numbers.push({ at: now + h, x: t.view.x + (A.hitAt.length > 1 ? (i - 1) * 7 : 0), y: t.view.y - 52 - (i % 2) * 4, text: (res.heal ? '+' : '') + res.parts[i] + (res.crit && !res.heal ? '!' : ''), color: numColor(S, res.crit, res.heal), big: res.crit && !res.heal }); });
-    say2(u.name + ' uses ' + S.name + (t !== u ? ' on ' + t.name : '') + ': ' + (res.heal ? '+' : '') + res.amount + (res.heal ? ' HP' : ' damage') + (res.crit && !res.heal ? ' (critical)' : '') + (res.status ? ', ' + SE.Status.STATUS[res.status].name.toLowerCase() : '') + (res.ko ? ', ' + t.name + ' is knocked out' : '') + '.');
+    A.strikes.forEach(function (k) {
+      var r = all[k.target], v = tgs[k.target].view, n = r.parts.length;
+      run.numbers.push({ at: now + k.at, x: v.x + (n > 1 ? (k.hit - 1) * (S.multiHit && r.crit ? 15 : 7) : 0), y: v.y - 52 - (k.hit % 2) * 4, text: (r.heal ? '+' : '') + r.parts[k.hit] + (r.crit && !r.heal ? '!' : ''), color: numColor(S, r.crit, r.heal), big: r.crit && !r.heal });
+    });
+    if (res.all) say2(u.name + ' uses ' + S.name + ': ' + all.map(function (r, i) { return tgs[i].name + ' ' + r.amount + (r.crit ? ' (critical)' : '') + (r.status ? ' ' + SE.Status.STATUS[r.status].name.toLowerCase() : '') + (r.ko ? ' knocked out' : ''); }).join(', ') + '.');
+    else say2(u.name + ' uses ' + S.name + (t !== u ? ' on ' + t.name : '') + ': ' + (res.heal ? '+' : '') + res.amount + (res.heal ? ' HP' : ' damage') + (res.crit && !res.heal ? ' (critical)' : '') + (res.status ? ', ' + SE.Status.STATUS[res.status].name.toLowerCase() : '') + (res.ko ? ', ' + t.name + ' is knocked out' : '') + '.');
   }
   function drawBattle(at) {
     if (!B) return;
@@ -544,23 +608,24 @@
     if (run.sounds.length) run.sounds = run.sounds.filter(function (e) { if (e.at > at) return true; if (at - e.at < 250 && btLoop && btLoop.playing) K.play(e.sound); return false; });
     var g = btScene.getContext('2d'), A = run.act && run.step === 'act' ? run.act : null, t = A ? at - A.t0 : 0, st = A ? A.state(t) : null;
     g.imageSmoothingEnabled = false;
-    background(g, BW, BH, WALL);
-    // hits that have landed lower the shown HP
-    if (A) {
-      A.applied = A.applied || 0;
-      while (A.applied < st.hits) {
-        var part = A.res.parts[A.applied++];
-        A.tgt.shown = A.res.heal ? Math.min(A.tgt.maxHp, A.tgt.shown + part) : Math.max(0, A.tgt.shown - part);
-        if (A.res.ko && A.applied === A.hitAt.length) A.tgt.koAt = at;
+    g.save(); g.translate(0, HEAD);
+    background(g, BW, BH, WALL, HEAD);
+    // hits that have landed lower the shown HP (each target of an area skill on its own hits)
+    if (A) A.tg.forEach(function (T, i) {
+      while (T.applied < st.hitsBy[i]) {
+        var part = T.res.parts[T.applied++];
+        T.u.shown = T.res.heal ? Math.min(T.u.maxHp, T.u.shown + part) : Math.max(0, T.u.shown - part);
+        if (T.res.ko && T.applied === T.hitAt.length) T.u.koAt = at;
       }
-    }
-    var units = B.units.slice().sort(function (a, b) { return a.view.y - b.view.y; }), look = A ? A.targetLook(t, st) : null, banner = run.banner;
+    });
+    var units = B.units.slice().sort(function (a, b) { return a.view.y - b.view.y; }), banner = run.banner;
+    var tgOf = function (u) { if (!A) return -1; for (var k = 0; k < A.tg.length; k++) if (A.tg[k].u === u) return k; return -1; };
     units.forEach(function (u, i) {
-      var V = Object.assign({}, u.view, { pose: 'idle', frame: idleFrame(at, i), status: Object.keys(u.status) });
-      if (u.koAt != null && (!A || A.tgt !== u || t >= A.hitAt[A.hitAt.length - 1])) { V.pose = 'ko'; V.frame = frameIn(SE.Poses.POSES.ko.frames, at - u.koAt); V.status = []; }
+      var V = Object.assign({}, u.view, { pose: 'idle', frame: idleFrame(at, i), status: Object.keys(u.status) }), ti = tgOf(u), look = ti >= 0 ? A.targetLook(t, st, ti) : null;
+      if (u.koAt != null && (ti < 0 || t >= A.tg[ti].hitAt[A.tg[ti].hitAt.length - 1])) { V.pose = 'ko'; V.frame = frameIn(SE.Poses.POSES.ko.frames, at - u.koAt); V.status = []; }
       else if (banner && banner.side === u.side) { V.pose = 'cheer'; V.frame = frameIn(SE.Poses.POSES.cheer.frames, at, true); }
-      if (A && A.unit === u) { V.x = st.casterX; V.dir = st.dir; V.p = A.p; if (st.pose) { V.pose = st.pose; V.frame = st.frame; } }
-      if (A && A.tgt === u && look) { if (look.pose && u.koAt == null) { V.pose = look.pose; V.frame = look.frame; } V.flash = look.flash; V.tint = look.tint; V.dx = look.dx; if (A.unit === u && st.pose) { V.pose = st.pose; V.frame = st.frame; } }
+      if (A && A.unit === u) { V.x = st.casterX; if (st.casterY != null) V.y = st.casterY; V.dir = st.dir; V.p = A.p; if (st.pose) { V.pose = st.pose; V.frame = st.frame; } }
+      if (look) { if (look.pose && u.koAt == null) { V.pose = look.pose; V.frame = look.frame; } V.flash = look.flash; V.tint = look.tint; V.dx = look.dx; if (A.unit === u && st.pose) { V.pose = st.pose; V.frame = st.frame; } }
       if (u.defend && V.pose === 'idle') V.tint = ['#e8e4da', 0.18];
       drawUnit(g, V, at);
       // HP bar and status icons under the feet
@@ -570,7 +635,11 @@
       g.fillStyle = f > 0.5 ? '#7fcf86' : f > 0.25 ? '#e8b04a' : '#e0704a'; g.fillRect(bx, by, Math.round(22 * f), 2);
       Object.keys(u.status).forEach(function (id, k) { g.drawImage(statusIcon(id), bx + 24 + k * 7, by - 3); });
     });
-    if (A) A.drawFx(g, st);
+    if (A) { A.drawGhosts(g, st); A.drawFx(g, st); }
+    drawNumbers(g, run.numbers, at);
+    run.numbers = run.numbers.filter(function (n) { return at - n.at < 900; });
+    if (banner) { var z = 3, w2 = textW(banner.text, z); text(g, banner.text, (BW - w2) / 2, 52, z, banner.side === 'party' ? '#ffd86b' : '#e0704a', '#1d191e'); }
+    g.restore();
     // turn order: a head per unit still to move this round, the current one raised with a gold mark
     var cur = SE.Battle.current(B), ox = 4;
     B.order.slice(B.turn).forEach(function (k, i) {
@@ -581,9 +650,6 @@
       if (u === cur && !banner) { g.fillStyle = '#e8b04a'; g.fillRect(ox - 1, y + 17, 20, 2); }
       ox += 22;
     });
-    drawNumbers(g, run.numbers, at);
-    run.numbers = run.numbers.filter(function (n) { return at - n.at < 900; });
-    if (banner) { var z = 3, w2 = textW(banner.text, z); text(g, banner.text, (BW - w2) / 2, 52, z, banner.side === 'party' ? '#ffd86b' : '#e0704a', '#1d191e'); }
     blit(bt.cv, btScene, st && st.shake);
   }
 
@@ -615,7 +681,7 @@
       button('Skill', function () { m.stage = 'skill'; renderMenu(); }, 'btn btn-sm');
       button('Defend', function () { go('defend'); }, 'btn btn-sm');
     } else if (m.stage === 'skill') {
-      Object.keys(B.skills).forEach(function (id) { var S = B.skills[id]; button(S.name, function () { if (S.target === 'self') go(id, u.key); else { m.stage = 'target'; m.skill = id; renderMenu(); } }); });
+      Object.keys(B.skills).forEach(function (id) { var S = B.skills[id]; button(S.name, function () { if (S.target === 'self') go(id, u.key); else if (S.area) go(id, null); else { m.stage = 'target'; m.skill = id; renderMenu(); } }); });
       button('Back', function () { m.stage = 'root'; renderMenu(); });
     } else {
       SE.Battle.targets(B, u, B.skills[m.skill]).forEach(function (t) { button(t.name + ' ' + t.hp + '/' + t.maxHp, function () { go(m.skill, t.key); }); });
@@ -626,6 +692,7 @@
   bt.auto.addEventListener('change', function () { if (run && run.menu && bt.auto.checked) { run.menu = null; renderMenu(); } if (bt.auto.checked && !btLoop.playing) { btLoop.playing = true; btLoop.update(); } });
   // sheet effects are fetched the first time they are switched on (?sheets=1 starts with them)
   function sheetsOn() {
+    HEAD = bt.sheets.checked ? HEAD_ON : 0; btScene.height = BH + HEAD; fitBt();
     if (bt.sheets.checked) K.Sheet.load(Object.keys(SE.VfxSheet.DEMO).map(function (k) { return SE.VfxSheet.DEMO[k]; })).then(function () { optIn(); renderMenu(); }).catch(function (e) { say2('Sheet effects did not load: ' + e.message); bt.sheets.checked = false; optIn(); renderMenu(); });
     else { optIn(); renderMenu(); }
   }
@@ -633,7 +700,7 @@
   bt.sheets.addEventListener('change', sheetsOn);
   bt.btnNew.addEventListener('click', function () { seed = (seed % 9999) + 1; newBattle(); if (btLoop) btLoop.redraw(); });
   var btLoop = null, btBtn = document.getElementById('btPlay');
-  function fitBt() { if (fitCanvas(bt.cv, bt.sec.querySelector('.bt-stage'), BW, BH, 4) && btLoop) btLoop.redraw(); }
+  function fitBt() { if (fitCanvas(bt.cv, bt.sec.querySelector('.bt-stage'), BW, BH + HEAD, 4) && btLoop) btLoop.redraw(); }
   newBattle(); fitBt();
   btLoop = K.loop(bt.sec, drawBattle, 0);
   btLoop.onstate = function () { btBtn.textContent = btLoop.playing ? 'Pause' : 'Play'; };

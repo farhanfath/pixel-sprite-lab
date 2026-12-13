@@ -159,5 +159,402 @@
         "volume": 0.6
       }
     }
+  },
+  {
+    "format": "pixel-sprite-skill",
+    "version": 1,
+    "id": "meteor",
+    "name": "Meteor rain",
+    "element": "#c64a2a",
+    "target": "enemy",
+    "area": {
+      "stagger": 200
+    },
+    "pose": "cast",
+    "trigger": "release",
+    "effect": {
+      "id": "thunder",
+      "at": "target",
+      "delay": 520,
+      "frames": [
+        70,
+        60,
+        70,
+        90,
+        120
+      ]
+    },
+    "hitStop": 60,
+    "shake": {
+      "amp": 3,
+      "ms": 220
+    },
+    "damage": {
+      "kind": "damage",
+      "power": 15,
+      "crit": 0.1
+    },
+    "status": {
+      "id": "burn",
+      "chance": 0.3,
+      "turns": 2
+    },
+    "react": "hit",
+    "phases": {
+      "windup": {
+        "frames": [
+          180,
+          140
+        ]
+      },
+      "impact": {
+        "frames": [
+          120
+        ]
+      },
+      "recovery": {
+        "frames": [
+          260
+        ],
+        "rest": 240
+      }
+    },
+    "sfx": {
+      "cast": {
+        "wave": "saw",
+        "freq": 180,
+        "slide": 12,
+        "attack": 30,
+        "hold": 80,
+        "release": 180,
+        "noise": 0.3,
+        "filter": 2200,
+        "volume": 0.45
+      },
+      "impact": {
+        "wave": "noise",
+        "freq": 420,
+        "slide": -24,
+        "attack": 2,
+        "hold": 50,
+        "release": 420,
+        "noise": 1,
+        "filter": 2600,
+        "volume": 0.8
+      }
+    }
+  },
+  {
+    "format": "pixel-sprite-skill",
+    "version": 1,
+    "id": "flashcut",
+    "name": "Flash cut",
+    "element": "#3f7fd6",
+    "target": "enemy",
+    "pose": "attack",
+    "trigger": "hit",
+    "effect": {
+      "id": "slash",
+      "at": "contact",
+      "delay": 0,
+      "frames": [
+        50,
+        60,
+        70,
+        90
+      ]
+    },
+    "multiHit": {
+      "count": 4,
+      "every": 134
+    },
+    "moves": [
+      {
+        "at": 166,
+        "who": "caster",
+        "do": "blink",
+        "x": -16,
+        "y": 0
+      },
+      {
+        "at": 300,
+        "who": "caster",
+        "do": "blink",
+        "x": 16,
+        "y": 1
+      },
+      {
+        "at": 434,
+        "who": "caster",
+        "do": "blink",
+        "x": -10,
+        "y": -18
+      },
+      {
+        "at": 568,
+        "who": "caster",
+        "do": "blink",
+        "x": 15,
+        "y": 5
+      },
+      {
+        "at": 700,
+        "who": "caster",
+        "do": "home"
+      }
+    ],
+    "hitStop": 50,
+    "shake": {
+      "amp": 1,
+      "ms": 100
+    },
+    "damage": {
+      "kind": "damage",
+      "power": 30,
+      "crit": 0.2
+    },
+    "react": "hit",
+    "phases": {
+      "windup": {
+        "frames": [
+          130,
+          70
+        ]
+      },
+      "impact": {
+        "frames": [
+          110
+        ]
+      },
+      "recovery": {
+        "frames": [
+          220
+        ],
+        "rest": 240
+      }
+    },
+    "sfx": {
+      "cast": {
+        "wave": "noise",
+        "freq": 3200,
+        "slide": -12,
+        "attack": 10,
+        "hold": 20,
+        "release": 130,
+        "noise": 1,
+        "filter": 7000,
+        "volume": 0.35
+      },
+      "impact": {
+        "wave": "square",
+        "freq": 170,
+        "slide": -24,
+        "attack": 0,
+        "hold": 30,
+        "release": 150,
+        "noise": 0.6,
+        "filter": 2400,
+        "volume": 0.6
+      }
+    }
+  },
+  {
+    "format": "pixel-sprite-skill",
+    "version": 1,
+    "id": "arrowrain",
+    "name": "Arrow rain",
+    "element": "#8a6a3a",
+    "target": "enemy",
+    "area": {
+      "stagger": 100
+    },
+    "pose": "attack",
+    "trigger": "release",
+    "weapon": "bow",
+    "projectile": {
+      "effect": "arrow",
+      "speed": 320,
+      "path": "up"
+    },
+    "effect": {
+      "id": "thunder",
+      "at": "target",
+      "delay": 230,
+      "frames": [
+        70,
+        60,
+        70,
+        90,
+        120
+      ]
+    },
+    "multiHit": {
+      "count": 3,
+      "every": 134
+    },
+    "hitStop": 0,
+    "shake": {
+      "amp": 1,
+      "ms": 80
+    },
+    "damage": {
+      "kind": "damage",
+      "power": 13,
+      "crit": 0.15
+    },
+    "react": "hit",
+    "phases": {
+      "windup": {
+        "frames": [
+          130,
+          70
+        ]
+      },
+      "impact": {
+        "frames": [
+          110
+        ]
+      },
+      "recovery": {
+        "frames": [
+          220
+        ],
+        "rest": 240
+      }
+    },
+    "sfx": {
+      "cast": {
+        "wave": "triangle",
+        "freq": 620,
+        "slide": -24,
+        "attack": 0,
+        "hold": 20,
+        "release": 110,
+        "noise": 0.1,
+        "filter": 5000,
+        "volume": 0.45
+      },
+      "travel": {
+        "wave": "noise",
+        "freq": 4200,
+        "slide": -12,
+        "attack": 20,
+        "hold": 60,
+        "release": 160,
+        "noise": 1,
+        "filter": 5000,
+        "volume": 0.18
+      },
+      "impact": {
+        "wave": "square",
+        "freq": 300,
+        "slide": -36,
+        "attack": 0,
+        "hold": 15,
+        "release": 110,
+        "noise": 0.4,
+        "filter": 3000,
+        "volume": 0.55
+      }
+    }
+  },
+  {
+    "format": "pixel-sprite-skill",
+    "version": 1,
+    "id": "blackhole",
+    "name": "Black hole",
+    "element": "#5b2d8e",
+    "target": "enemy",
+    "area": {
+      "stagger": 0
+    },
+    "pose": "cast",
+    "trigger": "release",
+    "effect": {
+      "id": "thunder",
+      "at": "target",
+      "delay": 1080,
+      "frames": [
+        70,
+        60,
+        70,
+        90,
+        120
+      ]
+    },
+    "moves": [
+      {
+        "at": 620,
+        "who": "target",
+        "do": "pull",
+        "x": 9,
+        "ms": 820
+      },
+      {
+        "at": 1470,
+        "who": "target",
+        "do": "home",
+        "ms": 140
+      }
+    ],
+    "hitStop": 120,
+    "shake": {
+      "amp": 4,
+      "ms": 380
+    },
+    "damage": {
+      "kind": "damage",
+      "power": 22,
+      "crit": 0.1
+    },
+    "status": {
+      "id": "stun",
+      "chance": 0.25,
+      "turns": 1
+    },
+    "react": "shock",
+    "phases": {
+      "windup": {
+        "frames": [
+          180,
+          140
+        ]
+      },
+      "impact": {
+        "frames": [
+          120
+        ]
+      },
+      "recovery": {
+        "frames": [
+          260
+        ],
+        "rest": 240
+      }
+    },
+    "sfx": {
+      "cast": {
+        "wave": "square",
+        "freq": 220,
+        "slide": 24,
+        "attack": 20,
+        "hold": 140,
+        "release": 120,
+        "noise": 0.2,
+        "filter": 3000,
+        "volume": 0.3
+      },
+      "impact": {
+        "wave": "noise",
+        "freq": 2400,
+        "slide": -40,
+        "attack": 0,
+        "hold": 90,
+        "release": 560,
+        "noise": 0.8,
+        "filter": 6000,
+        "volume": 0.8
+      }
+    }
   }
 ]

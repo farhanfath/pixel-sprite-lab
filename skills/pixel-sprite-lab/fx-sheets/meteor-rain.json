@@ -1,0 +1,257 @@
+{
+ "frames": [
+  {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 111,
+    "h": 151
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 111,
+    "y": 0,
+    "w": 111,
+    "h": 151
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 222,
+    "y": 0,
+    "w": 111,
+    "h": 151
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 333,
+    "y": 0,
+    "w": 111,
+    "h": 151
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 444,
+    "y": 0,
+    "w": 111,
+    "h": 151
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 555,
+    "y": 0,
+    "w": 111,
+    "h": 151
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 151,
+    "w": 111,
+    "h": 151
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 111,
+    "y": 151,
+    "w": 111,
+    "h": 151
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 222,
+    "y": 151,
+    "w": 111,
+    "h": 151
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 333,
+    "y": 151,
+    "w": 111,
+    "h": 151
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "impact",
+     "x": 60,
+     "y": 135
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 444,
+    "y": 151,
+    "w": 111,
+    "h": 151
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 555,
+    "y": 151,
+    "w": 111,
+    "h": 151
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 302,
+    "w": 111,
+    "h": 151
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 111,
+    "y": 302,
+    "w": 111,
+    "h": 151
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 222,
+    "y": 302,
+    "w": 111,
+    "h": 151
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 333,
+    "y": 302,
+    "w": 111,
+    "h": 151
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 444,
+    "y": 302,
+    "w": 111,
+    "h": 151
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 555,
+    "y": 302,
+    "w": 111,
+    "h": 151
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 453,
+    "w": 111,
+    "h": 151
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 111,
+    "y": 453,
+    "w": 111,
+    "h": 151
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 222,
+    "y": 453,
+    "w": 111,
+    "h": 151
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "meteor-rain.png",
+  "size": {
+   "w": 666,
+   "h": 604
+  },
+  "frameTags": [
+   {
+    "name": "meteor-rain",
+    "from": 0,
+    "to": 20,
+    "direction": "forward"
+   }
+  ],
+  "sheet": {
+   "fps": 15,
+   "loop": false,
+   "frames": 21,
+   "frameSize": [
+    111,
+    151
+   ],
+   "pivot": [
+    60,
+    135
+   ],
+   "columns": 6
+  },
+  "spriteLab": {
+   "format": "pixel-sprite-vfx-sheet",
+   "version": 1,
+   "element": "meteor",
+   "skill": "meteor",
+   "ramp": [
+    "#401e2b",
+    "#6e2d2a",
+    "#943a2a",
+    "#c64a2a",
+    "#db8c73",
+    "#ffd27a",
+    "#ffffff"
+   ],
+   "hitStop": 60,
+   "shake": {
+    "amp": 3,
+    "ms": 220
+   },
+   "source": {
+    "lib": "pixel-sprite-lab",
+    "generator": "skills/pixel-sprite-lab/fx-forge.mjs",
+    "effect": "meteor-rain",
+    "seed": 21,
+    "license": "MIT"
+   },
+   "sha1": "1b53830a839ee3da4de53725e984ab734c7a1db2"
+  }
+ }
+}
