@@ -620,36 +620,38 @@ function flashCut(rand, ramp) {
 }
 
 // Arrow rain, on one target (the battle plays it on every foe, 100 ms apart). High above, the arrow shot up bursts in a pale
-// flash with splinters and feathers; seven arrows come down steeply on short trails of air. Three strike the target (the
-// preset's three hits, two frames apart), each with a small spark and chips, and stay stuck; four stick in the ground around
-// it, kicking up dust. Then all of them fade. Pivot = the target's feet.
+// flash with splinters and feathers. Then three salvos, one on each of the preset's hits (frames 4, 6 and 8): in each, three
+// parallel arrows drop steeply on one crisp streak, one strikes the target with a white spark and stays stuck, two stick in
+// the ground beside it with a dark notch and a puff of dust. Each arrow is long enough to read at 1:1: a white barbed head,
+// a dark shaft with a light rim (it shows on a pale wall and on a dark floor) and pale fletching. Then all of them fade.
+// Pivot = the target's feet.
 function arrowRain(rand, ramp) {
-  const W = 124, H = 150, G = 134, CX = 74, B = [CX - 30, G - 106];
+  const W = 124, H = 150, G = 134, CX = 74, B = [CX - 30, G - 106], L = 15, SLANT = 0.26;
   const C = (i) => ramp[i].map((v) => v / 255), pale = C(5), wood = C(3);
   const arrows = [];
-  // hitters on the body (shoulder, chest, hip) on the hit frames, missers in the ground around the feet
-  [[-3, -27, 4], [4, -19, 6], [-1, -11, 8]].forEach(([dx, dy, f]) => arrows.push({ hit: true, to: [CX + dx, G + dy], land: f / FPS }));
-  [[-17, 2, 3], [13, -2, 5], [-9, 5, 7], [20, 3, 9], [-29, -1, 4.5], [28, 4, 6.5], [-22, 6, 8], [7, 6, 3.5], [34, -2, 8.5]].forEach(([dx, dy, f]) => arrows.push({ hit: false, to: [CX + dx, G + dy], land: (f + 0.4) / FPS }));
-  // a volley: every arrow on the same slant, from the side the archer shot from
-  for (const a of arrows) { const top = B[1] + 4 + rand() * 10; a.from = [a.to[0] - (a.to[1] - top) * 0.26, top]; a.fall = 0.17 + rand() * 0.05; const dx = a.to[0] - a.from[0], dy = a.to[1] - a.from[1], L = Math.hypot(dx, dy); a.e = [dx / L, dy / L]; }
-  const bits = [], chips = [];
-  for (let k = 0; k < 16; k++) { const a = rand() * TAU, s = 30 + rand() * 60, fe = k < 6; bits.push({ x: B[0], y: B[1], vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7, fe, life: fe ? 0.3 + rand() * 0.2 : 0.2 + rand() * 0.15 }); }
-  arrows.forEach((a, k) => { for (let j = 0; j < (a.hit ? 6 : 4); j++) { const b = -Math.PI / 2 + (rand() - 0.5) * 2.6, s = 30 + rand() * 50; chips.push({ k, x: a.to[0], y: a.to[1], vx: Math.cos(b) * s, vy: Math.sin(b) * s, life: 0.15 + rand() * 0.15 }); } });
-  // one arrow: tip at (x, y) along e; `show` px of it from the tip (a stuck arrow shows only what sticks out)
-  const arrow = (F, x, y, e, show, a) => {
-    const L = 11;
-    for (let s = L - show; s <= L; s += 0.5) {
-      const px = x - e[0] * (L - s), py = y - e[1] * (L - s);
-      if (s > L - 2) F.px(px, py, s > L - 1 ? 6 : 4, a);  // steel head
-      else if (s < 3) { F.px(px, py, 5, a); F.px(px - e[1] * 1.2, py + e[0] * 1.2, 4, a); F.px(px + e[1] * 1.2, py - e[0] * 1.2, 4, a); }  // fletching
-      else { F.px(px, py, s % 2 < 1 ? 0 : 1, a); F.px(px + e[1], py - e[0], 1, a); }  // shaft, 2 px so it reads on a pale wall
+  // salvo k lands on hit frame 4 + 2k: the hitter on the body (shoulder, chest, hip), two in the ground within 15 px, one
+  // each side (the battle's foes stand about 22 px apart: a wider volley would run into the next foe's)
+  [[[-3, -27], [-12, 2], [10, 4]], [[4, -19], [-7, 5], [14, 2]], [[-1, -11], [-15, 4], [6, 6]]].forEach((salvo, k) => salvo.forEach(([dx, dy], j) => arrows.push({ hit: j === 0, to: [CX + dx, G + dy], land: (4 + 2 * k) / FPS, k })));
+  for (const a of arrows) { const top = B[1] + 8 + rand() * 6; a.from = [a.to[0] - (a.to[1] - top) * SLANT, top]; a.fall = 0.2; const dx = a.to[0] - a.from[0], dy = a.to[1] - a.from[1], n = Math.hypot(dx, dy); a.e = [dx / n, dy / n]; }
+  const bits = [], dust = [];
+  for (let k = 0; k < 14; k++) { const a = rand() * TAU, s = 30 + rand() * 60, fe = k < 5; bits.push({ x: B[0], y: B[1], vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7, fe, life: fe ? 0.3 + rand() * 0.2 : 0.2 + rand() * 0.15 }); }
+  arrows.forEach((a, k) => { for (let j = 0; j < (a.hit ? 4 : 3); j++) { const b = -Math.PI / 2 + (rand() - 0.5) * 2.2, s = 30 + rand() * 40; dust.push({ k, x: a.to[0], y: a.to[1], vx: Math.cos(b) * s, vy: Math.sin(b) * s, life: 0.15 + rand() * 0.12 }); } });
+  // one arrow, tip at (x, y) heading along e; `buried` px of it from the tip are hidden (in the body or the ground)
+  const arrow = (F, x, y, e, buried, a) => {
+    const n = [-e[1], e[0]];
+    for (let s = buried; s <= L; s += 0.5) {
+      const px = x - e[0] * s, py = y - e[1] * s;
+      if (s < 1) F.px(px, py, 6, a);  // the point
+      else if (s < 3.5) { F.px(px, py, 5, a); if (s >= 2.5) { F.px(px + n[0] * 1.2, py + n[1] * 1.2, 4, a); F.px(px - n[0] * 1.2, py - n[1] * 1.2, 4, a); } }  // head and barbs
+      else if (s < L - 4) { F.px(px, py, 0, a); F.px(px - n[0], py - n[1], 4, a); }  // shaft: dark core, light rim
+      else { F.px(px, py, 3, a); F.px(px + n[0] * 1.3, py + n[1] * 1.3, 5, a); F.px(px - n[0] * 1.3, py - n[1] * 1.3, 4, a); }  // fletching
     }
   };
   return {
     W, H, pivot: [CX, G],
     step(dt, t) {
       for (const b of bits) { b.age = (b.age || 0) + dt; b.x += b.vx * dt; b.y += b.vy * dt; const d = Math.exp((b.fe ? -4 : -2) * dt); b.vx *= d; b.vy = b.vy * d + (b.fe ? 18 : 120) * dt; }
-      for (const c of chips) if (t >= arrows[c.k].land) { c.age = (c.age || 0) + dt; c.x += c.vx * dt; c.y += c.vy * dt; c.vy += 300 * dt; }
+      for (const c of dust) if (t >= arrows[c.k].land) { c.age = (c.age || 0) + dt; c.x += c.vx * dt; c.y += c.vy * dt; c.vy += 300 * dt; }
     },
     draw(F, t) {
       const out = 1 - smooth(0.95, 1.2, t);
@@ -664,22 +666,27 @@ function arrowRain(rand, ramp) {
         const t0 = a.land - a.fall;
         if (t < t0) continue;
         if (t < a.land) {
-          const u = Math.pow((t - t0) / a.fall, 1.3), x = lerp(a.from[0], a.to[0], u), y = lerp(a.from[1], a.to[1], u);
-          for (let s = 0; s < 24; s++) { const qx = x - a.e[0] * (11 + s), qy = y - a.e[1] * (11 + s); if (qy > 2) { F.px(qx, qy, s < 8 ? 2 : 3, 0.8 * (1 - s / 24)); if (s < 12) F.px(qx + 1, qy, 4, 0.5 * (1 - s / 12)); } }  // the air it cuts
-          arrow(F, x, y, a.e, 11, 1);
+          const u = Math.pow((t - t0) / a.fall, 1.25), x = lerp(a.from[0], a.to[0], u), y = lerp(a.from[1], a.to[1], u);
+          // one crisp streak of cut air behind the fletching, and a glint on the point
+          for (let s = 0; s < 12; s++) { const qx = x - a.e[0] * (L + 1 + s), qy = y - a.e[1] * (L + 1 + s); if (qy > 2) F.px(qx, qy, s < 5 ? 4 : 3, 0.85 * (1 - s / 12)); }
+          arrow(F, x, y, a.e, 0, 1);
+          F.glow(x, y, 4, pale, 0.5);
           continue;
         }
         const f = Math.round((t - a.land) * FPS);
-        arrow(F, a.to[0] + a.e[0] * (a.hit ? 2 : 3), a.to[1] + a.e[1] * (a.hit ? 2 : 3), a.e, a.hit ? 9 : 8, out);
-        if (a.hit && f <= 1) {  // the hit spark
-          const r = f ? 4 : 3;
-          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) F.line(a.to[0] + dx, a.to[1] + dy, a.to[0] + dx * r, a.to[1] + dy * r, f ? 4 : 6);
-          for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) F.px(a.to[0] + dx * (r - 1), a.to[1] + dy * (r - 1), 5);
-          F.glow(a.to[0], a.to[1], 10, pale, f ? 0.4 : 0.9);
+        arrow(F, a.to[0] + a.e[0] * 3, a.to[1] + a.e[1] * 3, a.e, a.hit ? 4 : 5, out);
+        if (a.hit && f <= 2) {  // the hit spark: a white star, then a smaller pale one, then two glints
+          const r = [5, 3, 2][f], i = [6, 5, 4][f];
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) F.line(a.to[0] + dx, a.to[1] + dy, a.to[0] + dx * r, a.to[1] + dy * r, i);
+          if (f < 2) for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) F.px(a.to[0] + dx * (r - 2), a.to[1] + dy * (r - 2), 5);
+          F.glow(a.to[0], a.to[1], 12, pale, [1, 0.5, 0.2][f]);
         }
-        if (!a.hit && f < 5) { const u = f / 5; F.haze(a.to[0], a.to[1] - 2 - u * 3, 3 + u * 4, 2, 0.7 * (1 - u)); F.haze(a.to[0] - 1, a.to[1] - 3 - u * 3, 2 + u * 2, 4, 0.4 * (1 - u)); }
+        if (!a.hit) {
+          F.px(a.to[0], a.to[1] + 1, 0, out); F.px(a.to[0] - 1, a.to[1] + 1, 1, out);  // the notch it cut
+          if (f < 5) { const u = f / 5; F.haze(a.to[0], a.to[1] - 2 - u * 3, 3 + u * 4, 2, 0.7 * (1 - u)); F.haze(a.to[0] - 1, a.to[1] - 3 - u * 3, 2 + u * 2, 4, 0.4 * (1 - u)); }
+        }
       }
-      for (const c of chips) { if (!c.age || c.age > c.life) continue; F.px(c.x, c.y, arrows[c.k].hit ? (c.age < c.life / 2 ? 6 : 4) : 2); }
+      for (const c of dust) { if (!c.age || c.age > c.life) continue; F.px(c.x, c.y, arrows[c.k].hit ? (c.age < c.life / 2 ? 6 : 4) : 2); }
     }
   };
 }
