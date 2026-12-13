@@ -106,6 +106,7 @@
     <div class="bt-bar">
       <label class="bt-auto"><input type="checkbox" id="btAuto"> Autoplay</label>
       <label class="bt-auto" title="Fireball uses our own blast and Thunder bolt the pixelfx strike instead of the engine's effects; warriors also get Keris and Flash cut, wizards Wayang shadow, Meteor rain and Black hole, archers Arrow rain; the stage gets room above for tall effects; timing, damage and sounds stay the presets'"><input type="checkbox" id="btSheets"> Sheet effects</label>
+      <label class="bt-auto" title="Off: Theo, Zara and Ezra. A roster puts non-human foes (foes.html) on the left with their own skills.">Enemies <select id="btFoes"><option value="">Heroes</option></select></label>
       <button type="button" id="btPlay" class="btn btn-sm">Pause</button>
       <button type="button" id="btNew" class="btn btn-sm">New battle</button>
       <button type="button" class="btn btn-sm snd-btn" aria-pressed="false" title="Sounds are made in your browser from numbers, no audio files. Off until you turn them on.">Sound off</button>
@@ -207,9 +208,10 @@ node skills/pixel-sprite-lab/export-sheet.mjs --class warrior --vfx fire,ice --o
 <script src="skills/pixel-sprite-lab/engine/status.js?v=31a8d795"></script>
 <script src="skills/pixel-sprite-lab/engine/skills.js?v=fbcc8dee"></script>
 <script src="skills/pixel-sprite-lab/engine/battle.js?v=f2538958"></script>
+<script src="skills/pixel-sprite-lab/engine/foes.js?v=66b49eb5"></script>
 <script src="skills/pixel-sprite-lab/presets.js?v=4446af15"></script>
 <script src="rpg.js?v=e8290e41"></script>
 <script src="rpg-sheets.js?v=6122d3e8"></script>
-<script src="rpg-skills.js?v=e05f00e6"></script>
+<script src="rpg-skills.js?v=e9a90577"></script>
 </body>
 </html>

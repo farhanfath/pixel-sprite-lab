@@ -40,10 +40,33 @@
   function statusSprite(id, dir, f) { return cached('s|' + id + dir + f, function () { return toCanvas(SE.Status.render(id, { size: 'L', dir: dir, frame: f })); }); }
   function statusIcon(id) { return cached('i|' + id, function () { return toCanvas(SE.Status.icon(id)); }); }
   function castPreset(p, S) { return S.weapon && p.weapon !== S.weapon ? Object.assign({}, p, { weapon: S.weapon }) : p; }
+  /* foes (engine/foes.js, ?foes=<roster>): drawn native, facing right, from their anchor; a pose a foe lacks (run, cheer, a
+     cast it has not got) shows its idle frame. Effects hit a foe's center, numbers and status icons sit above its top. */
+  function foeSprite(F, pose, f) {
+    if (F.poses.indexOf(pose) < 0) pose = 'idle';
+    f = Math.min(f || 0, SE.Foes.POSES[pose].frames.length - 1);
+    return cached('foe|' + F.id + '|' + pose + f, function () { var r = SE.Foes.render(F, { pose: pose, frame: f }); var c = toCanvas(r); c.events = r.events; return c; });
+  }
+  function foeMarks(F) { return cached('foe|' + F.id + '|marks', function () { return SE.Foes.marks(F); }); }
+  function anc(V) { return V.foe ? foeMarks(V.foe).anchor : { x: M.cx, y: FOOT }; }
+  function reach(V) { return V.foe ? foeMarks(V.foe).w >> 1 : 8; }
+  // where an effect lands on a unit standing at V (a character: 22 px above the feet)
+  function hitPt(V) { if (!V.foe) return { x: V.x, y: V.y - 22 }; var mk = foeMarks(V.foe); return { x: V.x - mk.anchor.x + mk.center.x, y: V.y - mk.anchor.y + mk.center.y }; }
+  function numY(V) { if (!V.foe) return V.y - 52; var mk = foeMarks(V.foe); return V.y - mk.anchor.y + mk.top.y - 16; }
   function numColor(S, crit, heal) { return heal ? '#9be3a0' : crit ? '#ffd86b' : SE.Vfx.element(S.element).core; }
   // unit view: { p, x, y, dir, pose, frame, flash, tint: [hex, a], dx, lift, status: [ids], dummy }
   function drawUnit(g, U, t) {
     var ox = Math.round(U.x + (U.dx || 0)), oy = Math.round(U.y - (U.lift || 0));
+    if (U.foe) {
+      // a status shows as a pulsing tint in its colour and its icon above the foe (no overlay drawn to its shape yet)
+      var mk = foeMarks(U.foe), fs = foeSprite(U.foe, U.pose || 'idle', U.frame || 0), sts = U.status || [];
+      if (U.flash) fs = K.tinted(fs, '#fff6e6', 0.85); else if (U.tint) fs = K.tinted(fs, U.tint[0], U.tint[1]);
+      else if (sts.length) fs = K.tinted(fs, SE.Vfx.element(SE.Status.STATUS[sts[0]].element).base, Math.floor(t / 400) % 2 ? 0.22 : 0.34);
+      var fx0 = ox - mk.anchor.x, fy0 = oy - mk.anchor.y;
+      g.drawImage(fs, fx0, fy0);
+      sts.forEach(function (id, k) { g.drawImage(statusIcon(id), Math.round(fx0 + mk.top.x - (sts.length * 8 - 1) / 2) + k * 8, fy0 + mk.top.y - 9); });
+      return;
+    }
     if (U.dummy) {
       var d = U.flash ? K.dummy.flash : U.tint ? K.tinted(K.dummy, U.tint[0], U.tint[1]) : K.dummy;
       g.drawImage(d, ox - 8, oy - 40);
@@ -67,16 +90,24 @@
     var dir = caster.dir, sign = dir === 'right' ? 1 : -1, tgs = Array.isArray(target) ? target : [target], self = S.target === 'self' || tgs[0] === caster;
     var melee = S.trigger === 'hit' && !S.projectile && !self && !S.moves;
     this.S = S; this.caster = caster; this.target = self ? caster : tgs[0]; this.tgts = self ? [caster] : tgs; this.res = res || {}; this.sign = sign;
-    this.p = castPreset(caster.p, S);
-    this.home = caster.x; this.stand = melee ? this.target.x - sign * 22 : caster.x; this.lead = melee ? 260 : 0;
-    var tf = S.phases.windup.frames.length, ev = sprite(this.p, 'L', S.pose, dir, tf).events[0] || { x: M.cx + sign * 8, y: 26 };
-    this.spawn = { x: this.stand - M.cx + ev.x, y: caster.y - FOOT + ev.y };
-    var front = this.target.x - sign * 7, up = S.projectile && S.projectile.path === 'up';
+    this.p = caster.foe ? null : castPreset(caster.p, S);
+    // melee: stop in front of the target; a foe is as wide as its frame, so a foe on either side keeps both bodies apart
+    var gap = caster.foe || this.target.foe ? reach(caster) + reach(this.target) + 6 : 22;
+    this.home = caster.x; this.stand = melee ? this.target.x - sign * gap : caster.x; this.lead = melee ? 260 : 0;
+    var tf = S.phases.windup.frames.length, an = anc(caster);
+    var ev = (caster.foe ? foeSprite(caster.foe, S.pose, tf) : sprite(this.p, 'L', S.pose, dir, tf)).events[0] || (caster.foe ? foeMarks(caster.foe).center : { x: M.cx + sign * 8, y: 26 });
+    // a foe's charge (engine/foes.js) blinks to its target first: it strikes from there
+    var bl = caster.foe && (S.moves || []).filter(function (m) { return m.who === 'caster' && m.do === 'blink'; })[0];
+    var sx = bl ? this.target.x + bl.x * sign : this.stand, sy = bl ? this.target.y + bl.y : caster.y;
+    this.spawn = { x: sx - an.x + ev.x, y: sy - an.y + ev.y };
+    var front = this.target.x - sign * (this.target.foe ? Math.max(7, reach(this.target) - 4) : 7), up = S.projectile && S.projectile.path === 'up';
     this.tl = SE.Skills.timeline(S, { travel: up ? this.spawn.y - (top || 0) + 16 : S.projectile ? Math.abs(front - this.spawn.x) : 0, dir: dir, targets: this.tgts.length });
-    this.contact = S.projectile && !up ? { x: front, y: this.spawn.y } : this.spawn;
+    // a shot at a foe drifts from the hand to the foe's center on the way; at a character it flies level, as before
+    this.aimY = this.target.foe && S.projectile && !up ? hitPt(this.target).y : this.spawn.y; this.travel = Math.abs(front - this.spawn.x);
+    this.contact = S.projectile && !up ? { x: front, y: this.aimY } : this.spawn;
     if (S.effect) {
       var E = SE.Vfx.EFFECTS[S.effect.id], at = S.effect.at, A0 = this;
-      this.fxAts = this.tgts.map(function (Tg) { var T = at === 'self' ? { x: A0.stand, y: caster.y } : Tg; return at === 'contact' ? A0.contact : E.ground ? { x: T.x, y: T.y - 1 } : { x: T.x, y: T.y - 22 }; });
+      this.fxAts = this.tgts.map(function (Tg) { var T = at === 'self' ? { x: A0.stand, y: caster.y, foe: caster.foe } : Tg; return at === 'contact' ? A0.contact : E.ground ? { x: T.x, y: T.y - 1 } : hitPt(T); });
       this.fxAt = this.fxAts[0];
     }
     var lead = this.lead, tl = this.tl;
@@ -124,7 +155,7 @@
     if (S.moves) { var pl = A.placeAt(u); if (ts < tl.total) { st.casterX = pl.x; st.casterY = pl.y; st.dir = pl.dir; } st.ghosts = pl.ghosts; st.pull = A.pullAt(u); }
     if (tl.projectile && u >= tl.projectile.from && u < tl.projectile.to) {
       var E = SE.Vfx.EFFECTS[S.projectile.effect], d = (u - tl.projectile.from) / 1000 * S.projectile.speed;
-      st.projectile = tl.projectile.path === 'up' ? { x: A.spawn.x, y: A.spawn.y - d, frame: frameIn(E.frames, u - tl.projectile.from, true), dir: 'up' } : { x: A.spawn.x + A.sign * d, y: A.spawn.y, frame: frameIn(E.frames, u - tl.projectile.from, true) };
+      st.projectile = tl.projectile.path === 'up' ? { x: A.spawn.x, y: A.spawn.y - d, frame: frameIn(E.frames, u - tl.projectile.from, true), dir: 'up' } : { x: A.spawn.x + A.sign * d, y: A.aimY === A.spawn.y ? A.spawn.y : A.spawn.y + (A.aimY - A.spawn.y) * Math.min(1, d / Math.max(1, A.travel)), frame: frameIn(E.frames, u - tl.projectile.from, true) };
     }
     // the engine effect: once per hit of a multiHit skill, on every target of an area skill (target i stagger * i later)
     if (tl.effect) {
@@ -195,9 +226,9 @@
   // (its sheet element's, or the skill colour); all fade over GHOST ms. Only moves skills (flash cut) have ghosts.
   Action.prototype.drawGhosts = function (g, st) {
     var A = this, R = SE.VfxSheet.SHEETS[SE.VfxSheet.DEMO[A.S.id]], ramp = R ? SE.VfxSheet.ramp(R.element) : null, base = SE.Vfx.element(A.S.element).base;
-    var col = function (k) { return ramp ? ramp[k] : base; };
+    var col = function (k) { return ramp ? ramp[k] : base; }, an = anc(A.caster), tf = A.S.phases.windup.frames.length;
     (st.ghosts || []).forEach(function (h) {
-      var life = 1 - h.age / GHOST, src = sprite(A.p, 'L', A.S.pose, h.dir, A.S.phases.windup.frames.length);
+      var life = 1 - h.age / GHOST, src = A.caster.foe ? foeSprite(A.caster.foe, A.S.pose, tf) : sprite(A.p, 'L', A.S.pose, h.dir, tf);
       [[26, 5, 0.9], [17, 4, 0.7], [8, 3, 0.5]].forEach(function (s) {  // smear: height above the feet, ramp step, alpha
         var x0 = h.x, y0 = h.y - s[0], x1 = h.tx, y1 = h.ty - s[0], n = Math.max(1, Math.round(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
         g.fillStyle = col(s[1]);
@@ -205,7 +236,7 @@
       });
       [[0.15, 2, 0.3], [0.4, 3, 0.45], [0.65, 4, 0.65]].forEach(function (c) {  // copies: share of the way to the new spot, ramp step, alpha
         g.globalAlpha = c[2] * life;
-        g.drawImage(K.tinted(src, col(c[1]), 0.7), Math.round(h.x + (h.tx - h.x) * c[0] - M.cx), Math.round(h.y + (h.ty - h.y) * c[0] - FOOT));
+        g.drawImage(K.tinted(src, col(c[1]), 0.7), Math.round(h.x + (h.tx - h.x) * c[0] - an.x), Math.round(h.y + (h.ty - h.y) * c[0] - an.y));
       });
       g.globalAlpha = 1;
     });
@@ -543,13 +574,25 @@
   ];
   var SPOTS = { party: [[214, 80], [236, 102], [258, 124]], enemy: [[74, 80], [52, 102], [30, 124]] };
   var q = new URLSearchParams(location.search), seed = (+q.get('seed') >>> 0) || 7, B = null, run = null;
+  // "Enemies": off (the default) the three heroes above; a foe roster (engine/foes.js, ?foes=<id>) fights instead, its foes
+  // placed by SE.Foes.place and their own skills added to the battle's (and kept out of the party's menu)
+  var ROSTERS = SE.Foes ? SE.Foes.ROSTERS : [], FOE_SKILL = {}, roster = ROSTERS.filter(function (r) { return r.id === q.get('foes'); })[0] || null;
+  (SE.Foes ? SE.Foes.SKILLS : []).forEach(function (S) { FOE_SKILL[S.id] = S; });
+  bt.foes = document.getElementById('btFoes');
+  if (bt.foes) {
+    ROSTERS.forEach(function (r) { var o = document.createElement('option'); o.value = r.id; o.textContent = r.name; bt.foes.appendChild(o); });
+    bt.foes.value = roster ? roster.id : '';
+    bt.foes.addEventListener('change', function () { roster = ROSTERS.filter(function (r) { return r.id === bt.foes.value; })[0] || null; newBattle(); renderMenu(); if (btLoop) btLoop.redraw(); });
+  }
+  function battleSkills() { var m = allSkills(); if (roster) Object.keys(FOE_SKILL).forEach(function (id) { m[id] = FOE_SKILL[id]; }); return m; }
   bt.auto.checked = q.get('auto') !== '0' && !still;
 
   function newBattle() {
-    B = SE.Battle.create({ party: PARTY, enemies: ENEMIES, skills: allSkills(), seed: seed });
-    B.units.forEach(function (u) { var s = SPOTS[u.side][+u.key.slice(1)]; u.view = { p: u.p, x: s[0], y: s[1], dir: u.side === 'party' ? 'left' : 'right' }; u.shown = u.hp; u.koAt = null; });
+    var enemies = roster ? SE.Foes.units(roster.foes) : ENEMIES, foeAt = roster && SE.Foes.place(enemies.map(function (e) { return e.foe; }));
+    B = SE.Battle.create({ party: PARTY, enemies: enemies, skills: battleSkills(), seed: seed });
+    B.units.forEach(function (u) { var s = u.foe ? foeAt[+u.key.slice(1)] : SPOTS[u.side][+u.key.slice(1)]; u.view = { p: u.p, x: s[0], y: s[1], dir: u.side === 'party' ? 'left' : 'right' }; if (u.foe) u.view.foe = u.foe; u.shown = u.hp; u.koAt = null; });
     run = { step: 'begin', at: btLoop ? btLoop.at : 0, numbers: [], sounds: [], banner: null, act: null };
-    bt.cap.textContent = 'Battle ' + seed + ': ' + PARTY.map(function (p) { return p.name; }).join(', ') + ' against ' + ENEMIES.map(function (p) { return p.name; }).join(', ') + '.';
+    bt.cap.textContent = 'Battle ' + seed + ': ' + PARTY.map(function (p) { return p.name; }).join(', ') + ' against ' + enemies.map(function (p) { return p.name; }).join(', ') + '.';
     optIn();
     renderHud();
   }
@@ -560,10 +603,10 @@
   function optIn() {
     if (!B) return;
     var on = bt.sheets.checked && SE.Skills.OPTIN.every(function (S) { return K.Sheet.get(SE.VfxSheet.DEMO[S.id]); });
-    B.skills = allSkills();
+    B.skills = battleSkills();
     if (on) SE.Skills.OPTIN.forEach(function (S) { B.skills[S.id] = S; });
     B.units.forEach(function (u) {
-      (OPT_CLASS[u.p.class] || []).forEach(function (id) {
+      (u.p && OPT_CLASS[u.p.class] || []).forEach(function (id) {
         var i = u.skills.indexOf(id);
         if (on && i < 0) u.skills.push(id);
         if (!on && i >= 0) u.skills.splice(i, 1);
@@ -579,11 +622,11 @@
       var w = SE.Battle.winner(B);
       if (w) { run.step = 'over'; run.banner = { text: w === 'party' ? 'VICTORY' : 'DEFEAT', at: now, side: w }; say2((w === 'party' ? 'Victory' : 'Defeat') + ' in round ' + B.round + '.' + (bt.auto.checked ? ' A new battle starts in a moment.' : '')); renderHud(); return; }
       var r = SE.Battle.begin(B), u = SE.Battle.unit(B, r.unit);
-      r.ticks.forEach(function (tk, i) { run.sounds.push({ at: now + i * 250, sound: SE.Status.STATUS[tk.status].sfx }); u.shown = Math.max(0, u.shown - tk.amount); run.numbers.push({ at: now + i * 250, x: u.view.x, y: u.view.y - 52, text: String(tk.amount), color: SE.Vfx.element(SE.Status.STATUS[tk.status].element).core }); });
+      r.ticks.forEach(function (tk, i) { run.sounds.push({ at: now + i * 250, sound: SE.Status.STATUS[tk.status].sfx }); u.shown = Math.max(0, u.shown - tk.amount); run.numbers.push({ at: now + i * 250, x: u.view.x, y: numY(u.view), text: String(tk.amount), color: SE.Vfx.element(SE.Status.STATUS[tk.status].element).core }); });
       if (r.ko) u.koAt = now;
       run.wait = now + (r.ticks.length ? 650 : 0) + (r.skip ? 750 : 0);
       if (r.skip) run.sounds.push({ at: now + (r.ticks.length ? 300 : 0), sound: SE.Status.STATUS[r.skip].sfx });
-      if (r.skip) run.numbers.push({ at: now + (r.ticks.length ? 300 : 0), x: u.view.x, y: u.view.y - 52, text: r.skip === 'freeze' ? 'FROZEN' : 'STUN', color: SE.Vfx.element(SE.Status.STATUS[r.skip].element).core });
+      if (r.skip) run.numbers.push({ at: now + (r.ticks.length ? 300 : 0), x: u.view.x, y: numY(u.view), text: r.skip === 'freeze' ? 'FROZEN' : 'STUN', color: SE.Vfx.element(SE.Status.STATUS[r.skip].element).core });
       run.step = r.skip || r.ko ? 'done' : 'choose'; run.turn = r;
       if (r.skip) say2(u.name + ' is ' + (r.skip === 'freeze' ? 'frozen' : 'stunned') + ' and loses the turn.');
       renderHud();
@@ -599,7 +642,7 @@
   }
   function start(u, skillId, targetKey, now) {
     run.menu = null; renderMenu();
-    if (skillId === 'defend') { SE.Battle.act(B, u.key, 'defend'); run.step = 'done'; run.wait = now + 500; run.numbers.push({ at: now, x: u.view.x, y: u.view.y - 52, text: 'GUARD', color: '#f1e8dc' }); say2(u.name + ' defends: half damage until their next turn.'); renderHud(); return; }
+    if (skillId === 'defend') { SE.Battle.act(B, u.key, 'defend'); run.step = 'done'; run.wait = now + 500; run.numbers.push({ at: now, x: u.view.x, y: numY(u.view), text: 'GUARD', color: '#f1e8dc' }); say2(u.name + ' defends: half damage until their next turn.'); renderHud(); return; }
     var S = B.skills[skillId], res = SE.Battle.act(B, u.key, skillId, targetKey), all = res.all || [res], t = SE.Battle.unit(B, res.target);
     var tgs = all.map(function (r) { return SE.Battle.unit(B, r.target); });
     var A = new Action(S, u.view, res.all ? tgs.map(function (x) { return x.view; }) : t.view, res, -HEAD), shId = bt.sheets.checked && SE.VfxSheet.DEMO[S.id], sh = shId && K.Sheet.get(shId);
@@ -609,7 +652,9 @@
     run.act = A; run.step = 'act';
     A.strikes.forEach(function (k) {
       var r = all[k.target], v = tgs[k.target].view, n = r.parts.length;
-      run.numbers.push({ at: now + k.at, x: v.x + (n > 1 ? (k.hit - 1) * (S.multiHit && r.crit ? 15 : 7) : 0), y: v.y - 52 - (k.hit % 2) * 4, text: (r.heal ? '+' : '') + r.parts[k.hit] + (r.crit && !r.heal ? '!' : ''), color: numColor(S, r.crit, r.heal), big: r.crit && !r.heal });
+      // a buff-only skill (heal of power 0: Kulit Batu, Raungan) shows its status once, not "+0" "+1"
+      if (r.heal && !S.damage.power) { if (!k.hit && r.status) run.numbers.push({ at: now + k.at, x: v.x, y: numY(v), text: SE.Status.STATUS[r.status].name.toUpperCase(), color: numColor(S, false, true) }); return; }
+      run.numbers.push({ at: now + k.at, x: v.x + (n > 1 ? (k.hit - 1) * (S.multiHit && r.crit ? 15 : 7) : 0), y: numY(v) - (k.hit % 2) * 4, text: (r.heal ? '+' : '') + r.parts[k.hit] + (r.crit && !r.heal ? '!' : ''), color: numColor(S, r.crit, r.heal), big: r.crit && !r.heal });
     });
     if (res.all) say2(u.name + ' uses ' + S.name + ': ' + all.map(function (r, i) { return tgs[i].name + ' ' + r.amount + (r.crit ? ' (critical)' : '') + (r.status ? ' ' + SE.Status.STATUS[r.status].name.toLowerCase() : '') + (r.ko ? ' knocked out' : ''); }).join(', ') + '.');
     else say2(u.name + ' uses ' + S.name + (t !== u ? ' on ' + t.name : '') + ': ' + (res.heal ? '+' : '') + res.amount + (res.heal ? ' HP' : ' damage') + (res.crit && !res.heal ? ' (critical)' : '') + (res.status ? ', ' + SE.Status.STATUS[res.status].name.toLowerCase() : '') + (res.ko ? ', ' + t.name + ' is knocked out' : '') + '.');
@@ -631,10 +676,12 @@
         if (T.res.ko && T.applied === T.hitAt.length) T.u.koAt = at;
       }
     });
-    var units = B.units.slice().sort(function (a, b) { return a.view.y - b.view.y; }), banner = run.banner;
+    // a foe that has blinked to its target stands in front of it
+    var depth = function (u) { return A && A.unit === u && u.foe && st.casterY != null ? st.casterY + 0.5 : u.view.y; };
+    var units = B.units.slice().sort(function (a, b) { return depth(a) - depth(b); }), banner = run.banner;
     var tgOf = function (u) { if (!A) return -1; for (var k = 0; k < A.tg.length; k++) if (A.tg[k].u === u) return k; return -1; };
     units.forEach(function (u, i) {
-      var V = Object.assign({}, u.view, { pose: 'idle', frame: idleFrame(at, i), status: Object.keys(u.status) }), ti = tgOf(u), look = ti >= 0 ? A.targetLook(t, st, ti) : null;
+      var V = Object.assign({}, u.view, { pose: 'idle', frame: u.view.foe ? frameIn(SE.Foes.POSES.idle.frames, at + i * 370, true) : idleFrame(at, i), status: Object.keys(u.status) }), ti = tgOf(u), look = ti >= 0 ? A.targetLook(t, st, ti) : null;
       if (u.koAt != null && (ti < 0 || t >= A.tg[ti].hitAt[A.tg[ti].hitAt.length - 1])) { V.pose = 'ko'; V.frame = frameIn(SE.Poses.POSES.ko.frames, at - u.koAt); V.status = []; }
       else if (banner && banner.side === u.side) { V.pose = 'cheer'; V.frame = frameIn(SE.Poses.POSES.cheer.frames, at, true); }
       if (A && A.unit === u) { V.x = st.casterX; if (st.casterY != null) V.y = st.casterY; V.dir = st.dir; V.p = A.p; if (st.pose) { V.pose = st.pose; V.frame = st.frame; } }
@@ -646,7 +693,7 @@
       g.fillStyle = '#1d191e'; g.fillRect(bx - 1, by - 1, 24, 4);
       g.fillStyle = '#43384a'; g.fillRect(bx, by, 22, 2);
       g.fillStyle = f > 0.5 ? '#7fcf86' : f > 0.25 ? '#e8b04a' : '#e0704a'; g.fillRect(bx, by, Math.round(22 * f), 2);
-      Object.keys(u.status).forEach(function (id, k) { g.drawImage(statusIcon(id), bx + 24 + k * 7, by - 3); });
+      if (!u.foe) Object.keys(u.status).forEach(function (id, k) { g.drawImage(statusIcon(id), bx + 24 + k * 7, by - 3); });  // a foe's are above it
     });
     if (A) { A.drawGhosts(g, st); A.drawFx(g, st); }
     drawNumbers(g, run.numbers, at);
@@ -657,9 +704,10 @@
     var cur = SE.Battle.current(B), ox = 4;
     B.order.slice(B.turn).forEach(function (k, i) {
       var u = SE.Battle.unit(B, k); if (!SE.Battle.alive(u)) return;
-      var head = sprite(u.p, 'L', 'idle', 'down', 0), y = i ? 3 : 1;
+      var y = i ? 3 : 1, mk = u.foe && foeMarks(u.foe);
       g.fillStyle = u.side === 'party' ? '#3f5a7a' : '#7a3a3a'; g.fillRect(ox - 1, y - 1, 20, 18);
-      g.drawImage(head, 6, 1, 18, 16, ox, y, 18, 16);
+      if (mk) g.drawImage(foeSprite(u.foe, 'idle', 0), u.foe.family === 'quadruped' ? mk.box.x + mk.box.w - 18 : mk.center.x - 9, mk.box.y, 18, 16, ox, y, 18, 16);  // its head: a beast's front end, else its top middle
+      else g.drawImage(sprite(u.p, 'L', 'idle', 'down', 0), 6, 1, 18, 16, ox, y, 18, 16);
       if (u === cur && !banner) { g.fillStyle = '#e8b04a'; g.fillRect(ox - 1, y + 17, 20, 2); }
       ox += 22;
     });
@@ -694,7 +742,7 @@
       button('Skill', function () { m.stage = 'skill'; renderMenu(); }, 'btn btn-sm');
       button('Defend', function () { go('defend'); }, 'btn btn-sm');
     } else if (m.stage === 'skill') {
-      Object.keys(B.skills).forEach(function (id) { var S = B.skills[id]; button(S.name, function () { if (S.target === 'self') go(id, u.key); else if (S.area) go(id, null); else { m.stage = 'target'; m.skill = id; renderMenu(); } }); });
+      Object.keys(B.skills).filter(function (id) { return !FOE_SKILL[id]; }).forEach(function (id) { var S = B.skills[id]; button(S.name, function () { if (S.target === 'self') go(id, u.key); else if (S.area) go(id, null); else { m.stage = 'target'; m.skill = id; renderMenu(); } }); });
       button('Back', function () { m.stage = 'root'; renderMenu(); });
     } else {
       SE.Battle.targets(B, u, B.skills[m.skill]).forEach(function (t) { button(t.name + ' ' + t.hp + '/' + t.maxHp, function () { go(m.skill, t.key); }); });

@@ -131,7 +131,8 @@
       "ko"
     ],
     "skills": [
-      "seruduk-raja"
+      "seruduk-raja",
+      "raungan"
     ]
   },
   {
@@ -143,8 +144,8 @@
     "size": "32x32",
     "element": "#8a3a5a",
     "colors": {
-      "body": "#3c3044",
-      "wing": "#84485c",
+      "body": "#56465f",
+      "wing": "#94506a",
       "belly": "#7a6a78",
       "fang": "#f2ead8",
       "eye": "#ff7a2a"
