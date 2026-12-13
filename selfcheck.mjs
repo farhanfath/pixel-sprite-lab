@@ -1102,6 +1102,9 @@ function foeErrors(F, R) {
     let msg = ''; try { fn(); } catch (e) { msg = e.message; } foeMutations++; need(re.test(msg), `foe mutation "${what}" was not caught (${msg || 'accepted'})`);
   }
   // the battle's default (no ?foes) draws as before: a character's numbers at y - 52, effects at y - 22, melee 22 px away
+  // foe skills join a roster battle as "foe:<id>": a saved skill with a foe skill's id ("My Hantam" saved as hantam) is not
+  // replaced in a roster battle, and without a roster the party menu hides nothing (as on main)
+  need(rs.includes("m['foe:' + id] = FOE_SKILL[id]") && rs.includes("filter(function (id) { return id.indexOf('foe:') !== 0; })") && !/m\[id\] = FOE_SKILL\[id\]|!FOE_SKILL\[id\]/.test(rs) && SE.Foes.SKILLS.every((S) => SE.Skills.validate({ ...S, id: 'foe:' + S.id }).some((e) => e.startsWith('id:'))), 'rpg-skills.js: foe skills must sit under "foe:<id>" keys, apart from saved skills, and only those keys leave the party menu');
   need(/if \(r\.heal && !S\.damage\.power\)/.test(rs) && !SE.Skills.BUILTIN.concat(SE.Skills.OPTIN).some((s) => s.damage.kind === 'heal' && !s.damage.power), 'rpg-skills.js: a buff-only heal (power 0) should show its status, and no built-in skill may take that path');
   need(/function numY\(V\) \{ if \(!V\.foe\) return V\.y - 52;/.test(rs) && /if \(!V\.foe\) return \{ x: V\.x, y: V\.y - 22 \};/.test(rs) && /: 22;/.test(rs) && /<option value="">Heroes<\/option>/.test(fs.readFileSync(path.join(HERE, 'rpg.html'), 'utf8')), 'rpg-skills.js: the default battle path changed (numbers, effect point, melee gap or the Heroes default)');
   // preset mistakes are refused, naming the field
@@ -1125,6 +1128,9 @@ function foeErrors(F, R) {
   bad(L, (c) => { c.poses = ['idle', 'attack', 'hurt']; }, /^poses: needs idle, hurt, ko \(missing ko\)/, 'ko missing');
   bad(L, (c) => { c.poses = ['idle', 'idle', 'hurt', 'ko', 'attack']; }, /^poses\[1\]: "idle" is listed twice/, 'pose twice');
   bad(L, (c) => { c.poses.push('walk'); }, /^poses\[4\]: "walk" must be one of/, 'unknown pose');
+  // a pose the family has no frames for (a flyer has no cast): refused by field, never a TypeError from the renderer
+  bad(SE.Foes.byId('kelelawar-gua'), (c) => { c.poses = ['idle', 'attack', 'cast', 'hurt', 'ko']; }, /^poses\[2\]: a flyer has no cast pose/, 'flyer with a cast pose');
+  bad(SE.Foes.byId('kelelawar-gua'), (c) => { c.poses = ['idle', 'cast', 'hurt', 'ko']; c.skills = ['kulit-batu']; }, /^poses\[1\]: a flyer has no cast pose/, 'flyer with a cast pose and a cast skill');
   bad(J, (c) => { c.poses = ['idle', 'attack', 'hurt', 'ko']; }, /^skills\[0\]: semburan-spora uses the cast pose, which poses does not list/, 'skill pose missing');
   bad(L, (c) => { c.skills = []; }, /^skills:/, 'no skills');
   bad(L, (c) => { c.skills = ['gigit']; }, /^skills\[0\]: "gigit" is not a skill preset/, 'unknown skill');
@@ -1172,7 +1178,7 @@ function foeErrors(F, R) {
   need(JSON.stringify(JSON.parse(fs.readFileSync(ex, 'utf8'))) === JSON.stringify(SE.Foes.BUILTIN), 'examples/foes.json differs from SE.Foes.BUILTIN');
   need(JSON.stringify(loadFoes(ex)) === JSON.stringify(loadFoes('builtin')), '--foes examples/foes.json differs from --foes builtin');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'psl-foes-')), bf = path.join(tmp, 'bad.json');
-  for (const [body, re] of [[[{ ...L, size: '8x8' }], /\(lendir-lumut\): size: 8x8/], [[L, L], /duplicate foe id "lendir-lumut"/]]) {
+  for (const [body, re] of [[[{ ...L, size: '8x8' }], /\(lendir-lumut\): size: 8x8/], [[L, L], /duplicate foe id "lendir-lumut"/], [[{ ...SE.Foes.byId('kelelawar-gua'), poses: ['idle', 'attack', 'cast', 'hurt', 'ko'] }], /\(kelelawar-gua\): poses\[2\]: a flyer has no cast pose/]]) {
     fs.writeFileSync(bf, JSON.stringify(body));
     let msg = ''; try { loadFoes(bf); } catch (e) { msg = e.message; }
     need(re.test(msg), `--foes: a broken file should be refused (${msg || 'accepted'})`);

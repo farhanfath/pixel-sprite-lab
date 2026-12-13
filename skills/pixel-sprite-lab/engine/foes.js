@@ -657,6 +657,7 @@
       poses.forEach(function (p, i) {
         if (ORDER.indexOf(p) < 0) err('poses[' + i + ']', JSON.stringify(p) + ' must be one of: ' + ORDER.join(', '));
         else if (poses.indexOf(p) !== i) err('poses[' + i + ']', JSON.stringify(p) + ' is listed twice');
+        else if (fam && !fam.poses[p]) err('poses[' + i + ']', 'a ' + P.family + ' has no ' + p + ' pose (it has: ' + ORDER.filter(function (q) { return fam.poses[q]; }).join(', ') + ')');
       });
       NEED.forEach(function (p) { if (poses.indexOf(p) < 0) err('poses', 'needs ' + NEED.join(', ') + ' (missing ' + p + ')'); });
     }
