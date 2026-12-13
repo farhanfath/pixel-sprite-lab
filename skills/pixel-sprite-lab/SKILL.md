@@ -151,7 +151,7 @@ A foe preset picks a family, colours, parts, one frame size (drawn native, never
   "parts": { "cap": "none", "tuft": "moss", "spots": 0 }, "stats": { "hp": 30, "spd": 8 }, "poses": ["idle", "attack", "hurt", "ko"], "skills": ["tabrak"] }
 ```
 
-- `family`: `blob` (colours `body`, `belly`, `accent`, `eye`; parts `cap` `none`/`dome`, `tuft` `none`/`moss`, `spots` 0..6; at least 24x20) or `quadruped` (colours `body`, `snout`, `mane`, `tusk`, `hoof`, `eye`; parts `tusks` `short`/`long`, `mane` `ridge`/`crest`; at least 40x28). Colours are `#rrggbb`; every one the family lists is required.
+- `family`: `blob` (colours `body`, `belly`, `accent`, `eye`; parts `cap` `none`/`dome`, `tuft` `none`/`moss`, `spots` 0..6; at least 24x20) or `quadruped` (colours `body`, `snout`, `mane`, `tusk`, `hoof`, `eye`; parts `tusks` `short`/`long`/`great`, `mane` `ridge`/`crest`, `crown` `none`/`gold`, `scar` `none`/`eye`; at least 40x28). Colours are `#rrggbb`; every one the family lists is required.
 - `size` `"WxH"` (16..96 each); `element` as in skill presets; optional `stats` `{ hp 1..9999, spd 1..99 }` (damage lives in the skill).
 - `poses`: `idle`, `hurt`, `ko` required, plus `attack` and/or `cast`; `skills`: 1 to 4 ids of foe skills (`tabrak`, `seruduk`, `seruduk-raja`, `semburan-spora`) or built-in skills, each skill's pose must be listed.
 

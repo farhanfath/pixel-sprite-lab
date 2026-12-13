@@ -116,8 +116,9 @@
       "eye": "#ff6a3a"
     },
     "parts": {
-      "tusks": "long",
-      "mane": "crest"
+      "tusks": "great",
+      "mane": "crest",
+      "crown": "gold"
     },
     "stats": {
       "hp": 160,
