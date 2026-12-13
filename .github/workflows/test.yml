@@ -22,3 +22,10 @@ jobs:
           node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --chars "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/examples/rpg.json" --class warrior --out rpg
           test -s rpg/chars-32x48/farhan-wizard.png && grep -q '"class": "wizard"' rpg/manifest.json
           ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --class mage --out bad
+      - name: skill CLI exports foes
+        run: |
+          cd "$RUNNER_TEMP"
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --foes builtin --out foes
+          test -s foes/foes-32x24/lendir-lumut.png && test -s foes/foes-64x40/babi-hutan-raja.png && grep -q '"minorVersion": 8' foes/manifest.json && grep -q '"seruduk"' foes/manifest.json
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --foes "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/examples/foes.json" --out foes2
+          ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --foes "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/examples/skills.json" --out bad

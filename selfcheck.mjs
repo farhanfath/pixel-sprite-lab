@@ -27,6 +27,11 @@
 // Round 5 (1.7): meteor rain, flash cut, arrow rain and black hole pass the same rules plus one more (a multi-strike original's events
 // strike with its preset's multiHit, shown to fail on a mutated copy); the new preset fields (area, multiHit, moves, projectile.path)
 // refuse their mistakes; an area skill hits every living foe and replays with its seed; the 1.6 sample still validates and 1.7 is exact.
+// Round A1 (1.8): non-human foes (engine/foes.js: blob and quadruped, the four slice foes) pass the foe frame rules (inside the
+// frame, palette only, same bytes twice, feet on the anchor, ko ends on a held, non-empty frame, attack "hit" / cast "release" on
+// frame 2 inside the frame, hurt differs from idle, idle moves), each rule shown to fail on a mutated render; their sheets and
+// presets (examples/foes.json), mistakes refused by field name, their skill presets valid; --foes adds manifest.foes; 1.7 still
+// validates and 1.8 is exact.
 // Palette: every pixel of every frame (presets, examples, all classes on every preset, VFX, status overlays) and of the exported sheets
 // comes from the engine palette, and no debug marker colour (magenta/cyan event dots, red marks) reaches a sheet.
 // Run: node selfcheck.mjs
@@ -35,7 +40,8 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
-import { buildAll, loadChars, loadSkills, parseVfx, parseFxSheets, withClass, SIZES, DEFAULT_VFX } from './skills/pixel-sprite-lab/export-sheet.mjs';
+import { buildAll, loadChars, loadSkills, loadFoes, parseVfx, parseFxSheets, withClass, SIZES, DEFAULT_VFX } from './skills/pixel-sprite-lab/export-sheet.mjs';
+import os from 'node:os';
 import { readSheet, checkSheet, sha1, DIR as FX_DIR } from './skills/pixel-sprite-lab/fx-sheets.mjs';
 import { forgeSheet } from './skills/pixel-sprite-lab/fx-forge.mjs';
 
@@ -606,7 +612,7 @@ for (const f of ['rpg.js', 'lab.js']) {
 
 // cache busting: Pages caches for 10 minutes, so every local script and stylesheet in the pages is loaded as
 // file?v=<first 8 hex of its sha1>; a stale hash means new HTML could run with old JS. Fix with: npm run stamp
-for (const page of ['index.html', 'rpg.html']) {
+for (const page of ['index.html', 'rpg.html', 'foes.html']) {
   const html = fs.readFileSync(path.join(HERE, page), 'utf8'), refs = [...html.matchAll(/(?:src|href)="([^"#:?]+\.(?:js|css))(\?v=([0-9a-f]+))?"/g)];
   checks++; if (!refs.length) fail(`${page}: no scripts found`);
   for (const [, file, , v] of refs) {
@@ -637,7 +643,7 @@ for (const id of SE.Env.list) {
 // hitbox: true = every frame must have one (--hitbox), false = none may (default export), undefined = either (1.0 fixture)
 function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbox) {
   const need = (c, m) => { checks++; if (!c) fail(`${label}: ${m}`); };
-  need(man.format === 'pixel-sprite-atlas' && man.version === 1 && [undefined, 1, 2, 3, 4, 5, 6, 7].includes(man.minorVersion), 'format/version');
+  need(man.format === 'pixel-sprite-atlas' && man.version === 1 && [undefined, 1, 2, 3, 4, 5, 6, 7, 8].includes(man.minorVersion), 'format/version');
   const poses = man.conventions.poses;
   need(poses.every((p) => SE.Poses.POSES[p]), 'unknown pose in conventions');
   need(Object.keys(man.characters).length === nChars, 'character count');
@@ -714,6 +720,28 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
     }
   }
   for (const [id, sk] of Object.entries(man.skills || {})) need(sk.id === id && SE.Skills.validate(sk).length === 0, `skill ${id}: invalid preset`);
+  // 1.8: foes (with --foes): one size each, facing right, rows = the poses it has, its skills in manifest.skills
+  for (const [id, f] of Object.entries(man.foes || {})) {
+    need(man.minorVersion >= 8 && f.directions.join() === 'right' && SE.Foes.NEED.every((p) => f.poses.includes(p)) && f.skills.every((s) => man.skills && man.skills[s]), `foe ${id}: version, directions, poses or skills`);
+    const sizes = Object.entries(f.sizes);
+    need(sizes.length === 1, `foe ${id}: one size`);
+    for (const [wh, s] of sizes) {
+      const dim = pngSize(s.sheet), [w, h] = wh.split('x').map(Number);
+      need(dim && dim.w === s.sheetW && dim.h === s.sheetH && s.sheet === `foes-${wh}/${id}.png` && s.frameW === w && s.frameH === h, `foe ${id}: sheet`);
+      need([s.anchor, s.center, s.top].every((p) => p.x >= 0 && p.x < w && p.y >= 0 && p.y < h) && s.anchor.y === h - 2 && s.top.y < s.center.y && s.center.y < s.anchor.y, `foe ${id}: anchor/center/top`);
+      need(Object.keys(s.animations).join() === f.poses.map((p) => `${p}_right`).join(), `foe ${id}: animations`);
+      for (const [an, a] of Object.entries(s.animations)) {
+        const PD = SE.Foes.POSES[a.pose];
+        need(an === `${a.pose}_right` && a.dir === 'right' && a.loop === PD.loop && !!a.hold === !!PD.hold && a.frames.length === PD.frames.length, `foe ${id}/${an}: name/loop/hold/frames`);
+        a.frames.forEach((fr, i) => {
+          need(fr.x + fr.w <= s.sheetW && fr.y + fr.h <= s.sheetH && fr.w === w && fr.h === h && fr.duration === PD.frames[i], `foe ${id}/${an}: rect/duration`);
+          if (hitbox === false) need(fr.hitbox === undefined && (fr.events || []).every((e) => e.hitbox === undefined), `foe ${id}/${an}: hitbox present without --hitbox`);
+          const want = a.pose === 'attack' && i === PD.hit ? 'hit' : a.pose === 'cast' && i === PD.release ? 'release' : null;
+          need((fr.events || []).map((e) => e.type).join() === (want || '') && (fr.events || []).every((e) => e.x >= 0 && e.x < w && e.y >= 0 && e.y < h), `foe ${id}/${an}#${i}: events`);
+        });
+      }
+    }
+  }
   for (const [name, v] of Object.entries(man.vfx || {})) for (const label2 of Object.values(SIZES)) {
     const s = v.sizes[label2], dim = s && pngSize(s.sheet);
     need(dim && dim.w === s.sheetW && dim.h === s.sheetH, `vfx ${name}/${label2}: sheet size mismatch`); if (!s) continue;
@@ -827,11 +855,21 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
   const size = (rel) => (m.files[rel] ? { w: m.files[rel].w, h: m.files[rel].h } : m.sounds[rel] ? { w: m.sounds[rel].readUInt32BE(16), h: m.sounds[rel].readUInt32BE(20) } : null);
   validateManifest(v17, size, 'fixtures/manifest-v1.7.json', 1, false);
   checks++; if (v17.minorVersion !== 7 || Object.keys(v17.fxSheets || {}).join() !== SE.VfxSheet.list.join() || v17.fxSheets['black-hole'].at !== 'group') fail('fixtures/manifest-v1.7.json is not a 1.7 manifest with every sheet effect (black-hole at "group")');
-  checks++; if (JSON.stringify(m.manifest) !== JSON.stringify(v17)) fail('fixtures/manifest-v1.7.json differs from the current --fx-sheets export (regenerate it if the change is intended)');
+  checks++; if (JSON.stringify({ ...m.manifest, minorVersion: 7 }) !== JSON.stringify(v17)) fail('fixtures/manifest-v1.7.json differs from the current --fx-sheets export but for minorVersion (1.8 only adds foes, with --foes)');
   checks++; if (!m.sounds['fx-sheets/NOTICE.md'] || SE.VfxSheet.list.some((id) => !m.sounds[`fx-sheets/${id}.png`])) fail('--fx-sheets: sheets or NOTICE.md not exported');
   const mo = buildAll([], [], undefined, null, SE.VfxSheet.own.slice());
   checks++; if (mo.sounds['fx-sheets/NOTICE.md'] || Object.values(mo.manifest.fxSheets).some((x) => x.source.lib !== 'pixel-sprite-lab')) fail('--fx-sheets with only original sheets should carry no pixelfx notice');
   let threw = 0; try { parseFxSheets('fire-burst,nope'); } catch (e) { threw = 1; } checks++; if (!threw) fail('--fx-sheets: an unknown id should be rejected');
+}
+// the 1.8 sample (Robin, --vfx fire, --foes builtin): the current exporter writes exactly this
+{
+  const v18 = JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures/manifest-v1.8.json'), 'utf8'));
+  const m = buildAll(loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples/characters.json')).slice(0, 1), parseVfx('fire'), undefined, null, null, loadFoes('builtin'));
+  const size = (rel) => (m.files[rel] ? { w: m.files[rel].w, h: m.files[rel].h } : null);
+  validateManifest(v18, size, 'fixtures/manifest-v1.8.json', 1, false);
+  checks++; if (v18.minorVersion !== 8 || Object.keys(v18.foes || {}).join() !== SE.Foes.list.join() || !v18.conventions.foes) fail('fixtures/manifest-v1.8.json is not a 1.8 manifest with the four built-in foes');
+  checks++; if (JSON.stringify(m.manifest) !== JSON.stringify(v18)) fail('fixtures/manifest-v1.8.json differs from the current --foes export (regenerate it if the change is intended)');
+  for (const id of SE.Foes.list) { const img = m.files[`foes-${SE.Foes.byId(id).size}/${id}.png`]; offPalette(`sheet foes/${id}`, img.data, img.w, img.palette); }
 }
 // sheet effects: every registered sheet passes the VFX sheet rules, nothing unregistered sits in fx-sheets/, the licence is there
 let fxSheetPx = 0, fxMutations = 0, fxOwnFrames = 0;
@@ -921,6 +959,129 @@ let fxSheetPx = 0, fxMutations = 0, fxOwnFrames = 0;
   }
   for (const id of SE.VfxSheet.own) { const R = SE.VfxSheet.SHEETS[id]; checks++; if (!SE.Skills.byId(R.skill) || !(R.vs ? SE.VfxSheet.SHEETS[R.vs] && SE.VfxSheet.SHEETS[R.vs].lib === 'pixelfx' : R.origin)) fail(`${id}: needs its skill preset and a pixelfx sheet to compare (vs) or an origin`); }
 }
+// foes (round A1): the frame rules as one checker, run on every built-in foe x pose x frame, then on renders broken one way each
+let foeFrames = 0, foeMutations = 0;
+function foeErrors(F, R) {
+  const E = [], { w, h } = SE.Foes.dims(F.size), air = SE.Foes.FAMILIES[F.family].air;
+  const sig = (r) => Buffer.from(r.data.buffer, r.data.byteOffset, r.data.length).toString('base64');
+  const opaque = (r, y0 = 0, y1 = h - 1) => { let n = 0; for (let y = y0; y <= y1; y++) for (let x = 0; x < w; x++) if (r.data[(y * w + x) * 4 + 3] === 255) n++; return n; };
+  const first = {};
+  for (const pose of F.poses) {
+    const PD = SE.Foes.POSES[pose], sigs = new Set();
+    for (let f = 0; f < PD.frames.length; f++) {
+      const tag = `${F.id}/${pose}_right#${f}`, r = R(pose, f);
+      if (r.w !== w || r.h !== h || r.data.length !== w * h * 4) { E.push(`${tag}: frame size ${r.w}x${r.h}`); continue; }
+      const legal = new Set(r.palette.map((c) => (c[0] << 16) | (c[1] << 8) | c[2]));
+      let off = 0, edge = 0;
+      for (let i = 0; i < r.data.length; i += 4) {
+        const a = r.data[i + 3]; if (!a) continue;
+        const c = (r.data[i] << 16) | (r.data[i + 1] << 8) | r.data[i + 2], x = (i / 4) % w, y = Math.floor(i / 4 / w);
+        if (!((a === 255 ? legal.has(c) : c === SHADOW) && !MARKERS.has(c))) off++;
+        if (a === 255 && (x === 0 || y === 0 || x === w - 1 || y === h - 1)) edge++;
+      }
+      if (off) E.push(`${tag}: ${off} pixels outside the palette`);
+      if (r.oob || edge) E.push(`${tag}: ${r.oob} pixels outside the frame, ${edge} on its edge`);
+      if (sig(r) !== sig(R(pose, f))) E.push(`${tag}: not deterministic`);
+      if (opaque(r) < w * h / 12) E.push(`${tag}: frame (nearly) empty`);
+      if (!(air[pose] || []).includes(f) && !opaque(r, h - 4, h - 2)) E.push(`${tag}: feet not on the anchor y=${h - 2}`);
+      if (r.anchor.x !== w >> 1 || r.anchor.y !== h - 2) E.push(`${tag}: anchor not the bottom centre`);
+      const want = pose === 'attack' && f === PD.hit ? 'hit' : pose === 'cast' && f === PD.release ? 'release' : '';
+      if (r.events.map((e) => e.type).join() !== want) E.push(`${tag}: events [${r.events.map((e) => e.type)}], want [${want}]`);
+      for (const e of r.events) if (!(e.x >= 0 && e.x < w && e.y >= 0 && e.y < h) || (e.hitbox && !(e.hitbox.x >= 0 && e.hitbox.y >= 0 && e.hitbox.w > 0 && e.hitbox.h > 0 && e.hitbox.x + e.hitbox.w <= w && e.hitbox.y + e.hitbox.h <= h))) E.push(`${tag}: event or its hitbox outside the frame`);
+      sigs.add(sig(r)); if (!f) first[pose] = sig(r);
+      if (pose === 'ko' && f === PD.frames.length - 1 && opaque(r) < w * h / 16) E.push(`${tag}: the held ko frame is (nearly) empty`);
+    }
+    if (sigs.size < 2) E.push(`${F.id}/${pose}_right: all frames identical (not animated)`);
+    if (pose === 'ko' && !PD.hold) E.push(`${F.id}/ko_right: not held`);
+  }
+  if (first.hurt && first.hurt === first.idle) E.push(`${F.id}: hurt looks the same as idle`);
+  return E;
+}
+{
+  const need = (c, m) => { checks++; if (!c) fail(m); };
+  const R0 = (F) => (pose, frame) => SE.Foes.render(F, { pose, frame });
+  for (const F of SE.Foes.BUILTIN) {
+    need(SE.Foes.validate(F).length === 0, `foe ${F.id}: invalid preset (${SE.Foes.validate(F).join('; ')})`);
+    for (const e of foeErrors(F, R0(F))) fail(e);
+    foeFrames += F.poses.reduce((n, p) => n + SE.Foes.POSES[p].frames.length, 0);
+    const sh = SE.Foes.buildSheet(F), { w, h } = SE.Foes.dims(F.size);
+    offPalette(`foe sheet ${F.id}`, sh.image.data, sh.image.w, sh.image.palette);
+    need(sh.image.w === 4 * w && sh.image.h === F.poses.length * h && sh.frameW === w && sh.frameH === h, `foe sheet ${F.id}: size`);
+  }
+  need(new Set(SE.Foes.BUILTIN.map((f) => f.family)).size === Object.keys(SE.Foes.FAMILIES).length, 'foes: a family has no built-in foe, so it is never rendered');
+  // each rule catches a render broken in its own way (and the unbroken one passes)
+  const L = SE.Foes.byId('lendir-lumut'), J = SE.Foes.byId('jamur-racun'), B = SE.Foes.byId('babi-hutan');
+  const wrap = (F, fn) => (pose, frame) => { const r = SE.Foes.render(F, { pose, frame }); const c = { ...r, data: Uint8ClampedArray.from(r.data), events: r.events.map((e) => ({ ...e })) }; fn(c, pose, frame); return c; };
+  const put = (r, x, y, rgba) => r.data.set(rgba, (y * r.w + x) * 4);
+  let n = 0;
+  const FMUT = [
+    ['marker colour', B, /outside the palette/, (r, p, f) => p === 'idle' && f === 1 && put(r, 20, 12, [255, 0, 255, 255])],
+    ['pixel on the frame edge', B, /on its edge/, (r, p, f) => p === 'hurt' && f === 0 && put(r, 0, 10, [r.data[(22 * r.w + 20) * 4], r.data[(22 * r.w + 20) * 4 + 1], r.data[(22 * r.w + 20) * 4 + 2], 255])],
+    ['not deterministic', L, /not deterministic/, (r, p, f) => p === 'idle' && f === 2 && (n++ % 2) && put(r, 16, 16, [0, 0, 0, 0])],
+    ['floating above the anchor', L, /feet not on the anchor/, (r, p, f) => p === 'hurt' && f === 1 && r.data.fill(0, (r.h - 5) * r.w * 4)],
+    ['empty ko end', B, /held ko frame/, (r, p, f) => p === 'ko' && f === 3 && r.data.fill(0)],
+    ['hit event removed', B, /events \[\], want \[hit\]/, (r, p, f) => p === 'attack' && (r.events = [])],
+    ['release on the wrong frame', J, /want \[release\]|want \[\]/, (r, p, f) => p === 'cast' && f === 1 && r.events.push({ type: 'release', x: 10, y: 10 })],
+    ['event outside the frame', B, /outside the frame/, (r, p, f) => p === 'attack' && r.events.forEach((e) => { e.x = r.w + 2; })],
+    ['idle frozen', J, /idle_right: all frames identical/, (r, p, f) => p === 'idle' && r.data.set(SE.Foes.render(J, { pose: 'idle', frame: 0 }).data)],
+    ['hurt same as idle', L, /hurt looks the same as idle/, (r, p, f) => p === 'hurt' && f === 0 && r.data.set(SE.Foes.render(L, { pose: 'idle', frame: 0 }).data)],
+    ['anchor moved', J, /anchor not the bottom centre/, (r, p, f) => p === 'ko' && (r.anchor = { x: 3, y: 3 })]
+  ];
+  for (const [what, F, re, mutate] of FMUT) {
+    foeMutations++;
+    const errs = foeErrors(F, wrap(F, mutate));
+    need(errs.some((e) => re.test(e)), `foe mutation "${what}" was not caught (${errs.slice(0, 3).join('; ') || 'no error'})`);
+  }
+  // preset mistakes are refused, naming the field
+  const bad = (F, edit, re, what) => { const c = JSON.parse(JSON.stringify(F)); edit(c); const errs = SE.Foes.validate(c); need(errs.some((e) => re.test(e)), `foe preset "${what}" not refused by field name (${errs.join('; ') || 'no error'})`); };
+  bad(L, (c) => { c.format = 'pixel-sprite-skill'; }, /^format:/, 'wrong format');
+  bad(L, (c) => { c.version = 2; }, /^version:/, 'version 2');
+  bad(L, (c) => { c.id = 'Lendir Lumut'; }, /^id:/, 'id with spaces');
+  bad(L, (c) => { c.family = 'dragon'; }, /^family: "dragon" must be one of: blob, quadruped/, 'unknown family');
+  bad(L, (c) => { c.size = '200x20'; }, /^size: 200x20/, 'size too big');
+  bad(L, (c) => { c.size = 'big'; }, /^size: "big" must be "WxH"/, 'size not WxH');
+  bad(B, (c) => { c.size = '32x24'; }, /^size: .*quadruped needs at least 40x28/, 'quadruped too small');
+  bad(L, (c) => { c.element = 'mud'; }, /^element:/, 'unknown element');
+  bad(L, (c) => { delete c.colors.body; }, /^colors\.body:/, 'colour missing');
+  bad(L, (c) => { c.colors.fur = '#123456'; }, /^colors\.fur: unknown field/, 'unknown colour');
+  bad(B, (c) => { c.colors.tusk = 'white'; }, /^colors\.tusk: "white" must be a colour/, 'colour not hex');
+  bad(L, (c) => { c.parts.cap = 'hat'; }, /^parts\.cap: "hat" must be one of/, 'unknown part value');
+  bad(B, (c) => { c.parts.wings = 'bat'; }, /^parts\.wings: unknown field/, 'unknown part');
+  bad(L, (c) => { c.stats.hp = 0; }, /^stats\.hp:/, 'hp 0');
+  bad(L, (c) => { c.stats.atk = 6; }, /^stats\.atk: unknown field/, 'atk in stats');
+  bad(L, (c) => { c.poses = ['idle', 'attack', 'hurt']; }, /^poses: needs idle, hurt, ko \(missing ko\)/, 'ko missing');
+  bad(L, (c) => { c.poses = ['idle', 'idle', 'hurt', 'ko', 'attack']; }, /^poses\[1\]: "idle" is listed twice/, 'pose twice');
+  bad(L, (c) => { c.poses.push('walk'); }, /^poses\[4\]: "walk" must be one of/, 'unknown pose');
+  bad(J, (c) => { c.poses = ['idle', 'attack', 'hurt', 'ko']; }, /^skills\[0\]: semburan-spora uses the cast pose, which poses does not list/, 'skill pose missing');
+  bad(L, (c) => { c.skills = []; }, /^skills:/, 'no skills');
+  bad(L, (c) => { c.skills = ['gigit']; }, /^skills\[0\]: "gigit" is not a skill preset/, 'unknown skill');
+  bad(L, (c) => { c.scale = 2; }, /^scale: unknown field/, 'unknown field');
+  need(SE.Foes.validate(null).length === 1, 'foe preset: null refused');
+  // their skill presets: valid, not built-in or opt-in (the battle and examples/skills.json stay as they were), pose and event fit the foe
+  for (const S of SE.Foes.SKILLS) {
+    need(SE.Skills.validate(S).length === 0 && !SE.Skills.byId(S.id), `foe skill ${S.id}: invalid, or also a hero skill`);
+    need(SE.Foes.BUILTIN.some((f) => f.skills.includes(S.id)), `foe skill ${S.id}: no foe uses it`);
+  }
+  need(JSON.stringify(SE.Foes.SKILLS.find((s) => s.id === 'semburan-spora').effect.id) === '"poisonrain"' && SE.Foes.SKILLS.filter((s) => s.pose === 'attack').every((s) => s.moves.map((m) => m.do).join() === 'blink,home'), 'foe skills: Tabrak/Seruduk blink and go home, Semburan Spora is a poison rain');
+  // GDD v0.2 section 5 numbers, as given
+  const GDD = { 'lendir-lumut': [30, 8, 6, '32x24'], 'jamur-racun': [35, 7, 4, '32x32'], 'babi-hutan': [60, 9, 14, '48x32'], 'babi-hutan-raja': [160, 11, 18, '64x40'] };
+  for (const [id, [hp, spd, power, size]] of Object.entries(GDD)) { const F = SE.Foes.byId(id); need(F && F.stats.hp === hp && F.stats.spd === spd && F.size === size && SE.Foes.skillById(F.skills[0]).damage.power === power, `foe ${id}: stats, size or power differ from the GDD`); }
+  // examples/foes.json = the built-ins; --foes reads it, and a broken file stops with the field named
+  const ex = path.join(HERE, 'skills/pixel-sprite-lab/examples/foes.json');
+  need(JSON.stringify(JSON.parse(fs.readFileSync(ex, 'utf8'))) === JSON.stringify(SE.Foes.BUILTIN), 'examples/foes.json differs from SE.Foes.BUILTIN');
+  need(JSON.stringify(loadFoes(ex)) === JSON.stringify(loadFoes('builtin')), '--foes examples/foes.json differs from --foes builtin');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'psl-foes-')), bf = path.join(tmp, 'bad.json');
+  for (const [body, re] of [[[{ ...L, size: '8x8' }], /\(lendir-lumut\): size: 8x8/], [[L, L], /duplicate foe id "lendir-lumut"/]]) {
+    fs.writeFileSync(bf, JSON.stringify(body));
+    let msg = ''; try { loadFoes(bf); } catch (e) { msg = e.message; }
+    need(re.test(msg), `--foes: a broken file should be refused (${msg || 'accepted'})`);
+  }
+  fs.rmSync(tmp, { recursive: true, force: true });
+  // with --foes and --hitbox: every frame of a foe has its opaque box, the hit its damage area
+  const hb = buildAll([], [], { hitbox: true }, null, null, [B]).manifest.foes['babi-hutan'].sizes['48x32'].animations;
+  need(Object.values(hb).every((a) => a.frames.every((f) => f.hitbox && f.hitbox.w > 0)) && hb.attack_right.frames[2].events[0].hitbox.w > 0, 'foes --hitbox: frame or hit hitbox missing');
+}
+
 const { manifest, files } = buildAll();
 validateManifest(manifest, (rel) => files[rel] && { w: files[rel].w, h: files[rel].h }, 'manifest (memory)', SE.PRESETS.length, false);
 // the exported sheets themselves (the bytes the PNGs are encoded from) hold only palette colours
@@ -970,8 +1131,9 @@ console.log(`  vfx: ${Object.keys(SE.Vfx.ELEMENTS).length} elements + 1 custom c
 console.log(`  palette: ${palettePx} pixels of frames and exported sheets checked against the engine palette (no debug marker colours)`);
 console.log(`  status: ${SE.Status.list.length} overlays x 4 directions x 2 sizes = ${statusFrames} frames rendered (on the mascot and Nova); skills: ${SE.Skills.BUILTIN.length} built-in presets; battle: ${battleTurns} simulated turns; sfx: ${sfxCount} sounds rendered and checked as WAV`);
 console.log(`  sheet effects: ${SE.VfxSheet.pixelfx.length} from pixelfx + ${SE.VfxSheet.own.length} original (${(fxSheetPx / 1e6).toFixed(2)} Mpx) passed the VFX sheet rules; the originals drawn again by fx-forge.mjs (${fxOwnFrames} frames), byte for byte; ${fxMutations} mutations each caught`);
+console.log(`  foes: ${SE.Foes.BUILTIN.length} built-in (${Object.keys(SE.Foes.FAMILIES).join(', ')}) = ${foeFrames} frames checked against the foe frame rules; ${foeMutations} mutations each caught; ${SE.Foes.SKILLS.length} foe skill presets`);
 console.log(`  environment: ${SE.Env.list.length} items, ${envFrames} frames`);
-console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.0'))}, 1.1 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.1') || f.includes('1.1 rect'))}, 1.2 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.2') || f.includes('1.2 rect'))}, 1.3 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.3') || f.includes('1.3 rect'))}, 1.4 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.4') || f.includes('1.4 rect'))}, 1.5 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.5'))}, 1.6 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.6'))}, 1.7 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.7'))}, --hitbox valid=${!fails.some((f) => f.startsWith('manifest --hitbox'))} (default is ${(hitboxRatio * 100).toFixed(0)}% of its size), disk ${disk}`);
+console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.0'))}, 1.1 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.1') || f.includes('1.1 rect'))}, 1.2 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.2') || f.includes('1.2 rect'))}, 1.3 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.3') || f.includes('1.3 rect'))}, 1.4 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.4') || f.includes('1.4 rect'))}, 1.5 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.5'))}, 1.6 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.6'))}, 1.7 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.7'))}, 1.8 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.8'))}, --hitbox valid=${!fails.some((f) => f.startsWith('manifest --hitbox'))} (default is ${(hitboxRatio * 100).toFixed(0)}% of its size), disk ${disk}`);
 console.log(`  checks: ${checks}, failed: ${fails.length}, time ${ms} ms`);
 console.log(fails.length ? 'RESULT: FAIL' : 'RESULT: PASS');
 process.exit(fails.length ? 1 : 0);

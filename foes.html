@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foes · Pixel Sprite Lab: non-human enemies drawn by the engine</title>
+<meta name="description" content="Non-human foes for Pixel Sprite Lab: a moss slime, a poison mushroom, a wild boar and its elite, drawn live by the engine in idle, attack, cast, hurt and KO poses.">
+<link rel="canonical" href="https://pixel-sprite-lab.farhanfath.com/foes.html">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<meta name="theme-color" content="#1d191e">
+<link rel="preload" href="assets/fonts/pixelify-sans-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="lab.css?v=7f1137b7">
+<style>
+  .foe-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+  .foe-cell { display: grid; gap: 6px; justify-items: center; color: var(--muted); font-size: 13px; }
+  .foe-cell canvas { image-rendering: pixelated; border: 2px solid var(--edge); background: var(--well); }
+  .foe-one { display: flex; gap: 10px; align-items: flex-end; margin-top: 14px; color: var(--muted); font-size: 13px; }
+  .foe-one canvas { image-rendering: pixelated; }
+</style>
+</head>
+<body>
+<header class="hero hero-sm">
+  <div class="wrap">
+    <nav class="tabs" aria-label="Pages">
+      <a href="./">Sprite Lab</a>
+      <a href="rpg.html">RPG Kit</a>
+      <a href="foes.html" aria-current="page">Foes</a>
+      <a href="https://github.com/farhanfath/pixel-sprite-lab">GitHub</a>
+    </nav>
+    <div class="hero-copy">
+      <h1>Foes</h1>
+      <p class="lede">Non-human enemies from <code>pixel-sprite-foe</code> presets: a family (blob, quadruped), colours, parts and a frame size. <span>Each is drawn native at its own size, facing right, by the same engine as the characters. Shown at 4x, with the real size below.</span></p>
+    </div>
+  </div>
+</header>
+
+<main class="wrap" id="foes"></main>
+
+<footer class="wrap foot">
+  <p><a href="./">Sprite Lab</a> · <a href="rpg.html">RPG Kit</a> · <a href="https://github.com/farhanfath/pixel-sprite-lab/blob/main/LICENSE">MIT licence</a> · <a href="https://github.com/farhanfath/pixel-sprite-lab">GitHub</a></p>
+  <p id="err" class="err" hidden></p>
+</footer>
+
+<script src="skills/pixel-sprite-lab/engine/palette.js?v=f5c20520"></script>
+<script src="skills/pixel-sprite-lab/engine/raster.js?v=5879944c"></script>
+<script src="skills/pixel-sprite-lab/engine/poses.js?v=0e1d0f7c"></script>
+<script src="skills/pixel-sprite-lab/engine/foes.js?v=4cd201a6"></script>
+<script>
+(function () {
+  'use strict';
+  var SE = window.SpriteEngine, Z = 4, HOLD = 700, root = document.getElementById('foes');
+  function canvasFor(w, h, z) { var c = document.createElement('canvas'); c.width = w * z; c.height = h * z; return c; }
+  function paint(c, r, z) {
+    var src = document.createElement('canvas'); src.width = r.w; src.height = r.h;
+    src.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(r.data), r.w, r.h), 0, 0);
+    var g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, c.width, c.height);
+    g.drawImage(src, 0, 0, c.width, c.height);
+  }
+  var players = [];
+  // one canvas per pose; one-shot poses play, wait, then start again (ko holds its last frame a while first)
+  function player(F, pose, z) {
+    var d = SE.Foes.dims(F.size), PD = SE.Foes.POSES[pose], c = canvasFor(d.w, d.h, z);
+    var frames = PD.frames.map(function (_, f) { return SE.Foes.render(F, { pose: pose, frame: f }); });
+    var p = { c: c, f: 0, t: 0, frames: frames, PD: PD, z: z };
+    paint(c, frames[0], z); players.push(p);
+    return c;
+  }
+  function step(p, dt) {
+    p.t += dt;
+    var dur = p.PD.frames[p.f] + (!p.PD.loop && p.f === p.PD.frames.length - 1 ? HOLD + (p.PD.hold ? 900 : 0) : 0);
+    if (p.t < dur) return;
+    p.t -= dur; p.f = (p.f + 1) % p.PD.frames.length; paint(p.c, p.frames[p.f], p.z);
+  }
+  try {
+    SE.Foes.BUILTIN.forEach(function (F) {
+      var sec = document.createElement('section'); sec.className = 'card'; sec.id = F.id;
+      var S = SE.Foes.skillById(F.skills[0]);
+      sec.innerHTML = '<div class="sec-head"><h2></h2><p></p></div><div class="foe-grid"></div><div class="foe-one"></div>';
+      sec.querySelector('h2').textContent = F.name;
+      sec.querySelector('p').textContent = F.family + ', ' + F.size + ' px · HP ' + F.stats.hp + ', speed ' + F.stats.spd + ' · skill ' + S.name + ' (power ' + S.damage.power + (S.status ? ', ' + S.status.id + ' ' + Math.round(S.status.chance * 100) + '%' : '') + ')';
+      var grid = sec.querySelector('.foe-grid'), one = sec.querySelector('.foe-one');
+      SE.Foes.ORDER.filter(function (p) { return F.poses.indexOf(p) >= 0; }).forEach(function (pose) {
+        var cell = document.createElement('div'); cell.className = 'foe-cell';
+        var c = player(F, pose, Z); c.setAttribute('role', 'img'); c.setAttribute('aria-label', F.name + ', ' + pose + ' animation');
+        cell.appendChild(c); cell.appendChild(document.createTextNode(pose));
+        grid.appendChild(cell);
+        one.appendChild(player(F, pose, 1));
+      });
+      one.appendChild(document.createTextNode('1x'));
+      root.appendChild(sec);
+    });
+    var last = performance.now();
+    (function tick(now) { var dt = Math.min(200, now - last); last = now; players.forEach(function (p) { step(p, dt); }); requestAnimationFrame(tick); })(last);
+  } catch (e) { var el = document.getElementById('err'); el.hidden = false; el.textContent = 'Error: ' + e.message; throw e; }
+})();
+</script>
+</body>
+</html>
