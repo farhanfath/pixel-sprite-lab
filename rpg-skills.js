@@ -575,7 +575,8 @@
   var SPOTS = { party: [[214, 80], [236, 102], [258, 124]], enemy: [[74, 80], [52, 102], [30, 124]] };
   var q = new URLSearchParams(location.search), seed = (+q.get('seed') >>> 0) || 7, B = null, run = null;
   // "Enemies": off (the default) the three heroes above; a foe roster (engine/foes.js, ?foes=<id>) fights instead, its foes
-  // placed by SE.Foes.place and their own skills added to the battle's (and kept out of the party's menu)
+  // placed by SE.Foes.place and their own skills added to the battle's under "foe:<id>" (skill ids cannot hold ":"), so a
+  // saved skill with the same id is neither replaced nor hidden; only those keys stay out of the party's menu
   var ROSTERS = SE.Foes ? SE.Foes.ROSTERS : [], FOE_SKILL = {}, roster = ROSTERS.filter(function (r) { return r.id === q.get('foes'); })[0] || null;
   (SE.Foes ? SE.Foes.SKILLS : []).forEach(function (S) { FOE_SKILL[S.id] = S; });
   bt.foes = document.getElementById('btFoes');
@@ -584,11 +585,12 @@
     bt.foes.value = roster ? roster.id : '';
     bt.foes.addEventListener('change', function () { roster = ROSTERS.filter(function (r) { return r.id === bt.foes.value; })[0] || null; newBattle(); renderMenu(); if (btLoop) btLoop.redraw(); });
   }
-  function battleSkills() { var m = allSkills(); if (roster) Object.keys(FOE_SKILL).forEach(function (id) { m[id] = FOE_SKILL[id]; }); return m; }
+  function battleSkills() { var m = allSkills(); if (roster) Object.keys(FOE_SKILL).forEach(function (id) { m['foe:' + id] = FOE_SKILL[id]; }); return m; }
+  function foeKey(id) { return FOE_SKILL[id] ? 'foe:' + id : id; }
   bt.auto.checked = q.get('auto') !== '0' && !still;
 
   function newBattle() {
-    var enemies = roster ? SE.Foes.units(roster.foes) : ENEMIES, foeAt = roster && SE.Foes.place(enemies.map(function (e) { return e.foe; }));
+    var enemies = roster ? SE.Foes.units(roster.foes).map(function (e) { e.attack = foeKey(e.attack); e.skills = e.skills.map(foeKey); return e; }) : ENEMIES, foeAt = roster && SE.Foes.place(enemies.map(function (e) { return e.foe; }));
     B = SE.Battle.create({ party: PARTY, enemies: enemies, skills: battleSkills(), seed: seed });
     B.units.forEach(function (u) { var s = u.foe ? foeAt[+u.key.slice(1)] : SPOTS[u.side][+u.key.slice(1)]; u.view = { p: u.p, x: s[0], y: s[1], dir: u.side === 'party' ? 'left' : 'right' }; if (u.foe) u.view.foe = u.foe; u.shown = u.hp; u.koAt = null; });
     run = { step: 'begin', at: btLoop ? btLoop.at : 0, numbers: [], sounds: [], banner: null, act: null };
@@ -742,7 +744,7 @@
       button('Skill', function () { m.stage = 'skill'; renderMenu(); }, 'btn btn-sm');
       button('Defend', function () { go('defend'); }, 'btn btn-sm');
     } else if (m.stage === 'skill') {
-      Object.keys(B.skills).filter(function (id) { return !FOE_SKILL[id]; }).forEach(function (id) { var S = B.skills[id]; button(S.name, function () { if (S.target === 'self') go(id, u.key); else if (S.area) go(id, null); else { m.stage = 'target'; m.skill = id; renderMenu(); } }); });
+      Object.keys(B.skills).filter(function (id) { return id.indexOf('foe:') !== 0; }).forEach(function (id) { var S = B.skills[id]; button(S.name, function () { if (S.target === 'self') go(id, u.key); else if (S.area) go(id, null); else { m.stage = 'target'; m.skill = id; renderMenu(); } }); });
       button('Back', function () { m.stage = 'root'; renderMenu(); });
     } else {
       SE.Battle.targets(B, u, B.skills[m.skill]).forEach(function (t) { button(t.name + ' ' + t.hp + '/' + t.maxHp, function () { go(m.skill, t.key); }); });
