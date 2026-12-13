@@ -4,18 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Foes · Pixel Sprite Lab: non-human enemies drawn by the engine</title>
-<meta name="description" content="Non-human foes for Pixel Sprite Lab: a moss slime, a poison mushroom, a wild boar and its elite, drawn live by the engine in idle, attack, cast, hurt and KO poses.">
+<meta name="description" content="Non-human foes for Pixel Sprite Lab: a moss slime, a poison mushroom, a wild boar and its elite, a cave bat and a temple stone golem, drawn live by the engine in idle, attack, cast, hurt and KO poses, and the battle line-ups they fight in.">
 <link rel="canonical" href="https://pixel-sprite-lab.farhanfath.com/foes.html">
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <meta name="theme-color" content="#1d191e">
 <link rel="preload" href="assets/fonts/pixelify-sans-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="lab.css?v=7f1137b7">
 <style>
-  .foe-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+  .foe-grid { display: flex; flex-wrap: wrap; gap: 14px; }
   .foe-cell { display: grid; gap: 6px; justify-items: center; color: var(--muted); font-size: 13px; }
   .foe-cell canvas { image-rendering: pixelated; border: 2px solid var(--edge); background: var(--well); }
   .foe-one { display: flex; gap: 10px; align-items: flex-end; margin-top: 14px; color: var(--muted); font-size: 13px; }
   .foe-one canvas { image-rendering: pixelated; }
+  .foe-rosters { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 14px; }
+  .foe-rosters a { display: grid; gap: 6px; color: var(--muted); font-size: 13px; text-decoration: none; }
+  .foe-rosters a:hover span, .foe-rosters a:focus-visible span { color: var(--ink, #f1e8dc); text-decoration: underline; }
+  .foe-rosters canvas { image-rendering: pixelated; border: 2px solid var(--edge); width: 100%; height: auto; }
 </style>
 </head>
 <body>
@@ -29,7 +33,7 @@
     </nav>
     <div class="hero-copy">
       <h1>Foes</h1>
-      <p class="lede">Non-human enemies from <code>pixel-sprite-foe</code> presets: a family (blob, quadruped), colours, parts and a frame size. <span>Each is drawn native at its own size, facing right, by the same engine as the characters. Shown at 4x, with the real size below.</span></p>
+      <p class="lede">Non-human enemies from <code>pixel-sprite-foe</code> presets: a family (blob, quadruped, flyer, golem), colours, parts and a frame size. <span>Each is drawn native at its own size, facing right, by the same engine as the characters. Shown at 4x, with the real size below.</span></p>
     </div>
   </div>
 </header>
@@ -43,8 +47,10 @@
 
 <script src="skills/pixel-sprite-lab/engine/palette.js?v=f5c20520"></script>
 <script src="skills/pixel-sprite-lab/engine/raster.js?v=5879944c"></script>
+<script src="skills/pixel-sprite-lab/engine/env-kit.js?v=086da19e"></script>
+<script src="skills/pixel-sprite-lab/engine/atlas.js?v=8bf176ff"></script>
 <script src="skills/pixel-sprite-lab/engine/poses.js?v=0e1d0f7c"></script>
-<script src="skills/pixel-sprite-lab/engine/foes.js?v=07db8b46"></script>
+<script src="skills/pixel-sprite-lab/engine/foes.js?v=66b49eb5"></script>
 <script>
 (function () {
   'use strict';
@@ -74,10 +80,13 @@
   try {
     SE.Foes.BUILTIN.forEach(function (F) {
       var sec = document.createElement('section'); sec.className = 'card'; sec.id = F.id;
-      var S = SE.Foes.skillById(F.skills[0]);
+      var skills = F.skills.map(function (id) {
+        var S = SE.Foes.skillById(id), k = S.damage.kind === 'heal' ? (S.target === 'self' ? 'self' : 'self and allies') : 'power ' + S.damage.power;
+        return S.name + ' (' + k + (S.status ? ', ' + S.status.id + ' ' + Math.round(S.status.chance * 100) + '%' : '') + ')';
+      });
       sec.innerHTML = '<div class="sec-head"><h2></h2><p></p></div><div class="foe-grid"></div><div class="foe-one"></div>';
       sec.querySelector('h2').textContent = F.name;
-      sec.querySelector('p').textContent = F.family + ', ' + F.size + ' px · HP ' + F.stats.hp + ', speed ' + F.stats.spd + ' · skill ' + S.name + ' (power ' + S.damage.power + (S.status ? ', ' + S.status.id + ' ' + Math.round(S.status.chance * 100) + '%' : '') + ')';
+      sec.querySelector('p').textContent = F.family + ', ' + F.size + ' px · HP ' + F.stats.hp + ', speed ' + F.stats.spd + ' · ' + (skills.length > 1 ? 'skills ' : 'skill ') + skills.join(', ');
       var grid = sec.querySelector('.foe-grid'), one = sec.querySelector('.foe-one');
       SE.Foes.ORDER.filter(function (p) { return F.poses.indexOf(p) >= 0; }).forEach(function (pose) {
         var cell = document.createElement('div'); cell.className = 'foe-cell';
@@ -89,8 +98,38 @@
       one.appendChild(document.createTextNode('1x'));
       root.appendChild(sec);
     });
+    // battle line-ups: the enemy half of the RPG Kit's battle stage (wall 44 px, wood floor), each foe where SE.Foes.place
+    // puts it, idling; a click opens that fight in the RPG Kit
+    var BW = 128, BH = 132, WALL = 44, rosters = document.createElement('section');
+    rosters.className = 'card'; rosters.id = 'rosters';
+    rosters.innerHTML = '<div class="sec-head"><h2>Battle line-ups</h2><p>The enemy side of the RPG Kit battle, one to three foes per fight, placed as the battle places them. Open one to fight it there (Enemies menu, or <code>rpg.html?foes=&lt;id&gt;</code>).</p></div><div class="foe-rosters"></div>';
+    var wall = SE.Env.render('wall', 0), floor = SE.Env.render('floor_wood_a', 0);
+    function tile(r) { var c = document.createElement('canvas'); c.width = r.w; c.height = r.h; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(r.data), r.w, r.h), 0, 0); return c; }
+    var wallC = tile(wall), floorC = tile(floor), stages = [];
+    SE.Foes.ROSTERS.forEach(function (R) {
+      var list = R.foes.map(SE.Foes.byId), at = SE.Foes.place(list), a = document.createElement('a');
+      a.href = 'rpg.html?foes=' + R.id + '#battle';
+      var c = canvasFor(BW, BH, 2); c.setAttribute('role', 'img'); c.setAttribute('aria-label', R.name + ', on the battle stage');
+      a.appendChild(c); var cap = document.createElement('span'); cap.textContent = R.name; a.appendChild(cap);
+      rosters.querySelector('.foe-rosters').appendChild(a);
+      var units = list.map(function (F, i) {
+        var mk = SE.Foes.marks(F), fr = SE.Foes.POSES.idle.frames.map(function (_, f) { return tile(SE.Foes.render(F, { pose: 'idle', frame: f })); });
+        return { x: at[i][0] - mk.anchor.x, y: at[i][1] - mk.anchor.y, foot: at[i][1], fr: fr, seed: i * 370 };
+      }).sort(function (p, q) { return p.foot - q.foot; });
+      stages.push({ c: c, units: units });
+    });
+    root.appendChild(rosters);
+    var idleTotal = SE.Foes.POSES.idle.frames.reduce(function (s, x) { return s + x; }, 0);
+    function idleAt(t) { t %= idleTotal; for (var f = 0; f < SE.Foes.POSES.idle.frames.length; f++) { t -= SE.Foes.POSES.idle.frames[f]; if (t < 0) return f; } return 0; }
+    function drawStage(s, now) {
+      var src = s.scene || (s.scene = canvasFor(BW, BH, 1)), g = src.getContext('2d');
+      for (var x = 0; x < BW; x += 16) { for (var y = WALL - 32; y > -32; y -= 32) g.drawImage(wallC, x, y); for (var y2 = WALL; y2 < BH; y2 += 16) g.drawImage(floorC, x, y2); }
+      g.fillStyle = 'rgba(40,24,40,0.22)'; g.fillRect(0, WALL, BW, 3);
+      s.units.forEach(function (u) { g.drawImage(u.fr[idleAt(now + u.seed)], u.x, u.y); });
+      var o = s.c.getContext('2d'); o.imageSmoothingEnabled = false; o.drawImage(src, 0, 0, s.c.width, s.c.height);
+    }
     var last = performance.now();
-    (function tick(now) { var dt = Math.min(200, now - last); last = now; players.forEach(function (p) { step(p, dt); }); requestAnimationFrame(tick); })(last);
+    (function tick(now) { var dt = Math.min(200, now - last); last = now; players.forEach(function (p) { step(p, dt); }); stages.forEach(function (s) { drawStage(s, now); }); requestAnimationFrame(tick); })(last);
   } catch (e) { var el = document.getElementById('err'); el.hidden = false; el.textContent = 'Error: ' + e.message; throw e; }
 })();
 </script>

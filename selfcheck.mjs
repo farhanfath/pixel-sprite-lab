@@ -32,6 +32,10 @@
 // frame 2 inside the frame, hurt differs from idle, idle moves), each rule shown to fail on a mutated render; their sheets and
 // presets (examples/foes.json), mistakes refused by field name, their skill presets valid; --foes adds manifest.foes; 1.7 still
 // validates and 1.8 is exact.
+// Round A2: the flyer (Kelelawar Gua) and golem (Golem Batu Candi) pass the same rules; the bat hovers (4+ clear rows in idle,
+// attack, hurt) and falls to the floor on ko, the golem's cast lights its relief, each shown to fail on a mutated render; the
+// battle line-ups (SE.Foes.ROSTERS) hold 1-3 known foes placed inside the enemy half of the stage, every one plays to a winner on
+// 10 seeds, and the battle's default (no ?foes) code path keeps its numbers, effect point, melee gap and Heroes default.
 // Palette: every pixel of every frame (presets, examples, all classes on every preset, VFX, status overlays) and of the exported sheets
 // comes from the engine palette, and no debug marker colour (magenta/cyan event dots, red marks) reaches a sheet.
 // Run: node selfcheck.mjs
@@ -864,7 +868,8 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
 // the 1.8 sample (Robin, --vfx fire, --foes builtin): the current exporter writes exactly this
 {
   const v18 = JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures/manifest-v1.8.json'), 'utf8'));
-  // pinned to the four round-A1 foes: later foes (A2 on) add to --foes builtin, the A1 output must stay byte for byte
+  // pinned to the four round-A1 foes: later foes (A2 on) add to --foes builtin; A2 added Raungan to the elite, so its skills and
+  // manifest.skills grew, its sheet pixels did not
   const A1 = ['lendir-lumut', 'jamur-racun', 'babi-hutan', 'babi-hutan-raja'];
   const m = buildAll(loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples/characters.json')).slice(0, 1), parseVfx('fire'), undefined, null, null, loadFoes('builtin').filter((f) => A1.includes(f.id)));
   const size = (rel) => (m.files[rel] ? { w: m.files[rel].w, h: m.files[rel].h } : null);
@@ -1043,6 +1048,62 @@ function foeErrors(F, R) {
     const errs = foeErrors(F, wrap(F, mutate));
     need(errs.some((e) => re.test(e)), `foe mutation "${what}" was not caught (${errs.slice(0, 3).join('; ') || 'no error'})`);
   }
+  // round A2, the flyer: every idle, attack and hurt frame its family lists as in the air keeps 4+ clear rows above the floor
+  // (it hovers), and the last two ko frames lie on it; the golem: its cast lights the relief (glow pixels at the release, 4x the idle's eyes)
+  const lowest = (r) => { for (let y = r.h - 1; y >= 0; y--) for (let x = 0; x < r.w; x++) if (r.data[(y * r.w + x) * 4 + 3] === 255) return y; return -1; };
+  const hoverErrors = (F, R) => {
+    const E = [], { h } = SE.Foes.dims(F.size), air = SE.Foes.FAMILIES[F.family].air;
+    for (const pose of F.poses) SE.Foes.POSES[pose].frames.forEach((_, f) => {
+      const low = lowest(R(pose, f)), n = SE.Foes.POSES[pose].frames.length;
+      if (pose !== 'ko' && (air[pose] || []).includes(f) && low > h - 6) E.push(`${F.id}/${pose}#${f}: touches the floor (lowest row ${low}), a flyer hovers`);
+      if (pose === 'ko' && f >= n - 2 && low < h - 4) E.push(`${F.id}/ko#${f}: still in the air (lowest row ${low}), it should fall to the floor`);
+    });
+    return E;
+  };
+  const K = SE.Foes.byId('kelelawar-gua'), G = SE.Foes.byId('golem-batu-candi');
+  for (const F of SE.Foes.BUILTIN.filter((f) => f.family === 'flyer')) for (const e of hoverErrors(F, R0(F))) fail(e);
+  need(SE.Foes.FAMILIES.flyer.air.idle.length === 4 && SE.Foes.FAMILIES.flyer.air.attack.length === 4, 'flyer: idle and attack should be in the air in every frame');
+  const glowSet = new Set(SE.color.ramp(G.colors.glow).map((c) => c.join(',')));
+  const glowPx = (r) => { let n = 0; for (let i = 0; i < r.data.length; i += 4) if (r.data[i + 3] === 255 && glowSet.has(`${r.data[i]},${r.data[i + 1]},${r.data[i + 2]}`)) n++; return n; };
+  const castGlow = (R) => glowPx(R('cast', SE.Foes.POSES.cast.release)) >= 4 * Math.max(1, glowPx(R('idle', 0)));
+  need(castGlow(R0(G)), 'golem: the cast does not light the relief');
+  // their mutations: a bat with its feet on the floor, a ko bat that stays up, a cast without its glow
+  for (const [what, F, re, mutate] of [
+    ['flyer on the floor', K, /a flyer hovers/, (r, p, f) => p === 'idle' && f === 1 && put(r, 16, r.h - 3, [60, 48, 68, 255])],
+    ['ko flyer stays up', K, /should fall to the floor/, (r, p, f) => p === 'ko' && f === 3 && r.data.set(SE.Foes.render(K, { pose: 'idle', frame: 0 }).data)]
+  ]) { foeMutations++; const errs = hoverErrors(F, wrap(F, mutate)); need(errs.some((e) => re.test(e)), `foe mutation "${what}" was not caught (${errs.join('; ') || 'no error'})`); }
+  foeMutations++; need(!castGlow(wrap(G, (r, p) => p === 'cast' && r.data.set(SE.Foes.render(G, { pose: 'idle', frame: 0 }).data))), 'foe mutation "golem cast without glow" was not caught');
+  // the battle line-ups: known foes, 1 to 3 each, every frame inside the enemy half of the 288x132 stage (clear of the left edge
+  // by 2 px, of the party's front at x 198, the top and the floor's bottom); SE.Foes.SPOTS is the battle's enemy SPOTS
+  const BW = 288, BH = 132, rs = fs.readFileSync(path.join(HERE, 'rpg-skills.js'), 'utf8');
+  need(rs.includes(`enemy: ${JSON.stringify(SE.Foes.SPOTS).replace(/,/g, ', ')}`), 'SE.Foes.SPOTS differs from the enemy SPOTS of rpg-skills.js');
+  need(new Set(SE.Foes.ROSTERS.map((r) => r.id)).size === SE.Foes.ROSTERS.length && SE.Foes.ROSTERS.length >= 6, 'foe rosters: ids not unique');
+  for (const R of SE.Foes.ROSTERS) {
+    const list = R.foes.map((id) => SE.Foes.byId(id));
+    need(list.length >= 1 && list.length <= 3 && list.every(Boolean), `roster ${R.id}: 1 to 3 known foes`);
+    const at = SE.Foes.place(list);
+    list.forEach((F, i) => {
+      const { w, h } = SE.Foes.dims(F.size), [x, y] = at[i];
+      need(x - (w >> 1) >= 2 && x + (w >> 1) <= BW / 2 + 54 && y - (h - 2) >= 0 && y < BH && SE.Foes.SPOTS.some((s) => s[1] === y), `roster ${R.id}: ${F.id} at ${x},${y} leaves the enemy side of the stage`);
+    });
+    need(new Set(at.map((p) => p[1])).size === at.length, `roster ${R.id}: two foes on one row`);
+    const us = SE.Foes.units(R.foes);
+    need(new Set(us.map((u) => u.name)).size === us.length && us.every((u, i) => u.attack === list[i].skills[0] && u.hp === list[i].stats.hp && u.spd === list[i].stats.spd), `roster ${R.id}: battle units (names, attack, stats)`);
+    // each line-up plays to a winner against the battle's heroes on 10 seeds (the RPG Kit's party: 100/125/95 HP)
+    const sk = Object.fromEntries(SE.Skills.BUILTIN.concat(SE.Foes.SKILLS).map((s) => [s.id, s]));
+    const party = [{ name: 'Farhan', hp: 100, spd: 12, attack: 'slash', skills: ['fireball', 'icespike', 'thunder'] }, { name: 'Nova', hp: 125, spd: 9, attack: 'slash', skills: ['heal'] }, { name: 'Maya', hp: 95, spd: 14, attack: 'arrow', skills: ['poisonrain'] }];
+    for (let seed = 1; seed <= 10; seed++) {
+      const b = SE.Battle.create({ party, enemies: us, skills: sk, seed }); let rounds = 0;
+      while (!SE.Battle.winner(b) && rounds < 400) { const r = SE.Battle.begin(b); if (!r.skip && !r.ko) { const a = SE.Battle.ai(b, r.unit); SE.Battle.act(b, r.unit, a.skill, a.target); } SE.Battle.next(b); rounds++; }
+      need(!!SE.Battle.winner(b), `roster ${R.id}, seed ${seed}: no winner after 400 turns`);
+    }
+  }
+  for (const [what, fn, re] of [['unknown foe in a roster', () => SE.Foes.units(['naga-gua']), /unknown foe: naga-gua/], ['4 foes placed', () => SE.Foes.place([K, K, K, K]), /1 to 3 foes/]]) {
+    let msg = ''; try { fn(); } catch (e) { msg = e.message; } foeMutations++; need(re.test(msg), `foe mutation "${what}" was not caught (${msg || 'accepted'})`);
+  }
+  // the battle's default (no ?foes) draws as before: a character's numbers at y - 52, effects at y - 22, melee 22 px away
+  need(/if \(r\.heal && !S\.damage\.power\)/.test(rs) && !SE.Skills.BUILTIN.concat(SE.Skills.OPTIN).some((s) => s.damage.kind === 'heal' && !s.damage.power), 'rpg-skills.js: a buff-only heal (power 0) should show its status, and no built-in skill may take that path');
+  need(/function numY\(V\) \{ if \(!V\.foe\) return V\.y - 52;/.test(rs) && /if \(!V\.foe\) return \{ x: V\.x, y: V\.y - 22 \};/.test(rs) && /: 22;/.test(rs) && /<option value="">Heroes<\/option>/.test(fs.readFileSync(path.join(HERE, 'rpg.html'), 'utf8')), 'rpg-skills.js: the default battle path changed (numbers, effect point, melee gap or the Heroes default)');
   // preset mistakes are refused, naming the field
   const bad = (F, edit, re, what) => { const c = JSON.parse(JSON.stringify(F)); edit(c); const errs = SE.Foes.validate(c); need(errs.some((e) => re.test(e)), `foe preset "${what}" not refused by field name (${errs.join('; ') || 'no error'})`); };
   bad(L, (c) => { c.format = 'pixel-sprite-skill'; }, /^format:/, 'wrong format');
@@ -1094,7 +1155,15 @@ function foeErrors(F, R) {
     need(SE.Skills.validate(S).length === 0 && !SE.Skills.byId(S.id), `foe skill ${S.id}: invalid, or also a hero skill`);
     need(SE.Foes.BUILTIN.some((f) => f.skills.includes(S.id)), `foe skill ${S.id}: no foe uses it`);
   }
-  need(JSON.stringify(SE.Foes.SKILLS.find((s) => s.id === 'semburan-spora').effect.id) === '"poisonrain"' && SE.Foes.SKILLS.filter((s) => s.pose === 'attack').every((s) => s.moves.map((m) => m.do).join() === 'blink,home'), 'foe skills: Tabrak/Seruduk blink and go home, Semburan Spora is a poison rain');
+  need(JSON.stringify(SE.Foes.SKILLS.find((s) => s.id === 'semburan-spora').effect.id) === '"poisonrain"' && SE.Foes.SKILLS.filter((s) => s.pose === 'attack' && s.target === 'enemy').every((s) => s.moves.map((m) => m.do).join() === 'blink,home'), 'foe skills: the attack-pose hits (Tabrak, Seruduk, Gigitan, Hantam) blink and go home, Semburan Spora is a poison rain');
+  { const KB = SE.Foes.skillById('kulit-batu');
+    need(KB.target === 'self' && KB.pose === 'cast' && KB.damage.kind === 'heal' && KB.damage.power === 0 && KB.status.id === 'buff' && KB.status.chance === 1 && !KB.moves && G.skills.includes('kulit-batu') && G.poses.includes('cast'), 'foe skill kulit-batu: a self buff cast by the golem'); }
+  // Raungan (the elite): buff on itself and every living ally, kept in place (no dash), and it does that in a battle
+  { const RG = SE.Foes.skillById('raungan'), raja = SE.Foes.byId('babi-hutan-raja');
+    need(RG.target === 'ally' && RG.area && RG.damage.kind === 'heal' && RG.status.id === 'buff' && RG.status.chance === 1 && RG.moves.length === 1 && RG.moves[0].do === 'home' && raja.skills.includes('raungan'), 'foe skill raungan: an ally-area buff of the elite that stays home');
+    const b = SE.Battle.create({ party: [{ name: 'P', hp: 100, spd: 1, attack: 'slash', skills: [] }], enemies: SE.Foes.units(['kelelawar-gua', 'babi-hutan-raja', 'kelelawar-gua']), skills: Object.fromEntries(SE.Skills.BUILTIN.concat(SE.Foes.SKILLS).map((s) => [s.id, s])), seed: 3 });
+    const r = SE.Battle.act(b, 'e1', 'raungan', null);
+    need(r.all.length === 3 && r.all.every((x) => x.status === 'buff') && b.units.filter((u) => u.side === 'enemy').every((u) => u.status.buff === 2), 'foe skill raungan: should buff the elite and both bats'); }
   // GDD v0.2 section 5 numbers, as given
   const GDD = { 'lendir-lumut': [30, 8, 6, '32x24'], 'jamur-racun': [35, 7, 4, '32x32'], 'babi-hutan': [60, 9, 14, '48x32'], 'babi-hutan-raja': [160, 11, 18, '64x40'], 'kelelawar-gua': [28, 15, 7, '32x32'], 'golem-batu-candi': [90, 5, 12, '48x48'] };
   for (const [id, [hp, spd, power, size]] of Object.entries(GDD)) { const F = SE.Foes.byId(id); need(F && F.stats.hp === hp && F.stats.spd === spd && F.size === size && SE.Foes.skillById(F.skills[0]).damage.power === power, `foe ${id}: stats, size or power differ from the GDD`); }
@@ -1163,7 +1232,7 @@ console.log(`  vfx: ${Object.keys(SE.Vfx.ELEMENTS).length} elements + 1 custom c
 console.log(`  palette: ${palettePx} pixels of frames and exported sheets checked against the engine palette (no debug marker colours)`);
 console.log(`  status: ${SE.Status.list.length} overlays x 4 directions x 2 sizes = ${statusFrames} frames rendered (on the mascot and Nova); skills: ${SE.Skills.BUILTIN.length} built-in presets; battle: ${battleTurns} simulated turns; sfx: ${sfxCount} sounds rendered and checked as WAV`);
 console.log(`  sheet effects: ${SE.VfxSheet.pixelfx.length} from pixelfx + ${SE.VfxSheet.own.length} original (${(fxSheetPx / 1e6).toFixed(2)} Mpx) passed the VFX sheet rules; the originals drawn again by fx-forge.mjs (${fxOwnFrames} frames), byte for byte; ${fxMutations} mutations each caught`);
-console.log(`  foes: ${SE.Foes.BUILTIN.length} built-in (${Object.keys(SE.Foes.FAMILIES).join(', ')}) = ${foeFrames} frames checked against the foe frame rules; ${foeMutations} mutations each caught; ${SE.Foes.SKILLS.length} foe skill presets`);
+console.log(`  foes: ${SE.Foes.BUILTIN.length} built-in (${Object.keys(SE.Foes.FAMILIES).join(', ')}) = ${foeFrames} frames checked against the foe frame rules; ${foeMutations} mutations each caught; ${SE.Foes.SKILLS.length} foe skill presets; ${SE.Foes.ROSTERS.length} battle line-ups, each played to a winner on 10 seeds`);
 console.log(`  environment: ${SE.Env.list.length} items, ${envFrames} frames`);
 console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.0'))}, 1.1 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.1') || f.includes('1.1 rect'))}, 1.2 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.2') || f.includes('1.2 rect'))}, 1.3 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.3') || f.includes('1.3 rect'))}, 1.4 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.4') || f.includes('1.4 rect'))}, 1.5 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.5'))}, 1.6 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.6'))}, 1.7 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.7'))}, 1.8 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.8'))}, --hitbox valid=${!fails.some((f) => f.startsWith('manifest --hitbox'))} (default is ${(hitboxRatio * 100).toFixed(0)}% of its size), disk ${disk}`);
 console.log(`  checks: ${checks}, failed: ${fails.length}, time ${ms} ms`);

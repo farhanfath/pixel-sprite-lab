@@ -522,9 +522,51 @@
       if (PD.hold) a.hold = true;
       anims[p + '_right'] = a;
     });
+    var mk = marks(F);
+    return { image: img, frameW: d.w, frameH: d.h, anchor: mk.anchor, center: mk.center, top: mk.top, animations: anims };
+  }
+  // anchor, center (where effects hit) and top (damage numbers, status icons) of a foe, from its first idle frame; box = its
+  // opaque box there
+  function marks(F) {
     var r0 = render(F, { pose: 'idle', frame: 0 }), bb = SE.Atlas.opaqueBox(r0.data, r0.w, r0.h);
     var center = { x: bb.x + (bb.w >> 1), y: bb.y + (bb.h >> 1) };
-    return { image: img, frameW: d.w, frameH: d.h, anchor: r0.anchor, center: center, top: { x: center.x, y: bb.y }, animations: anims };
+    return { w: r0.w, h: r0.h, anchor: r0.anchor, center: center, top: { x: center.x, y: bb.y }, box: bb };
+  }
+
+  /* ---------- Battle placement (round A2): the RPG Kit's side view puts enemies on the left, facing right ----------
+     SPOTS = the three enemy feet of rpg-skills.js. One foe takes the middle slot, two the outer ones, three all of them with the
+     widest in the middle; a foe whose frame would cross the stage's left edge moves right until it clears it by 2 px. */
+  var SPOTS = [[74, 80], [52, 102], [30, 124]];
+  function place(list) {
+    var n = list.length, slots = n === 1 ? [1] : n === 2 ? [0, 2] : null;
+    if (n < 1 || n > 3) throw new Error('place: 1 to 3 foes');
+    if (!slots) {
+      var wi = 0; list.forEach(function (F, i) { if (dims(F.size).w > dims(list[wi].size).w) wi = i; });
+      var rest = [0, 2]; slots = list.map(function (F, i) { return i === wi ? 1 : rest.shift(); });
+    }
+    // a middle foe wider than a character (32) pushes the back foe right by the excess half, off its head
+    var mid = slots.indexOf(1), push = n === 3 ? Math.max(0, (dims(list[mid].size).w >> 1) - 16) : 0;
+    return list.map(function (F, i) { var s = SPOTS[slots[i]], d = dims(F.size); return [Math.max(s[0] + (slots[i] === 0 ? push : 0), (d.w >> 1) + 2), s[1]]; });
+  }
+  // battle line-ups from the GDD (section 5), for the Battle's "Enemies" choice and the bestiary previews
+  var ROSTERS = [
+    { id: 'lendir', name: '3 Lendir Lumut', foes: ['lendir-lumut', 'lendir-lumut', 'lendir-lumut'] },
+    { id: 'kelelawar', name: '2 Kelelawar Gua + Jamur Racun', foes: ['kelelawar-gua', 'jamur-racun', 'kelelawar-gua'] },
+    { id: 'babi', name: 'Babi Hutan + 2 Lendir', foes: ['lendir-lumut', 'babi-hutan', 'lendir-lumut'] },
+    { id: 'golem', name: 'Golem Batu Candi', foes: ['golem-batu-candi'] },
+    { id: 'golem-jamur', name: 'Golem + Jamur Racun', foes: ['golem-batu-candi', 'jamur-racun'] },
+    { id: 'elite', name: 'Babi Hutan Raja + 2 Kelelawar (elite)', foes: ['kelelawar-gua', 'babi-hutan-raja', 'kelelawar-gua'] }
+  ];
+  // a battle unit for SE.Battle: the first skill is its attack, the rest its skills; same foe twice gets A, B, C
+  function units(ids) {
+    var seen = {};
+    ids.forEach(function (id) { seen[id] = (seen[id] || 0) + 1; });
+    var count = {};
+    return ids.map(function (id) {
+      var F = byId(id); if (!F) throw new Error('unknown foe: ' + id);
+      count[id] = (count[id] || 0) + 1;
+      return { name: F.name + (seen[id] > 1 ? ' ' + 'ABC'[count[id] - 1] : ''), foe: F, hp: F.stats.hp, spd: F.stats.spd, attack: F.skills[0], skills: F.skills.slice(1) };
+    });
   }
 
   /* ---------- skill presets of the slice foes (plain "pixel-sprite-skill" v1, existing effects only) ----------
@@ -549,8 +591,13 @@
     Object.assign(charge('gigitan', 'Gigitan', '#8a3a5a', -12, 7, 50, 1), { react: 'hit' }),
     Object.assign(charge('hantam', 'Hantam', '#8a8478', -26, 12, 120, 3), { react: 'hit' }),
     S({ id: 'kulit-batu', name: 'Kulit Batu', element: '#a89a7a', target: 'self', pose: 'cast', trigger: 'release', effect: { id: 'heal', at: 'self', delay: 0, frames: [80, 80, 90, 100, 110, 130] },
-      hitStop: 0, shake: { amp: 0, ms: 0 }, damage: { kind: 'heal', power: 0, crit: 0 }, status: { id: 'buff', chance: 1, turns: 3 }, react: 'heal' }, CAST)
+      hitStop: 0, shake: { amp: 0, ms: 0 }, damage: { kind: 'heal', power: 0, crit: 0 }, status: { id: 'buff', chance: 1, turns: 3 }, react: 'heal' }, CAST),
+    // the elite's roar: "buff" on itself and every ally (target ally + area), in its attack pose since a quadruped has no cast;
+    // its one "home" move keeps the battle from dashing it to the first ally as a melee hit
+    S({ id: 'raungan', name: 'Raungan', element: '#e8b04a', target: 'ally', area: { stagger: 120 }, pose: 'attack', trigger: 'hit', effect: { id: 'heal', at: 'target', delay: 0, frames: [80, 80, 90, 100, 110, 130] }, moves: [{ at: 0, who: 'caster', do: 'home' }],
+      hitStop: 0, shake: { amp: 2, ms: 260 }, damage: { kind: 'heal', power: 0, crit: 0 }, status: { id: 'buff', chance: 1, turns: 2 }, react: 'heal' }, ATTACK)
   ];
+  function byId(id) { return BUILTIN.filter(function (f) { return f.id === id; })[0] || null; }
   function skillById(id) { return SKILLS.filter(function (s) { return s.id === id; })[0] || (SE.Skills && SE.Skills.byId(id)) || null; }
 
   /* ---------- the four slice foes (GDD v0.2 section 5; stats as given, power lives in the skill) ---------- */
@@ -563,9 +610,9 @@
     F({ id: 'babi-hutan', name: 'Babi Hutan', family: 'quadruped', size: '48x32', element: '#8a5a3a', colors: { body: '#6e4a32', snout: '#c08a78', mane: '#33231c', tusk: '#f1e6cc', hoof: '#2e2228', eye: '#e0a040' },
       parts: { tusks: 'short', mane: 'ridge' }, stats: { hp: 60, spd: 9 }, poses: ['idle', 'attack', 'hurt', 'ko'], skills: ['seruduk'] }),
     F({ id: 'babi-hutan-raja', name: 'Babi Hutan Raja', family: 'quadruped', size: '64x40', element: '#6a3a2a', colors: { body: '#4e3a3a', snout: '#a07070', mane: '#2a1e24', tusk: '#fff4d6', hoof: '#221a20', eye: '#ff6a3a' },
-      parts: { tusks: 'great', mane: 'crest', crown: 'gold' }, stats: { hp: 160, spd: 11 }, poses: ['idle', 'attack', 'hurt', 'ko'], skills: ['seruduk-raja'] }),
+      parts: { tusks: 'great', mane: 'crest', crown: 'gold' }, stats: { hp: 160, spd: 11 }, poses: ['idle', 'attack', 'hurt', 'ko'], skills: ['seruduk-raja', 'raungan'] }),
     // round A2
-    F({ id: 'kelelawar-gua', name: 'Kelelawar Gua', family: 'flyer', size: '32x32', element: '#8a3a5a', colors: { body: '#3c3044', wing: '#84485c', belly: '#7a6a78', fang: '#f2ead8', eye: '#ff7a2a' },
+    F({ id: 'kelelawar-gua', name: 'Kelelawar Gua', family: 'flyer', size: '32x32', element: '#8a3a5a', colors: { body: '#56465f', wing: '#94506a', belly: '#7a6a78', fang: '#f2ead8', eye: '#ff7a2a' },
       stats: { hp: 28, spd: 15 }, poses: ['idle', 'attack', 'hurt', 'ko'], skills: ['gigitan'] }),
     F({ id: 'golem-batu-candi', name: 'Golem Batu Candi', family: 'golem', size: '48x48', element: '#8a8478', colors: { body: '#86817a', moss: '#6f8a3a', glow: '#7fe6d4' },
       parts: { relief: 'kawung', moss: 'patch' }, stats: { hp: 90, spd: 5 }, poses: ['idle', 'attack', 'cast', 'hurt', 'ko'], skills: ['hantam', 'kulit-batu'] })
@@ -637,7 +684,7 @@
   SE.Foes = {
     FORMAT: FORMAT, VERSION: VERSION, ORDER: ORDER, NEED: NEED, POSES: POSES, FAMILIES: FAMILIES, BUILTIN: BUILTIN, SKILLS: SKILLS,
     list: BUILTIN.map(function (f) { return f.id; }),
-    byId: function (id) { return BUILTIN.filter(function (f) { return f.id === id; })[0] || null; },
+    byId: byId, marks: marks, place: place, SPOTS: SPOTS, ROSTERS: ROSTERS, units: units,
     skillById: skillById, validate: validate, render: render, buildSheet: buildSheet, dims: dims
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

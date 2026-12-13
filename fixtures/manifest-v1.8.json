@@ -8760,7 +8760,8 @@
     "spd": 11
    },
    "skills": [
-    "seruduk-raja"
+    "seruduk-raja",
+    "raungan"
    ],
    "poses": [
     "idle",
@@ -9200,6 +9201,74 @@
     "turns": 1
    },
    "react": "hit"
+  },
+  "raungan": {
+   "format": "pixel-sprite-skill",
+   "version": 1,
+   "id": "raungan",
+   "name": "Raungan",
+   "element": "#e8b04a",
+   "target": "ally",
+   "area": {
+    "stagger": 120
+   },
+   "pose": "attack",
+   "trigger": "hit",
+   "effect": {
+    "id": "heal",
+    "at": "target",
+    "delay": 0,
+    "frames": [
+     80,
+     80,
+     90,
+     100,
+     110,
+     130
+    ]
+   },
+   "moves": [
+    {
+     "at": 0,
+     "who": "caster",
+     "do": "home"
+    }
+   ],
+   "hitStop": 0,
+   "shake": {
+    "amp": 2,
+    "ms": 260
+   },
+   "damage": {
+    "kind": "heal",
+    "power": 0,
+    "crit": 0
+   },
+   "status": {
+    "id": "buff",
+    "chance": 1,
+    "turns": 2
+   },
+   "react": "heal",
+   "phases": {
+    "windup": {
+     "frames": [
+      130,
+      70
+     ]
+    },
+    "impact": {
+     "frames": [
+      110
+     ]
+    },
+    "recovery": {
+     "frames": [
+      220
+     ],
+     "rest": 240
+    }
+   }
   }
  },
  "sfx": {
@@ -9237,6 +9306,14 @@
    },
    "seruduk-raja_impact": {
     "file": "sfx/seruduk-raja_impact.wav",
+    "ms": 180
+   },
+   "raungan_cast": {
+    "file": "sfx/raungan_cast.wav",
+    "ms": 160
+   },
+   "raungan_impact": {
+    "file": "sfx/raungan_impact.wav",
     "ms": 180
    },
    "status_burn": {
