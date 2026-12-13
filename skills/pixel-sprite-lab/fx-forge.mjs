@@ -35,15 +35,16 @@ const hash = (x, y, k) => { const v = Math.sin(Math.floor(x) * 12.9898 + Math.fl
 /* One frame: ci = ramp step per pixel (-1 = empty), L = additive light (RGB, 0..1+). fade scales every alpha (the driver
    fades the last frames). Drawing outside the canvas sets clip (the forge refuses a clipped effect). */
 class Frame {
-  constructor(w, h, ramp, fade) { this.w = w; this.h = h; this.ci = new Int8Array(w * h).fill(-1); this.L = new Float32Array(w * h * 3); this.hi = new Int8Array(w * h).fill(-1); this.ha = new Float32Array(w * h); this.ramp = ramp; this.fade = fade; this.clip = false; }
-  // haze: a translucent layer under the colour pixels (smoke), one ramp step per pixel, alpha laid over what is there
+  constructor(w, h, ramp, fade) { this.w = w; this.h = h; this.ci = new Int8Array(w * h).fill(-1); this.L = new Float32Array(w * h * 3); this.hc = new Float32Array(w * h * 3); this.ha = new Float32Array(w * h); this.ramp = ramp; this.fade = fade; this.clip = false; }
+  // haze: a translucent layer under the colour pixels (smoke): ramp step i at alpha a laid over what is there (colours blend)
   haze(cx, cy, r, i, a) {
     a *= this.fade; if (a <= 0) return;
     for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++) for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) {
       const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / r; if (d >= 1) continue;
       if (x < 1 || y < 1 || x >= this.w - 1 || y >= this.h - 1) { this.clip = this.clip || [x, y]; continue; }
-      const p = y * this.w + x, k = a * Math.min(1, (1 - d) * 2.2);
-      this.ha[p] = k + this.ha[p] * (1 - k); this.hi[p] = i;
+      const p = y * this.w + x, k = a * Math.min(1, (1 - d) * 2.2), c = this.ramp[i];
+      this.ha[p] = k + this.ha[p] * (1 - k);
+      for (let q = 0; q < 3; q++) this.hc[p * 3 + q] = (c[q] / 255) * k + this.hc[p * 3 + q] * (1 - k);
     }
   }
   px(x, y, i, a = 1) {
@@ -80,8 +81,9 @@ class Frame {
       this.L[o] += rgb[0] * k; this.L[o + 1] += rgb[1] * k; this.L[o + 2] += rgb[2] * k;
     }
   }
-  // -> straight-alpha RGBA. onSolid: how much light brightens a colour pixel. Translucent pixels in steps of 8, alpha < 12 dropped.
-  composite(onSolid) {
+  // -> straight-alpha RGBA. onSolid: how much light brightens a colour pixel. Translucent pixels in steps of q (8 unless the
+  // effect asks for coarser steps: fewer distinct colours, a smaller PNG), alpha < 12 dropped.
+  composite(onSolid, q = 8) {
     const out = new Uint8Array(this.w * this.h * 4), R = this.ramp;
     for (let p = 0; p < this.w * this.h; p++) {
       const o = p * 4, l = p * 3, i = this.ci[p];
@@ -91,12 +93,12 @@ class Frame {
         continue;
       }
       // light and haze: premultiplied colour = haze colour * its alpha + light; alpha = haze alpha + the light's strength
-      const ha = this.hi[p] >= 0 ? this.ha[p] : 0, hc = ha ? R[this.hi[p]] : null;
-      const P = [0, 1, 2].map((c) => (hc ? (hc[c] / 255) * ha : 0) + this.L[l + c]), m = Math.max(P[0], P[1], P[2]);
+      const ha = this.ha[p];
+      const P = [0, 1, 2].map((c) => this.hc[l + c] + this.L[l + c]), m = Math.max(P[0], P[1], P[2]);
       const A = Math.min(1, ha + Math.max(this.L[l], this.L[l + 1], this.L[l + 2]) * (1 - ha));
       if (m <= 0 || A * 255 < 12) continue;
-      for (let c = 0; c < 3; c++) out[o + c] = Math.min(255, Math.round(Math.min(1, P[c] / A) * 255 / 8) * 8);
-      out[o + 3] = Math.min(248, Math.round(A * 255 / 8) * 8);
+      for (let c = 0; c < 3; c++) out[o + c] = Math.min(255, Math.round(Math.min(1, P[c] / A) * 255 / q) * q);
+      out[o + 3] = Math.min(256 - q, Math.round(A * 255 / q) * q);
     }
     return out;
   }
@@ -105,107 +107,156 @@ class Frame {
 /* ---------- the effects. Each: canvas w x h, pivot (ground or contact point), n frames, seed, onSolid, make(rand, ramp)
    -> { step(dt, t), draw(F, t, i) }. Ramp steps: 0..4 the element ramp dark -> light, 5 its core colour, 6 white. ---------- */
 
-// Fireball, landing. A flame dome of hot cells that cool through the ramp, tongues of flame licking up from the ground,
-// an ember fountain whose embers fall, lie on the ground and cool, cracks that glow and go dark, and dark smoke rolling out.
+// Fireball, landing. The ball arrives with its tail, bursts in a white-hot flash, and a dome of hot cells boils up and
+// cools through the ramp into a column of smoke that spreads into a cap. Tongues of flame lick up from the ground and
+// leave small fires behind; sharp sparks shoot out on short tails; a ring of dust and stone chips rolls out over the
+// ground; embers fall and cool where they land; cracks glow and go dark.
 function fireballBlast(rand, ramp) {
-  const S = 1.4, W = 216, G = 142, CX = 108, cells = [], embers = [], smoke = [], cracks = [], tongues = [];
-  const heat = (T) => (T > 0.88 ? 6 : T > 0.68 ? 5 : T > 0.6 ? 4 : T > 0.44 ? 3 : T > 0.3 ? 2 : T > 0.15 ? 1 : 0);
-  const yellow = ramp[5].map((v) => v / 255), orange = ramp[3].map((v) => v / 255), white = [1, 1, 1];
-  for (let k = 0; k < 72; k++) {
-    const a = -Math.PI * (0.1 + 0.8 * rand()), sp = (50 + rand() * 100) * S;
-    cells.push({ x: CX + (rand() - 0.5) * 8 * S, y: G - (3 + rand() * 4) * S, vx: Math.cos(a) * sp * 0.95, vy: Math.sin(a) * sp, r0: (2.6 + rand() * 3.6) * S, life: 0.42 + rand() * 0.42, smoke: 0.35 + rand() * 0.35, age: -rand() * 0.07 });
+  const S = 2, W = 252, H = 226, G = 170, CX = 126, TI = 1 / FPS, CAP = 60;
+  // saturated heat ramp: white, the yellow core, orange, red, dark red, darkest (step 4, the pastel, is left out)
+  const heat = (T) => (T > 0.86 ? 6 : T > 0.66 ? 5 : T > 0.44 ? 3 : T > 0.28 ? 2 : T > 0.13 ? 1 : 0);
+  const C = (i) => ramp[i].map((v) => v / 255), yellow = C(5), orange = C(3);
+  const cells = [], sparks = [], embers = [], chips = [], dust = [], smoke = [], cracks = [], tongues = [], fires = [];
+  const out = (o, dt) => { const s = o.x < CX ? -1 : 1; if (o.y < CAP + 22) { o.vy *= Math.exp(-5 * dt); o.vx += s * 34 * S * dt; } };
+  for (let k = 0; k < 84; k++) {
+    const a = -Math.PI * (0.06 + 0.88 * rand()), sp = (36 + rand() * 90) * S;
+    cells.push({ x: CX + (rand() - 0.5) * 10 * S, y: G - (3 + rand() * 5) * S, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 1.1, r0: (2.6 + rand() * 3.4) * S, life: 0.34 + rand() * 0.44, smoke: 0.4 + rand() * 0.35, age: -TI - rand() * 0.06 });
+  }
+  for (let k = 0; k < 60; k++) {
+    const up = rand() < 0.75, a = up ? -Math.PI * (0.04 + 0.92 * rand()) : (rand() < 0.5 ? -0.12 : Math.PI + 0.12) + (rand() - 0.5) * 0.2;
+    const s = (110 + rand() * 130) * S, late = k >= 46;
+    sparks.push({ x: CX + (rand() - 0.5) * 8 * S, y: G - (4 + rand() * 6) * S, vx: Math.cos(a) * s * (late ? 0.3 : 0.8), vy: Math.sin(a) * s * (late ? 0.35 : 1), life: (late ? 0.35 : 0.18) + rand() * 0.3, age: late ? -0.2 - rand() * 0.35 : -TI - rand() * 0.05, px: 0, py: 0 });
+  }
+  for (let k = 0; k < 30; k++) {
+    const a = -Math.PI * (0.12 + 0.76 * rand()), s = (80 + rand() * 80) * S;
+    embers.push({ x: CX + (rand() - 0.5) * 10 * S, y: G - 6 * S, vx: Math.cos(a) * s * 0.42, vy: Math.sin(a) * s, age: -TI - rand() * 0.1, cool: 0.4 + rand() * 0.45, z: (rand() - 0.5) * 10 * S, down: -1 });
+  }
+  // the ring on the ground: dust puffs and stone chips thrown out along an ellipse (depth = sin of the angle)
+  for (let k = 0; k < 34; k++) {
+    const th = (k + rand() * 0.7) * TAU / 34;
+    dust.push({ th, d: 5 * S, v: (95 + rand() * 30) * S, r: (2.8 + rand() * 1.6) * S, age: -TI - 0.02 - rand() * 0.05, life: 0.7 + rand() * 0.3, rise: rand() * 5 * S });
   }
   for (let k = 0; k < 40; k++) {
-    const a = -Math.PI * (0.14 + 0.72 * rand()), s = (90 + rand() * 90) * S;
-    embers.push({ x: CX + (rand() - 0.5) * 10 * S, y: G - 6 * S, vx: Math.cos(a) * s * 0.55, vy: Math.sin(a) * s, age: -0.02 - rand() * 0.1, cool: 0.45 + rand() * 0.4, z: (rand() - 0.5) * 7 * S, down: -1, px: 0, py: 0 });
+    const th = rand() * TAU;
+    chips.push({ th, d: 4 * S, v: (55 + rand() * 50) * S, z: 0, vz: (40 + rand() * 70) * S, age: -TI - rand() * 0.04, hot: rand() < 0.5, cool: 0.35 + rand() * 0.4 });
   }
+  for (let k = 0; k < 18; k++) smoke.push({ x: CX + (rand() - 0.5) * 12 * S, y: G - (8 + rand() * 8) * S, vx: (rand() - 0.5) * 16 * S, vy: -(62 + rand() * 30) * S, r: (3.4 + rand() * 2) * S, t0: TI + 0.08 + k * 0.024 + rand() * 0.03, life: 0.7 + rand() * 0.2 });
+  for (let k = 0; k < 7; k++) smoke.push({ x: CX + (rand() - 0.5) * 8 * S, y: G - 6 * S, vx: (rand() - 0.5) * 8 * S, vy: -(30 + rand() * 14) * S, r: (3 + rand() * 1.5) * S, t0: 0.34 + k * 0.05 + rand() * 0.03, life: 0.55 + rand() * 0.15 });
   for (let k = 0; k < 8; k++) {
-    const a = (k + rand() * 0.6) * TAU / 8, len = (15 + rand() * 13) * S, pts = [[0, 0]];
+    const a = (k + rand() * 0.6) * TAU / 8, len = (16 + rand() * 14) * S, pts = [[0, 0]];
     for (let j = 1; j <= 5; j++) { const r = len * j / 5, b = a + (rand() - 0.5) * 0.5; pts.push([Math.cos(b) * r, Math.sin(b) * r * 0.3]); }
-    cracks.push({ pts, len });
+    cracks.push({ pts });
   }
-  [-27, -18, -9, 0, 9, 18, 27].forEach((dx, k) => tongues.push({ x: CX + (dx * 1.15 + (rand() - 0.5) * 3) * S, h: (50 - Math.abs(dx) * 0.8) * (0.8 + rand() * 0.35) * S, w: (3.2 + rand() * 1.6) * S, ph: rand() * TAU, t0: 0.02 + Math.abs(dx) * 0.0015 + rand() * 0.04 }));
-  for (let k = 0; k < 10; k++) smoke.push({ x: CX + (k % 2 ? 1 : -1) * (6 + rand() * 6) * S, y: G - 2, vx: (k % 2 ? 1 : -1) * (32 + rand() * 26) * S, vy: (-3 - rand() * 4) * S, r: (2.5 + rand() * 1.5) * S, t0: 0.08 + rand() * 0.08, life: 0.75 + rand() * 0.2, ground: true });
-  for (let k = 0; k < 13; k++) smoke.push({ x: CX + (rand() - 0.5) * 30 * S, y: G - (18 + rand() * 18) * S, vx: (rand() - 0.5) * 14 * S, vy: (-14 - rand() * 10) * S, r: (2.5 + rand() * 2) * S, t0: 0.28 + rand() * 0.25, life: 0.55 + rand() * 0.25 });
+  [-33, -24, -11, -4, 7, 13, 26, 35].forEach((dx) => tongues.push({ x: CX + (dx + (rand() - 0.5) * 3) * S, h: (44 - Math.abs(dx) * 0.7) * (0.55 + rand() * 0.6) * S, w: (3.4 + rand() * 1.4) * S, ph: rand() * TAU, t0: TI + Math.abs(dx) * 0.002 + rand() * 0.04 }));
+  for (let k = 0; k < 7; k++) { const th = (k + 0.3 + rand() * 0.4) * TAU / 7, d = (14 + rand() * 18) * S; fires.push({ x: CX + Math.cos(th) * d, y: G + Math.sin(th) * d * 0.3, h: (4 + rand() * 4) * S, ph: rand() * TAU, t0: 0.3 + rand() * 0.15 }); }
+  const puff = (F, x, y, r, a, lit) => { F.haze(x, y, r, 0, a); if (lit > 0) F.haze(x - r * 0.2, y - r * 0.3, r * 0.62, 6, a * lit); };
+  const flame = (F, x, h, w, ph, t, life, base = G) => F.fill(x - w - 8, base - h - 1, x + w + 8, base, (px, py) => {
+    const u = (base - py) / h; if (u < 0 || u > 1) return null;
+    const sway = Math.sin(u * 3.2 + t * 15 + ph) * u * 3 * S, hw = w * Math.pow(1 - u, 0.7) * (1 + 0.25 * Math.sin(u * 9 + t * 22 + ph));
+    const dx = Math.abs(px - x - sway); if (dx > hw) return null;
+    return [heat((1 - u) * (0.78 + 0.2 * life) + (dx < hw * 0.4 ? 0.14 : 0) - 0.04), clamp((1 - u) * 4 * life)];
+  });
   return {
-    W, H: 176, pivot: [CX, G],
+    W, H, pivot: [CX, G],
     step(dt) {
-      for (const c of cells) { c.age += dt; if (c.age < 0) continue; c.x += c.vx * dt; c.y += c.vy * dt; const d = Math.exp((c.age < 0.16 ? -4.8 : -1.8) * dt); c.vx *= d; c.vy *= d; if (c.age > 0.1) c.vy -= (c.age > c.life ? 45 : 95) * S * dt; }
-      for (const e of embers) {
-        e.age += dt; if (e.age < 0) continue;
-        e.px = e.x; e.py = e.y;
-        if (e.down < 0) { e.x += e.vx * dt; e.y += e.vy * dt; e.vy += 300 * S * dt; e.vx *= Math.exp(-0.9 * dt); if (e.y >= G + e.z && e.vy > 0) { e.y = G + e.z; e.down = e.age; } }
-      }
-      for (const s of smoke) { if (s.t0 > 0) { s.t0 -= dt; continue; } s.age = (s.age || 0) + dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vx *= Math.exp(-2.2 * dt); if (s.ground) s.vy -= 6 * S * dt; }
+      for (const c of cells) { c.age += dt; if (c.age < 0) continue; c.x += c.vx * dt; c.y += c.vy * dt; const d = Math.exp((c.age < 0.15 ? -4.6 : -1.7) * dt); c.vx *= d; c.vy *= d; if (c.age > 0.1) c.vy -= (c.age > c.life ? 50 : 100) * S * dt; out(c, dt); }
+      for (const p of sparks) { p.age += dt; if (p.age < 0) continue; p.px = p.x; p.py = p.y; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.exp(-3.5 * dt); p.vy = p.vy * Math.exp(-3.5 * dt) + 200 * S * dt; }
+      for (const e of embers) { e.age += dt; if (e.age < 0 || e.down >= 0) continue; e.x += e.vx * dt; e.y += e.vy * dt; e.vy += 300 * S * dt; e.vx *= Math.exp(-0.9 * dt); if (e.y >= G + e.z && e.vy > 0) { e.y = G + e.z; e.down = e.age; } }
+      for (const d of dust) { d.age += dt; if (d.age < 0) continue; d.d += d.v * dt; d.v *= Math.exp(-2.7 * dt); }
+      for (const c of chips) { c.age += dt; if (c.age < 0) continue; c.d += c.v * dt; c.v *= Math.exp(-1.2 * dt); c.z += c.vz * dt; c.vz -= 420 * S * dt; if (c.z < 0) { c.z = 0; c.vz = -c.vz * 0.35; c.v *= 0.55; } }
+      for (const s of smoke) { if (s.t0 > 0) { s.t0 -= dt; continue; } s.age = (s.age || 0) + dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vx *= Math.exp(-1.4 * dt); s.vy *= Math.exp(-1.5 * dt); out(s, dt); }
     },
     draw(F, t) {
-      // scorch under everything, then smoke (behind the flames)
-      F.ell(CX, G + 0.5, 24 * S, 4.6 * S, 0, smooth(0.06, 0.12, t) * (1 - smooth(0.6, 1.05, t)) * 0.95);
-      for (const s of smoke) {
-        if (s.t0 > 0) continue;
-        const u = s.age / s.life; if (u >= 1) continue;
-        const r = s.r * (1 + u * 1.1), a = (u < 0.15 ? u / 0.15 : 1) * (1 - u);
-        F.haze(s.x, s.y, r, u < 0.2 ? 1 : 0, 0.8 * a);
+      const tt = t - TI;
+      if (tt < 0) {
+        // the ball arriving from the caster's side, its tail behind it, and its light on the ground
+        const bx = CX - 6 * S, by = G - 12 * S;
+        for (let k = 6; k >= 1; k--) F.disc(bx - k * 3.2 * S, by - k * 1.4 * S, (6.5 - k * 0.8) * S, k > 4 ? 2 : k > 2 ? 3 : 5);
+        F.disc(bx, by, 7.5 * S, 3); F.disc(bx + 0.6 * S, by + 0.3 * S, 5.6 * S, 5); F.disc(bx + 1.4 * S, by + 0.6 * S, 3.2 * S, 6);
+        F.glow(bx, by, 22 * S, yellow, 0.9); F.glow(bx, G, 26 * S, orange, 0.5, 5 * S);
+        return;
       }
-      // cracks: grow out from the hit, glow white-hot, then cool down the ramp and go dark
+      // scorch and cracks on the ground
+      F.ell(CX, G + 0.5, 26 * S, 5 * S, 0, smooth(0.02, 0.1, tt) * 0.95 * (1 - smooth(0.6, 1.05, tt)));
       for (const c of cracks) {
-        const grow = smooth(0.02, 0.16, t), T = 1 - smooth(0.1, 0.95, t), seg = grow * (c.pts.length - 1);
+        const T = 1 - smooth(0.05, 0.95, tt), seg = smooth(0, 0.12, tt) * (c.pts.length - 1);
         if (T <= 0.03) continue;
         for (let j = 0; j < Math.floor(seg); j++) {
           const p = c.pts[j], q = c.pts[j + 1];
-          F.line(CX + p[0], G + p[1], CX + q[0], G + q[1], heat(T * (1 - j * 0.08)), clamp(T * 3));
+          F.line(CX + p[0], G + p[1], CX + q[0], G + q[1], heat(T * (1 - j * 0.07)), clamp(T * 3));
           if (j % 2 === 0) F.glow(CX + q[0], G + q[1], 5 * S, orange, T * 0.25, 3 * S);
         }
       }
-      // tongues: tapered flames that lick and sway, hot at the root
-      for (const g of tongues) {
-        const life = smooth(g.t0, g.t0 + 0.12, t) * (1 - smooth(0.32, 0.62, t)), h = g.h * life;
-        if (h < 2) continue;
-        F.fill(g.x - g.w - 8, G - h - 1, g.x + g.w + 8, G, (x, y) => {
-          const u = (G - y) / h; if (u < 0 || u > 1) return null;
-          const sway = Math.sin(u * 3.2 + t * 15 + g.ph) * u * 3.4 * S, hw = g.w * Math.pow(1 - u, 0.75) * (1 + 0.25 * Math.sin(u * 9 + t * 22 + g.ph));
-          const dx = Math.abs(x - g.x - sway); if (dx > hw) return null;
-          const T = (1 - u) * (0.7 + 0.2 * life) + (dx < hw * 0.4 ? 0.16 : 0);
-          return [Math.min(5, heat(T)), clamp((1 - u) * 4 * life)];
-        });
-        F.glow(g.x, G - h * 0.4, h * 0.6, yellow, 0.18 * life);
+      // the ring, back half (behind the fire): dust, then chips
+      const ring = (front) => {
+        for (const d of dust) {
+          if (d.age < 0 || (Math.sin(d.th) > 0) !== front) continue;
+          const u = d.age / d.life; if (u >= 1) continue;
+          const x = CX + Math.cos(d.th) * d.d, y = G + Math.sin(d.th) * d.d * 0.3 - d.r * 0.5 - d.rise * u, r = d.r * (1 + u * 1.3);
+          puff(F, x, y, r, 0.9 * Math.min(1, u * 8) * (1 - u) ** 1.2, 0.4);
+          if (u < 0.35) F.haze(x, y + r * 0.3, r * 0.6, 2, 0.5 * (1 - u / 0.35));
+        }
+        for (const c of chips) {
+          if (c.age < 0 || (Math.sin(c.th) > 0) !== front) continue;
+          const x = CX + Math.cos(c.th) * c.d, y = G + Math.sin(c.th) * c.d * 0.3 - c.z;
+          if (c.hot) { const T = 1 - c.age / c.cool; if (T <= 0) continue; F.px(x, y, heat(T * 0.75 + 0.2)); F.px(x - Math.sign(Math.cos(c.th)), y, heat(T * 0.5 + 0.1), 0.7); if (T > 0.5) F.glow(x, y, 2.5 * S, orange, 0.3 * T); }
+          else { F.px(x, y, 0, 1 - smooth(0.7, 1.1, tt)); F.px(x, y - 1, 1, 1 - smooth(0.6, 1, tt)); }
+        }
+      };
+      ring(false);
+      // smoke behind the fire: a column that spreads into a cap, lit warm from below while the fire burns
+      for (const s of smoke) {
+        if (s.t0 > 0) continue;
+        const u = s.age / s.life; if (u >= 1) continue;
+        puff(F, s.x, s.y, s.r * (1 + u * 1.2), 0.88 * Math.min(1, u * 6) * (1 - u) ** 0.9, 0.24);
+        if (u < 0.3) F.haze(s.x, s.y + s.r * 0.4, s.r * 0.7, 2, 0.4 * (1 - u / 0.3));
       }
-      // flame dome: cooler cells first, hot ones on top. Each cell is hotter at its centre, stepped down the ramp with
-      // ordered dithering between steps; a cell that has burnt out turns into dark smoke that keeps rising and thins out
+      // tongues of flame, then the small fires they leave on the ground
+      for (const g of tongues) {
+        const life = smooth(g.t0, g.t0 + 0.1, t) * (1 - smooth(0.34, 0.66, t)), h = g.h * life;
+        if (h < 2) continue;
+        flame(F, g.x, h, g.w, g.ph, t, life);
+        F.glow(g.x, G - h * 0.4, h * 0.55, yellow, 0.16 * life);
+      }
+      for (const f of fires) {
+        const life = smooth(f.t0, f.t0 + 0.12, t) * (1 - smooth(0.95, 1.25, t)), h = f.h * life * (0.8 + 0.2 * Math.sin(t * 31 + f.ph));
+        if (h < 2) continue;
+        flame(F, f.x, h, 1.6 * S, f.ph, t, life, f.y);
+        F.glow(f.x, f.y - h * 0.4, 4 * S, orange, 0.3 * life);
+      }
+      // the dome: cooler cells first, hot ones on top; a burnt-out cell becomes smoke that keeps rising
       const live = cells.filter((c) => c.age >= 0 && c.age < c.life + c.smoke).map((c) => ({ c, T: 1 - c.age / c.life })).sort((a, b) => a.T - b.T);
       for (const { c, T } of live) {
-        const grow = Math.min(1, c.age / 0.1);
-        if (T <= 0) {
-          const u = -T * c.life / c.smoke;
-          F.haze(c.x, c.y, c.r0 * (1.1 + u * 0.9), u < 0.15 ? 1 : 0, 0.75 * (1 - u));
-          continue;
-        }
-        const r = c.r0 * (0.6 + 0.6 * grow) * (T < 0.3 ? 0.75 + T : 1);
+        if (T <= 0) { const u = -T * c.life / c.smoke; puff(F, c.x, c.y, c.r0 * (1.15 + u), 0.82 * (1 - u), 0.22); continue; }
+        const r = c.r0 * (0.6 + 0.6 * Math.min(1, c.age / 0.08)) * (T < 0.3 ? 0.75 + T : 1);
         F.fill(c.x - r, c.y - r, c.x + r, c.y + r, (x, y) => {
-          const d = Math.hypot(x - c.x, y - c.y) / r + (hash(x, y, c.r0) - 0.5) * 0.3; if (d > 1) return null;
-          const j = (BAYER[(Math.floor(y) & 3) * 4 + (Math.floor(x) & 3)] / 16 - 0.5) * 0.14;
-          return heat(T - 0.12 + (1 - d) * 0.3 + j);
+          const d = Math.hypot(x - c.x, y - c.y) / r + (hash(x, y, c.r0) - 0.5) * 0.16; if (d > 1) return null;
+          if (d > 0.74 && x - c.x + (y - c.y) * 1.4 > r * 0.3) return heat(T - 0.4);
+          return heat(T - 0.1 + (1 - d) * 0.32 + (BAYER[(Math.floor(y) & 3) * 4 + (Math.floor(x) & 3)] / 16 - 0.5) * 0.14);
         });
-        if (T > 0.5) F.glow(c.x, c.y, r * 2.2, yellow, 0.14 * T);
+        if (T > 0.5) F.glow(c.x, c.y, r * 2, yellow, 0.12 * T);
       }
-      // embers: a hot dot with a light streak while flying; on the ground they cool through the ramp
+      // sparks: a white or yellow head on a short tail, cooling down the ramp
+      for (const p of sparks) {
+        if (p.age < 0) continue;
+        const T = 1 - p.age / p.life; if (T <= 0) continue;
+        const hd = heat(0.3 + T * 0.75);
+        F.line(p.x - (p.x - p.px) * 2.2, p.y - (p.y - p.py) * 2.2, p.x, p.y, hd === 6 ? 5 : hd === 5 ? 3 : 2, clamp(T * 2.5));
+        F.px(p.x, p.y, hd);
+        if (T > 0.4) F.glow(p.x, p.y, 2.5, yellow, 0.3 * T);
+      }
+      // embers: fall, lie on the ground and cool
       for (const e of embers) {
         if (e.age < 0) continue;
-        if (e.down < 0) {
-          const T = 1 - e.age * 0.7;
-          F.px(e.x, e.y, heat(T + 0.1));
-          F.glow(e.x, e.y, 2.6, yellow, 0.35);
-          F.glow((e.x + e.px) / 2, (e.y + e.py) / 2, 2.2, orange, 0.3);
-        } else {
-          const T = 1 - (e.age - e.down) / e.cool; if (T <= 0) continue;
-          F.px(e.x, e.y, heat(T * 0.8 + 0.1), clamp(T * 3));
-          if (T > 0.4) F.glow(e.x, e.y, 3 * S, orange, 0.25 * T, 2 * S);
-        }
+        if (e.down < 0) { F.px(e.x, e.y, heat(1.05 - e.age * 0.6)); F.glow(e.x, e.y, 2.6, yellow, 0.3); }
+        else { const T = 1 - (e.age - e.down) / e.cool; if (T <= 0) continue; F.px(e.x, e.y, heat(T * 0.8 + 0.1), clamp(T * 3)); if (T > 0.4) F.glow(e.x, e.y, 3 * S, orange, 0.22 * T, 2 * S); }
       }
-      // the strike: a flat white flash on the ground, then a big warm light that fades
-      if (t < 0.1) { F.ell(CX, G - 7 * S, 11 * S, 8 * S, 5); F.ell(CX - 1, G - 8 * S, 7 * S, 5.5 * S, 6); }
-      F.glow(CX, G - 10 * S, 46 * S, yellow, 1.1 * (1 - smooth(0, 0.14, t)), 30 * S);
-      F.glow(CX, G - 16 * S, 58 * S, yellow, 0.7 * (1 - smooth(0.05, 0.6, t)), 34 * S);
+      ring(true);
+      // the strike: a white-hot flash with a yellow rim, then a big warm light that fades
+      if (tt < 0.05) { F.ell(CX, G - 9 * S, 17 * S, 12 * S, 5); F.ell(CX - S, G - 10 * S, 12 * S, 8.5 * S, 6); }
+      F.glow(CX, G - 12 * S, 40 * S, yellow, 1 * (1 - smooth(0, 0.12, tt)), 28 * S);
+      F.glow(CX, G - 18 * S, 44 * S, yellow, 0.3 * (1 - smooth(0.04, 0.45, tt)), 32 * S);
+      F.glow(CX, G, 56 * S, orange, 0.4 * (1 - smooth(0.05, 0.45, tt)), 10 * S);
     }
   };
 }
@@ -222,14 +273,15 @@ function kerisBatik(rand) {
     flowers.push({ x: C[0] + Math.cos(a) * r, y: C[1] + Math.sin(a) * r, vx: Math.cos(a) * (14 + rand() * 12), vy: Math.sin(a) * (14 + rand() * 12) - 6, rot: rand() * 0.8, spin: (rand() - 0.5) * 5, t0: 0.22 + k * 0.025, life: 0.42 + rand() * 0.12 });
   }
   for (let k = 0; k < 12; k++) { const a = (rand() - 0.5) * 2.6; flecks.push({ x: P[0], y: P[1], vx: Math.cos(a) * (60 + rand() * 70), vy: Math.sin(a) * (60 + rand() * 70), t0: 0.06 + rand() * 0.03, life: 0.16 + rand() * 0.12 }); }
-  // parang: diagonal bands of slanted S hooks in dark soga on cream, divided by a soga line with mlinjon dots; drawn at 3x3
-  // samples per pixel and the step most samples land on is kept, so the hooks stay whole at 1:1
+  // parang: diagonal bands, all slanting one way, each a dark soga divider strip with cream mlinjon dots and a row of
+  // slanted blades (the parang's knife shapes) leaning off it, dark on cream. Sized for 1:1: a band is 6.4 px, a blade 5 px;
+  // drawn at 3x3 samples per pixel and the step most samples land on is kept
   function parang0(x, y) {
-    const u = (x - y) / Math.SQRT2, v = (x + y) / Math.SQRT2, P = 12, L = 12;
-    const band = Math.floor(u / P), uc = u - band * P - P / 2, vv = v + band * L * 0.5;
-    if (Math.abs(uc) > P / 2 - 1.5) return Math.abs(uc) > P / 2 - 0.7 ? 1 : (((Math.floor(vv / 2.2) % 2) + 2) % 2 ? 3 : 5);
-    const ph = ((vv % L) + L) % L, q = Math.abs(uc - 3 * Math.sin(ph / L * TAU));
-    return ph < 1.4 ? 5 : q < 1.5 ? 0 : q < 2.4 ? 3 : 5;
+    const u = (x - y) / Math.SQRT2, v = (x + y) / Math.SQRT2, P = 6.4, L = 5;
+    const band = Math.floor(u / P), uc = u - band * P, vv = v + band * L * 0.5, ph = ((vv % L) + L) % L;
+    if (uc < 1.5) return (((Math.floor(vv / 2.5) % 2) + 2) % 2) && uc > 0.35 && uc < 1.15 ? 4 : 0;
+    const tooth = 3.4 * Math.sqrt(1 - ph / L);  // a curved blade: round back, sharp tip
+    return uc - 1.5 < tooth - 0.9 ? 1 : uc - 1.5 < tooth ? 0 : 5;
   }
   function parang(x, y) {
     x = Math.floor(x); y = Math.floor(y);
@@ -389,7 +441,7 @@ function wayangGunungan(rand, ramp) {
 }
 
 export const FORGE = {
-  'fireball-blast': { make: fireballBlast, n: 19, seed: 11, onSolid: 0.45 },
+  'fireball-blast': { make: fireballBlast, n: 21, seed: 11, onSolid: 0.25, q: 24 },
   'keris-batik': { make: kerisBatik, n: 12, seed: 3, onSolid: 0.3 },
   'wayang-gunungan': { make: wayangGunungan, n: 18, seed: 5, onSolid: 0 }
 };
@@ -408,7 +460,7 @@ export function forgeSheet(id) {
     const F = new Frame(W, H, ramp, i === n - 1 ? 0 : i === n - 2 ? 0.5 : 1);
     fx.draw(F, t, i);
     if (F.clip) throw new Error(`${id}: frame ${i} draws outside its ${W}x${H} canvas (at ${F.clip})`);
-    raw.push(F.composite(D.onSolid));
+    raw.push(F.composite(D.onSolid, D.q));
   }
   // crop to the pixels any frame uses, 1 px clear on every side, the pivot inside
   let x0 = pivot[0], y0 = pivot[1], x1 = x0, y1 = y0;

@@ -21,7 +21,7 @@
   var FPS = 15, DIR = 'skills/pixel-sprite-lab/fx-sheets/';
   /* original effects (lib 'spritelab'): vs = the pixelfx sheet it is shown against, origin = where the idea comes from */
   var OWN = {
-    'fireball-blast': { lib: 'spritelab', element: 'fire', skill: 'fireball', hit: 'impact', hits: [1], vs: 'fire-burst', why: 'our fireball landing: a flame dome with licking tongues, an ember fountain that falls and cools on the ground, glowing cracks and dark smoke rolling out' },
+    'fireball-blast': { lib: 'spritelab', element: 'fire', skill: 'fireball', hit: 'impact', hits: [1], vs: 'fire-burst', why: 'our fireball landing: a white-hot flash, a boiling dome of fire that cools into a column and cap of smoke, tongues of flame and small fires left on the ground, sharp sparks, a ring of dust and stone chips rolling out, embers and glowing cracks' },
     'keris-batik': { lib: 'spritelab', element: 'batik', skill: 'keris', at: 'contact', hit: 'impact', hits: [1], origin: 'Javanese keris (wavy luk blade with pamor steel) and batik: the trail is printed with parang, the blade motif of Yogyakarta and Surakarta, and breaks into kawung flowers, in sogan brown and mori cream', why: 'a warrior\'s keris thrust-slash whose wavy trail is cloth printed with batik' },
     'wayang-gunungan': { lib: 'spritelab', element: 'shadow', skill: 'wayang', hit: 'impact', hits: [9], origin: 'wayang kulit, the Javanese shadow play: a blencong oil lamp lights the screen, and the gunungan (kayon), the tree-of-life puppet that opens and closes scenes, rises, sways, is twirled and falls apart into shadow', why: 'a wizard\'s shadow spell told the way a dalang would: lamp, gunungan, twirl, strike' }
   };
