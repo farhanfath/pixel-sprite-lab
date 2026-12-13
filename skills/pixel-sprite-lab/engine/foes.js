@@ -219,9 +219,25 @@
     else { cv.dot(ex - 1, ey - 1, 'body', 1); cv.dot(ex + 1, ey - 1, 'body', 1); cv.dot(ex, ey, 'body', 1); cv.dot(ex - 1, ey + 1, 'body', 1); cv.dot(ex + 1, ey + 1, 'body', 1); }
     if (ek !== 'ko') for (var bxx = 31.5; bxx <= 35; bxx += 1 / k) cv.dot(X(bxx + hx), Y(12.2 + hy + (bxx - 31.5) * 0.35), 'mane', 1, true);
     // tusk: out of the lower jaw, curving up past the lip (long: higher and hooked back)
-    var tk = P.tusks === 'long' ? [[35.5, 25], [38, 24.6], [39.6, 21.8], [39.2, 18.6], [37.6, 17.4]] : [[36, 24.6], [38, 24], [39.2, 21.6], [38.8, 19.8]];
-    var tm2 = cv.mask().path(pts(tk, hx, hy), Math.max(1.3, 1.2 * k));
+    // great: a thick tusk that sweeps out past the snout and hooks up over it to the brow line, a second one beside it (boss marker)
+    var tk = P.tusks === 'great' ? [[35, 25.2], [39, 25.4], [41.8, 23], [42.4, 19], [41, 15.2], [38.4, 13.4]]
+      : P.tusks === 'long' ? [[35.5, 25], [38, 24.6], [39.6, 21.8], [39.2, 18.6], [37.6, 17.4]] : [[36, 24.6], [38, 24], [39.2, 21.6], [38.8, 19.8]];
+    if (P.tusks === 'great') {
+      var far = cv.mask().path(pts([[34, 24.6], [37, 24.8], [39.2, 22.4], [39.4, 19.4], [38.2, 17]], hx, hy), Math.max(1.3, 1.1 * k));
+      cv.commit(ground(far, M), 'tusk', { lv: 2, cast: false });
+    }
+    var tm2 = cv.mask().path(pts(tk, hx, hy), P.tusks === 'great' ? Math.max(1.6, 1.6 * k) : Math.max(1.3, 1.2 * k));
     cv.commit(ground(tm2, M), 'tusk', { hi: 'tl', sh: 'br', cast: false });
+    // scar: a pale healed line across the brow and eye (no wound)
+    if (P.scar === 'eye') [[31.2, 11.4], [32.2, 12.6], [33.2, 13.8], [34.2, 15], [35.2, 16.2]].forEach(function (p) { cv.dot(X(p[0] + hx), Y(p[1] + hy), 'snout', 4, true); });
+    // crown: a small gold three-point crown on the poll, between the ear and the brow (boss marker)
+    if (P.crown === 'gold') {
+      cv.def('gold', '#e8c25a');
+      var cw = cv.mask().poly(pts([[30.2, 10.6], [35.6, 11.6], [36, 8.6], [35, 9.6], [34.4, 6.2], [33.2, 9], [32, 5.6], [31.2, 8.8], [30, 7.6]], hx, hy));
+      var cwp = cv.commit(cw, 'gold', { hi: 'tl', sh: 'br' });
+      each(cv, cwp, function (x, y, i) { if (y >= Y(10 + hy)) cv.l[i] = 2; });
+      cv.dot(X(33 + hx), Y(9.6 + hy), 'eye', 4, true);
+    }
     // bristle ridge along the back, from the poll to the middle of the back (crest: taller, pale tips)
     var crest = P.mane === 'crest', tall = (crest ? 4.2 : 3.4) * (q.flat ? 0.55 : 1);
     for (var mxp = 31; mxp >= 13; mxp -= crest ? 2.2 : 2.5) {
@@ -246,7 +262,7 @@
       draw: function (cv, M, F, q, ev) { ((F.parts || {}).cap === 'dome' ? mushroom : slime)(cv, M, F, q, ev); }
     },
     quadruped: {
-      name: 'Quadruped', colors: ['body', 'snout', 'mane', 'tusk', 'hoof', 'eye'], parts: { tusks: ['short', 'long'], mane: ['ridge', 'crest'] },
+      name: 'Quadruped', colors: ['body', 'snout', 'mane', 'tusk', 'hoof', 'eye'], parts: { tusks: ['short', 'long', 'great'], mane: ['ridge', 'crest'], crown: ['none', 'gold'], scar: ['none', 'eye'] },
       min: [40, 28], poses: QUAD, air: {}, draw: quadruped
     }
   };
@@ -346,7 +362,7 @@
     F({ id: 'babi-hutan', name: 'Babi Hutan', family: 'quadruped', size: '48x32', element: '#8a5a3a', colors: { body: '#6e4a32', snout: '#c08a78', mane: '#33231c', tusk: '#f1e6cc', hoof: '#2e2228', eye: '#e0a040' },
       parts: { tusks: 'short', mane: 'ridge' }, stats: { hp: 60, spd: 9 }, poses: ['idle', 'attack', 'hurt', 'ko'], skills: ['seruduk'] }),
     F({ id: 'babi-hutan-raja', name: 'Babi Hutan Raja', family: 'quadruped', size: '64x40', element: '#6a3a2a', colors: { body: '#4e3a3a', snout: '#a07070', mane: '#2a1e24', tusk: '#fff4d6', hoof: '#221a20', eye: '#ff6a3a' },
-      parts: { tusks: 'long', mane: 'crest' }, stats: { hp: 160, spd: 11 }, poses: ['idle', 'attack', 'hurt', 'ko'], skills: ['seruduk-raja'] })
+      parts: { tusks: 'great', mane: 'crest', crown: 'gold' }, stats: { hp: 160, spd: 11 }, poses: ['idle', 'attack', 'hurt', 'ko'], skills: ['seruduk-raja'] })
   ];
 
   /* Strict check -> ["field: problem"], same style as Skills.validate */

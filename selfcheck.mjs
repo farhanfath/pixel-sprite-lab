@@ -1008,6 +1008,15 @@ function foeErrors(F, R) {
     offPalette(`foe sheet ${F.id}`, sh.image.data, sh.image.w, sh.image.palette);
     need(sh.image.w === 4 * w && sh.image.h === F.poses.length * h && sh.frameW === w && sh.frameH === h, `foe sheet ${F.id}: size`);
   }
+  // the elite's boss markers: a gold crown above the head and tusks that reach past the plain boar's snout line, in every frame
+  {
+    const R = SE.Foes.byId('babi-hutan-raja'), gold = new Set(SE.color.ramp('#e8c25a').map((c) => c.join(','))), tusk = new Set(SE.color.ramp(R.colors.tusk).slice(1).map((c) => c.join(',')));
+    for (const p of R.poses) SE.Foes.POSES[p].frames.forEach((_, f) => {
+      const r = SE.Foes.render(R, { pose: p, frame: f }); let g = 0, t = 0;
+      for (let i = 0; i < r.data.length; i += 4) { const k = `${r.data[i]},${r.data[i + 1]},${r.data[i + 2]}`; if (r.data[i + 3] === 255 && gold.has(k)) g++; if (r.data[i + 3] === 255 && tusk.has(k)) t++; }
+      need(g >= 8 && t >= 20, `babi-hutan-raja/${p}#${f}: boss markers missing (${g} crown px, ${t} tusk px)`);
+    });
+  }
   need(new Set(SE.Foes.BUILTIN.map((f) => f.family)).size === Object.keys(SE.Foes.FAMILIES).length, 'foes: a family has no built-in foe, so it is never rendered');
   // each rule catches a render broken in its own way (and the unbroken one passes)
   const L = SE.Foes.byId('lendir-lumut'), J = SE.Foes.byId('jamur-racun'), B = SE.Foes.byId('babi-hutan');
@@ -1047,6 +1056,7 @@ function foeErrors(F, R) {
   bad(B, (c) => { c.colors.tusk = 'white'; }, /^colors\.tusk: "white" must be a colour/, 'colour not hex');
   bad(L, (c) => { c.parts.cap = 'hat'; }, /^parts\.cap: "hat" must be one of/, 'unknown part value');
   bad(B, (c) => { c.parts.wings = 'bat'; }, /^parts\.wings: unknown field/, 'unknown part');
+  bad(B, (c) => { c.parts.crown = 'silver'; }, /^parts\.crown: "silver" must be one of: none, gold/, 'unknown crown');
   bad(L, (c) => { c.stats.hp = 0; }, /^stats\.hp:/, 'hp 0');
   bad(L, (c) => { c.stats.atk = 6; }, /^stats\.atk: unknown field/, 'atk in stats');
   bad(L, (c) => { c.poses = ['idle', 'attack', 'hurt']; }, /^poses: needs idle, hurt, ko \(missing ko\)/, 'ko missing');
