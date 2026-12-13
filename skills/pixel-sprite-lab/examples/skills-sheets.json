@@ -1,0 +1,163 @@
+[
+  {
+    "format": "pixel-sprite-skill",
+    "version": 1,
+    "id": "keris",
+    "name": "Keris",
+    "element": "#a8642f",
+    "target": "enemy",
+    "pose": "attack",
+    "trigger": "hit",
+    "effect": {
+      "id": "slash",
+      "at": "contact",
+      "delay": 0,
+      "frames": [
+        50,
+        60,
+        70,
+        90
+      ]
+    },
+    "hitStop": 80,
+    "shake": {
+      "amp": 2,
+      "ms": 160
+    },
+    "damage": {
+      "kind": "damage",
+      "power": 24,
+      "crit": 0.2
+    },
+    "status": {
+      "id": "poison",
+      "chance": 0.3,
+      "turns": 2
+    },
+    "react": "hit",
+    "phases": {
+      "windup": {
+        "frames": [
+          130,
+          70
+        ]
+      },
+      "impact": {
+        "frames": [
+          110
+        ]
+      },
+      "recovery": {
+        "frames": [
+          220
+        ],
+        "rest": 240
+      }
+    },
+    "sfx": {
+      "cast": {
+        "wave": "noise",
+        "freq": 3200,
+        "slide": -12,
+        "attack": 10,
+        "hold": 20,
+        "release": 130,
+        "noise": 1,
+        "filter": 7000,
+        "volume": 0.35
+      },
+      "impact": {
+        "wave": "square",
+        "freq": 170,
+        "slide": -24,
+        "attack": 0,
+        "hold": 30,
+        "release": 150,
+        "noise": 0.6,
+        "filter": 2400,
+        "volume": 0.6
+      }
+    }
+  },
+  {
+    "format": "pixel-sprite-skill",
+    "version": 1,
+    "id": "wayang",
+    "name": "Wayang shadow",
+    "element": "#5d4a92",
+    "target": "enemy",
+    "pose": "cast",
+    "trigger": "release",
+    "effect": {
+      "id": "thunder",
+      "at": "target",
+      "delay": 560,
+      "frames": [
+        70,
+        60,
+        70,
+        90,
+        120
+      ]
+    },
+    "hitStop": 100,
+    "shake": {
+      "amp": 2,
+      "ms": 240
+    },
+    "damage": {
+      "kind": "damage",
+      "power": 27,
+      "crit": 0.1
+    },
+    "status": {
+      "id": "stun",
+      "chance": 0.3,
+      "turns": 1
+    },
+    "react": "shock",
+    "phases": {
+      "windup": {
+        "frames": [
+          180,
+          140
+        ]
+      },
+      "impact": {
+        "frames": [
+          120
+        ]
+      },
+      "recovery": {
+        "frames": [
+          260
+        ],
+        "rest": 240
+      }
+    },
+    "sfx": {
+      "cast": {
+        "wave": "triangle",
+        "freq": 260,
+        "slide": -7,
+        "attack": 20,
+        "hold": 80,
+        "release": 200,
+        "noise": 0.2,
+        "filter": 1800,
+        "volume": 0.45
+      },
+      "impact": {
+        "wave": "square",
+        "freq": 150,
+        "slide": -12,
+        "attack": 10,
+        "hold": 120,
+        "release": 320,
+        "noise": 0.45,
+        "filter": 900,
+        "volume": 0.6
+      }
+    }
+  }
+]

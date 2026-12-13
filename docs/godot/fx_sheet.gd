@@ -1,5 +1,7 @@
-# fx_sheet.gd: Godot 4 (GDScript 2) importer for Pixel Sprite Lab sheet effects (skills/pixel-sprite-lab/fx-sheets/<id>.json,
-# rendered from pixelfx by scripts/render-fx-sheets.mjs) and for raw pixelfx sheets (tools/render.mjs --sheet).
+# fx_sheet.gd: Godot 4 (GDScript 2) importer for Pixel Sprite Lab sheet effects (skills/pixel-sprite-lab/fx-sheets/<id>.json:
+# our original ones drawn by fx-forge.mjs and the ones rendered from pixelfx, both by scripts/render-fx-sheets.mjs) and for raw
+# pixelfx sheets (tools/render.mjs --sheet). Original sheets keep their layout in meta.sheet, pixelfx ones in meta.pixelfx:
+# the fields are the same, so meta.pixelfx.* below means whichever of the two the JSON has.
 # Tested on Godot 4.8 stable (gl_compatibility). Copy it into your project; it is an example, not an addon.
 #
 #   var fx := FxSheet.load_sheet("res://vfx/thunder-strike.json")   # { name, frames, fps, loop, pivot, size, events, act, ... }
@@ -29,7 +31,7 @@ static func load_sheet(json_path: String, target_fps: float = 0.0) -> Dictionary
 	assert(parsed is Dictionary and parsed.has("frames") and parsed.has("meta"), "not a sprite sheet JSON: " + json_path)
 	var data: Dictionary = parsed
 	var meta: Dictionary = data.meta
-	var px: Dictionary = meta.get("pixelfx", {})
+	var px: Dictionary = meta.get("sheet", meta.get("pixelfx", {}))
 	var sl: Dictionary = meta.get("spriteLab", {})
 	var tex: Texture2D = load(json_path.get_base_dir().path_join(meta.image))
 	var anim: String = meta.frameTags[0].name if meta.get("frameTags", []).size() > 0 else json_path.get_file().get_basename()

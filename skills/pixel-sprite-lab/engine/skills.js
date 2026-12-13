@@ -28,6 +28,14 @@
     P({ id: 'slash', name: 'Slash', element: '#d3dae3', target: 'enemy', pose: 'attack', trigger: 'hit', effect: { id: 'slash', at: 'contact', delay: 0, frames: [50, 60, 70, 90] }, hitStop: 60, shake: { amp: 1, ms: 120 }, damage: { kind: 'damage', power: 20, crit: 0.2 }, react: 'hit' }, ATTACK, 'slash'),
     P({ id: 'arrow', name: 'Arrow', element: '#d3dae3', target: 'enemy', pose: 'attack', trigger: 'release', weapon: 'bow', projectile: { effect: 'arrow', speed: 200 }, hitStop: 40, shake: { amp: 1, ms: 100 }, damage: { kind: 'damage', power: 16, crit: 0.25 }, react: 'hit' }, ATTACK, 'arrow')
   ];
+  /* opt-in presets for the original sheet effects (engine/vfx-sheet.js): not built-in (examples/skills.json, the Skill Editor's
+     list and the battle's default skills stay as they were). The RPG Kit battle hands them out only with "Sheet effects" on;
+     their engine effect is the fallback when a game draws no sheet. keris: a warrior's keris with a batik trail (its warangan,
+     the arsenic treatment of the blade, may poison); wayang: a wizard's shadow-puppet spell that may leave the target stunned. */
+  var OPTIN = [
+    P({ id: 'keris', name: 'Keris', element: '#a8642f', target: 'enemy', pose: 'attack', trigger: 'hit', effect: { id: 'slash', at: 'contact', delay: 0, frames: [50, 60, 70, 90] }, hitStop: 80, shake: { amp: 2, ms: 160 }, damage: { kind: 'damage', power: 24, crit: 0.2 }, status: { id: 'poison', chance: 0.3, turns: 2 }, react: 'hit' }, ATTACK, 'slash'),
+    P({ id: 'wayang', name: 'Wayang shadow', element: '#5d4a92', target: 'enemy', pose: 'cast', trigger: 'release', effect: { id: 'thunder', at: 'target', delay: 560, frames: [70, 60, 70, 90, 120] }, hitStop: 100, shake: { amp: 2, ms: 240 }, damage: { kind: 'damage', power: 27, crit: 0.1 }, status: { id: 'stun', chance: 0.3, turns: 1 }, react: 'shock' }, CAST, 'poison')
+  ];
 
   // allowed values; ranges are inclusive [min, max]
   var LIMIT = { frame: [16, 2000], delay: [0, 2000], rest: [0, 3000], hitStop: [0, 500], amp: [0, 8], shakeMs: [0, 1500], speed: [40, 800], power: [0, 999], turns: [1, 9] };
@@ -190,8 +198,8 @@
   }
 
   SE.Skills = {
-    FORMAT: FORMAT, VERSION: VERSION, BUILTIN: BUILTIN, LIMIT: LIMIT, TARGETS: TARGETS, ATS: ATS, KINDS: KINDS, REACTS: REACTS,
-    byId: function (id) { return BUILTIN.filter(function (s) { return s.id === id; })[0] || null; },
+    FORMAT: FORMAT, VERSION: VERSION, BUILTIN: BUILTIN, OPTIN: OPTIN, LIMIT: LIMIT, TARGETS: TARGETS, ATS: ATS, KINDS: KINDS, REACTS: REACTS,
+    byId: function (id) { return BUILTIN.concat(OPTIN).filter(function (s) { return s.id === id; })[0] || null; },
     validate: validate, parse: parse, timeline: timeline, clock: clock, poseFrame: poseFrame, hitCount: hitCount, eventFrames: eventFrames
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

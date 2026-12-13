@@ -1,6 +1,8 @@
 /* Sprite Lab — vfx-sheet.js
- * Sheet effects (stage 5): big one-shot spell effects rendered offline from pixelfx (MIT, credits in fx-sheets/NOTICE.md)
- * with our element ramps plus a white tip, at 15 fps, 1:1, facing right (mirror for left). They sit next to the engine's own
+ * Sheet effects (stage 5): big one-shot spell effects at 15 fps, 1:1, facing right (mirror for left), in our element ramps
+ * plus a white tip. Two sources: lib 'pixelfx', rendered offline from pixelfx (MIT, credits in fx-sheets/NOTICE.md), and
+ * lib 'spritelab', our own original effects drawn by skills/pixel-sprite-lab/fx-forge.mjs (no third-party code or design;
+ * they need no notice). Both write the same sheet layout. They sit next to the engine's own
  * effects (engine/vfx.js), which stay the source for small and on-body effects, status overlays and every live skill.
  * The repo holds only the rendered sheets (fx-sheets/<id>.png + <id>.json) and scripts/render-fx-sheets.mjs, which renders
  * them from an external pixelfx clone. Timing stays with our skill presets: a sheet's impact/tick events (from pixelfx's
@@ -8,13 +10,23 @@
  * SHEETS[id]: { src: pixelfx effect, element, skill: the built-in skill it suits (null = none), at: 'contact' when the pivot is
  *   a contact point (default: a ground point, put it on the target's feet), hit: event type,
  *   hits: pixelfx frames (at 15 fps) that strike when the effect has no act, from: first pixelfx frame kept (skips a long lead-in), ms: cut length (the last two frames fade out), opts: extra pixelfx
- *   options ('ramp' = our ramp, 'dark' = its darkest step), why: the reason it was picked }.
+ *   options ('ramp' = our ramp, 'dark' = its darkest step), why: the reason it was picked, lib: 'pixelfx' | 'spritelab' }.
+ *   Original entries (lib 'spritelab') have no src: hits are the frames fx-forge.mjs draws the strike on, vs names the pixelfx
+ *   sheet they are compared with, origin the culture or idea behind them; element may be a sheet-only ramp (RAMPS).
  * VfxSheet.load(id) (browser) fetches the sheet the first time it is asked for: nothing loads with the page.
  */
 (function (g) {
   'use strict';
   var SE = g.SpriteEngine || (g.SpriteEngine = {});
   var FPS = 15, DIR = 'skills/pixel-sprite-lab/fx-sheets/';
+  /* original effects (lib 'spritelab'): vs = the pixelfx sheet it is shown against, origin = where the idea comes from */
+  var OWN = {
+    'fireball-blast': { lib: 'spritelab', element: 'fire', skill: 'fireball', hit: 'impact', hits: [1], vs: 'fire-burst', why: 'our fireball landing: a flame dome with licking tongues, an ember fountain that falls and cools on the ground, glowing cracks and dark smoke rolling out' },
+    'keris-batik': { lib: 'spritelab', element: 'batik', skill: 'keris', at: 'contact', hit: 'impact', hits: [1], origin: 'Javanese keris (wavy luk blade with pamor steel) and batik: the trail is printed with parang, the blade motif of Yogyakarta and Surakarta, and breaks into kawung flowers, in sogan brown and mori cream', why: 'a warrior\'s keris thrust-slash whose wavy trail is cloth printed with batik' },
+    'wayang-gunungan': { lib: 'spritelab', element: 'shadow', skill: 'wayang', hit: 'impact', hits: [9], origin: 'wayang kulit, the Javanese shadow play: a blencong oil lamp lights the screen, and the gunungan (kayon), the tree-of-life puppet that opens and closes scenes, rises, sways, is twirled and falls apart into shadow', why: 'a wizard\'s shadow spell told the way a dalang would: lamp, gunungan, twirl, strike' }
+  };
+  // sheet-only element ramps (the engine's elements stay as they are): batik = soga brown + mori cream, shadow = indigo + lamp amber
+  var RAMPS = { batik: { base: '#a8642f', core: '#f6e7c8' }, shadow: { base: '#5d4a92', core: '#ffc65e' } };
   var SHEETS = {
     'fire-burst': { src: 'explosions/small-explosion', element: 'fire', skill: 'fireball', hit: 'impact', hits: [1], ms: 1400, opts: { stone: 'dark' }, why: 'a fireball blast where it lands: flash, fire puffs and debris that fall back, smoke rising' },
     'fire-ring': { src: 'fire/fire-ring', element: 'fire', skill: null, hit: 'impact', ms: 1000, why: 'a ring of flame around the target, two hits from pixelfx act timing (the one effect here that has act data)' },
@@ -24,12 +36,14 @@
     'heal-pillar': { src: 'holy/holy-pillar', element: 'light', skill: 'heal', hit: 'tick', hits: [10], ms: 1400, why: 'a pillar of light on the caster with a ground ring: reads as healing at any distance' },
     'hit-spark': { src: 'impacts/hit-spark', element: '#d3dae3', skill: 'slash', at: 'contact', hit: 'impact', ms: 600, why: 'a generic weapon hit: sparks and a flash at the contact point, steel-grey like our slash' }
   };
-  // the battle can swap these in (opt-in) to compare sheet and engine effects
-  var DEMO = { fireball: 'fire-burst', thunder: 'thunder-strike' };
+  Object.keys(SHEETS).forEach(function (id) { SHEETS[id].lib = 'pixelfx'; });
+  Object.keys(OWN).forEach(function (id) { SHEETS[id] = OWN[id]; });
+  // the battle swaps these in when "Sheet effects" is on (opt-in): fireball gets our own blast, keris and wayang are opt-in skills
+  var DEMO = { fireball: 'fireball-blast', thunder: 'thunder-strike', keris: 'keris-batik', wayang: 'wayang-gunungan' };
 
   // the effect ramp: our element ramp (5 steps), its core colour, then white
   function ramp(el) {
-    var E = SE.Vfx.element(el), h = function (c) { return '#' + c.map(function (v) { return (v < 16 ? '0' : '') + v.toString(16); }).join(''); };
+    var E = RAMPS[el] || SE.Vfx.element(el), h = function (c) { return '#' + c.map(function (v) { return (v < 16 ? '0' : '') + v.toString(16); }).join(''); };
     return SE.color.ramp(E.base).map(h).concat([E.core.toLowerCase(), '#ffffff']);
   }
   // events of a sheet JSON: [{ frame, type, x, y }]
@@ -58,5 +72,11 @@
     return loaded[id];
   }
 
-  SE.VfxSheet = { FPS: FPS, DIR: DIR, SHEETS: SHEETS, list: Object.keys(SHEETS), DEMO: DEMO, ramp: ramp, events: events, load: load };
+  // a sheet JSON's layout block: { fps, loop, frames, frameSize, pivot, columns } (meta.sheet; pixelfx renders keep meta.pixelfx)
+  function info(json) { return json.meta.sheet || json.meta.pixelfx; }
+  var list = Object.keys(SHEETS);
+  SE.VfxSheet = {
+    FPS: FPS, DIR: DIR, SHEETS: SHEETS, RAMPS: RAMPS, list: list, DEMO: DEMO, ramp: ramp, events: events, load: load, info: info,
+    pixelfx: list.filter(function (id) { return SHEETS[id].lib === 'pixelfx'; }), own: list.filter(function (id) { return SHEETS[id].lib === 'spritelab'; })
+  };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

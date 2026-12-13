@@ -28,8 +28,9 @@ const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] 
   --skills skill presets ("pixel-sprite-skill" v1: one object or an array) to check and copy into manifest.skills;
            "builtin" copies the ${SE.Skills.BUILTIN.length} built-in presets. A preset that fails the check stops the export.
            Also writes each skill's and status's procedural sounds to sfx/*.wav (16-bit PCM mono, 44.1 kHz) and manifest.sfx.
-  --fx-sheets  sheet effects rendered from pixelfx (MIT), opt-in: "all" or a comma list of ${SE.VfxSheet.list.join(', ')}.
-           Copies fx-sheets/<id>.png and fx-sheets/NOTICE.md (keep it with the sheets) and adds manifest.fxSheets.
+  --fx-sheets  sheet effects, opt-in: "all" or a comma list of ${SE.VfxSheet.list.join(', ')}.
+           Our own: ${SE.VfxSheet.own.join(', ')}; the rest are rendered from pixelfx (MIT).
+           Copies fx-sheets/<id>.png (and fx-sheets/NOTICE.md with any pixelfx sheet: keep it with them) and adds manifest.fxSheets.
   Status overlays (${SE.Status.list.join(', ')}) are always written: status-32x48.png and status-24x32.png.`;
 
 // --fx-sheets: "all" or a comma list of registry ids -> [id]
@@ -139,10 +140,11 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
   // hurt, jump and ko poses, more events, the slash and arrow effects and optional class/weapon per character;
   // minorVersion 3 appends the element skills icespike, thunder, poisonrain and heal (with frame events) and the light element;
   // minorVersion 4 adds status overlays (manifest.status, own sheets) and, with --skills, skill presets (manifest.skills);
-  // minorVersion 5 adds, with --fx-sheets, sheet effects rendered from pixelfx (manifest.fxSheets, own sheets).
+  // minorVersion 5 adds, with --fx-sheets, sheet effects rendered from pixelfx (manifest.fxSheets, own sheets);
+  // minorVersion 6 lets fxSheets hold our original effects too (source.lib "pixel-sprite-lab" with a seed, no notice).
   // Every rect an older reader uses stays where it was; readers ignore fields they do not know.
   const manifest = {
-    format: 'pixel-sprite-atlas', version: 1, minorVersion: 5, generator: 'export-sheet.mjs',
+    format: 'pixel-sprite-atlas', version: 1, minorVersion: 6, generator: 'export-sheet.mjs',
     conventions: {
       directions: SE.Poses.DIRS,
       poses: SE.Poses.list,
@@ -156,7 +158,7 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
       hold: 'animations with hold: true (ko) stop on their last frame instead of returning to idle',
       status: 'status.sizes[size].animations["<status>_<dir>"]: a looping overlay the size of a character frame with the same foot anchor; draw it over the character, facing the same way, while the status lasts. status.effects[id]: tick = share of max HP lost each turn, skip = the turn is lost, atk = damage multiplier',
       ...(skills && { skills: 'skills[id]: a "pixel-sprite-skill" v1 preset (pose, trigger event, projectile/effect animations, per-phase frame ms, hit-stop, shake, damage, status, sfx); see docs/godot-mapping.md' }),
-      ...(fxSheets && { fxSheets: 'fxSheets[id]: a one-shot spell effect rendered from pixelfx (MIT; keep fx-sheets/NOTICE.md with it): one sheet, frames { x, y, w, h, duration } at fps, anchor = the effect origin (ground point or contact point), drawn facing right (mirror for left), straight alpha with glow (blend "mix"; "add" glows more on dark stages). Frame events "impact"/"tick" are its hits; line the first one up with the skill preset\'s first hit. hitStop/shake are suggestions, the preset decides' }),
+      ...(fxSheets && { fxSheets: 'fxSheets[id]: a one-shot spell effect, source.lib "pixel-sprite-lab" (our own, drawn by fx-forge.mjs) or "pixelfx" (rendered from pixelfx, MIT; keep fx-sheets/NOTICE.md with it): one sheet, frames { x, y, w, h, duration } at fps, anchor = the effect origin (ground point or contact point), drawn facing right (mirror for left), straight alpha with glow (blend "mix"; "add" glows more on dark stages). Frame events "impact"/"tick" are its hits; line the first one up with the skill preset\'s first hit. hitStop/shake are suggestions, the preset decides' }),
       ...(skills && { sfx: 'sfx.sounds[name]: a WAV file; "<skill>_cast" plays as the wind-up starts, "<skill>_travel" as the projectile leaves, "<skill>_impact" on every hit, "status_<id>" when the status lands, ticks or costs a turn' })
     },
     teams: {},
@@ -204,7 +206,7 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
       raw[rel] = s.png;
       manifest.fxSheets[id] = manifestEntry(s, rel);
     }
-    raw['fx-sheets/NOTICE.md'] = fs.readFileSync(new URL('./fx-sheets/NOTICE.md', import.meta.url));
+    if (fxSheets.some((id) => SE.VfxSheet.SHEETS[id].lib === 'pixelfx')) raw['fx-sheets/NOTICE.md'] = fs.readFileSync(new URL('./fx-sheets/NOTICE.md', import.meta.url));
   }
   const sounds = {};
   if (skills) {

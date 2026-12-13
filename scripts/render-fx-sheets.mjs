@@ -1,5 +1,7 @@
-// npm run fx-sheets -- --pixelfx <path to a pixelfx clone> [--only id,id] [--check]
-// Renders the sheet effects (engine/vfx-sheet.js SHEETS) with pixelfx's own tools/render.mjs and adapts them for Sprite Lab:
+// npm run fx-sheets -- [--pixelfx <path to a pixelfx clone>] [--only id,id] [--check]
+// Our original sheet effects (lib 'spritelab') are drawn by skills/pixel-sprite-lab/fx-forge.mjs and need nothing else:
+// without --pixelfx only they are rendered (npm test renders them again too). The pixelfx ones (lib 'pixelfx') need the clone.
+// Renders the pixelfx sheet effects (engine/vfx-sheet.js SHEETS) with pixelfx's own tools/render.mjs and adapts them for Sprite Lab:
 //   our element ramp + white as the palette, 15 fps, 1:1, facing right; straight alpha (pixelfx's sheet writer premultiplies,
 //   which darkens the glow's edge on a Mix blend); alpha < 12 dropped, translucent pixels in steps of 8; colours far from every ramp hue (pixelfx's own smoke
 //   and spark ramps, which the palette option does not reach) turned grey at the same lightness; frames before the registry's `from` and leading empty frames dropped; cut to the registry's length with the last two frames
@@ -16,6 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { decodePNG, sha1, checkSheet, readSheet, rampHues, offHue } from '../skills/pixel-sprite-lab/fx-sheets.mjs';
+import { forgeSheet } from '../skills/pixel-sprite-lab/fx-forge.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SE = createRequire(import.meta.url)(path.join(ROOT, 'skills/pixel-sprite-lab/engine/node-load.cjs'));
@@ -24,18 +27,20 @@ const SEEDS = { 'explosions/small-explosion': 7, 'fire/fire-ring': 6, 'ice/icicl
 
 const args = process.argv.slice(2), flag = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
 const PFX = flag('--pixelfx'), check = args.includes('--check');
-if (!PFX || !fs.existsSync(path.join(PFX, 'tools/render.mjs'))) {
-  console.error('Usage: node scripts/render-fx-sheets.mjs --pixelfx <pixelfx clone> [--only id,id] [--check]\n  (git clone https://github.com/patch-gg/pixelfx && git -C pixelfx checkout ' + PIN.slice(0, 7) + ')');
+const ids = flag('--only') ? flag('--only').split(',') : PFX ? SE.VfxSheet.list : SE.VfxSheet.own;
+for (const id of ids) if (!SE.VfxSheet.SHEETS[id]) { console.error(`unknown sheet effect: ${id}`); process.exit(2); }
+const needPfx = ids.some((id) => SE.VfxSheet.SHEETS[id].lib === 'pixelfx');
+if (needPfx && (!PFX || !fs.existsSync(path.join(PFX, 'tools/render.mjs')))) {
+  console.error('Usage: node scripts/render-fx-sheets.mjs --pixelfx <pixelfx clone> [--only id,id] [--check]\n  (git clone https://github.com/patch-gg/pixelfx && git -C pixelfx checkout ' + PIN.slice(0, 7) + ')\n  Without --pixelfx only our own sheets render: ' + SE.VfxSheet.own.join(', '));
   process.exit(2);
 }
-const git = spawnSync('git', ['-C', PFX, 'rev-parse', 'HEAD'], { encoding: 'utf8' }), commit = (git.stdout || '').trim();
-if (commit !== PIN) { console.error(`pixelfx clone is at ${commit || '(not a git checkout)'}, the sheets are pinned to ${PIN.slice(0, 7)}: git -C ${PFX} checkout ${PIN.slice(0, 7)}`); process.exit(2); }
-const ids = flag('--only') ? flag('--only').split(',') : SE.VfxSheet.list;
-for (const id of ids) if (!SE.VfxSheet.SHEETS[id]) { console.error(`unknown sheet effect: ${id}`); process.exit(2); }
+const git = needPfx ? spawnSync('git', ['-C', PFX, 'rev-parse', 'HEAD'], { encoding: 'utf8' }) : {}, commit = (git.stdout || '').trim();
+if (needPfx && commit !== PIN) { console.error(`pixelfx clone is at ${commit || '(not a git checkout)'}, the sheets are pinned to ${PIN.slice(0, 7)}: git -C ${PFX} checkout ${PIN.slice(0, 7)}`); process.exit(2); }
 const OUT = check ? fs.mkdtempSync(path.join(os.tmpdir(), 'fx-sheets-')) : path.join(ROOT, 'skills/pixel-sprite-lab/fx-sheets');
 const FPS = SE.VfxSheet.FPS, STEP = Math.round(1000 / FPS);
 
 function render(id) {
+  if (SE.VfxSheet.SHEETS[id].lib === 'spritelab') { const f = forgeSheet(id); const sz = SE.VfxSheet.info(f.json).frameSize; return { png: f.png, json: f.json, from: { frames: f.frames.length, size: sz, start: 0 } }; }
   const R = SE.VfxSheet.SHEETS[id], ramp = SE.VfxSheet.ramp(R.element), seed = SEEDS[R.src];
   const opts = { palette: ramp };
   for (const [k, v] of Object.entries(R.opts || {})) opts[k] = v === 'ramp' ? ramp : v === 'dark' ? ramp[0] : v;
@@ -110,7 +115,7 @@ function render(id) {
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
-const LICENSE = fs.readFileSync(path.join(PFX, 'LICENSE'), 'utf8'), NOTICE = fs.readFileSync(path.join(PFX, 'NOTICE.md'), 'utf8');
+const LICENSE = needPfx ? fs.readFileSync(path.join(PFX, 'LICENSE'), 'utf8') : '', NOTICE = needPfx ? fs.readFileSync(path.join(PFX, 'NOTICE.md'), 'utf8') : '';
 const noticeMd = `# Sheet effects: third-party notice
 
 The sheets in this folder were rendered from [pixelfx](https://github.com/patch-gg/pixelfx) (commit \`${PIN.slice(0, 7)}\`)
@@ -119,7 +124,7 @@ pixelfx is MIT licensed; its licence and notice follow. Credit them when you shi
 
 | Sheet | pixelfx effect | Element |
 |---|---|---|
-${SE.VfxSheet.list.map((id) => `| \`${id}\` | ${SE.VfxSheet.SHEETS[id].src} | ${SE.VfxSheet.SHEETS[id].element} |`).join('\n')}
+${SE.VfxSheet.pixelfx.map((id) => `| \`${id}\` | ${SE.VfxSheet.SHEETS[id].src} | ${SE.VfxSheet.SHEETS[id].element} |`).join('\n')}
 
 ## pixelfx LICENSE
 
@@ -138,9 +143,9 @@ for (const id of ids) {
   const r = render(id);
   fs.writeFileSync(path.join(OUT, `${id}.png`), r.png);
   fs.writeFileSync(path.join(OUT, `${id}.json`), JSON.stringify(r.json, null, 1));
-  const m = r.json.meta.pixelfx, ev = r.json.frames.flatMap((f, i) => (f.events || []).map((e) => `${e.type}@${i}`));
-  const errs = checkSheet(readSheet(id, OUT), noticeMd);
-  console.log(`${id.padEnd(15)} ${r.json.meta.spriteLab.source.effect.padEnd(28)} ${r.from.frames} -> ${m.frames} frames from ${r.from.start}, ${r.from.size.join('x')} -> ${m.frameSize.join('x')}, ${(r.png.length / 1024).toFixed(1)} KB, ${ev.join(' ')}${errs.length ? '\n  ' + errs.join('\n  ') : ''}`);
+  const m = SE.VfxSheet.info(r.json), ev = r.json.frames.flatMap((f, i) => (f.events || []).map((e) => `${e.type}@${i}`));
+  const errs = checkSheet(readSheet(id, OUT), needPfx ? noticeMd : null);
+  console.log(`${id.padEnd(15)} ${(r.json.meta.spriteLab.source.lib === 'pixelfx' ? r.json.meta.spriteLab.source.effect : 'fx-forge (ours)').padEnd(28)} ${r.from.frames} -> ${m.frames} frames from ${r.from.start}, ${r.from.size.join('x')} -> ${m.frameSize.join('x')}, ${(r.png.length / 1024).toFixed(1)} KB, ${ev.join(' ')}${errs.length ? '\n  ' + errs.join('\n  ') : ''}`);
   if (errs.length) bad++;
   if (check) {
     const committed = path.join(ROOT, 'skills/pixel-sprite-lab/fx-sheets');
@@ -150,7 +155,7 @@ for (const id of ids) {
   }
 }
 if (check) fs.rmSync(OUT, { recursive: true, force: true });
-else {
+else if (needPfx) {
   fs.writeFileSync(path.join(OUT, 'NOTICE.md'), noticeMd);
   const tp = path.join(ROOT, 'third_party/pixelfx');
   fs.mkdirSync(tp, { recursive: true });

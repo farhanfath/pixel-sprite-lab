@@ -480,9 +480,24 @@
     B.units.forEach(function (u) { var s = SPOTS[u.side][+u.key.slice(1)]; u.view = { p: u.p, x: s[0], y: s[1], dir: u.side === 'party' ? 'left' : 'right' }; u.shown = u.hp; u.koAt = null; });
     run = { step: 'begin', at: btLoop ? btLoop.at : 0, numbers: [], sounds: [], banner: null, act: null };
     bt.cap.textContent = 'Battle ' + seed + ': ' + PARTY.map(function (p) { return p.name; }).join(', ') + ' against ' + ENEMIES.map(function (p) { return p.name; }).join(', ') + '.';
+    optIn();
     renderHud();
   }
-  function battleSkillsChanged() { if (B) B.skills = allSkills(); renderMenu(); }
+  function battleSkillsChanged() { optIn(); renderMenu(); }
+  // the opt-in presets of the original sheet effects (SE.Skills.OPTIN): with "Sheet effects" on and their sheets loaded,
+  // warriors also know keris and wizards wayang; off, the battle has exactly its usual skills
+  var OPT_CLASS = { warrior: 'keris', wizard: 'wayang' };
+  function optIn() {
+    if (!B) return;
+    var on = bt.sheets.checked && SE.Skills.OPTIN.every(function (S) { return K.Sheet.get(SE.VfxSheet.DEMO[S.id]); });
+    B.skills = allSkills();
+    if (on) SE.Skills.OPTIN.forEach(function (S) { B.skills[S.id] = S; });
+    B.units.forEach(function (u) {
+      var id = OPT_CLASS[u.p.class], i = id ? u.skills.indexOf(id) : -1;
+      if (id && on && i < 0) u.skills.push(id);
+      if (id && !on && i >= 0) u.skills.splice(i, 1);
+    });
+  }
   function unitName(k) { return SE.Battle.unit(B, k).name; }
   function say2(msg) { bt.cap.textContent = msg; }
 
@@ -610,7 +625,10 @@
   }
   bt.auto.addEventListener('change', function () { if (run && run.menu && bt.auto.checked) { run.menu = null; renderMenu(); } if (bt.auto.checked && !btLoop.playing) { btLoop.playing = true; btLoop.update(); } });
   // sheet effects are fetched the first time they are switched on (?sheets=1 starts with them)
-  function sheetsOn() { if (bt.sheets.checked) K.Sheet.load(Object.keys(SE.VfxSheet.DEMO).map(function (k) { return SE.VfxSheet.DEMO[k]; })).catch(function (e) { say2('Sheet effects did not load: ' + e.message); bt.sheets.checked = false; }); }
+  function sheetsOn() {
+    if (bt.sheets.checked) K.Sheet.load(Object.keys(SE.VfxSheet.DEMO).map(function (k) { return SE.VfxSheet.DEMO[k]; })).then(function () { optIn(); renderMenu(); }).catch(function (e) { say2('Sheet effects did not load: ' + e.message); bt.sheets.checked = false; optIn(); renderMenu(); });
+    else { optIn(); renderMenu(); }
+  }
   bt.sheets.checked = q.get('sheets') === '1'; sheetsOn();
   bt.sheets.addEventListener('change', sheetsOn);
   bt.btnNew.addEventListener('click', function () { seed = (seed % 9999) + 1; newBattle(); if (btLoop) btLoop.redraw(); });

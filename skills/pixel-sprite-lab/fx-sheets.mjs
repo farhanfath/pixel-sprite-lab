@@ -1,6 +1,7 @@
 // Pixel Sprite Lab: fx-sheets.mjs (Node only)
-// Sheet effects: big one-shot spell effects rendered offline from pixelfx (MIT, see fx-sheets/NOTICE.md) by
-// scripts/render-fx-sheets.mjs and committed as fx-sheets/<id>.png + <id>.json. This module reads them and holds the
+// Sheet effects: big one-shot spell effects committed as fx-sheets/<id>.png + <id>.json, either rendered offline from pixelfx
+// (MIT, see fx-sheets/NOTICE.md) or drawn by our own fx-forge.mjs (original, no notice), both by scripts/render-fx-sheets.mjs.
+// This module reads them and holds the
 // VFX sheet rules npm test applies. These rules are separate from the strict palette rule for characters on purpose:
 // sheet effects keep alpha and glow, so their pixels are checked against the element's hue, not against ramp steps.
 import fs from 'node:fs';
@@ -71,8 +72,11 @@ export function offHue(r, g, b, hues) {
    -> array of problems, empty when the sheet passes. */
 export function checkSheet(s, notice) {
   const E = [], { json, img } = s, err = (m) => E.push(`${s.id}: ${m}`);
-  const reg = SE.VfxSheet.SHEETS[s.id], m = json.meta || {}, px = m.pixelfx || {}, sl = m.spriteLab || {};
+  const reg = SE.VfxSheet.SHEETS[s.id], m = json.meta || {}, px = m.sheet || m.pixelfx || {}, sl = m.spriteLab || {};
   if (!reg) return [`${s.id}: not in the registry (SE.VfxSheet.SHEETS)`];
+  const own = reg.lib === 'spritelab';
+  // an original sheet keeps its layout in meta.sheet and never under pixelfx's name; a pixelfx render keeps meta.pixelfx
+  if (own ? m.pixelfx || !m.sheet : !m.pixelfx) err(own ? 'an original sheet keeps its layout in meta.sheet, with no meta.pixelfx' : 'a pixelfx sheet keeps its layout in meta.pixelfx');
   // size and frames as the JSON says
   if (!m.size || img.w !== m.size.w || img.h !== m.size.h) err(`PNG is ${img.w}x${img.h}, JSON says ${m.size && m.size.w}x${m.size && m.size.h}`);
   const [fw, fh] = px.frameSize || [], fr = json.frames || [];
@@ -124,20 +128,29 @@ export function checkSheet(s, notice) {
   // determinism and attribution: the PNG is the one the render script wrote, and the notice credits its source
   if (sl.sha1 !== sha1(s.png)) err('PNG sha1 differs from the one recorded at render time (meta.spriteLab.sha1)');
   const src = sl.source || {};
-  if (src.lib !== 'pixelfx' || src.effect !== reg.src || !src.commit || src.license !== 'MIT') err('meta.spriteLab.source must name pixelfx, the effect, the commit and MIT');
+  if (own) {
+    if (src.lib !== 'pixel-sprite-lab' || src.effect !== s.id || !Number.isInteger(src.seed) || src.license !== 'MIT' || src.generator !== 'skills/pixel-sprite-lab/fx-forge.mjs') err('meta.spriteLab.source must name pixel-sprite-lab, fx-forge.mjs, this effect, its seed and MIT');
+    if (notice !== null && notice !== undefined && notice.includes(`\`${s.id}\``)) err('fx-sheets/NOTICE.md lists this original sheet as pixelfx work');
+  } else {
+    if (src.lib !== 'pixelfx' || src.effect !== reg.src || !src.commit || src.license !== 'MIT') err('meta.spriteLab.source must name pixelfx, the effect, the commit and MIT');
+    if (notice !== null && notice !== undefined && !(notice.includes(`\`${s.id}\``) && notice.includes(reg.src) && notice.includes('Copyright (c) 2026 Patch') && notice.includes('Copyright (c) 2026 Hugo Duprez'))) err('fx-sheets/NOTICE.md does not credit this sheet (id, pixelfx effect, both copyright lines)');
+  }
   if (sl.element !== reg.element || sl.skill !== reg.skill) err('element/skill differ from the registry');
-  if (notice !== null && notice !== undefined && !(notice.includes(`\`${s.id}\``) && notice.includes(reg.src) && notice.includes('Copyright (c) 2026 Patch') && notice.includes('Copyright (c) 2026 Hugo Duprez'))) err('fx-sheets/NOTICE.md does not credit this sheet (id, pixelfx effect, both copyright lines)');
+  if (own && JSON.stringify(sl.ramp) !== JSON.stringify(SE.VfxSheet.ramp(reg.element))) err(`ramp differs from the ${reg.element} effect ramp`);
+  if (own) { const hits = fr.flatMap((f, i) => (f.events ? [i] : [])); if (hits.join() !== (reg.hits || []).join()) err(`events on frames ${hits.join()}, the registry says ${(reg.hits || []).join()}`); }
   return E;
 }
 
-// fx-sheets/<id>.json -> the manifest entry (pixel-sprite-atlas 1.5, manifest.fxSheets[id]); rel = the PNG's path in the export
+// fx-sheets/<id>.json -> the manifest entry (pixel-sprite-atlas 1.6, manifest.fxSheets[id]); rel = the PNG's path in the export.
+// source: pixelfx renders { lib 'pixelfx', effect, commit, license, notice }; originals (1.6) { lib 'pixel-sprite-lab', effect, seed, license }
 export function manifestEntry(s, rel) {
-  const { json } = s, px = json.meta.pixelfx, sl = json.meta.spriteLab;
+  const { json } = s, px = SE.VfxSheet.info(json), sl = json.meta.spriteLab;
   return {
     sheet: rel, sheetW: json.meta.size.w, sheetH: json.meta.size.h, element: sl.element, skill: sl.skill,
     fps: px.fps, loop: px.loop, frameW: px.frameSize[0], frameH: px.frameSize[1], anchor: { x: px.pivot[0], y: px.pivot[1] },
     blend: 'mix', hitStop: sl.hitStop, shake: sl.shake,
     frames: json.frames.map((f) => ({ ...f.frame, duration: f.duration, ...(f.events && { events: f.events }) })),
-    source: { lib: 'pixelfx', effect: sl.source.effect, commit: sl.source.commit, license: 'MIT', notice: 'fx-sheets/NOTICE.md' }
+    source: sl.source.lib === 'pixelfx' ? { lib: 'pixelfx', effect: sl.source.effect, commit: sl.source.commit, license: 'MIT', notice: 'fx-sheets/NOTICE.md' }
+      : { lib: 'pixel-sprite-lab', effect: sl.source.effect, seed: sl.source.seed, license: 'MIT' }
   };
 }
