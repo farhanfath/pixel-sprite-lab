@@ -421,7 +421,7 @@
         var r = render(P, { pose: pose, frame: f }), w = r.w, h = r.h, edge = r.oob > 0;
         for (var x = 0; x < w && !edge; x++) edge = r.data[x * 4 + 3] === 255 || r.data[((h - 1) * w + x) * 4 + 3] === 255;
         for (var y = 0; y < h && !edge; y++) edge = r.data[y * w * 4 + 3] === 255 || r.data[(y * w + w - 1) * 4 + 3] === 255;
-        if (edge) err('size', P.size + ': the ' + pose + ' pose (frame ' + f + ') does not fit, it reaches the frame edge; use a larger size');
+        if (edge) err('size', P.size + ': the ' + pose + ' pose (frame ' + f + ') draws pixels on or past the frame edge at this size; fit depends on width and height together, try another size');
         return edge;
       });
     });
