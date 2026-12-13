@@ -24,6 +24,9 @@
 // Original sheet effects (1.6): drawn by fx-forge.mjs, they pass the same rules plus their own (layout in meta.sheet, never under
 // pixelfx's name or in its notice, seed recorded, ramp = the element's, hits on the registry's frames, each shown to fail on a
 // mutated copy), are drawn again byte for byte, and their opt-in presets (keris, wayang) are valid; the 1.5 and 1.6 samples validate.
+// Round 5 (1.7): meteor rain, flash cut, arrow rain and black hole pass the same rules plus one more (a multi-strike original's events
+// strike with its preset's multiHit, shown to fail on a mutated copy); the new preset fields (area, multiHit, moves, projectile.path)
+// refuse their mistakes; an area skill hits every living foe and replays with its seed; the 1.6 sample still validates and 1.7 is exact.
 // Palette: every pixel of every frame (presets, examples, all classes on every preset, VFX, status overlays) and of the exported sheets
 // comes from the engine palette, and no debug marker colour (magenta/cyan event dots, red marks) reaches a sheet.
 // Run: node selfcheck.mjs
@@ -450,7 +453,20 @@ let statusFrames = 0;
     ['heal on an enemy', SE.Skills.byId('heal'), (s) => { s.target = 'enemy'; }, 'target'],
     ['nothing to show', slash, (s) => { delete s.effect; }, 'skill'],
     ['contact without hit', fb, (s) => { delete s.projectile; }, 'effect.at'],
-    ['bow release without bow', SE.Skills.byId('arrow'), (s) => { delete s.weapon; }, 'weapon']
+    ['bow release without bow', SE.Skills.byId('arrow'), (s) => { delete s.weapon; }, 'weapon'],
+    // round 5 fields: area, multiHit, moves, projectile.path
+    ['area on self', SE.Skills.byId('meteor'), (s) => { s.target = 'self'; }, 'area'],
+    ['area stagger too long', SE.Skills.byId('meteor'), (s) => { s.area.stagger = 5000; }, 'area.stagger'],
+    ['unknown area field', SE.Skills.byId('meteor'), (s) => { s.area.radius = 3; }, 'area.radius'],
+    ['one strike is no multiHit', SE.Skills.byId('flashcut'), (s) => { s.multiHit.count = 1; }, 'multiHit.count'],
+    ['multiHit on an effect with hits', SE.Skills.byId('arrowrain'), (s) => { s.effect.id = 'poisonrain'; s.effect.frames = SE.Skills.byId('poisonrain').effect.frames; }, 'multiHit'],
+    ['moves out of order', SE.Skills.byId('flashcut'), (s) => { s.moves[1].at = 10; }, 'moves[1].at'],
+    ['blink without y', SE.Skills.byId('flashcut'), (s) => { delete s.moves[0].y; }, 'moves[0].y'],
+    ['unknown move', SE.Skills.byId('flashcut'), (s) => { s.moves[0].do = 'spin'; }, 'moves[0].do'],
+    ['pull without ms', SE.Skills.byId('blackhole'), (s) => { delete s.moves[0].ms; }, 'moves[0].ms'],
+    ['caster home with x', SE.Skills.byId('flashcut'), (s) => { s.moves[4].x = 3; }, 'moves[4].x'],
+    ['shot up without a ground effect', SE.Skills.byId('arrowrain'), (s) => { delete s.effect; }, 'projectile.path'],
+    ['unknown path', SE.Skills.byId('arrowrain'), (s) => { s.projectile.path = 'arc'; }, 'projectile.path']
   ]) { const e = mut(base, fn); need(e.some((m) => m.startsWith(field + ':')), `skills: "${what}" not refused at ${field} (${e.join('; ') || 'no errors'})`); }
   need(SE.Skills.parse('{').errors[0].startsWith('JSON:'), 'skills: bad JSON text');
   // timelines: phases follow each other, hits land in the impact phase after the trigger, hit-stop pauses the clock
@@ -570,6 +586,16 @@ let battleTurns = 0;
   let threw = 0; try { SE.Battle.act(b, u.key, 'slash', u.key); } catch (e) { threw = 1; } need(threw, 'battle: attacking an ally should throw');
   const r = SE.Battle.act(SE.Battle.create({ ...team(), seed: 9 }), 'p2', 'poisonrain', 'e0');
   need(r.parts.length === 3 && r.parts.reduce((a, c) => a + c, 0) === r.amount, 'battle: poison rain damage should split over its 3 ticks');
+  // round 5: an area skill hits every living foe (own roll each, unit order), replays with the seed; multiHit splits over its strikes
+  const opt = () => { const t = team(); SE.Skills.OPTIN.forEach((s) => { t.skills[s.id] = s; }); t.party[0].skills = ['meteor', 'blackhole']; t.party[2].skills = ['arrowrain']; return t; };
+  const area = (seed, ko) => { const c = SE.Battle.create({ ...opt(), seed }); if (ko) c.units.find((x) => x.key === 'e1').hp = 0; return { c, r: SE.Battle.act(c, 'p0', 'meteor') }; };
+  const a1 = area(5), a2 = area(5), ak = area(5, true);
+  need(a1.r.all.map((x) => x.target).join() === 'e0,e1,e2' && a1.r.all.every((x) => x.amount > 0 && x.actor === 'p0') && a1.r.target === 'e0', `battle: meteor should hit e0, e1, e2 (${a1.r.all.map((x) => x.target)})`);
+  need(JSON.stringify(a1.r) === JSON.stringify(a2.r) && JSON.stringify(a1.c.log) === JSON.stringify(a2.c.log), 'battle: an area skill should replay with the seed');
+  need(ak.r.all.map((x) => x.target).join() === 'e0,e2', 'battle: an area skill should skip a KO foe');
+  threw = 0; try { SE.Battle.act(SE.Battle.create({ ...opt(), seed: 5 }), 'p0', 'meteor', 'p1'); } catch (e) { threw = 1; } need(threw, 'battle: an area skill aimed at an ally should throw');
+  const fc = SE.Battle.act(SE.Battle.create({ ...opt(), seed: 5 }), 'p2', 'arrowrain');
+  need(fc.all.length === 3 && fc.all.every((x) => x.parts.length === 3 && x.parts.reduce((a, c) => a + c, 0) === x.amount), 'battle: arrow rain should split each foe\'s damage over its 3 strikes');
 }
 
 // the RPG Kit page (rpg.js) and the landing teaser (lab.js) carry a copy of the mascot from examples/farhan.json: keep them equal
@@ -611,7 +637,7 @@ for (const id of SE.Env.list) {
 // hitbox: true = every frame must have one (--hitbox), false = none may (default export), undefined = either (1.0 fixture)
 function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbox) {
   const need = (c, m) => { checks++; if (!c) fail(`${label}: ${m}`); };
-  need(man.format === 'pixel-sprite-atlas' && man.version === 1 && [undefined, 1, 2, 3, 4, 5, 6].includes(man.minorVersion), 'format/version');
+  need(man.format === 'pixel-sprite-atlas' && man.version === 1 && [undefined, 1, 2, 3, 4, 5, 6, 7].includes(man.minorVersion), 'format/version');
   const poses = man.conventions.poses;
   need(poses.every((p) => SE.Poses.POSES[p]), 'unknown pose in conventions');
   need(Object.keys(man.characters).length === nChars, 'character count');
@@ -782,14 +808,26 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
   const now = { ...m.manifest, minorVersion: 5, conventions: { ...m.manifest.conventions, fxSheets: v15.conventions.fxSheets } };
   checks++; if (JSON.stringify(now) !== JSON.stringify(v15)) fail('a 1.5 fxSheets rect, frame, event or field changed in the current --fx-sheets export');
 }
-// the 1.6 sample (Robin, --vfx fire, --fx-sheets all): the current exporter writes exactly this
+// the 1.6 sample (Robin, --vfx fire, --fx-sheets with the ten sheets of 1.6): still valid, and the current exporter writes the
+// same entries for those sheets (1.7 adds round-5 sheets, fxSheets[id].at "group" and says so in the conventions)
 {
   const v16 = JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures/manifest-v1.6.json'), 'utf8'));
-  const m = buildAll(loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples/characters.json')).slice(0, 1), parseVfx('fire'), undefined, null, parseFxSheets('all'));
+  const ids = Object.keys(v16.fxSheets || {});
+  const m = buildAll(loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples/characters.json')).slice(0, 1), parseVfx('fire'), undefined, null, ids.filter((id) => SE.VfxSheet.SHEETS[id]));
   const size = (rel) => (m.files[rel] ? { w: m.files[rel].w, h: m.files[rel].h } : m.sounds[rel] ? { w: m.sounds[rel].readUInt32BE(16), h: m.sounds[rel].readUInt32BE(20) } : null);
   validateManifest(v16, size, 'fixtures/manifest-v1.6.json', 1, false);
-  checks++; if (v16.minorVersion !== 6 || Object.keys(v16.fxSheets || {}).join() !== SE.VfxSheet.list.join()) fail('fixtures/manifest-v1.6.json is not a 1.6 manifest with every sheet effect');
-  checks++; if (JSON.stringify(m.manifest) !== JSON.stringify(v16)) fail('fixtures/manifest-v1.6.json differs from the current --fx-sheets export (regenerate it if the change is intended)');
+  checks++; if (v16.minorVersion !== 6 || ids.length !== 10 || ids.some((id) => !SE.VfxSheet.SHEETS[id])) fail('fixtures/manifest-v1.6.json is not a 1.6 manifest with the ten 1.6 sheets');
+  const now = { ...m.manifest, minorVersion: 6, conventions: { ...m.manifest.conventions, fxSheets: v16.conventions.fxSheets } };
+  checks++; if (JSON.stringify(now) !== JSON.stringify(v16)) fail('a 1.6 fxSheets rect, frame, event or field changed in the current --fx-sheets export');
+}
+// the 1.7 sample (Robin, --vfx fire, --fx-sheets all): the current exporter writes exactly this
+{
+  const v17 = JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures/manifest-v1.7.json'), 'utf8'));
+  const m = buildAll(loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples/characters.json')).slice(0, 1), parseVfx('fire'), undefined, null, parseFxSheets('all'));
+  const size = (rel) => (m.files[rel] ? { w: m.files[rel].w, h: m.files[rel].h } : m.sounds[rel] ? { w: m.sounds[rel].readUInt32BE(16), h: m.sounds[rel].readUInt32BE(20) } : null);
+  validateManifest(v17, size, 'fixtures/manifest-v1.7.json', 1, false);
+  checks++; if (v17.minorVersion !== 7 || Object.keys(v17.fxSheets || {}).join() !== SE.VfxSheet.list.join() || v17.fxSheets['black-hole'].at !== 'group') fail('fixtures/manifest-v1.7.json is not a 1.7 manifest with every sheet effect (black-hole at "group")');
+  checks++; if (JSON.stringify(m.manifest) !== JSON.stringify(v17)) fail('fixtures/manifest-v1.7.json differs from the current --fx-sheets export (regenerate it if the change is intended)');
   checks++; if (!m.sounds['fx-sheets/NOTICE.md'] || SE.VfxSheet.list.some((id) => !m.sounds[`fx-sheets/${id}.png`])) fail('--fx-sheets: sheets or NOTICE.md not exported');
   const mo = buildAll([], [], undefined, null, SE.VfxSheet.own.slice());
   checks++; if (mo.sounds['fx-sheets/NOTICE.md'] || Object.values(mo.manifest.fxSheets).some((x) => x.source.lib !== 'pixel-sprite-lab')) fail('--fx-sheets with only original sheets should carry no pixelfx notice');
@@ -867,6 +905,13 @@ let fxSheetPx = 0, fxMutations = 0, fxOwnFrames = 0;
       checks++; if (!errs.some((e) => re.test(e))) fail(`fx-sheets mutation "${what}" was not caught (${errs.join('; ') || 'no error'})`);
     }
   }
+  // round 5: a flash cut whose last cut moved two frames (sheet and registry agree) no longer strikes with its preset's multiHit
+  const fc = sheets['flash-cut'];
+  if (fc) {
+    const s = { id: fc.id, json: JSON.parse(JSON.stringify(fc.json)), png: fc.png, img: fc.img }, f = s.json.frames, R = SE.VfxSheet.SHEETS['flash-cut'], keep = R.hits;
+    f[9].events = f[7].events; delete f[7].events; R.hits = [1, 3, 5, 9]; fxMutations++;
+    try { const errs = checkSheet(s, notice); checks++; if (!errs.some((e) => /strike with the flashcut preset/.test(e))) fail(`fx-sheets mutation "cut off the preset's beat" was not caught (${errs.join('; ') || 'no error'})`); } finally { R.hits = keep; }
+  }
   // the opt-in presets the originals are timed by: valid, not built-in, equal to examples/skills-sheets.json
   const opt = JSON.parse(fs.readFileSync(path.join(HERE, 'skills/pixel-sprite-lab/examples/skills-sheets.json'), 'utf8'));
   checks++; if (JSON.stringify(opt) !== JSON.stringify(SE.Skills.OPTIN)) fail('examples/skills-sheets.json differs from SE.Skills.OPTIN');
@@ -926,7 +971,7 @@ console.log(`  palette: ${palettePx} pixels of frames and exported sheets checke
 console.log(`  status: ${SE.Status.list.length} overlays x 4 directions x 2 sizes = ${statusFrames} frames rendered (on the mascot and Nova); skills: ${SE.Skills.BUILTIN.length} built-in presets; battle: ${battleTurns} simulated turns; sfx: ${sfxCount} sounds rendered and checked as WAV`);
 console.log(`  sheet effects: ${SE.VfxSheet.pixelfx.length} from pixelfx + ${SE.VfxSheet.own.length} original (${(fxSheetPx / 1e6).toFixed(2)} Mpx) passed the VFX sheet rules; the originals drawn again by fx-forge.mjs (${fxOwnFrames} frames), byte for byte; ${fxMutations} mutations each caught`);
 console.log(`  environment: ${SE.Env.list.length} items, ${envFrames} frames`);
-console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.0'))}, 1.1 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.1') || f.includes('1.1 rect'))}, 1.2 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.2') || f.includes('1.2 rect'))}, 1.3 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.3') || f.includes('1.3 rect'))}, 1.4 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.4') || f.includes('1.4 rect'))}, 1.5 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.5'))}, 1.6 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.6'))}, --hitbox valid=${!fails.some((f) => f.startsWith('manifest --hitbox'))} (default is ${(hitboxRatio * 100).toFixed(0)}% of its size), disk ${disk}`);
+console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.0'))}, 1.1 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.1') || f.includes('1.1 rect'))}, 1.2 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.2') || f.includes('1.2 rect'))}, 1.3 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.3') || f.includes('1.3 rect'))}, 1.4 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.4') || f.includes('1.4 rect'))}, 1.5 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.5'))}, 1.6 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.6'))}, 1.7 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.7'))}, --hitbox valid=${!fails.some((f) => f.startsWith('manifest --hitbox'))} (default is ${(hitboxRatio * 100).toFixed(0)}% of its size), disk ${disk}`);
 console.log(`  checks: ${checks}, failed: ${fails.length}, time ${ms} ms`);
 console.log(fails.length ? 'RESULT: FAIL' : 'RESULT: PASS');
 process.exit(fails.length ? 1 : 0);

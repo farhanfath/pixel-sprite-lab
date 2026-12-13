@@ -99,6 +99,12 @@
   });
   function osync() { Array.prototype.forEach.call(segOB.children, function (el) { el.setAttribute('aria-pressed', String((el.dataset.v === 'add') === view.add)); }); }
   osync();
+  // what the preset adds around the sheet: area (every foe, staggered or once on their middle), repeated hits, moves
+  function staging(S, R) {
+    return (S.area ? ' · every foe, ' + (R.at === 'group' ? 'once on their middle' : 'one sheet each, ' + S.area.stagger + ' ms apart') : '') +
+      (S.multiHit ? ' · ' + S.multiHit.count + ' hits ' + S.multiHit.every + ' ms apart' : '') +
+      (S.moves ? ' · moves: ' + S.moves.map(function (m) { return m.who + ' ' + m.do; }).join(', ') : '') + (S.projectile && S.projectile.path ? ' · shot ' + S.projectile.path : '');
+  }
   function obuild() {
     VS.own.forEach(function (id) {
       var R = VS.SHEETS[id], base = R.at === 'contact' ? 22 : 0, ids = R.vs ? [R.vs, id] : [id], parts = ids.map(function (k) { return { id: k, sh: got[k], px: VS.info(got[k].json) }; });
@@ -111,7 +117,7 @@
       fig.appendChild(c);
       var ev = VS.events(sh.json).map(function (e) { return e.type + ' ' + (e.frame + 1); }), cp = document.createElement('figcaption');
       cp.innerHTML = '<b>' + id + '</b> · ours · ' + px.frames + ' frames · ' + px.fps + ' fps · one-shot · ' + px.frameSize[0] + 'x' + px.frameSize[1] + ' · <code>' + ev.join('</code>, <code>') + '</code> · seed ' + sl.source.seed + '<br>' +
-        '<span class="ramp">' + swatches(R.element) + '</span> ' + R.element + ' · for <code>' + R.skill + '</code>' + (SE.Skills.BUILTIN.some(function (S) { return S.id === R.skill; }) ? '' : ' (opt-in preset)') +
+        '<span class="ramp">' + swatches(R.element) + '</span> ' + R.element + ' · for <code>' + R.skill + '</code>' + (SE.Skills.BUILTIN.some(function (S) { return S.id === R.skill; }) ? '' : ' (opt-in preset)') + staging(SE.Skills.byId(R.skill), R) +
         ' · hit-stop ' + sl.hitStop + ' ms, shake ' + sl.shake.amp + '/' + sl.shake.ms + ' ms<br>' + (R.vs ? '<b>Left: pixelfx <code>' + R.vs + '</code>, right: ours.</b> ' : '') + R.why + '.' + (R.origin ? '<br><i>Origin:</i> ' + R.origin + '.' : '');
       fig.appendChild(cp); ogrid.appendChild(fig);
       ocells.push({ g: c.getContext('2d'), W: W, H: H, G: G, base: base, parts: parts, hit: hit, len: Math.max.apply(null, parts.map(function (P) { return P.off + P.len; })) });

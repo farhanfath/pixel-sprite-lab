@@ -1,0 +1,320 @@
+{
+ "frames": [
+  {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 142,
+    "h": 78
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 142,
+    "y": 0,
+    "w": 142,
+    "h": 78
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 284,
+    "y": 0,
+    "w": 142,
+    "h": 78
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 426,
+    "y": 0,
+    "w": 142,
+    "h": 78
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 78,
+    "w": 142,
+    "h": 78
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 142,
+    "y": 78,
+    "w": 142,
+    "h": 78
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 284,
+    "y": 78,
+    "w": 142,
+    "h": 78
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 426,
+    "y": 78,
+    "w": 142,
+    "h": 78
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 156,
+    "w": 142,
+    "h": 78
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 142,
+    "y": 156,
+    "w": 142,
+    "h": 78
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 284,
+    "y": 156,
+    "w": 142,
+    "h": 78
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 426,
+    "y": 156,
+    "w": 142,
+    "h": 78
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 234,
+    "w": 142,
+    "h": 78
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 142,
+    "y": 234,
+    "w": 142,
+    "h": 78
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 284,
+    "y": 234,
+    "w": 142,
+    "h": 78
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 426,
+    "y": 234,
+    "w": 142,
+    "h": 78
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 312,
+    "w": 142,
+    "h": 78
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 142,
+    "y": 312,
+    "w": 142,
+    "h": 78
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "impact",
+     "x": 74,
+     "y": 64
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 284,
+    "y": 312,
+    "w": 142,
+    "h": 78
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 426,
+    "y": 312,
+    "w": 142,
+    "h": 78
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 390,
+    "w": 142,
+    "h": 78
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 142,
+    "y": 390,
+    "w": 142,
+    "h": 78
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 284,
+    "y": 390,
+    "w": 142,
+    "h": 78
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 426,
+    "y": 390,
+    "w": 142,
+    "h": 78
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 468,
+    "w": 142,
+    "h": 78
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 142,
+    "y": 468,
+    "w": 142,
+    "h": 78
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 284,
+    "y": 468,
+    "w": 142,
+    "h": 78
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 426,
+    "y": 468,
+    "w": 142,
+    "h": 78
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "black-hole.png",
+  "size": {
+   "w": 568,
+   "h": 546
+  },
+  "frameTags": [
+   {
+    "name": "black-hole",
+    "from": 0,
+    "to": 27,
+    "direction": "forward"
+   }
+  ],
+  "sheet": {
+   "fps": 15,
+   "loop": false,
+   "frames": 28,
+   "frameSize": [
+    142,
+    78
+   ],
+   "pivot": [
+    74,
+    64
+   ],
+   "columns": 4
+  },
+  "spriteLab": {
+   "format": "pixel-sprite-vfx-sheet",
+   "version": 1,
+   "element": "void",
+   "skill": "blackhole",
+   "ramp": [
+    "#2b183f",
+    "#3b1f5a",
+    "#492571",
+    "#5b2d8e",
+    "#987ab2",
+    "#ff8fd8",
+    "#ffffff"
+   ],
+   "hitStop": 120,
+   "shake": {
+    "amp": 4,
+    "ms": 380
+   },
+   "source": {
+    "lib": "pixel-sprite-lab",
+    "generator": "skills/pixel-sprite-lab/fx-forge.mjs",
+    "effect": "black-hole",
+    "seed": 19,
+    "license": "MIT"
+   },
+   "sha1": "22772d2c4875a7dfe53d38c1cb0747663f4a8b57"
+  }
+ }
+}

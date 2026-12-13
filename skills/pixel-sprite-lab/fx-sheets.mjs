@@ -137,7 +137,12 @@ export function checkSheet(s, notice) {
   }
   if (sl.element !== reg.element || sl.skill !== reg.skill) err('element/skill differ from the registry');
   if (own && JSON.stringify(sl.ramp) !== JSON.stringify(SE.VfxSheet.ramp(reg.element))) err(`ramp differs from the ${reg.element} effect ramp`);
-  if (own) { const hits = fr.flatMap((f, i) => (f.events ? [i] : [])); if (hits.join() !== (reg.hits || []).join()) err(`events on frames ${hits.join()}, the registry says ${(reg.hits || []).join()}`); }
+  if (own) {
+    const hits = fr.flatMap((f, i) => (f.events ? [i] : [])); if (hits.join() !== (reg.hits || []).join()) err(`events on frames ${hits.join()}, the registry says ${(reg.hits || []).join()}`);
+    // round 5: a multi-strike original (multiHit) strikes when its preset does, each event within half a frame of the preset's hit
+    const S = SE.Skills.byId(reg.skill), tl = S && SE.Skills.timeline(S), d = (k) => (hits[k] - hits[0]) * 1000 / SE.VfxSheet.FPS - (tl.hits[k] - tl.hits[0]);
+    if (tl && (tl.hits.length !== hits.length || hits.some((h, k) => Math.abs(d(k)) > 500 / SE.VfxSheet.FPS))) err(`events on frames ${hits.join()} do not strike with the ${reg.skill} preset's hits (${tl.hits.map((h) => h - tl.hits[0]).join(', ')} ms)`);
+  }
   return E;
 }
 
@@ -148,7 +153,7 @@ export function manifestEntry(s, rel) {
   return {
     sheet: rel, sheetW: json.meta.size.w, sheetH: json.meta.size.h, element: sl.element, skill: sl.skill,
     fps: px.fps, loop: px.loop, frameW: px.frameSize[0], frameH: px.frameSize[1], anchor: { x: px.pivot[0], y: px.pivot[1] },
-    blend: 'mix', hitStop: sl.hitStop, shake: sl.shake,
+    blend: 'mix', hitStop: sl.hitStop, shake: sl.shake, ...(SE.VfxSheet.SHEETS[s.id].at === 'group' && { at: 'group' }),
     frames: json.frames.map((f) => ({ ...f.frame, duration: f.duration, ...(f.events && { events: f.events }) })),
     source: sl.source.lib === 'pixelfx' ? { lib: 'pixelfx', effect: sl.source.effect, commit: sl.source.commit, license: 'MIT', notice: 'fx-sheets/NOTICE.md' }
       : { lib: 'pixel-sprite-lab', effect: sl.source.effect, seed: sl.source.seed, license: 'MIT' }

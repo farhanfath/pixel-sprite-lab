@@ -22,6 +22,10 @@
 #   meta.pixelfx.act.hits[i].t      -> the same, for raw pixelfx sheets (effect time in s)
 #   meta.spriteLab.hitStop, .shake  -> suggested hit-stop (ms) and shake {amp, ms}; the skill preset's own values win
 #   meta.pixelfx.act.poses          -> ignored: they drive pixelfx's own dummy, not our characters
+#   manifest fxSheets[id].at "group" -> play once on the middle of the targets' feet (black-hole); otherwise an area preset
+#                                      plays it on each target, area.stagger ms apart (key_hits with target = i)
+#   preset multiHit / area          -> every event is a strike: key_hits(..., every_hit = true) for hit-stop and shake on each
+#   preset moves [{at, who, do, ...}] -> key_moves: move(who, do, x, y, ms) on a method track (blink, home, pull)
 class_name FxSheet
 extends RefCounted
 
@@ -106,7 +110,9 @@ static func first_hit(fx: Dictionary) -> float:
 # apply_hit(i) on method_track at effect_start + each hit; hit_stop(ms) and shake(amp, ms) on the first hit, each on a
 # method track of its own (track_insert_key at a time that already has a key replaces it, so three methods at one time
 # on one track would leave only the last). hit_stop_ms / shake < 0 = use the sheet's suggestion.
-static func key_hits(anim: Animation, method_track: int, fx: Dictionary, effect_start: float, hit_stop_ms: int = -1, shake_amp: int = -1, shake_ms: int = -1) -> void:
+# every_hit: hit-stop and shake on every hit (a preset with multiHit or area). target >= 0: the hits are on target i of an
+# area skill, keyed as apply_hit(i, target) (call once per target, effect_start + area.stagger * target).
+static func key_hits(anim: Animation, method_track: int, fx: Dictionary, effect_start: float, hit_stop_ms: int = -1, shake_amp: int = -1, shake_ms: int = -1, every_hit: bool = false, target: int = -1) -> void:
 	var times: Array = []
 	if fx.events.size() > 0:
 		for e in fx.events:
@@ -117,7 +123,7 @@ static func key_hits(anim: Animation, method_track: int, fx: Dictionary, effect_
 	if times.is_empty():
 		times.append(0.0)  # no events: one hit when the effect starts
 	for i in times.size():
-		anim.track_insert_key(method_track, effect_start + times[i], {"method": "apply_hit", "args": [i]})
+		anim.track_insert_key(method_track, effect_start + times[i], {"method": "apply_hit", "args": [i] if target < 0 else [i, target]})
 	var stop := hit_stop_ms if hit_stop_ms >= 0 else int(fx.hit_stop)
 	var amp := shake_amp if shake_amp >= 0 else int(fx.shake_amp)
 	var ms := shake_ms if shake_ms >= 0 else int(fx.shake_ms)
@@ -127,12 +133,24 @@ static func key_hits(anim: Animation, method_track: int, fx: Dictionary, effect_
 		if shake_amp < 0: amp = int(h0.get("amp", 0))
 		if shake_ms < 0: ms = int(round(float(h0.get("shake", 0)) * 1000.0))
 	var path := anim.track_get_path(method_track)
-	var t0: float = effect_start + times[0]
+	var at: Array = times if every_hit else [times[0]]
 	if stop > 0:
 		var ts := anim.add_track(Animation.TYPE_METHOD)
 		anim.track_set_path(ts, path)
-		anim.track_insert_key(ts, t0, {"method": "hit_stop", "args": [stop]})
+		for t in at:
+			anim.track_insert_key(ts, effect_start + float(t), {"method": "hit_stop", "args": [stop]})
 	if amp > 0 and ms > 0:
 		var tk := anim.add_track(Animation.TYPE_METHOD)
 		anim.track_set_path(tk, path)
-		anim.track_insert_key(tk, t0, {"method": "shake", "args": [amp, ms]})
+		for t in at:
+			anim.track_insert_key(tk, effect_start + float(t), {"method": "shake", "args": [amp, ms]})
+
+
+# Keys a preset's moves (pixel-sprite-skill v1, optional) on a method track: move(who, do, x, y, ms) at action_start + at.
+# who "caster": "blink" = vanish and appear at the target's foot point + (x, y) (x along the caster's facing: positive is
+# past the target, negative on the caster's side), leaving an afterimage; "home" = back to its place. who "target": "pull" = slide x px towards the
+# effect over ms; "home" = slide back over ms. x, y, ms are 0 when the move has none. Times are preset time: a hit-stop
+# that pauses the AnimationPlayer pauses them too.
+static func key_moves(anim: Animation, method_track: int, preset: Dictionary, action_start: float = 0.0) -> void:
+	for m in preset.get("moves", []):
+		anim.track_insert_key(method_track, action_start + float(m.at) / 1000.0, {"method": "move", "args": [m.who, m.do, int(m.get("x", 0)), int(m.get("y", 0)), int(m.get("ms", 0))]})

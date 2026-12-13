@@ -8,7 +8,8 @@
  * them from an external pixelfx clone. Timing stays with our skill presets: a sheet's impact/tick events (from pixelfx's
  * act.hits, or the frame named here when the effect has no act) are lined up with the preset's hits.
  * SHEETS[id]: { src: pixelfx effect, element, skill: the built-in skill it suits (null = none), at: 'contact' when the pivot is
- *   a contact point (default: a ground point, put it on the target's feet), hit: event type,
+ *   a contact point, 'group' for an area skill's sheet played once on the middle of its targets' feet (default: a ground point,
+ *   put it on the target's feet; an area skill plays it on each target), hit: event type,
  *   hits: pixelfx frames (at 15 fps) that strike when the effect has no act, from: first pixelfx frame kept (skips a long lead-in), ms: cut length (the last two frames fade out), opts: extra pixelfx
  *   options ('ramp' = our ramp, 'dark' = its darkest step), why: the reason it was picked, lib: 'pixelfx' | 'spritelab' }.
  *   Original entries (lib 'spritelab') have no src: hits are the frames fx-forge.mjs draws the strike on, vs names the pixelfx
@@ -23,10 +24,17 @@
   var OWN = {
     'fireball-blast': { lib: 'spritelab', element: 'fire', skill: 'fireball', hit: 'impact', hits: [1], vs: 'fire-burst', why: 'our fireball landing: a white-hot flash, a boiling dome of fire that cools into a column and cap of smoke, tongues of flame and small fires left on the ground, sharp sparks, a ring of dust and stone chips rolling out, embers and glowing cracks' },
     'keris-batik': { lib: 'spritelab', element: 'batik', skill: 'keris', at: 'contact', hit: 'impact', hits: [1], origin: 'Javanese keris (wavy luk blade with pamor steel) and batik: the trail is printed with parang, the blade motif of Yogyakarta and Surakarta, and breaks into kawung flowers, in sogan brown and mori cream', why: 'a warrior\'s keris thrust-slash whose wavy trail is cloth printed with batik' },
-    'wayang-gunungan': { lib: 'spritelab', element: 'shadow', skill: 'wayang', hit: 'impact', hits: [9], origin: 'wayang kulit, the Javanese shadow play: a blencong oil lamp lights the screen, and the gunungan (kayon), the tree-of-life puppet that opens and closes scenes, rises, sways, is twirled and falls apart into shadow', why: 'a wizard\'s shadow spell told the way a dalang would: lamp, gunungan, twirl, strike' }
+    'wayang-gunungan': { lib: 'spritelab', element: 'shadow', skill: 'wayang', hit: 'impact', hits: [9], origin: 'wayang kulit, the Javanese shadow play: a blencong oil lamp lights the screen, and the gunungan (kayon), the tree-of-life puppet that opens and closes scenes, rises, sways, is twirled and falls apart into shadow', why: 'a wizard\'s shadow spell told the way a dalang would: lamp, gunungan, twirl, strike' },
+    // round 5: an area skill plays its sheet on every target (the preset staggers them) unless at is 'group' (once, on the
+    // middle of the targets' feet); flash-cut draws its cuts from the points in its preset's moves
+    'meteor-rain': { lib: 'spritelab', element: 'meteor', skill: 'meteor', hit: 'impact', hits: [9], why: 'a meteor on each foe: a shadow spreads and heats where it will land, the meteor drops in steeply on a flame tail, then a crown of flame, a ring of fire and dust along the ground, rock chunks that bounce and a smoking crater', origin: 'a meteor shower called down by the wizard: the telegraph is the shadow of what falls, each foe struck in turn, the ground shaken at every impact' },
+    'flash-cut': { lib: 'spritelab', element: 'flash', skill: 'flashcut', hit: 'impact', hits: [1, 3, 5, 7], origin: 'the flash-step duel cut: the swordsman blinks from point to point, each cut a line of light left in the air, and the cuts burst together once the blade is home', why: 'four cuts of blue light through one foe from the points the warrior blinks to, a flash at each arrival and a streak along each dash, then a flare that shatters them' },
+    'arrow-rain': { lib: 'spritelab', element: 'gale', skill: 'arrowrain', hit: 'impact', hits: [4, 6, 8], origin: 'the archer\'s volley: one arrow loosed straight up that splits high above and comes down as many', why: 'a pale burst high above each foe, arrows falling steeply on trails of air, three striking with small sparks and staying stuck, four in the ground with dust' },
+    'black-hole': { lib: 'spritelab', element: 'void', skill: 'blackhole', at: 'group', hit: 'impact', hits: [17], origin: 'a black hole: a dark disc with a bright photon edge and a tilted disc of matter that orbits faster as it falls in', why: 'the wizard\'s finisher in the middle of the foes: it grows, pulls dust, sparks and the foes in, collapses to a point and bursts outward on all of them' }
   };
   // sheet-only element ramps (the engine's elements stay as they are): batik = soga brown + mori cream, shadow = indigo + lamp amber
-  var RAMPS = { batik: { base: '#a8642f', core: '#f6e7c8' }, shadow: { base: '#5d4a92', core: '#ffc65e' } };
+  // round 5: meteor = molten red + gold, flash = steel blue + white-blue, gale = arrow wood + pale air, void = violet + pink
+  var RAMPS = { batik: { base: '#a8642f', core: '#f6e7c8' }, shadow: { base: '#5d4a92', core: '#ffc65e' }, meteor: { base: '#c64a2a', core: '#ffd27a' }, flash: { base: '#3f7fd6', core: '#e2f3ff' }, gale: { base: '#8a6a3a', core: '#e4f1d2' }, void: { base: '#5b2d8e', core: '#ff8fd8' } };
   var SHEETS = {
     'fire-burst': { src: 'explosions/small-explosion', element: 'fire', skill: 'fireball', hit: 'impact', hits: [1], ms: 1400, opts: { stone: 'dark' }, why: 'a fireball blast where it lands: flash, fire puffs and debris that fall back, smoke rising' },
     'fire-ring': { src: 'fire/fire-ring', element: 'fire', skill: null, hit: 'impact', ms: 1000, why: 'a ring of flame around the target, two hits from pixelfx act timing (the one effect here that has act data)' },
@@ -39,7 +47,7 @@
   Object.keys(SHEETS).forEach(function (id) { SHEETS[id].lib = 'pixelfx'; });
   Object.keys(OWN).forEach(function (id) { SHEETS[id] = OWN[id]; });
   // the battle swaps these in when "Sheet effects" is on (opt-in): fireball gets our own blast, keris and wayang are opt-in skills
-  var DEMO = { fireball: 'fireball-blast', thunder: 'thunder-strike', keris: 'keris-batik', wayang: 'wayang-gunungan' };
+  var DEMO = { fireball: 'fireball-blast', thunder: 'thunder-strike', keris: 'keris-batik', wayang: 'wayang-gunungan', meteor: 'meteor-rain', flashcut: 'flash-cut', arrowrain: 'arrow-rain', blackhole: 'black-hole' };
 
   // the effect ramp: our element ramp (5 steps), its core colour, then white
   function ramp(el) {

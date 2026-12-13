@@ -5,7 +5,7 @@
  * presets (SE.Skills). The page animates what these functions return; it never changes the numbers itself.
  *   b = Battle.create({ party: [unit], enemies: [unit], skills: { id: preset }, seed })   unit: { name, hp, spd, attack, skills }
  *   Battle.begin(b) -> { unit, ticks, skip }   start of the current unit's turn (status damage, frozen/stunned)
- *   Battle.act(b, key, skillId | 'defend', targetKey) -> result     Battle.ai(b, key) -> { skill, target }
+ *   Battle.act(b, key, skillId | 'defend', targetKey) -> result (an area skill: result.all, one per target)   Battle.ai(b, key) -> { skill, target }
  *   Battle.next(b) -> next unit's key (new round when everyone moved)   Battle.winner(b) -> 'party' | 'enemy' | null
  */
 (function (g) {
@@ -68,23 +68,28 @@
   // damage split over the skill's hits (poison rain ticks three times): the parts add up to the total
   function split(n, k) { var a = [], q = Math.floor(n / k); for (var i = 0; i < k; i++) a.push(i < k - 1 ? q : n - q * (k - 1)); return a; }
 
+  // an area skill (preset `area`) hits every living unit of the side, each with its own damage, crit and status roll, in
+  // unit order; the result is the first target's, with every target's in `all` (the page shows each)
   function act(b, key, skillId, targetKey) {
     var u = unit(b, key);
     if (skillId === 'defend') { u.defend = true; b.log.push(key + ' defends'); return { actor: key, defend: true }; }
     var S = b.skills[skillId]; if (!S) throw new Error('unknown skill: ' + skillId);
-    var t = S.target === 'self' ? u : unit(b, targetKey);
-    if (!t || targets(b, u, S).indexOf(t) < 0) throw new Error(skillId + ': bad target ' + targetKey);
+    var ok = targets(b, u, S), t = S.target === 'self' ? u : unit(b, targetKey);
+    if (S.area ? !ok.length || (targetKey != null && ok.indexOf(t) < 0) : !t || ok.indexOf(t) < 0) throw new Error(skillId + ': bad target ' + targetKey);
     var atk = 1;
     Object.keys(u.status).forEach(function (id) { atk *= SE.Status.STATUS[id].atk || 1; });
-    var heal = S.damage.kind === 'heal', crit = b.rand() < S.damage.crit, roll = 0.9 + b.rand() * 0.2;
-    var amount = Math.max(heal || S.damage.power ? 1 : 0, Math.round(S.damage.power * (heal ? 1 : atk) * roll * (crit ? 1.5 : 1) * (!heal && t.defend ? 0.5 : 1)));
-    t.hp = heal ? Math.min(t.maxHp, t.hp + amount) : Math.max(0, t.hp - amount);
     u.last = skillId;
-    var res = { actor: key, skill: skillId, target: t.key, amount: amount, parts: split(amount, SE.Skills.hitCount(S)), crit: crit, heal: heal, status: null, ko: !alive(t) };
-    if (S.status && alive(t) && b.rand() < S.status.chance) { t.status[S.status.id] = S.status.turns; res.status = S.status.id; }
-    if (!alive(t)) t.status = {};
-    b.log.push(key + ' ' + skillId + ' ' + t.key + (heal ? ' +' : ' -') + amount + (crit ? '!' : '') + (res.status ? ' ' + res.status : '') + (res.ko ? ' KO' : ''));
-    return res;
+    var all = (S.area ? ok : [t]).map(function (t) {
+      var heal = S.damage.kind === 'heal', crit = b.rand() < S.damage.crit, roll = 0.9 + b.rand() * 0.2;
+      var amount = Math.max(heal || S.damage.power ? 1 : 0, Math.round(S.damage.power * (heal ? 1 : atk) * roll * (crit ? 1.5 : 1) * (!heal && t.defend ? 0.5 : 1)));
+      t.hp = heal ? Math.min(t.maxHp, t.hp + amount) : Math.max(0, t.hp - amount);
+      var res = { actor: key, skill: skillId, target: t.key, amount: amount, parts: split(amount, SE.Skills.hitCount(S)), crit: crit, heal: heal, status: null, ko: !alive(t) };
+      if (S.status && alive(t) && b.rand() < S.status.chance) { t.status[S.status.id] = S.status.turns; res.status = S.status.id; }
+      if (!alive(t)) t.status = {};
+      b.log.push(key + ' ' + skillId + ' ' + t.key + (heal ? ' +' : ' -') + amount + (crit ? '!' : '') + (res.status ? ' ' + res.status : '') + (res.ko ? ' KO' : ''));
+      return res;
+    });
+    return S.area ? Object.assign({}, all[0], { all: all }) : all[0];
   }
 
   // simple AI: heal when below 40% (and able to, never twice in a row, so two healers cannot stall), otherwise a random damaging move at the weakest foe 60% of the time

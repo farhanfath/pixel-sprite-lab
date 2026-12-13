@@ -440,10 +440,340 @@ function wayangGunungan(rand, ramp) {
   };
 }
 
+/* ---------- round 5. Each brings a motion the others lack; timed to its opt-in preset (engine/skills.js OPTIN). ---------- */
+
+// Meteor, on one target (the battle plays it on every foe, 200 ms apart). A shadow spreads on the ground and its rim heats
+// up while the meteor's light grows; the meteor drops in steeply from the upper left, a dark rock with a molten face and a
+// tapering flame tail that sheds sparks. It strikes (frame 9): a white flash, a crown of flame thrown up and out, a
+// ring of fire and dust running out along the ground, rock chunks in arcs that bounce and cool, then a glowing crater
+// that smokes and dims.
+function meteorRain(rand, ramp) {
+  const W = 148, H = 172, G = 150, CX = 82, TI = 9 / FPS, FALL = 0.33, A = [CX - 46, G - 116];
+  const heat = (T) => (T > 0.86 ? 6 : T > 0.66 ? 5 : T > 0.46 ? 4 : T > 0.3 ? 3 : T > 0.16 ? 2 : T > 0.06 ? 1 : 0);
+  const C = (i) => ramp[i].map((v) => v / 255), core = C(5), hot = C(3);
+  const path = (u) => { const p = Math.pow(clamp(u), 1.5); return [lerp(A[0], CX - 1, p), lerp(A[1], G - 4, p)]; };
+  const tail = [], chunks = [], sparks = [], dust = [], crown = [], smoke = [], cracks = [];
+  for (let k = 0; k < 26; k++) tail.push({ ox: (rand() - 0.5) * 3, vy: -10 - rand() * 30, vx: -6 + rand() * 12, t0: TI - FALL + rand() * FALL * 0.95, life: 0.12 + rand() * 0.18 });
+  for (let k = 0; k < 12; k++) { const s = rand() < 0.5 ? -1 : 1; chunks.push({ x: CX + s * rand() * 4, y: G - 4, z: (rand() - 0.5) * 10, vx: s * (34 + rand() * 70), vy: -(70 + rand() * 80), size: rand() < 0.4 ? 2 : 1, cool: 0.35 + rand() * 0.4, down: 0, bounce: 0 }); }
+  for (let k = 0; k < 30; k++) { const a = -Math.PI * (0.08 + 0.84 * rand()), s = 90 + rand() * 150; sparks.push({ x: CX, y: G - 5, vx: Math.cos(a) * s, vy: Math.sin(a) * s, px: CX, py: G - 5, life: 0.14 + rand() * 0.3 }); }
+  for (let k = 0; k < 26; k++) { const th = (k + rand() * 0.6) * TAU / 26; dust.push({ th, d: 4, v: 118 + rand() * 40, r: 3 + rand() * 2.4, life: 0.5 + rand() * 0.3, rise: 3 + rand() * 6 }); }
+  [-1.2, -0.72, -0.34, 0, 0.36, 0.7, 1.16].forEach((a) => crown.push({ a: -Math.PI / 2 + a + (rand() - 0.5) * 0.12, len: (30 - Math.abs(a) * 9) * (0.8 + rand() * 0.4), w: 3.2 + rand() * 1.4, ph: rand() * TAU }));
+  for (let k = 0; k < 7; k++) smoke.push({ x: CX + (rand() - 0.5) * 14, y: G - 4, vx: (rand() - 0.5) * 12, vy: -(26 + rand() * 18), r: 3 + rand() * 2, t0: TI + 0.2 + k * 0.06, life: 0.55 + rand() * 0.2 });
+  for (let k = 0; k < 7; k++) { const a = (k + rand() * 0.5) * TAU / 7, pts = [[0, 0]]; for (let j = 1; j <= 4; j++) { const b = a + (rand() - 0.5) * 0.6, r = (5 + j * 4.5) * (0.8 + rand() * 0.3); pts.push([Math.cos(b) * r, Math.sin(b) * r * 0.32]); } cracks.push(pts); }
+  return {
+    W, H, pivot: [CX, G],
+    step(dt, t) {
+      for (const p of tail) if (t >= p.t0) { p.age = (p.age || 0) + dt; if (p.x === undefined) { const q = path((p.t0 - (TI - FALL)) / FALL); p.x = q[0] + p.ox; p.y = q[1]; } p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 40 * dt; }
+      if (t < TI) return;
+      for (const c of chunks) {
+        if (c.down) { c.down += dt; continue; }
+        c.x += c.vx * dt; c.y += c.vy * dt; c.vy += 760 * dt; c.vx *= Math.exp(-0.6 * dt);
+        if (c.y >= G + c.z && c.vy > 0) { c.y = G + c.z; if (c.bounce++ < 1) { c.vy *= -0.32; c.vx *= 0.5; } else c.down = dt; }
+      }
+      for (const p of sparks) { p.px = p.x; p.py = p.y; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.exp(-3 * dt); p.vy = p.vy * Math.exp(-3 * dt) + 260 * dt; }
+      for (const d of dust) { d.d += d.v * dt; d.v *= Math.exp(-3.2 * dt); }
+      for (const s of smoke) if (t >= s.t0) { s.age = (s.age || 0) + dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy *= Math.exp(-1.2 * dt); }
+    },
+    draw(F, t) {
+      const tt = t - TI;
+      if (tt < 0) {
+        // the mark: a shadow spreading where it will land, its rim heating up, light from above as it nears
+        const g = smooth(0, 0.35, t), near = smooth(TI - FALL - 0.1, TI, t), rx = 6 + 13 * g, ry = rx * 0.32;
+        F.ell(CX, G, rx, ry, 0, 0.55 + 0.4 * g);
+        F.ell(CX, G, rx * 0.6, ry * 0.6, 0, 0.9);
+        for (let a = 0; a < TAU; a += 0.09) {
+          const pulse = 0.5 + 0.5 * Math.sin(t * 26 + a * 3);
+          F.px(CX + Math.cos(a) * (rx + 0.6), G + Math.sin(a) * (ry + 0.4), near > 0.5 ? 4 : 3, clamp(g * 2) * (0.6 + 0.4 * pulse));
+          if (near > 0.2) F.px(CX + Math.cos(a) * (rx * 0.62), G + Math.sin(a) * (ry * 0.62), 2, near * pulse);
+        }
+        F.glow(CX, G, rx + 12, hot, 0.4 * g + 0.7 * near, ry + 7);
+        for (let k = 0; k < 6; k++) { const h = (t * 40 + k * 7) % 14; F.px(CX + (hash(k, 3, 1) - 0.5) * rx * 1.4, G - h, h < 7 ? 3 : 2, clamp(g * 2) * (1 - h / 14)); }
+        if (t < TI - FALL) return;
+        // the meteor: tail first (fading as it goes back), then the rock with its molten face
+        const u = (t - (TI - FALL)) / FALL, [hx, hy] = path(u), dx = hx - A[0], dy = hy - A[1], L = Math.hypot(dx, dy) || 1, ex = dx / L, ey = dy / L, len = 26 + 30 * u;
+        F.fill(hx - len - 8, hy - len - 8, hx + 8, hy + 8, (x, y) => {
+          const ax = x - hx, ay = y - hy, s = -(ax * ex + ay * ey), n = Math.abs(ax * ey - ay * ex);
+          if (s < -2 || s > len) return null;
+          const v = Math.max(0, s) / len, w = 7.5 * Math.pow(1 - v, 0.8) + 0.6 + Math.sin(s * 0.7 + t * 50) * 0.6 * v;
+          if (n > w) return null;
+          return [heat(1 - v * 0.85 - n / w * 0.28 + (BAYER[(Math.floor(y) & 3) * 4 + (Math.floor(x) & 3)] / 16 - 0.5) * 0.12), v > 0.6 ? clamp((1 - v) * 2.6) : 1];
+        });
+        F.disc(hx, hy, 6, 0); F.disc(hx - ex, hy - ey, 4.4, 1);
+        F.fill(hx - 7, hy - 7, hx + 7, hy + 7, (x, y) => { const f = (x - hx) * ex + (y - hy) * ey, d = Math.hypot(x - hx, y - hy); return d <= 6.2 && f > 2.2 ? (f > 4.2 ? 6 : 5) : d <= 6.2 && f > 0.6 ? 3 : null; });
+        F.glow(hx, hy, 16, core, 0.7); F.glow(hx, hy, 30, hot, 0.25 + 0.3 * u);
+        if (u < 0.2) F.glow(hx, hy, 10, [1, 1, 1], 0.9 * (1 - u / 0.2));  // it lights up as it drops in
+        for (const p of tail) if (p.age > 0 && p.age < p.life) { const q = 1 - p.age / p.life; F.px(p.x, p.y, q > 0.6 ? 5 : q > 0.3 ? 3 : 2); }
+        return;
+      }
+      // the crater: a dark scorch with a molten heart and glowing cracks that cool
+      const cool = 1 - smooth(0.1, 0.72, tt);
+      F.ell(CX, G, 15, 4.6, 0, 0.95 * (1 - smooth(0.55, 0.73, tt)));
+      for (const pts of cracks) for (let j = 0; j < pts.length - 1; j++) if (smooth(0, 0.08, tt) * 4 > j) F.line(CX + pts[j][0], G + pts[j][1], CX + pts[j + 1][0], G + pts[j + 1][1], heat(cool * (0.9 - j * 0.12)), clamp(cool * 3));
+      if (cool > 0.05) { F.ell(CX, G - 0.5, 6, 2, heat(cool * 0.95)); F.ell(CX, G - 0.5, 3, 1, heat(cool * 1.1)); F.glow(CX, G - 1, 14, hot, 0.5 * cool, 6); }
+      // a ring of fire and dust running out on the ground (back half behind the crown, front half over it)
+      const ring = (front) => {
+        const rx = 6 + 58 * (1 - Math.exp(-4.2 * tt)), fire = 1 - smooth(0.06, 0.34, tt);
+        if (fire > 0) for (let a = 0; a < TAU; a += 0.045) {
+          if ((Math.sin(a) > 0) !== front) continue;
+          const x = CX + Math.cos(a) * rx, y = G + Math.sin(a) * rx * 0.3, f = 0.5 + 0.5 * Math.sin(a * 13 + tt * 40);
+          F.px(x, y, heat(fire * 0.95)); F.px(x, y - 1, heat(fire * 0.8 * f), clamp(fire * 3)); if (f > 0.7 && fire > 0.4) F.px(x, y - 2, heat(fire * 0.6), 0.8);
+        }
+        for (const d of dust) {
+          if ((Math.sin(d.th) > 0) !== front) continue;
+          const u = tt / d.life; if (u >= 1) continue;
+          const x = CX + Math.cos(d.th) * d.d, y = G + Math.sin(d.th) * d.d * 0.3 - d.r * 0.4 - d.rise * u;
+          F.haze(x, y, d.r * (1 + u), 1, 0.75 * Math.min(1, u * 6) * (1 - u));
+          F.haze(x - 0.6, y - d.r * 0.4, d.r * 0.6, 4, 0.3 * (1 - u));
+        }
+      };
+      ring(false);
+      for (const s of smoke) { if (!s.age) continue; const u = s.age / s.life; if (u >= 1) continue; F.haze(s.x, s.y, s.r * (1 + u * 1.4), 0, 0.7 * Math.min(1, u * 5) * (1 - u)); F.haze(s.x, s.y + s.r * 0.3, s.r * 0.7, 2, 0.35 * (1 - u) * cool); }
+      // the crown: tongues of flame thrown up and out, falling back
+      const cr = smooth(0, 0.1, tt) * (1 - smooth(0.22, 0.5, tt));
+      if (cr > 0.02) for (const c of crown) {
+        const len = c.len * (0.4 + 0.6 * smooth(0, 0.12, tt)), ex = Math.cos(c.a), ey = Math.sin(c.a);
+        F.fill(CX - 40, G - 44, CX + 40, G, (x, y) => {
+          const ax = x - CX, ay = y - (G - 3), s = ax * ex + ay * ey, n = ax * -ey + ay * ex;
+          if (s < 0 || s > len) return null;
+          const v = s / len, w = c.w * Math.pow(1 - v, 0.6) * (1 + 0.3 * Math.sin(v * 8 + tt * 30 + c.ph));
+          if (Math.abs(n + Math.sin(v * 5 + tt * 20 + c.ph) * v * 2) > w) return null;
+          return [heat(cr * (1.05 - v * 0.75) + (Math.abs(n) < w * 0.4 ? 0.1 : -0.05)), clamp(cr * 3 * (1 - v * 0.6))];
+        });
+      }
+      for (const ch of chunks) {
+        const T = ch.down ? Math.max(0, 1 - ch.down / ch.cool) : 1, a = 1 - smooth(0.6, 0.72, tt);
+        F.px(ch.x, ch.y, 0, a); if (ch.size > 1) { F.px(ch.x + 1, ch.y, 1, a); F.px(ch.x, ch.y - 1, 1, a); }
+        if (T > 0.1) { F.px(ch.x + (ch.vx > 0 ? -1 : 1), ch.y, heat(T * 0.8 + 0.1), a); if (T > 0.5) F.glow(ch.x, ch.y, 3, hot, 0.3 * T); }
+      }
+      for (const p of sparks) { const T = 1 - tt / p.life; if (T <= 0) continue; F.line(p.x - (p.x - p.px) * 2, p.y - (p.y - p.py) * 2, p.x, p.y, T > 0.6 ? 4 : 3, clamp(T * 2)); F.px(p.x, p.y, T > 0.5 ? 6 : 5); }
+      ring(true);
+      // the strike: a white-hot flash and a big warm light
+      if (tt < 0.07) { F.ell(CX, G - 7, 15, 9, 5); F.ell(CX, G - 8, 10, 6, 6); }
+      F.glow(CX, G - 10, 46, core, 1.1 * (1 - smooth(0, 0.14, tt)), 30);
+      F.glow(CX, G, 62, hot, 0.45 * (1 - smooth(0.04, 0.5, tt)), 12);
+    }
+  };
+}
+
+// Flash cut, on one target. The cut lines cross the target from the points the warrior blinks to (the preset's moves),
+// one per hit, two frames apart: a white edge on a blue blade of light that thins and stays in the air, crackling. A
+// column of light marks each arrival and streaks the dash between points. When the warrior is back home, the four cuts
+// flare together and shatter into shards. Pivot = the target's feet.
+function flashCut(rand, ramp) {
+  const W = 106, H = 104, G = 84, CX = 53, BODY = 20, HIT = [1, 3, 5, 7], FLARE = 9 / FPS;
+  const S = SE.Skills.byId('flashcut'), pts = S.moves.filter((m) => m.do === 'blink').map((m) => [CX + m.x, G + m.y]);
+  const C = (i) => ramp[i].map((v) => v / 255), blue = C(3), pale = C(5);
+  // a cut through the body, half-length 24, starting on the side the warrior strikes from; the four angles cross into a star
+  const ANG = [28, 152, 70, -165], DY = [-2, -5, 1, 3];
+  const cuts = pts.map((_, k) => { const a = ANG[k] * Math.PI / 180, ex = Math.cos(a), ey = Math.sin(a), cx = CX, cy = G - BODY + DY[k]; return { a: [cx - ex * 24, cy - ey * 24], b: [cx + ex * 24, cy + ey * 24], t0: HIT[k] / FPS }; });
+  const shards = [], sparks = [];
+  cuts.forEach((c, k) => {
+    const ang = Math.atan2(c.b[1] - c.a[1], c.b[0] - c.a[0]);
+    for (let j = 0; j < 6; j++) { const u = (j + 0.5) / 6, x = lerp(c.a[0], c.b[0], u), y = lerp(c.a[1], c.b[1], u), d = Math.hypot(x - CX, y - G + BODY) || 1, s = 40 + rand() * 50; shards.push({ x, y, vx: (x - CX) / d * s, vy: (y - G + BODY) / d * s - 8, ang: ang + (rand() - 0.5) * 0.6, len: 1.5 + rand() * 2, life: 0.18 + rand() * 0.18 }); }
+    for (let j = 0; j < 7; j++) { const u = 0.35 + rand() * 0.4, n = ang + (rand() < 0.5 ? 1 : -1) * Math.PI / 2 + (rand() - 0.5) * 0.9, s = 50 + rand() * 70; sparks.push({ k, x: lerp(c.a[0], c.b[0], u), y: lerp(c.a[1], c.b[1], u), vx: Math.cos(n) * s, vy: Math.sin(n) * s, life: 0.1 + rand() * 0.12 }); }
+  });
+  const bolt = (F, x0, y0, x1, y1, seed, i) => { let px = x0, py = y0; for (let j = 1; j <= 4; j++) { const u = j / 4, x = lerp(x0, x1, u) + (j < 4 ? (hash(seed, j, 7) - 0.5) * 6 : 0), y = lerp(y0, y1, u) + (j < 4 ? (hash(seed, j, 9) - 0.5) * 6 : 0); F.line(px, py, x, y, i); px = x; py = y; } };
+  const blade = (F, c, w, i0, i1, a) => {
+    const dx = c.b[0] - c.a[0], dy = c.b[1] - c.a[1], L = Math.hypot(dx, dy), ex = dx / L, ey = dy / L;
+    F.fill(Math.min(c.a[0], c.b[0]) - 4, Math.min(c.a[1], c.b[1]) - 4, Math.max(c.a[0], c.b[0]) + 4, Math.max(c.a[1], c.b[1]) + 4, (x, y) => {
+      const ax = x - c.a[0], ay = y - c.a[1], s = (ax * ex + ay * ey) / L, n = Math.abs(ax * -ey + ay * ex);
+      if (s < 0 || s > 1) return null;
+      const hw = w * Math.pow(Math.sin(Math.PI * s), 0.7);  // thickest mid-way, sharp tips
+      return n <= hw * 0.42 ? [i1, a] : n <= hw ? [i0, a] : null;
+    });
+  };
+  return {
+    W, H, pivot: [CX, G],
+    step(dt, t) {
+      for (const p of sparks) if (t >= cuts[p.k].t0) { p.age = (p.age || 0) + dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.exp(-7 * dt); p.vy = p.vy * Math.exp(-7 * dt) + 60 * dt; }
+      if (t >= FLARE) for (const s of shards) { s.age = (s.age || 0) + dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vx *= Math.exp(-3 * dt); s.vy = s.vy * Math.exp(-3 * dt) + 50 * dt; }
+    },
+    draw(F, t, i) {
+      // arrivals: a column of light where the warrior appears, a streak along the dash from the last point
+      pts.forEach(([x, y], k) => {
+        const f = i - (HIT[k] - 1); if (f < 0 || f > 2) return;
+        const a = 1 - f / 3;
+        F.line(x, y - 28 + f * 5, x, y - 4 - f * 2, f ? 4 : 6, a); if (!f) { F.line(x - 1, y - 22, x - 1, y - 8, 4, 0.8); F.line(x + 1, y - 22, x + 1, y - 8, 4, 0.8); }
+        F.glow(x, y - 16, 10, pale, 0.5 * a, 16);
+        for (let j = 0; j < 5; j++) { const b = hash(k, j, 2) * TAU, r = 3 + f * 3 + hash(k, j, 5) * 3; F.px(x + Math.cos(b) * r, y - 12 + Math.sin(b) * r * 1.6, f ? 4 : 6, a); }
+        if (k && f < 2) { const [px, py] = pts[k - 1]; F.line(lerp(px, x, 0.2), py - 16, lerp(px, x, 0.8), y - 16, f ? 2 : 3, f ? 0.5 : 0.85); }
+      });
+      // the cuts: bright on their frame, then thinner, lingering until the flare
+      cuts.forEach((c, k) => {
+        const age = t - c.t0; if (age < -0.001) return;
+        if (t < FLARE - 0.001) {
+          const f = Math.round(age * FPS);
+          if (f === 0) { blade(F, c, 3.4, 4, 6, 1); F.glow(CX, G - BODY, 20, pale, 0.9); F.glow(lerp(c.a[0], c.b[0], 0.5), lerp(c.a[1], c.b[1], 0.5), 30, blue, 0.4, 16); }
+          else if (f === 1) { blade(F, c, 2.4, 3, 5, 1); F.glow(CX, G - BODY, 14, blue, 0.4); }
+          else blade(F, c, 1.6, 3, 4, 0.9);
+          if (f >= 1 && f <= 2) for (let j = 0; j < 2; j++) { const u = 0.2 + hash(k, f, j) * 0.6, x = lerp(c.a[0], c.b[0], u), y = lerp(c.a[1], c.b[1], u); bolt(F, x, y, x + (hash(k, j, f) - 0.5) * 16, y + (hash(j, k, f) - 0.5) * 12, k * 10 + f * 3 + j, f === 1 ? 5 : 4); }
+        } else if (Math.round((t - FLARE) * FPS) === 0) { blade(F, c, 3, 5, 6, 1); F.glow(lerp(c.a[0], c.b[0], 0.5), lerp(c.a[1], c.b[1], 0.5), 24, pale, 0.5, 12); }
+      });
+      for (const p of sparks) { if (!p.age || p.age > p.life) continue; const u = p.age / p.life; F.line(p.x - p.vx * 0.012, p.y - p.vy * 0.012, p.x, p.y, u < 0.5 ? 5 : 3); }
+      if (t >= FLARE - 0.001) {
+        const f = (t - FLARE) * FPS;
+        if (f < 1.5) { F.glow(CX, G - BODY, 30, pale, 0.7 * (1 - f / 1.5)); F.glow(CX, G - BODY, 48, blue, 0.35 * (1 - f / 1.5), 30); }
+        for (const s of shards) { if (!s.age || s.age > s.life) continue; const u = s.age / s.life, ex = Math.cos(s.ang) * s.len, ey = Math.sin(s.ang) * s.len; F.line(s.x - ex, s.y - ey, s.x + ex, s.y + ey, u < 0.35 ? 6 : u < 0.7 ? 4 : 3, clamp((1 - u) * 2)); }
+      }
+    }
+  };
+}
+
+// Arrow rain, on one target (the battle plays it on every foe, 100 ms apart). High above, the arrow shot up bursts in a pale
+// flash with splinters and feathers; seven arrows come down steeply on short trails of air. Three strike the target (the
+// preset's three hits, two frames apart), each with a small spark and chips, and stay stuck; four stick in the ground around
+// it, kicking up dust. Then all of them fade. Pivot = the target's feet.
+function arrowRain(rand, ramp) {
+  const W = 124, H = 150, G = 134, CX = 74, B = [CX - 30, G - 106];
+  const C = (i) => ramp[i].map((v) => v / 255), pale = C(5), wood = C(3);
+  const arrows = [];
+  // hitters on the body (shoulder, chest, hip) on the hit frames, missers in the ground around the feet
+  [[-3, -27, 4], [4, -19, 6], [-1, -11, 8]].forEach(([dx, dy, f]) => arrows.push({ hit: true, to: [CX + dx, G + dy], land: f / FPS }));
+  [[-17, 2, 3], [13, -2, 5], [-9, 5, 7], [20, 3, 9], [-29, -1, 4.5], [28, 4, 6.5], [-22, 6, 8], [7, 6, 3.5], [34, -2, 8.5]].forEach(([dx, dy, f]) => arrows.push({ hit: false, to: [CX + dx, G + dy], land: (f + 0.4) / FPS }));
+  // a volley: every arrow on the same slant, from the side the archer shot from
+  for (const a of arrows) { const top = B[1] + 4 + rand() * 10; a.from = [a.to[0] - (a.to[1] - top) * 0.26, top]; a.fall = 0.17 + rand() * 0.05; const dx = a.to[0] - a.from[0], dy = a.to[1] - a.from[1], L = Math.hypot(dx, dy); a.e = [dx / L, dy / L]; }
+  const bits = [], chips = [];
+  for (let k = 0; k < 16; k++) { const a = rand() * TAU, s = 30 + rand() * 60, fe = k < 6; bits.push({ x: B[0], y: B[1], vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7, fe, life: fe ? 0.3 + rand() * 0.2 : 0.2 + rand() * 0.15 }); }
+  arrows.forEach((a, k) => { for (let j = 0; j < (a.hit ? 6 : 4); j++) { const b = -Math.PI / 2 + (rand() - 0.5) * 2.6, s = 30 + rand() * 50; chips.push({ k, x: a.to[0], y: a.to[1], vx: Math.cos(b) * s, vy: Math.sin(b) * s, life: 0.15 + rand() * 0.15 }); } });
+  // one arrow: tip at (x, y) along e; `show` px of it from the tip (a stuck arrow shows only what sticks out)
+  const arrow = (F, x, y, e, show, a) => {
+    const L = 11;
+    for (let s = L - show; s <= L; s += 0.5) {
+      const px = x - e[0] * (L - s), py = y - e[1] * (L - s);
+      if (s > L - 2) F.px(px, py, s > L - 1 ? 6 : 4, a);  // steel head
+      else if (s < 3) { F.px(px, py, 5, a); F.px(px - e[1] * 1.2, py + e[0] * 1.2, 4, a); F.px(px + e[1] * 1.2, py - e[0] * 1.2, 4, a); }  // fletching
+      else { F.px(px, py, s % 2 < 1 ? 0 : 1, a); F.px(px + e[1], py - e[0], 1, a); }  // shaft, 2 px so it reads on a pale wall
+    }
+  };
+  return {
+    W, H, pivot: [CX, G],
+    step(dt, t) {
+      for (const b of bits) { b.age = (b.age || 0) + dt; b.x += b.vx * dt; b.y += b.vy * dt; const d = Math.exp((b.fe ? -4 : -2) * dt); b.vx *= d; b.vy = b.vy * d + (b.fe ? 18 : 120) * dt; }
+      for (const c of chips) if (t >= arrows[c.k].land) { c.age = (c.age || 0) + dt; c.x += c.vx * dt; c.y += c.vy * dt; c.vy += 300 * dt; }
+    },
+    draw(F, t) {
+      const out = 1 - smooth(0.95, 1.2, t);
+      // the burst high above
+      if (t < 0.2) {
+        const k = 1 - t / 0.2;
+        F.disc(B[0], B[1], 3 * k + 0.5, t < 0.07 ? 6 : 5); F.glow(B[0], B[1], 16, pale, 0.9 * k); F.glow(B[0], B[1], 26, wood, 0.3 * k);
+        for (let j = 0; j < 6; j++) { const b = j * TAU / 6 + 0.3; F.line(B[0] + Math.cos(b) * 3, B[1] + Math.sin(b) * 3, B[0] + Math.cos(b) * (5 + 9 * (1 - k)), B[1] + Math.sin(b) * (5 + 9 * (1 - k)), 5, k); }
+      }
+      for (const b of bits) { const u = b.age / b.life; if (u >= 1) continue; if (b.fe) { F.px(b.x, b.y, 5, clamp((1 - u) * 2)); F.px(b.x + 1, b.y, 4, clamp((1 - u) * 1.5)); } else F.px(b.x, b.y, u < 0.5 ? 3 : 1); }
+      for (const a of arrows) {
+        const t0 = a.land - a.fall;
+        if (t < t0) continue;
+        if (t < a.land) {
+          const u = Math.pow((t - t0) / a.fall, 1.3), x = lerp(a.from[0], a.to[0], u), y = lerp(a.from[1], a.to[1], u);
+          for (let s = 0; s < 24; s++) { const qx = x - a.e[0] * (11 + s), qy = y - a.e[1] * (11 + s); if (qy > 2) { F.px(qx, qy, s < 8 ? 2 : 3, 0.8 * (1 - s / 24)); if (s < 12) F.px(qx + 1, qy, 4, 0.5 * (1 - s / 12)); } }  // the air it cuts
+          arrow(F, x, y, a.e, 11, 1);
+          continue;
+        }
+        const f = Math.round((t - a.land) * FPS);
+        arrow(F, a.to[0] + a.e[0] * (a.hit ? 2 : 3), a.to[1] + a.e[1] * (a.hit ? 2 : 3), a.e, a.hit ? 9 : 8, out);
+        if (a.hit && f <= 1) {  // the hit spark
+          const r = f ? 4 : 3;
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) F.line(a.to[0] + dx, a.to[1] + dy, a.to[0] + dx * r, a.to[1] + dy * r, f ? 4 : 6);
+          for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) F.px(a.to[0] + dx * (r - 1), a.to[1] + dy * (r - 1), 5);
+          F.glow(a.to[0], a.to[1], 10, pale, f ? 0.4 : 0.9);
+        }
+        if (!a.hit && f < 5) { const u = f / 5; F.haze(a.to[0], a.to[1] - 2 - u * 3, 3 + u * 4, 2, 0.7 * (1 - u)); F.haze(a.to[0] - 1, a.to[1] - 3 - u * 3, 2 + u * 2, 4, 0.4 * (1 - u)); }
+      }
+      for (const c of chips) { if (!c.age || c.age > c.life) continue; F.px(c.x, c.y, arrows[c.k].hit ? (c.age < c.life / 2 ? 6 : 4) : 2); }
+    }
+  };
+}
+
+// Black hole, once at the centre of the foes (the battle puts it on the middle of their feet and pulls them in). A pinprick
+// of dark appears and the light around it bends into rings that close in; it grows into a black disc with a bright photon
+// edge and a tilted disc of glowing matter that orbits faster the closer it gets, with dust and sparks spiralling in from
+// far out. Then it collapses to a white point and bursts (frame 17): a flash, a ring and rays thrown out, the matter it
+// swallowed flung back on trails, and a dark haze that clears.
+function blackHole(rand, ramp) {
+  const W = 168, H = 112, G = 96, CX = 84, V = [CX, G - 28], HIT = 17 / FPS, CRUSH = HIT - 0.17;
+  const C = (i) => ramp[i].map((v) => v / 255), pink = C(5), vio = C(3), white = [1, 1, 1];
+  const R = (t) => (t < CRUSH ? 15 * smooth(0.1, 0.72, t) * (1 + 0.04 * Math.sin(t * 30)) : 15 * Math.pow(1 - smooth(CRUSH, HIT - 0.01, t), 1.6));
+  const disk = [], inflow = [], dust = [], burst = [], rays = [];
+  for (let k = 0; k < 110; k++) disk.push({ a: rand() * TAU, r: 1.15 + rand() * 1.6, z: rand() < 0.5 ? 1 : 0 });
+  for (let k = 0; k < 44; k++) inflow.push({ a: rand() * TAU, r: 46 + rand() * 34, t0: 0.12 + rand() * 0.6, x: 0, y: 0, px: 0, py: 0 });
+  for (let k = 0; k < 18; k++) { const s = rand() < 0.5 ? -1 : 1; dust.push({ x: CX + s * (26 + rand() * 46), y: G - rand() * 3, t0: 0.25 + rand() * 0.5, r: 2.4 + rand() * 2 }); }
+  for (let k = 0; k < 46; k++) { const a = rand() * TAU, s = 70 + rand() * 120; burst.push({ x: V[0], y: V[1], vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.75, px: V[0], py: V[1], life: 0.25 + rand() * 0.4, hot: rand() < 0.4 }); }
+  for (let k = 0; k < 12; k++) rays.push({ a: (k + rand() * 0.5) * TAU / 12, len: 40 + rand() * 26 });
+  return {
+    W, H, pivot: [CX, G],
+    step(dt, t) {
+      if (t < HIT) {
+        const suck = t > CRUSH ? 5 : 0;
+        for (const p of disk) { p.a += dt * 7 / Math.pow(p.r, 1.5); p.r = Math.max(1.02, p.r - dt * (0.12 + suck * p.r)); }
+        for (const p of inflow) if (t >= p.t0) {
+          p.px = p.x; p.py = p.y; p.a += dt * 160 / Math.max(6, p.r); p.r = Math.max(0, p.r - dt * (26 + 900 / Math.max(8, p.r)) * (1 + suck));
+          p.x = V[0] + Math.cos(p.a) * p.r; p.y = V[1] + Math.sin(p.a) * p.r * 0.45; if (!p.px) { p.px = p.x; p.py = p.y; }
+        }
+        for (const d of dust) if (t >= d.t0) { const dx = V[0] - d.x, dy = V[1] - d.y, L = Math.hypot(dx, dy); if (L > 6) { const s = Math.min(150, 2400 / L) * dt; d.x += dx / L * s; d.y += dy / L * s * 0.6; } }
+      } else for (const p of burst) { p.px = p.x; p.py = p.y; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.exp(-2.6 * dt); p.vy = p.vy * Math.exp(-2.6 * dt) + 20 * dt; }
+    },
+    draw(F, t) {
+      const r = R(t);
+      if (t < HIT) {
+        // the light around it bends: rings that close in, a violet glow that never lights the dark middle (onSolid 0)
+        F.glow(V[0], V[1], 30 + r * 2, vio, 0.35 * smooth(0, 0.3, t), 18 + r);
+        for (let k = 0; k < 2; k++) { const q = (t * 1.6 + k * 0.5) % 1, rr = 40 * (1 - q) + r + 2; if (t < 0.85) for (let a = 0; a < TAU; a += 0.06) F.px(V[0] + Math.cos(a) * rr, V[1] + Math.sin(a) * rr * 0.62, q > 0.6 ? 4 : 2, 0.45 * q * smooth(0, 0.25, t)); }
+        // dust off the floor, sliding in and lifting; sparks spiralling in
+        for (const d of dust) if (t >= d.t0 && Math.hypot(V[0] - d.x, V[1] - d.y) > 8) F.haze(d.x, d.y, d.r, 1, 0.6 * smooth(d.t0, d.t0 + 0.1, t));
+        for (const p of inflow) if (p.x && t >= p.t0 && p.r > r * 0.8 && p.r > 1) { F.line(p.px, p.py, p.x, p.y, p.r < 24 ? 4 : 2, 0.9); F.px(p.x, p.y, p.r < 20 ? 6 : 5); }
+        // the disc of matter: its back half, the hole and its photon edge, then its front half
+        // the disc: a tilted band of matter, swirling, white-hot at its inner edge; a few bright clumps orbit in it
+        const ring = (front) => {
+          if (r < 1.5) return;
+          const r0 = r * 1.25, r1 = r * 2.8;
+          F.fill(V[0] - r1, V[1] - r1 * 0.32, V[0] + r1, V[1] + r1 * 0.32, (x, y) => {
+            const dx = x - V[0], dy = (y - V[1]) / 0.32, e = Math.hypot(dx, dy);
+            if (e < r0 || e > r1 || (dy > 0) !== front) return null;
+            const q = (e - r0) / (r1 - r0), sw = Math.sin(Math.atan2(dy, dx) * 2 + Math.log(e) * 7 - t * 16);
+            return [q < 0.16 ? 6 : q < 0.38 ? 5 : sw > 0.2 ? 4 : 3, Math.pow(1 - q, 0.8) * (sw > -0.5 ? 1 : 0.55)];
+          });
+          for (const p of disk) {
+            if (p.z !== (front ? 1 : 0) || p.r > 2.2) continue;
+            const rr = p.r * r * 1.25, sn = Math.sin(p.a);
+            if ((sn > 0) !== front) continue;
+            F.px(V[0] + Math.cos(p.a) * rr, V[1] + sn * rr * 0.32, 6);
+          }
+        };
+        ring(false);
+        if (r >= 0.8) {
+          F.disc(V[0], V[1], r + 1.6, 5, 0.85); F.disc(V[0], V[1], r + 0.8, 6); F.disc(V[0], V[1], r, 0);
+          F.fill(V[0] - r, V[1] - r, V[0] + r, V[1] + r, (x, y) => { const d = Math.hypot(x - V[0], y - V[1]) / r; return d > 0.72 && d <= 1 && hash(x, y, Math.floor(t * 15)) < 0.35 ? 1 : null; });
+          F.glow(V[0], V[1], r * 2.4 + 6, pink, 0.5 * smooth(0.05, 0.5, t));
+        } else F.px(V[0], V[1], 6);
+        ring(true);
+        if (t > CRUSH) { const k = smooth(CRUSH, HIT, t); F.glow(V[0], V[1], 10 + 20 * k, white, 0.4 + 0.8 * k); }
+        return;
+      }
+      // the burst
+      const tt = t - HIT, f = Math.round(tt * FPS);
+      if (f === 0) { F.disc(V[0], V[1], 11, 5); F.disc(V[0], V[1], 7, 6); }
+      F.glow(V[0], V[1], 50, pink, 1.1 * (1 - smooth(0, 0.18, tt)), 34);
+      F.glow(V[0], V[1], 76, vio, 0.5 * (1 - smooth(0.04, 0.5, tt)), 40);
+      const rr = 10 + 58 * (1 - Math.exp(-5 * tt)), rk = 1 - smooth(0.08, 0.45, tt);
+      if (rk > 0) for (let a = 0; a < TAU; a += 0.012) { const x = V[0] + Math.cos(a) * rr, y = V[1] + Math.sin(a) * rr * 0.55; if (x > 2 && x < W - 3 && y > 2 && y < H - 3) { F.px(x, y, rk > 0.6 ? 6 : 5, clamp(rk * 2)); F.px(x - Math.cos(a), y - Math.sin(a) * 0.55, 4, clamp(rk * 1.5)); } }
+      const gr = 8 + 62 * (1 - Math.exp(-4.4 * tt)), gk = 1 - smooth(0.12, 0.55, tt);  // along the floor
+      if (gk > 0) for (let a = 0; a < TAU; a += 0.02) F.px(CX + Math.cos(a) * gr, G + Math.sin(a) * gr * 0.16, gk > 0.5 ? 4 : 2, clamp(gk * 2));
+      if (tt < 0.2) for (const y of rays) { const k = 1 - tt / 0.2, L = y.len * (0.4 + 0.6 * smooth(0, 0.08, tt)); F.line(V[0] + Math.cos(y.a) * 8, V[1] + Math.sin(y.a) * 8 * 0.7, V[0] + Math.cos(y.a) * L, V[1] + Math.sin(y.a) * L * 0.6, k > 0.5 ? 6 : 4, k); }
+      for (const p of burst) { const T = 1 - tt / p.life; if (T <= 0) continue; F.line(p.px - (p.x - p.px) * 2, p.py - (p.y - p.py) * 2, p.x, p.y, p.hot ? 5 : 3, clamp(T * 2)); F.px(p.x, p.y, T > 0.5 ? 6 : 4); }
+      const hz = 1 - smooth(0.15, 0.62, tt);
+      if (hz > 0) { F.haze(V[0], V[1], 14 + tt * 26, 0, 0.55 * hz * smooth(0.02, 0.1, tt)); F.haze(V[0] - 10, V[1] + 4, 10 + tt * 20, 1, 0.4 * hz * smooth(0.02, 0.1, tt)); }
+    }
+  };
+}
+
 export const FORGE = {
   'fireball-blast': { make: fireballBlast, n: 21, seed: 11, onSolid: 0.25, q: 24 },
   'keris-batik': { make: kerisBatik, n: 12, seed: 3, onSolid: 0.3 },
-  'wayang-gunungan': { make: wayangGunungan, n: 18, seed: 5, onSolid: 0 }
+  'wayang-gunungan': { make: wayangGunungan, n: 18, seed: 5, onSolid: 0 },
+  'meteor-rain': { make: meteorRain, n: 21, seed: 21, onSolid: 0.25, q: 16 },
+  'flash-cut': { make: flashCut, n: 14, seed: 13, onSolid: 0.3 },
+  'arrow-rain': { make: arrowRain, n: 18, seed: 17, onSolid: 0.2 },
+  'black-hole': { make: blackHole, n: 28, seed: 19, onSolid: 0, q: 16 }
 };
 
 /* -> { png, json, frames } for a registry entry with lib 'spritelab': RGBA frames from the effect, the last two fading

@@ -118,9 +118,9 @@ All files are 16-bit PCM mono at 44.1 kHz. `manifest.sfx.sounds[name]` gives `{ 
 
 ## 3b. Sheet effects (`--fx-sheets`: our own, and rendered from pixelfx)
 
-`--fx-sheets all` (or a list of ids) copies the sheet effects to `<out>/fx-sheets/<id>.png`, with `fx-sheets/NOTICE.md` when a pixelfx sheet is among them (pixelfx is MIT: keep the notice with the sheets and credit Patch and Hugo Duprez; our own `fireball-blast`, `keris-batik` and `wayang-gunungan` need no notice) and adds `manifest.fxSheets[id]`: `sheet`, `frameW`/`frameH`, `anchor`, `fps` (15), `loop` (false), `frames[]` `{ x, y, w, h, duration }` with `events` (`impact`/`tick`), `element`, `skill`, suggested `hitStop` and `shake`, `blend` and `source`. They are bigger effects for the moments that should feel big (a fireball blast, a bolt from the sky, a pillar of light); characters, small effects and status overlays stay on the engine's sheets above.
+`--fx-sheets all` (or a list of ids) copies the sheet effects to `<out>/fx-sheets/<id>.png`, with `fx-sheets/NOTICE.md` when a pixelfx sheet is among them (pixelfx is MIT: keep the notice with the sheets and credit Patch and Hugo Duprez; our own `fireball-blast`, `keris-batik`, `wayang-gunungan`, `meteor-rain`, `flash-cut`, `arrow-rain` and `black-hole` need no notice) and adds `manifest.fxSheets[id]`: `sheet`, `frameW`/`frameH`, `anchor`, `fps` (15), `loop` (false), `frames[]` `{ x, y, w, h, duration }` with `events` (`impact`/`tick`), `element`, `skill`, suggested `hitStop` and `shake`, `blend` and `source` (manifest 1.7: `at: "group"` on a sheet played once on the middle of the targets' feet). They are bigger effects for the moments that should feel big (a fireball blast, a bolt from the sky, a pillar of light); characters, small effects and status overlays stay on the engine's sheets above.
 
-The tested importer is [`docs/godot/fx_sheet.gd`](godot/fx_sheet.gd) (class `FxSheet`, tested on Godot 4.8 with `gl_compatibility`: frames, 15 fps, events, pivot and flip by viewport readback, a one-shot that frees itself, and the hit keys called by a real `AnimationPlayer`). It reads the sheet's own JSON (`skills/pixel-sprite-lab/fx-sheets/<id>.json`, Aseprite-style frames plus `meta.spriteLab` and the playback block: `meta.sheet` in our own sheets, `meta.pixelfx` in the pixelfx ones, same fields) and raw pixelfx sheets. Tested again on Godot 4.8 with the three originals.
+The tested importer is [`docs/godot/fx_sheet.gd`](godot/fx_sheet.gd) (class `FxSheet`, tested on Godot 4.8 with `gl_compatibility`: frames, 15 fps, events, pivot and flip by viewport readback, a one-shot that frees itself, and the hit keys called by a real `AnimationPlayer`). It reads the sheet's own JSON (`skills/pixel-sprite-lab/fx-sheets/<id>.json`, Aseprite-style frames plus `meta.spriteLab` and the playback block: `meta.sheet` in our own sheets, `meta.pixelfx` in the pixelfx ones, same fields) and raw pixelfx sheets. Tested again on Godot 4.8 with the three originals, and with all fourteen sheets after round 5 (with `every_hit`, area targets and `key_moves`).
 
 | Sheet field | Godot |
 |---|---|
@@ -146,7 +146,31 @@ With a sheet, use its events for the hit times instead of the engine effect's. T
 
 **Blend.** The sheets hold straight alpha with soft glow (pixelfx's own sheet writer premultiplies; the render script undoes that, so the default Mix blend shows no dark fringe). For more glow on a dark stage, give the sprite `FxSheet.glow_material()` (`CanvasItemMaterial`, `BLEND_MODE_ADD`): light adds to what is behind it. Add washes out over light floors and walls, so keep Mix there.
 
-**Opt-in skills.** `examples/skills-sheets.json` holds `keris` (warrior, hit at 200 ms, `keris-batik` on the contact point) and `wayang` (wizard, hit at 950 ms, `wayang-gunungan` on the target). They map like any preset (section 3); their own `effect` is the engine's `slash` and `thunder`, the sheet replaces it when the game has it: the sheet's `impact` frame lines up with the preset's hit, and the preset's `hitStop` and `shake` win.
+**Opt-in skills.** `examples/skills-sheets.json` holds `keris` (warrior, hit at 200 ms, `keris-batik` on the contact point) and `wayang` (wizard, hit at 950 ms, `wayang-gunungan` on the target), and the four round-5 presets below. They map like any preset (section 3); their own `effect` is the engine's `slash` and `thunder`, the sheet replaces it when the game has it: the sheet's `impact` frame lines up with the preset's hit, and the preset's `hitStop` and `shake` win.
+
+**Round 5: area, multiHit, moves.** Four more opt-in presets in `examples/skills-sheets.json` use optional preset fields (manifest 1.7; a reader that ignores them still plays a sound single-target skill):
+
+| Preset | Class | Sheet | Fields |
+|---|---|---|---|
+| `meteor` (Meteor rain) | wizard | `meteor-rain` on each foe | `area: { stagger: 200 }`: hits every living foe, the second 200 ms after the first, and so on |
+| `flashcut` (Flash cut) | warrior | `flash-cut` on the target | `multiHit: { count: 4, every: 134 }`, `moves`: four `blink`s beside the target, then `home` |
+| `arrowrain` (Arrow rain) | archer | `arrow-rain` on each foe | `area: { stagger: 100 }`, `multiHit: { count: 3, every: 134 }`, `projectile.path: "up"` |
+| `blackhole` (Black hole) | wizard | `black-hole`, `at: "group"` | `area: { stagger: 0 }`, `moves`: the foes `pull` 9 px towards it, then `home` |
+
+- `area`: the skill hits every living unit on the target side, each with its own damage, crit and status roll (the engine's `Battle.act` returns `all[]`, one result per target, in unit order). Target `i` takes its hits `area.stagger * i` ms after target 0's; a sheet plays on each target, `area.stagger * i` later, unless the manifest says `at: "group"` (once, on the middle of the targets' feet). Hit-stop and shake land on every strike of an area or multiHit skill (`key_hits(..., every_hit = true, target = i)`), not only the first.
+- `multiHit`: `count` strikes, `every` ms apart, from the effect's first hit (the effect must have one hit of its own). Damage is split over them like the engine's multi-hit effects. With a sheet, its events are those strikes (`npm test` checks they line up within half a frame).
+- `projectile.path: "up"`: the projectile leaves the caster straight up and off the stage; the effect at the target brings it down. There is no flight to the target, so the preset's hit time does not depend on distance.
+- `moves`: keyframes `{ at, who, do, x, y, ms }` in preset time (ms from the action start). `caster` `blink` = vanish and appear at the target's foot point + (x, y), x along the caster's facing (positive = past the target, negative = the caster's side), leaving an afterimage (the page draws the attack pose tinted in the element colour, fading over 180 ms); `caster` `home` = back to its place. `target` `pull` = slide x px towards the effect over ms; `target` `home` = slide back over ms. Map them with `FxSheet.key_moves(anim, method_track, preset)`, which keys `move(who, do, x, y, ms)`; a tween on the unit's node is enough.
+- **Stage headroom.** Meteors and the arrow volley start high above the target: the RPG Kit page adds 56 px of wall above its battle stage while "Sheet effects" is on, so nothing is cut at the top. In Godot keep about 60 px of room above the targets' heads (or let the effect draw over the UI layer).
+
+```gdscript
+# meteor: one sheet per target, staggered, a hit-stop and shake on each strike
+for i in targets.size():
+	var start := preset_first_hit_s + preset.area.stagger / 1000.0 * i - FxSheet.first_hit(fx)
+	anim.track_insert_key(effect_track, start, {"method": "play_sheet", "args": ["meteor-rain", i]})
+	FxSheet.key_hits(anim, method_track, fx, start, preset.hitStop, preset.shake.amp, preset.shake.ms, true, i)
+FxSheet.key_moves(anim, move_track, preset)   # flashcut, blackhole
+```
 
 **Making more.** `npm run fx-sheets` re-renders our own sheets from `fx-forge.mjs` (seeded, no clone needed); `npm run fx-sheets -- --pixelfx <clone>` re-renders every registered sheet (`engine/vfx-sheet.js`) from a pixelfx clone at the pinned commit; `--check` confirms the committed sheets are byte-identical. A new sheet is one registry entry (pixelfx effect, element, skill, hit frames, cut length), then a render; `npm test` applies the VFX sheet rules to it.
 
