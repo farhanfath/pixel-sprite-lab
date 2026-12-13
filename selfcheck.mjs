@@ -1066,6 +1066,23 @@ function foeErrors(F, R) {
   bad(L, (c) => { c.skills = []; }, /^skills:/, 'no skills');
   bad(L, (c) => { c.skills = ['gigit']; }, /^skills\[0\]: "gigit" is not a skill preset/, 'unknown skill');
   bad(L, (c) => { c.scale = 2; }, /^scale: unknown field/, 'unknown field');
+  bad(L, (c) => { c.size = '032x24'; }, /^size: "032x24" must be "WxH"/, 'size with a leading zero');
+  bad(L, (c) => { c.skills = ['tabrak', 'tabrak']; }, /^skills\[1\]: "tabrak" is listed twice/, 'skill twice');
+  // the size has to hold every listed pose off the frame edge: a mushroom's spores (cast) and ko need height, a slime's squash width
+  bad(J, (c) => { c.size = '32x28'; }, /^size: 32x28: the cast pose \(frame 3\) does not fit/, 'mushroom too low for its spores');
+  bad(J, (c) => { c.size = '32x29'; }, /^size: 32x29: the ko pose \(frame 3\) does not fit/, 'mushroom too low for its ko');
+  bad(L, (c) => { c.size = '31x24'; }, /^size: 31x24: the attack pose \(frame 0\) does not fit/, 'slime too narrow for its attack');
+  // and what it accepts really fits: every size around those limits is either refused or passes the frame rules
+  for (const [F, sizes] of [[J, ['32x26', '32x28', '32x29', '32x30', '24x30', '48x30']], [L, ['30x24', '31x24', '32x22', '33x24', '34x24']]]) for (const size of sizes) {
+    const c = { ...F, size };
+    if (!SE.Foes.validate(c).length) for (const e of foeErrors(c, R0(c))) fail(`accepted size ${size}: ${e}`); else checks++;
+  }
+  // --skills may not replace a foe's skill with another preset of the same id (the foe would export with a skill it was not checked with)
+  { const T = SE.Foes.skillById('tabrak'); let msg = '';
+    try { buildAll(SE.PRESETS.slice(0, 1), [], undefined, { tabrak: { ...T, pose: 'cast' } }, null, [L]); } catch (e) { msg = e.message; }
+    need(/--skills: "tabrak" would replace the skill of foe lendir-lumut/.test(msg), `--skills over a foe skill should stop the export (${msg || 'accepted'})`);
+    let ok = true; try { buildAll(SE.PRESETS.slice(0, 1), [], undefined, { tabrak: JSON.parse(JSON.stringify(T)) }, null, [L]); } catch (e) { ok = false; }
+    need(ok, '--skills holding the same foe skill unchanged should be accepted'); }
   need(SE.Foes.validate(null).length === 1, 'foe preset: null refused');
   // their skill presets: valid, not built-in or opt-in (the battle and examples/skills.json stay as they were), pose and event fit the foe
   for (const S of SE.Foes.SKILLS) {

@@ -380,7 +380,7 @@
     if (typeof P.name !== 'string' || !P.name.trim() || P.name.length > 32) err('name', 'a name of 1 to 32 characters');
     var fam = FAMILIES[P.family];
     if (!fam) err('family', JSON.stringify(P.family) + ' must be one of: ' + Object.keys(FAMILIES).join(', '));
-    var m = typeof P.size === 'string' && /^(\d+)x(\d+)$/.exec(P.size);
+    var m = typeof P.size === 'string' && /^([1-9]\d*)x([1-9]\d*)$/.exec(P.size);
     if (!m) err('size', JSON.stringify(P.size) + ' must be "WxH", e.g. "32x24"');
     else if (+m[1] < 16 || +m[1] > 96 || +m[2] < 16 || +m[2] > 96) err('size', P.size + ': width and height from 16 to 96');
     else if (fam && (+m[1] < fam.min[0] || +m[2] < fam.min[1])) err('size', P.size + ': a ' + P.family + ' needs at least ' + fam.min.join('x'));
@@ -411,7 +411,19 @@
     else P.skills.forEach(function (id, i) {
       var Sk = skillById(id);
       if (!Sk) err('skills[' + i + ']', JSON.stringify(id) + ' is not a skill preset (foe skills: ' + SKILLS.map(function (s) { return s.id; }).join(', ') + ')');
+      else if (P.skills.indexOf(id) !== i) err('skills[' + i + ']', JSON.stringify(id) + ' is listed twice');
       else if (poses && poses.indexOf(Sk.pose) < 0) err('skills[' + i + ']', id + ' uses the ' + Sk.pose + ' pose, which poses does not list');
+    });
+    // the size must hold every frame of the listed poses with nothing on the frame border (a mushroom's spores and ko need
+    // more height than the family minimum, a narrow slime's squash more width), so draw them once and look
+    if (!E.length) poses.some(function (pose) {
+      return POSES[pose].frames.some(function (_, f) {
+        var r = render(P, { pose: pose, frame: f }), w = r.w, h = r.h, edge = r.oob > 0;
+        for (var x = 0; x < w && !edge; x++) edge = r.data[x * 4 + 3] === 255 || r.data[((h - 1) * w + x) * 4 + 3] === 255;
+        for (var y = 0; y < h && !edge; y++) edge = r.data[y * w * 4 + 3] === 255 || r.data[(y * w + w - 1) * 4 + 3] === 255;
+        if (edge) err('size', P.size + ': the ' + pose + ' pose (frame ' + f + ') does not fit, it reaches the frame edge; use a larger size');
+        return edge;
+      });
     });
     return E;
   }
