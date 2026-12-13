@@ -864,12 +864,14 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
 // the 1.8 sample (Robin, --vfx fire, --foes builtin): the current exporter writes exactly this
 {
   const v18 = JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures/manifest-v1.8.json'), 'utf8'));
-  const m = buildAll(loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples/characters.json')).slice(0, 1), parseVfx('fire'), undefined, null, null, loadFoes('builtin'));
+  // pinned to the four round-A1 foes: later foes (A2 on) add to --foes builtin, the A1 output must stay byte for byte
+  const A1 = ['lendir-lumut', 'jamur-racun', 'babi-hutan', 'babi-hutan-raja'];
+  const m = buildAll(loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples/characters.json')).slice(0, 1), parseVfx('fire'), undefined, null, null, loadFoes('builtin').filter((f) => A1.includes(f.id)));
   const size = (rel) => (m.files[rel] ? { w: m.files[rel].w, h: m.files[rel].h } : null);
   validateManifest(v18, size, 'fixtures/manifest-v1.8.json', 1, false);
-  checks++; if (v18.minorVersion !== 8 || Object.keys(v18.foes || {}).join() !== SE.Foes.list.join() || !v18.conventions.foes) fail('fixtures/manifest-v1.8.json is not a 1.8 manifest with the four built-in foes');
+  checks++; if (v18.minorVersion !== 8 || Object.keys(v18.foes || {}).join() !== A1.join() || !v18.conventions.foes) fail('fixtures/manifest-v1.8.json is not a 1.8 manifest with the four built-in foes');
   checks++; if (JSON.stringify(m.manifest) !== JSON.stringify(v18)) fail('fixtures/manifest-v1.8.json differs from the current --foes export (regenerate it if the change is intended)');
-  for (const id of SE.Foes.list) { const img = m.files[`foes-${SE.Foes.byId(id).size}/${id}.png`]; offPalette(`sheet foes/${id}`, img.data, img.w, img.palette); }
+  for (const id of A1) { const img = m.files[`foes-${SE.Foes.byId(id).size}/${id}.png`]; offPalette(`sheet foes/${id}`, img.data, img.w, img.palette); }
 }
 // sheet effects: every registered sheet passes the VFX sheet rules, nothing unregistered sits in fx-sheets/, the licence is there
 let fxSheetPx = 0, fxMutations = 0, fxOwnFrames = 0;
@@ -1094,7 +1096,7 @@ function foeErrors(F, R) {
   }
   need(JSON.stringify(SE.Foes.SKILLS.find((s) => s.id === 'semburan-spora').effect.id) === '"poisonrain"' && SE.Foes.SKILLS.filter((s) => s.pose === 'attack').every((s) => s.moves.map((m) => m.do).join() === 'blink,home'), 'foe skills: Tabrak/Seruduk blink and go home, Semburan Spora is a poison rain');
   // GDD v0.2 section 5 numbers, as given
-  const GDD = { 'lendir-lumut': [30, 8, 6, '32x24'], 'jamur-racun': [35, 7, 4, '32x32'], 'babi-hutan': [60, 9, 14, '48x32'], 'babi-hutan-raja': [160, 11, 18, '64x40'] };
+  const GDD = { 'lendir-lumut': [30, 8, 6, '32x24'], 'jamur-racun': [35, 7, 4, '32x32'], 'babi-hutan': [60, 9, 14, '48x32'], 'babi-hutan-raja': [160, 11, 18, '64x40'], 'kelelawar-gua': [28, 15, 7, '32x32'], 'golem-batu-candi': [90, 5, 12, '48x48'] };
   for (const [id, [hp, spd, power, size]] of Object.entries(GDD)) { const F = SE.Foes.byId(id); need(F && F.stats.hp === hp && F.stats.spd === spd && F.size === size && SE.Foes.skillById(F.skills[0]).damage.power === power, `foe ${id}: stats, size or power differ from the GDD`); }
   // examples/foes.json = the built-ins; --foes reads it, and a broken file stops with the field named
   const ex = path.join(HERE, 'skills/pixel-sprite-lab/examples/foes.json');

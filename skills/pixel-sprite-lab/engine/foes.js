@@ -254,6 +254,193 @@
     ev.release = { x: Math.round(X(40 + hx)), y: Math.round(Y(22 + hy)) };
   }
 
+  /* ---------- flyer: a cave bat hovering above its shadow, wings spread (plan 32x32, ground row 29) ----------
+     per frame: f flap (-1 up .. 1 down), fold (0 open .. 1 wings drawn in), dx/dy body offset, mouth open, eyes, down (lying on
+     the floor: 1 fallen, 2 flat). Front view with the head turned to its right, so a dive reads toward the party. */
+  var FLY = {
+    idle: [{ f: -1, dy: 1 }, { f: 0 }, { f: 1, dy: -1 }, { f: 0 }],
+    attack: [{ f: -1, dx: -2 }, { f: -0.6, fold: 0.55, dx: 2, dy: 1, mouth: 1 }, { f: -0.2, fold: 0.8, dx: 4, dy: 2, mouth: 1 }, { f: 0.4, dx: 1 }],
+    hurt: [{ f: 0.8, fold: 0.3, dx: -2, dy: -1, eyes: 'hurt' }, { f: -0.4, dx: -1, eyes: 'hurt' }, { f: 0 }],
+    ko: [{ f: -1, fold: 0.2, dy: 2, eyes: 'ko' }, { f: -1.3, fold: 0.7, dy: 8, eyes: 'ko' }, { down: 1, eyes: 'ko' }, { down: 2, eyes: 'ko' }]
+  };
+  function flyer(cv, M, F, q, ev) {
+    var k = M.W / 32, kh = M.H / 32, s0 = Math.min(k, kh), P = F.parts || {};
+    function X(x) { return M.cx + (x - 16) * k; }
+    function Y(y) { return M.footY - (29 - y) * kh; }
+    function pts(list) { return list.map(function (p) { return [X(p[0]), Y(p[1])]; }); }
+    var bx = 16 + (q.dx || 0), by = 15 + (q.dy || 0), f = q.f || 0, sp = 1 - 0.42 * (q.fold || 0), eyes = q.eyes || 'open';
+    if (q.down) return bat(cv, M, F, q, X, Y, pts, k, kh, bx);
+    cv.groundShadow(M.cx + (q.dx || 0) * k * 0.5, M.footY + 1.3, (4 + 2 * sp) * k * (1 - (q.dy || 0) * 0.04), 1.2 * kh, 60);
+    // wings: membrane from the shoulder to the wrist and three finger tips, the trailing edge scalloped between them
+    [-1, 1].forEach(function (s) {
+      var lift = f + (s < 0 ? 0.15 : 0), S0 = [bx + s * 2.4, by - 2.2], Wr = [bx + s * 7.8 * sp, by - 6.5 + lift * 4.5];
+      var T1 = [bx + s * 13 * sp, by - 6 + lift * 6.5], T2 = [bx + s * 12.4 * sp, by + 0.5 + lift * 4.8], T3 = [bx + s * 8.6 * sp, by + 4.6 + lift * 2.2], Lo = [bx + s * 2.6, by + 3];
+      function mid(a, b, pull) { return [(a[0] + b[0]) / 2 - s * pull, (a[1] + b[1]) / 2 - pull * 0.5]; }
+      var wm = cv.mask().poly(pts([S0, Wr, T1, mid(T1, T2, 2.2), T2, mid(T2, T3, 1.8), T3, mid(T3, Lo, 1.2), Lo]));
+      var wp = cv.commit(wm, 'wing', { hi: 'tl', sh: 'br', dl: s < 0 ? -1 : 0 });
+      // the hand: arm to the wrist, fingers to the tips (darker bone lines over the membrane), a thumb claw at the wrist
+      cv.commit(cv.mask().path(pts([S0, Wr]), Math.max(1.2, 1.3 * s0)), 'body', { lv: 2, over: true, cast: false });
+      [T1, T2, T3].forEach(function (T) { cv.commit(cv.mask().path(pts([Wr, [(Wr[0] * 2 + T[0]) / 3, (Wr[1] * 2 + T[1]) / 3], T]), 1), 'body', { lv: 1, over: true, cast: false }); });
+      cv.dot(X(Wr[0]), Y(Wr[1] - 1), 'fang', 3);
+      return wp;
+    });
+    // body (fur), pale chest, head with tall ears
+    var bd = cv.mask().ell(X(bx), Y(by), 3.7 * k, 4.8 * kh);
+    var bp = cv.commit(bd, 'body', { hi: 'top', sh: 'br', deep: true }); form(cv, bp, 0.7, 0.75);
+    var ch = cv.mask().ell(X(bx + 0.8), Y(by + 1.8), 1.6 * k, 2.2 * kh).and(bd);
+    cv.commit(ch, 'belly', { over: true, hi: 'none', sh: 'b' });
+    var hm = cv.mask().ell(X(bx + 0.7), Y(by - 5.6), 3.3 * k, 2.9 * kh)
+      .poly(pts([[bx - 2.4, by - 6.2], [bx - 3.6, by - 11.6], [bx - 0.5, by - 7.8]]))
+      .poly(pts([[bx + 1.8, by - 7.9], [bx + 4.4, by - 11.8], [bx + 3.9, by - 6]]));
+    var hp = cv.commit(hm, 'body', { hi: 'tl', sh: 'br' });
+    cv.dot(X(bx - 2.5), Y(by - 9), 'belly', 2, true); cv.dot(X(bx + 3.4), Y(by - 9.2), 'belly', 2, true);  // inner ears
+    // face, turned to its right: glowing eyes under a frown, a pug nose, fangs (the mouth opens to bite)
+    var ex = X(bx - 0.6), ex2 = X(bx + 2.4), ey = Y(by - 6.2);
+    if (eyes === 'open') { cv.dot(ex, ey, 'eye', 4); cv.dot(ex2, ey, 'eye', 4); cv.dot(ex - 1, ey - 1, 'eye', 2); cv.dot(ex2 + 1, ey - 1, 'eye', 2); }  // slanted: the outer corner raised
+    else if (eyes === 'hurt') { cv.dot(ex, ey, 'body', 1); cv.dot(ex - 1, ey - 1, 'body', 1); cv.dot(ex2, ey, 'body', 1); cv.dot(ex2 + 1, ey - 1, 'body', 1); }
+    else { cv.dot(ex, ey, 'body', 1); cv.dot(ex2, ey, 'body', 1); cv.dot(ex - 1, ey - 1, 'body', 1); cv.dot(ex2 + 1, ey + 1, 'body', 1); }
+    cv.dot(X(bx + 1), Y(by - 4.6), 'body', 1);
+    var my = Y(by - 3.6);
+    if (q.mouth) { cv.dot(X(bx + 0.3), my, 'mouth', 1); cv.dot(X(bx + 1.6), my, 'mouth', 1); cv.dot(X(bx + 0.9), my + 1, 'mouth', 1); }
+    cv.dot(X(bx + 0.2), my + (q.mouth ? 1 : 0), 'fang', 4); cv.dot(X(bx + 1.8), my + (q.mouth ? 1 : 0), 'fang', 4);
+    // feet tucked under the body
+    [-1.3, 1.5].forEach(function (u) { cv.dot(X(bx + u), Y(by + 5), 'body', 1); cv.dot(X(bx + u + 0.6), Y(by + 5.8), 'fang', 2); });
+    ev.hit = { x: Math.round(X(bx + 3.8)), y: Math.round(Y(by - 4)), box: [X(bx), Y(by - 9), X(bx + 6), Y(by + 2)] };
+    ev.release = ev.hit;
+    return hp;
+  }
+  // fallen on the floor: lying on its side, wings spread flat and crumpled, ears down (down 2: flatter)
+  function bat(cv, M, F, q, X, Y, pts, k, kh, bx) {
+    var fl = q.down > 1 ? 0.7 : 1;
+    cv.groundShadow(M.cx, M.footY + 1.3, 10 * k, 1.5 * kh, 84);
+    var lw = cv.mask().poly(pts([[bx - 2, 26.4], [bx - 7.5, 24.2 + (1 - fl) * 2], [bx - 12.4, 26.6], [bx - 10, 27.4], [bx - 8, 28.6], [bx - 5, 28], [bx - 2, 28.8]]));
+    cv.commit(ground(lw, M), 'wing', { hi: 'tl', sh: 'br', dl: -1 });
+    var rw = cv.mask().poly(pts([[bx + 2, 25.8], [bx + 6.5, 23.6 + (1 - fl) * 2], [bx + 11.4, 26.2], [bx + 9.2, 27.4], [bx + 6.6, 28.6], [bx + 3, 28.8]]));
+    cv.commit(ground(rw, M), 'wing', { hi: 'tl', sh: 'br' });
+    [[bx - 7.5, 24.4 + (1 - fl) * 2, bx - 12, 26.6], [bx + 6.5, 23.8 + (1 - fl) * 2, bx + 11, 26.4]].forEach(function (b) { cv.commit(ground(cv.mask().path(pts([[b[0], b[1]], [b[2], b[3]]]), 1), M), 'body', { lv: 1, over: true, cast: false }); });
+    var bd = cv.mask().ell(X(bx - 0.5), Y(27.2), 4.2 * k, 2.6 * kh * fl).ell(X(bx + 3.6), Y(27.4), 2.6 * k, 2.2 * kh * fl);
+    var bp = cv.commit(ground(bd, M), 'body', { hi: 'top', sh: 'br', deep: true }); form(cv, bp, 0.7, 0.8);
+    cv.commit(ground(cv.mask().poly(pts([[bx + 4.6, 26], [bx + 8.6, 25.2], [bx + 5.6, 27.2]])), M), 'body', { hi: 'tl', sh: 'br' });
+    cv.dot(X(bx + 3.4), Y(26.6), 'body', 1); cv.dot(X(bx + 4.4), Y(27.4), 'body', 1); cv.dot(X(bx + 4.4), Y(26.6), 'body', 1); cv.dot(X(bx + 3.4), Y(27.4), 'body', 1);
+    cv.dot(X(bx + 2.6), Y(28.2), 'fang', 4, true);
+    return bp;
+  }
+
+  /* ---------- golem: a temple guardian of stacked andesite blocks (plan 48x48, ground row 45) ----------
+     Broad shoulders, a small head under a two-tier candi roof, masonry courses, a carved kawung medallion and a band of tumpal
+     triangles on the chest (relief: lit top left, dark bottom right). per frame: by body drop, lean, raise (fists over the head),
+     slam (front fist down to the ground ahead), spread (arms out), glow (carvings and eyes alight), eyes, crumble (ko 1..3). */
+  var GOLEM = {
+    idle: [{}, { by: 1 }, { by: 1, glow: 0.35 }, {}],
+    attack: [{ raise: 0.6, lean: -1, by: -1 }, { raise: 1, lean: -2, by: -1 }, { slam: 1, lean: 2, by: 1 }, { slam: 0.5, lean: 1 }],
+    cast: [{ glow: 0.4, spread: 0.3 }, { glow: 0.75, spread: 0.7 }, { glow: 1, spread: 1, by: -1 }, { glow: 0.6, spread: 0.4 }],
+    hurt: [{ lean: -2, by: -1, spread: 0.4, eyes: 'dim', chip: 1 }, { lean: -1, spread: 0.15, eyes: 'dim', chip: 1 }, {}],
+    ko: [{ lean: -1, by: 1, eyes: 'dim', crack: 1 }, { crumble: 1, eyes: 'off' }, { crumble: 2, eyes: 'off' }, { crumble: 3, eyes: 'off' }]
+  };
+  function golem(cv, M, F, q, ev) {
+    var k = M.W / 48, kh = M.H / 48, s0 = Math.min(k, kh), P = F.parts || {};
+    function X(x) { return M.cx + (x - 24) * k; }
+    function Y(y) { return M.footY - (45 - y) * kh; }
+    function pts(list, dx, dy) { return list.map(function (p) { return [X(p[0] + (dx || 0)), Y(p[1] + (dy || 0))]; }); }
+    cv.groundShadow(M.cx, M.footY + 1.3, 17 * k, 1.8 * kh, 90);
+    if (q.crumble > 1) return rubble(cv, M, F, q, X, Y, pts, k, kh);
+    var by = (q.by || 0) + (q.crumble ? 5 : 0), ln = q.lean || 0, glow = q.glow || 0;
+    // legs and feet (pillars on plinths), the hips
+    [[15, 21.5], [26.5, 33]].forEach(function (L, i) {
+      var lg = cv.mask().rect(X(L[0]), Y(34 + by), Math.round((L[1] - L[0]) * k), Math.round((45 - 34 - by) * kh) + 1);
+      cv.commit(ground(lg, M), 'body', { hi: 'l', sh: 'r', dl: i ? 0 : -1 });
+      var ft = cv.mask().rrect(X(L[0] - 1.5), Y(41.5), Math.round((L[1] - L[0] + 3) * k), Math.round(3.5 * kh) + 1, 1);
+      cv.commit(ground(ft, M), 'body', { hi: 'top', sh: 'br', deep: true });
+    });
+    var hip = cv.mask().rrect(X(14 + ln * 0.3), Y(30 + by), Math.round(20 * k), Math.round(6 * kh), 2);
+    cv.commit(hip, 'body', { hi: 'top', sh: 'br', dl: -1 });
+    // arms behind the body when they are raised; the torso; then the arms in front
+    function arm(s) {
+      var la = ln * 0.5, sh = [24 + ln + s * 14.5, 16 + by], el, fi, fr = 4;
+      if (q.raise) { el = [24 + la + s * 17, 16 + by - 6 * q.raise]; fi = [24 + la + s * (16.5 - 6 * q.raise), 31.5 + by - 24.5 * q.raise]; }
+      else if (q.slam && s > 0) { el = [36 + ln, 24 + by]; fi = [36.5 + 3.5 * q.slam, 30 + 9 * q.slam]; }
+      else if (q.spread) { el = [24 + la + s * (16 + 0.5 * q.spread), 23 + by - 3 * q.spread]; fi = [24 + la + s * (16.5 + 0.5 * q.spread), 30 + by - 5 * q.spread]; }
+      else if (q.crumble) { el = [24 + s * 17, 28 + by]; fi = [24 + s * 17.5, 39.5]; }
+      else { el = [24 + la + s * 16.3, 24 + by]; fi = [24 + la + s * 16.5, 31.5 + by]; }
+      var am = cv.mask().path(pts([sh, el]), 5.6 * s0).path(pts([el, fi]), 5 * s0);
+      var ap = cv.commit(am, 'body', { hi: 'tl', sh: 'br', dl: s < 0 ? -1 : 0 });
+      var fm = cv.mask().rrect(X(fi[0] - fr), Y(fi[1] - fr * 0.9), Math.round(2 * fr * k), Math.round(1.9 * fr * kh), 2);
+      ground(fm, M);
+      cv.commit(fm, 'body', { hi: 'tl', sh: 'br', deep: true, dl: s < 0 ? -1 : 0 });
+      // a stone band at the wrist
+      cv.commit(cv.mask().path(pts([[el[0] - 2.2, el[1] + (fi[1] - el[1]) * 0.55], [el[0] + 2.2, el[1] + (fi[1] - el[1]) * 0.55]]), 1), 'body', { lv: 1, over: true, cast: false });
+      return { pid: ap, fist: fi };
+    }
+    var tor = cv.mask().poly(pts([[9.5, 13.5], [38.5, 13.5], [41.5, 17], [37.5, 32], [10.5, 32], [6.5, 17]], ln, by));
+    var tp = cv.commit(tor, 'body', { hi: 'top', sh: 'br', deep: true }), tb = form(cv, tp, 0.8, 0.86);
+    // masonry: two courses of blocks with staggered joints
+    [19.5, 25.5].forEach(function (cy, r) {
+      for (var x = 6; x <= 42; x++) { cv.shade(X(x + ln), Y(cy + by), -1, 'body'); }
+      [0, 1, 2].forEach(function (j) { var jx = 13 + j * 11 + (r ? 5.5 : 0); for (var y = 0; y < 5; y++) cv.shade(X(jx + ln), Y(cy + by + 1 + y), -1, 'body'); });
+    });
+    // relief: a kawung medallion (four raised petals around a boss) and the tumpal band (raised triangles) along the waist
+    if (P.relief !== 'plain') {
+      var mx = 24 + ln, my = 21.5 + by, rm = cv.mask();
+      [[0, -2.8, 1.4, 2], [0, 2.8, 1.4, 2], [-2.8, 0, 2, 1.4], [2.8, 0, 2, 1.4]].forEach(function (p) { rm.ell(X(mx + p[0]), Y(my + p[1]), p[2] * k, p[3] * kh); });
+      var rp = cv.commit(rm, 'body', { hi: 'tl', sh: 'br', deep: true, over: true });
+      if (glow > 0.5) each(cv, rp, function (x, y, i) { if (cv.l[i] >= 3) { cv.m[i] = cv.mi('glow'); cv.l[i] = glow > 0.9 ? 4 : 3; } });
+      cv.dot(X(mx), Y(my), glow ? 'glow' : 'body', glow ? 4 : 1);
+      var tm = cv.mask();
+      for (var t = 0; t < 5; t++) { var tx = 13.5 + t * 5.3 + ln; tm.poly(pts([[tx - 2.2, 31], [tx + 2.2, 31], [tx, 27.6]], 0, by)); }
+      var tq = cv.commit(tm.and(tor), 'body', { hi: 'tl', sh: 'br', over: true });
+      if (glow > 0.9) each(cv, tq, function (x, y, i) { if (cv.l[i] === 4) cv.m[i] = cv.mi('glow'); });
+      // scroll tendrils (sulur) on the shoulders
+      [-1, 1].forEach(function (s) { var c = [24 + ln + s * 9.5, 16.5 + by]; cv.commit(cv.mask().path(pts([[c[0] - s * 2, c[1] + 1.5], [c[0], c[1] + 2], [c[0] + s * 1.2, c[1]], [c[0], c[1] - 1]]), 1).and(tor), 'body', { lv: 1, over: true, cast: false }); });
+    }
+    if (q.crack || q.chip) [[15, 15], [16.5, 17], [15.5, 19], [17, 21]].forEach(function (p) { cv.shade(X(p[0] + ln), Y(p[1] + by), -2, 'body'); });
+    // boulder shoulders, moss on them
+    [-1, 1].forEach(function (s) { var sm = cv.mask().ell(X(24 + ln + s * 14.8), Y(15.5 + by), 5.4 * k, 4.6 * kh); cv.commit(sm, 'body', { hi: 'tl', sh: 'br', deep: true, dl: s < 0 ? 0 : -1 }); });
+    if (P.moss !== 'none') [[8.5, 11.8, 2.6], [12, 12.8, 1.6], [40.5, 12, 2], [37.6, 12.9, 1.3], [16, 41.6, 1.8], [32, 41.8, 1.5]].forEach(function (m) {
+      var mm = cv.mask().ell(X(m[0] + (m[1] < 30 ? ln : 0)), Y(m[1] + (m[1] < 30 ? by : 0)), m[2] * k, Math.max(1, m[2] * 0.6 * kh));
+      var mp = cv.commit(mm, 'moss', { hi: 'top', sh: 'b', over: true, cast: false });
+      each(cv, mp, function (x, y, i) { if ((x + y * 2) % 5 === 0) lv(cv, i, 1); });
+    });
+    var front = [arm(-1), arm(1)];
+    // head: a small block sunk between the shoulders under a two-tier candi roof with a finial (ratna)
+    var hx = ln + (q.crumble ? 3 : 0), hy = by + (q.crumble ? 3 : 0);
+    var hd = cv.mask().rrect(X(19.5 + hx), Y(9 + hy), Math.round(9 * k), Math.round(7 * kh), 1);
+    var hp = cv.commit(hd, 'body', { hi: 'tl', sh: 'br', deep: true });
+    var rf = cv.mask().rect(X(18.5 + hx), Y(7.2 + hy), Math.round(11 * k), Math.max(2, Math.round(2 * kh)))
+      .rect(X(20.5 + hx), Y(5.4 + hy), Math.round(7 * k), Math.max(2, Math.round(2 * kh)))
+      .ell(X(24 + hx), Y(4.6 + hy), 1.4 * k, 1.4 * kh);
+    cv.commit(rf, 'body', { hi: 'top', sh: 'br', deep: true });
+    for (var bx2 = 20; bx2 <= 28; bx2 += 2) cv.shade(X(bx2 + hx), Y(8.3 + hy), -1, 'body');
+    // brow and eyes: two slits that glow (dim when hurt, dark when it falls)
+    for (var x2 = 20.5; x2 <= 27.5; x2++) cv.dot(X(x2 + hx), Y(11 + hy), 'body', 1, true);
+    var ek = q.eyes || 'open', el2 = ek === 'off' ? ['body', 1] : ek === 'dim' ? ['glow', 2] : ['glow', glow > 0.5 ? 4 : 3];
+    [[21.5, 12.2], [25.5, 12.2]].forEach(function (e) { cv.dot(X(e[0] + hx), Y(e[1] + hy), el2[0], el2[1]); cv.dot(X(e[0] + 1 + hx), Y(e[1] + hy), el2[0], Math.max(1, el2[1] - 1)); });
+    for (var x3 = 22; x3 <= 26; x3++) cv.dot(X(x3 + hx), Y(14.4 + hy), 'body', 1, true);
+    var fist = front[1].fist;
+    ev.hit = { x: Math.round(X(fist[0] + 4)), y: Math.round(Y(fist[1])), box: [X(fist[0] - 4), Y(fist[1] - 5), X(fist[0] + 5), Y(fist[1] + 4)] };
+    ev.release = { x: Math.round(X(24 + ln)), y: Math.round(Y(21.5 + by)) };
+    return tp;
+  }
+  // ko: the blocks come apart (crumble 2) and settle into a mound with the roofed head on top, eyes dark (crumble 3)
+  function rubble(cv, M, F, q, X, Y, pts, k, kh) {
+    var late = q.crumble > 2, B = late
+      ? [[7, 39, 10, 6.5], [16, 38, 11, 7.5], [27, 39, 9, 6.5], [35, 40.5, 7, 5], [12, 34, 9, 5.5], [21.5, 33, 10, 6], [30.5, 35, 7, 5]]
+      : [[8, 37, 9, 8.5], [17, 35, 12, 10.5], [29, 37, 9, 8.5], [36, 40, 7, 5.5], [13, 29.5, 10, 6.5], [24, 28, 10, 7.5]];
+    B.forEach(function (b, i) {
+      var bm = cv.mask().rrect(X(b[0]), Y(b[1]), Math.round(b[2] * k), Math.round(b[3] * kh), 2);
+      var bp = cv.commit(ground(bm, M), 'body', { hi: 'tl', sh: 'br', deep: true, dl: i % 3 === 1 ? -1 : 0 });
+      if (i === 1 && (F.parts || {}).relief !== 'plain') { cv.dot(X(b[0] + 4), Y(b[1] + 3), 'body', 1, true); cv.dot(X(b[0] + 6), Y(b[1] + 3), 'body', 1, true); cv.dot(X(b[0] + 5), Y(b[1] + 2), 'body', 4, true); cv.dot(X(b[0] + 5), Y(b[1] + 4), 'body', 1, true); }
+      return bp;
+    });
+    if ((F.parts || {}).moss !== 'none') [[10, 39.2], [33, 40.8]].forEach(function (m) { cv.commit(cv.mask().ell(X(m[0]), Y(m[1]), 2 * k, 1 * kh), 'moss', { hi: 'top', sh: 'b', over: true, cast: false }); });
+    var hx = late ? 26 : 25, hy = late ? 26.5 : 21;
+    var hd = cv.mask().rrect(X(hx - 4.5), Y(hy), Math.round(9 * k), Math.round(6.5 * kh), 1).rect(X(hx - 5.5), Y(hy - 2), Math.round(11 * k), Math.max(2, Math.round(2 * kh)))
+      .rect(X(hx - 3.5), Y(hy - 4), Math.round(7 * k), Math.max(2, Math.round(2 * kh)));
+    cv.commit(hd, 'body', { hi: 'tl', sh: 'br', deep: true });
+    for (var x = hx - 3.5; x <= hx + 3.5; x++) cv.dot(X(x), Y(hy + 2), 'body', 1, true);
+    [[hx - 2.5, hy + 3.2], [hx + 1.5, hy + 3.2]].forEach(function (e) { cv.dot(X(e[0]), Y(e[1]), 'body', 1, true); cv.dot(X(e[0] + 1), Y(e[1]), 'body', 1, true); });
+    return 0;
+  }
+
   /* ---------- registry ---------- */
   var FAMILIES = {
     blob: {
@@ -264,6 +451,14 @@
     quadruped: {
       name: 'Quadruped', colors: ['body', 'snout', 'mane', 'tusk', 'hoof', 'eye'], parts: { tusks: ['short', 'long', 'great'], mane: ['ridge', 'crest'], crown: ['none', 'gold'], scar: ['none', 'eye'] },
       min: [40, 28], poses: QUAD, air: {}, draw: quadruped
+    },
+    flyer: {
+      name: 'Flyer', colors: ['body', 'wing', 'belly', 'fang', 'eye'], parts: {},
+      min: [28, 28], poses: FLY, air: { idle: [0, 1, 2, 3], attack: [0, 1, 2, 3], hurt: [0, 1, 2], ko: [0, 1] }, draw: flyer
+    },
+    golem: {
+      name: 'Golem', colors: ['body', 'moss', 'glow'], parts: { relief: ['kawung', 'plain'], moss: ['none', 'patch'] },
+      min: [40, 40], poses: GOLEM, air: {}, draw: golem
     }
   };
 
@@ -348,7 +543,13 @@
     Object.assign(charge('seruduk', 'Seruduk', '#8a5a3a', -22, 14, 80, 2), { status: { id: 'stun', chance: 0.25, turns: 1 }, react: 'hit' }),
     Object.assign(charge('seruduk-raja', 'Seruduk Raja', '#6a3a2a', -28, 18, 100, 3), { status: { id: 'stun', chance: 0.4, turns: 1 }, react: 'hit' }),
     S({ id: 'semburan-spora', name: 'Semburan Spora', element: '#a865c9', target: 'enemy', pose: 'cast', trigger: 'release', effect: { id: 'poisonrain', at: 'target', delay: 160, frames: [80, 80, 90, 90, 110, 130] },
-      hitStop: 0, shake: { amp: 0, ms: 0 }, damage: { kind: 'damage', power: 4, crit: 0 }, status: { id: 'poison', chance: 1, turns: 3 }, react: 'poison' }, CAST)
+      hitStop: 0, shake: { amp: 0, ms: 0 }, damage: { kind: 'damage', power: 4, crit: 0 }, status: { id: 'poison', chance: 1, turns: 3 }, react: 'poison' }, CAST),
+    // round A2: the bat's bite (the GDD's 50% lifesteal lives in the game's logic, not here), the golem's slam and stone skin
+    // (target self, the engine's "buff" status; a heal of power 0, which the battle rounds up to 1 HP)
+    Object.assign(charge('gigitan', 'Gigitan', '#8a3a5a', -12, 7, 50, 1), { react: 'hit' }),
+    Object.assign(charge('hantam', 'Hantam', '#8a8478', -26, 12, 120, 3), { react: 'hit' }),
+    S({ id: 'kulit-batu', name: 'Kulit Batu', element: '#a89a7a', target: 'self', pose: 'cast', trigger: 'release', effect: { id: 'heal', at: 'self', delay: 0, frames: [80, 80, 90, 100, 110, 130] },
+      hitStop: 0, shake: { amp: 0, ms: 0 }, damage: { kind: 'heal', power: 0, crit: 0 }, status: { id: 'buff', chance: 1, turns: 3 }, react: 'heal' }, CAST)
   ];
   function skillById(id) { return SKILLS.filter(function (s) { return s.id === id; })[0] || (SE.Skills && SE.Skills.byId(id)) || null; }
 
@@ -362,7 +563,12 @@
     F({ id: 'babi-hutan', name: 'Babi Hutan', family: 'quadruped', size: '48x32', element: '#8a5a3a', colors: { body: '#6e4a32', snout: '#c08a78', mane: '#33231c', tusk: '#f1e6cc', hoof: '#2e2228', eye: '#e0a040' },
       parts: { tusks: 'short', mane: 'ridge' }, stats: { hp: 60, spd: 9 }, poses: ['idle', 'attack', 'hurt', 'ko'], skills: ['seruduk'] }),
     F({ id: 'babi-hutan-raja', name: 'Babi Hutan Raja', family: 'quadruped', size: '64x40', element: '#6a3a2a', colors: { body: '#4e3a3a', snout: '#a07070', mane: '#2a1e24', tusk: '#fff4d6', hoof: '#221a20', eye: '#ff6a3a' },
-      parts: { tusks: 'great', mane: 'crest', crown: 'gold' }, stats: { hp: 160, spd: 11 }, poses: ['idle', 'attack', 'hurt', 'ko'], skills: ['seruduk-raja'] })
+      parts: { tusks: 'great', mane: 'crest', crown: 'gold' }, stats: { hp: 160, spd: 11 }, poses: ['idle', 'attack', 'hurt', 'ko'], skills: ['seruduk-raja'] }),
+    // round A2
+    F({ id: 'kelelawar-gua', name: 'Kelelawar Gua', family: 'flyer', size: '32x32', element: '#8a3a5a', colors: { body: '#3c3044', wing: '#84485c', belly: '#7a6a78', fang: '#f2ead8', eye: '#ff7a2a' },
+      stats: { hp: 28, spd: 15 }, poses: ['idle', 'attack', 'hurt', 'ko'], skills: ['gigitan'] }),
+    F({ id: 'golem-batu-candi', name: 'Golem Batu Candi', family: 'golem', size: '48x48', element: '#8a8478', colors: { body: '#86817a', moss: '#6f8a3a', glow: '#7fe6d4' },
+      parts: { relief: 'kawung', moss: 'patch' }, stats: { hp: 90, spd: 5 }, poses: ['idle', 'attack', 'cast', 'hurt', 'ko'], skills: ['hantam', 'kulit-batu'] })
   ];
 
   /* Strict check -> ["field: problem"], same style as Skills.validate */
