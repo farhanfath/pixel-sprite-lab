@@ -2,7 +2,7 @@
 // Writes one PNG sheet per character per size, an environment atlas and manifest.json.
 // No dependencies: the engine is loaded through engine/node-load.cjs, PNGs are written by the engine's
 // own encoder with Node's built-in zlib.
-// Usage: node export-sheet.mjs [--chars characters.json] [--out dir] [--vfx fire,ice,...] [--class wizard] [--hitbox] [--skills file.json|builtin] [--fx-sheets all|id,id] [--foes file.json|builtin] [--env cave] [--map-foes builtin|id,id]
+// Usage: node export-sheet.mjs [--chars characters.json] [--out dir] [--vfx fire,ice,...] [--class wizard] [--hitbox] [--skills file.json|builtin] [--fx-sheets all|id,id] [--foes file.json|builtin] [--env cave] [--map-foes builtin|id,id] [--godot]
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -11,13 +11,13 @@ import zlib from 'node:zlib';
 
 const require = createRequire(import.meta.url);
 const SE = require('./engine/node-load.cjs');
-import { readSheet, manifestEntry } from './fx-sheets.mjs';
+import { readSheet, manifestEntry, sheetJson } from './fx-sheets.mjs';
 
 export const SIZES = { L: '32x48', S: '24x32' };
 
 export const DEFAULT_VFX = Object.keys(SE.Vfx.ELEMENTS);
 
-const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] [--vfx <list>] [--class <id>] [--hitbox] [--skills <file.json>] [--fx-sheets <list>] [--foes <file.json>] [--env <kits>] [--map-foes <list>]
+const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] [--vfx <list>] [--class <id>] [--hitbox] [--skills <file.json>] [--fx-sheets <list>] [--foes <file.json>] [--env <kits>] [--map-foes <list>] [--godot]
   --chars  JSON array of character definitions (same fields as presets.js). Default: the built-in presets.
   --out    output folder. Default: ./export in the current directory.
   --vfx    comma-separated effect colours: ${DEFAULT_VFX.join(', ')} or name=#hex (e.g. arcane=#9a6ae0); "none" skips.
@@ -30,13 +30,17 @@ const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] 
            Also writes each skill's and status's procedural sounds to sfx/*.wav (16-bit PCM mono, 44.1 kHz) and manifest.sfx.
   --fx-sheets  sheet effects, opt-in: "all" or a comma list of ${SE.VfxSheet.list.join(', ')}.
            Our own: ${SE.VfxSheet.own.join(', ')}; the rest are rendered from pixelfx (MIT).
-           Copies fx-sheets/<id>.png (and fx-sheets/NOTICE.md with any pixelfx sheet: keep it with them) and adds manifest.fxSheets.
+           Copies fx-sheets/<id>.png and <id>.json (the sheet JSON docs/godot/fx_sheet.gd reads, with meta.spriteLab.at) (and
+           fx-sheets/NOTICE.md with any pixelfx sheet: keep it with them) and adds manifest.fxSheets.
   --foes   non-human foes ("pixel-sprite-foe" v1: one object or an array), opt-in; "builtin" = ${SE.Foes.list.join(', ')}.
            Each writes foes-<WxH>/<id>.png (facing right only) and manifest.foes; their skill presets go into manifest.skills.
   --env    extra environment kits for the dungeon map, opt-in: ${Object.keys(SE.Env.kits).join(', ')}. Each writes env-<kit>.png and
            manifest.envKits[kit] (items as in manifest.env, plus side and state). env.png itself never changes.
   --map-foes  map walk sprites for roaming foes, opt-in: "builtin" = ${SE.MapFoes.list.join(', ')}, or a comma list of built-in foe ids.
            Each writes map-foes/<id>.png (idle and walk in four directions) and manifest.mapFoes.
+  --godot  data for a Godot 4 game that loads this folder at runtime (res://assets/sprite_lab/, no .tres or import step), opt-in:
+           env-cave-godot.png + manifest.env.cave (tiles and interactive objects by the game's names), status-icons.png +
+           manifest.status.icons, manifest.godot, a collision box (footprint) on every map foe and "at" on every sheet effect.
   Status overlays (${SE.Status.list.join(', ')}) are always written: status-32x48.png and status-24x32.png.`;
 
 // --fx-sheets: "all" or a comma list of registry ids -> [id]
@@ -149,9 +153,9 @@ export function loadChars(file) {
 }
 
 // Environment atlas: simple shelf packing, 256 px wide, every animation frame is its own cell. kit = an opt-in kit (--env).
-function buildEnv(kit) {
+function buildEnv(kit, list) {
   const W = 256, cells = [], K = kit ? envKit(kit) : { list: SE.Env.list, items: SE.Env.items };
-  K.list.forEach((id) => {
+  (list || K.list).forEach((id) => {
     const it = K.items[id];
     for (let f = 0; f < (it.frames || 1); f++) cells.push({ id, f, r: SE.Env.render(id, f) });
   });
@@ -176,6 +180,43 @@ function buildEnv(kit) {
   return { img, items };
 }
 
+// --godot: the cave kit by the names the game uses (SE.EnvCave.TILES, OBJECTS), packed with its rock and objects in one atlas.
+// animations "<object>_<state>" are SpriteFrames-ready (frames { x, y, w, h, duration ms }, loop, hold); a door tile is named like its
+// animation. A still frame lasts 100 ms (a 0 would be a zero-length frame at 10 fps).
+function buildGodotCave() {
+  const K = envKit('cave'), e = buildEnv('cave', K.list.concat(SE.EnvCave.extra));
+  const anim = (id) => {
+    const it = K.items[id], n = it.frames || 1;
+    return { loop: n > 1 && !it.hold, ...(it.hold && { hold: true }), frames: e.items[id].frames.map((f, i) => ({ x: f.x, y: f.y, w: f.w, h: f.h, duration: n > 1 ? (it.ms ? it.ms[i] : f.duration) : 100 })) };
+  };
+  const tiles = {}, objects = {}, animations = {};
+  for (const [name, id] of Object.entries(SE.EnvCave.TILES)) {
+    const g = e.items[id], f = g.frames[0];
+    tiles[name] = { item: id, x: f.x, y: f.y, w: f.w, h: f.h, anchor: g.anchor, footprint: g.footprint, ...(g.frames.length > 1 && { animation: name }) };
+  }
+  for (const [obj, states] of Object.entries(SE.EnvCave.OBJECTS)) {
+    const o = objects[obj] = { frameW: 0, frameH: 0, anchor: null, states: {} };
+    for (const [st, id] of Object.entries(states)) {
+      const g = e.items[id];
+      o.frameW = g.frames[0].w; o.frameH = g.frames[0].h; o.anchor = g.anchor;
+      o.states[st] = { animation: `${obj}_${st}`, footprint: g.footprint };
+      animations[`${obj}_${st}`] = { object: obj, state: st, ...anim(id) };
+    }
+  }
+  return { img: e.img, block: { name: K.name, sheet: 'env-cave-godot.png', sheetW: e.img.w, sheetH: e.img.h, tile: SE.Env.TILE, tiles, objects, animations } };
+}
+// --godot: the 7x7 HUD icons of the statuses in one row
+function buildStatusIcons() {
+  const img = new SE.Atlas.Image(7 * SE.Status.list.length, 7), icons = {};
+  SE.Status.list.forEach((id, i) => { const r = SE.Status.icon(id); img.blit(r.data, r.w, r.h, i * 7, 0, 1); icons[id] = { x: i * 7, y: 0, w: r.w, h: r.h }; });
+  return { img, block: { sheet: 'status-icons.png', sheetW: img.w, sheetH: img.h, frameW: 7, frameH: 7, icons } };
+}
+// --godot: a map foe's collision box in px from the frame top-left, on its feet: 3/4 of the frame wide, 2/3 high, bottom on the anchor row
+export function mapFootprint(sh) {
+  const w = Math.round(sh.frameW * 3 / 8) * 2, h = Math.round(sh.frameH * 2 / 3);
+  return { x: sh.anchor.x - w / 2, y: sh.anchor.y + 1 - h, w, h };
+}
+
 // --class <id>: a copy of each character with the class applied, unless it already has one (the base stays untouched)
 export function withClass(presets, cls) {
   if (!cls) return presets;
@@ -183,7 +224,7 @@ export function withClass(presets, cls) {
   return presets.map((p) => (p.class ? p : SE.Rpg.applyClass(p, cls)));
 }
 
-export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join(',')), opt = { hitbox: false }, skills = null, fxSheets = null, foes = null, envKits = null, mapFoes = null) {
+export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join(',')), opt = { hitbox: false }, skills = null, fxSheets = null, foes = null, envKits = null, mapFoes = null, godot = false) {
   const files = {}, raw = {};
   // a foe's skills travel with it: added to manifest.skills (and their sounds to manifest.sfx)
   // a --skills preset with the same id must be that skill unchanged: the foe was validated against its own
@@ -206,11 +247,14 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
   // minorVersion 10 adds, with --env and --map-foes, the dungeon map: environment kits (manifest.envKits, env-<kit>.png) and map
   // walk sprites (manifest.mapFoes, map-foes/<id>.png). Written only when one of the two is asked for; it wins over 9 (a 1.10
   // reader knows phase 2), so an export with neither stays 1.8 or 1.9, byte for byte.
+  // minorVersion 11 adds, with --godot, data for a Godot game that builds its SpriteFrames at runtime (round B): env.cave (tiles and
+  // objects by the game's names, env-cave-godot.png), status.icons (status-icons.png), godot, mapFoes[id].footprint and
+  // fxSheets[id].at on every sheet. Written only with --godot; it wins over 10, 9 and 8 (a 1.11 reader knows them all).
   // Every rect an older reader uses stays where it was; readers ignore fields they do not know.
   const phase2 = !!foes && foes.some((f) => f.poses.includes('phase2'));
   const mapped = !!(envKits || mapFoes);
   const manifest = {
-    format: 'pixel-sprite-atlas', version: 1, minorVersion: mapped ? 10 : phase2 ? 9 : 8, generator: 'export-sheet.mjs',
+    format: 'pixel-sprite-atlas', version: 1, minorVersion: godot ? 11 : mapped ? 10 : phase2 ? 9 : 8, generator: 'export-sheet.mjs',
     conventions: {
       directions: SE.Poses.DIRS,
       poses: SE.Poses.list,
@@ -228,6 +272,7 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
       ...(foes && { foes: 'foes[id]: a non-human foe ("pixel-sprite-foe" v1): family, element, stats { hp, spd } (power is in its skills), skills = ids in manifest.skills, poses. Drawn facing right only (directions ["right"]), one size: sizes["WxH"] with its own sheet, row = pose (idle, attack, cast, hurt, ko: the ones it has), column = frame, animations "<pose>_right" with the character events (attack "hit", cast "release" on frame 2) and ko hold. anchor = bottom centre of the feet, put it on the characters\' floor line; center = where an effect at the target lands; top = the top of the body, draw damage numbers and the status icon above it' + (phase2 ? '. A boss (poses lists "phase2") has after those rows the same poses in phase 2 ("<pose>_p2_right", phase: 2) and last the one-shot "phase2_right" (held): play phase2 once when it enters phase 2, then use the _p2 animations' : '') }),
       ...(envKits && { envKits: 'envKits[kit]: an opt-in environment atlas for the top-down 3/4 dungeon map, built like env (16 px grid, items with frames, anchor, footprint), plus side (up = the north wall whose face shows, down, left, right; corners up_left ...) and state (doors: open, closed, sealed; sealed loops its glow). Tiles have no outline and join edge to edge. Put an item with its top-left at (col * 16, (row + 1) * 16 - h): col = its leftmost tile, row = its bottom tile; anchor = bottom centre (y-sort); footprint = the w x h tiles that block walking, bottom row on row, from col; null = walkable' }),
       ...(mapFoes && { mapFoes: 'mapFoes[id]: map walk sprite of the battle foe manifest.foes[id] would describe (same creature, same frame size): sheet, frameW/frameH, anchor (feet), directions down, up, left, right, animations "idle_<dir>" and "walk_<dir>" (loop; walk = one hop per cycle, move it while it plays). The frames carry the battle sprite\'s soft ground shadow' }),
+      ...(godot && { godot: 'godot: how the Godot importer reads this folder: root = res:// path of the folder, fps = SpriteFrames speed (a frame lasts duration / (1000 / fps) of a frame), textureFilter. env.cave: the cave kit by the game\'s names; tiles[name] = { item (kit id), x, y, w, h (frame 0 in sheet), anchor, footprint (tiles, as in envKits; null = walkable), animation (when it animates) }; objects[name] = { frameW, frameH, anchor (feet), states[state] = { animation, footprint } }; animations["<object>_<state>"] = { object, state, loop, hold, frames } on env.cave.sheet (a door tile has its animation\'s name). status.icons: 7x7 HUD icons. mapFoes[id].footprint: collision box { x, y, w, h } px from the frame top-left, on the feet. fxSheets[id].at: ground (on the target\'s feet), contact (on the contact point) or group (once on the middle of the targets\' feet)' }),
       ...(skills && { sfx: 'sfx.sounds[name]: a WAV file; "<skill>_cast" plays as the wind-up starts, "<skill>_travel" as the projectile leaves, "<skill>_impact" on every hit, "status_<id>" when the status lands, ticks or costs a turn' })
     },
     teams: {},
@@ -249,6 +294,11 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
   const env = buildEnv();
   files['env.png'] = env.img;
   manifest.env = { sheet: 'env.png', sheetW: env.img.w, sheetH: env.img.h, tile: SE.Env.TILE, items: env.items };
+  // --godot: every skill's element (presets and foes) gets its effect sheet, a hex one as <hex>=#<hex> (what SpriteLab.vfx_name finds)
+  if (godot && skills) for (const S of Object.values(skills)) {
+    const name = S.element.startsWith('#') ? S.element.slice(1).toLowerCase() : S.element;
+    if (!vfx.some((v) => v.name === name)) vfx = vfx.concat([{ name, element: S.element }]);
+  }
   if (vfx.length) manifest.vfx = {};
   for (const v of vfx) {
     const E = SE.Vfx.element(v.element), entry = manifest.vfx[v.name] = { base: E.base, core: E.core, sizes: {} };
@@ -257,6 +307,11 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
       files[rel] = sh.image;
       entry.sizes[label] = { sheet: rel, sheetW: sh.image.w, sheetH: sh.image.h, animations: sh.animations };
     }
+  }
+  if (godot) {
+    const c = buildGodotCave();
+    files['env-cave-godot.png'] = c.img;
+    manifest.env.cave = c.block;
   }
   manifest.status = { effects: {}, sizes: {} };
   for (const id of SE.Status.list) {
@@ -268,12 +323,14 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
     files[rel] = sh.image;
     manifest.status.sizes[label] = { sheet: rel, sheetW: sh.image.w, sheetH: sh.image.h, frameW: sh.frameW, frameH: sh.frameH, anchor: sh.anchor, animations: sh.animations };
   }
+  if (godot) { const ic = buildStatusIcons(); files['status-icons.png'] = ic.img; manifest.status.icons = ic.block; }
   if (fxSheets) {
     manifest.fxSheets = {};
     for (const id of fxSheets) {
       const s = readSheet(id), rel = `fx-sheets/${s.json.meta.image}`;
       raw[rel] = s.png;
-      manifest.fxSheets[id] = manifestEntry(s, rel);
+      raw[`fx-sheets/${id}.json`] = Buffer.from(sheetJson(s));
+      manifest.fxSheets[id] = manifestEntry(s, rel, godot);
     }
     if (fxSheets.some((id) => SE.VfxSheet.SHEETS[id].lib === 'pixelfx')) raw['fx-sheets/NOTICE.md'] = fs.readFileSync(new URL('./fx-sheets/NOTICE.md', import.meta.url));
   }
@@ -296,9 +353,10 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
     for (const F of mapFoes) {
       const sh = SE.MapFoes.buildSheet(F), rel = `map-foes/${F.id}.png`;
       files[rel] = sh.image;
-      manifest.mapFoes[F.id] = { name: F.name, size: F.size, directions: SE.MapFoes.DIRS, sheet: rel, sheetW: sh.image.w, sheetH: sh.image.h, frameW: sh.frameW, frameH: sh.frameH, anchor: sh.anchor, animations: sh.animations };
+      manifest.mapFoes[F.id] = { name: F.name, size: F.size, directions: SE.MapFoes.DIRS, sheet: rel, sheetW: sh.image.w, sheetH: sh.image.h, frameW: sh.frameW, frameH: sh.frameH, anchor: sh.anchor, ...(godot && { footprint: mapFootprint(sh) }), animations: sh.animations };
     }
   }
+  if (godot) manifest.godot = { root: 'res://assets/sprite_lab/', fps: 10, textureFilter: 'nearest' };
   const sounds = {};
   if (skills) {
     manifest.skills = skills;
@@ -312,11 +370,12 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
 }
 
 function main(argv) {
-  let out = path.resolve('export'), chars = null, vfxArg = DEFAULT_VFX.join(','), hitbox = false, cls = null, skillsArg = null, fxArg = null, foesArg = null, envArg = null, mapArg = null;
+  let out = path.resolve('export'), chars = null, vfxArg = DEFAULT_VFX.join(','), hitbox = false, cls = null, skillsArg = null, fxArg = null, foesArg = null, envArg = null, mapArg = null, godot = false;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--help' || a === '-h') { console.log(USAGE); return 0; }
     if (a === '--hitbox') { hitbox = true; continue; }
+    if (a === '--godot') { godot = true; continue; }
     if ((a === '--out' || a === '--chars' || a === '--vfx' || a === '--class' || a === '--skills' || a === '--fx-sheets' || a === '--foes' || a === '--env' || a === '--map-foes') && argv[i + 1] && !argv[i + 1].startsWith('--')) {
       if (a === '--env') envArg = argv[++i]; else if (a === '--map-foes') mapArg = argv[++i];
       else if (a === '--out') out = path.resolve(argv[++i]); else if (a === '--vfx') vfxArg = argv[++i]; else if (a === '--class') cls = argv[++i];
@@ -327,7 +386,7 @@ function main(argv) {
   try { presets = withClass(chars ? loadChars(chars) : SE.PRESETS, cls); vfx = parseVfx(vfxArg); if (skillsArg) skills = loadSkills(skillsArg === 'builtin' ? 'builtin' : path.resolve(skillsArg)); if (fxArg) fxSheets = parseFxSheets(fxArg); if (foesArg) foes = loadFoes(foesArg === 'builtin' ? 'builtin' : path.resolve(foesArg)); if (envArg) envKits = parseEnvKits(envArg); if (mapArg) mapFoes = parseMapFoes(mapArg); }
   catch (e) { console.error(`Error: ${e.message}`); return 1; }
   let built;
-  try { built = buildAll(presets, vfx, { hitbox }, skills, fxSheets, foes, envKits, mapFoes); } catch (e) { console.error(`Error: ${e.message}`); return 1; }  // --skills over a foe skill
+  try { built = buildAll(presets, vfx, { hitbox }, skills, fxSheets, foes, envKits, mapFoes, godot); } catch (e) { console.error(`Error: ${e.message}`); return 1; }  // --skills over a foe skill
   const { manifest, files, sounds } = built;
   let n = 0, bytes = 0;
   for (const [rel, img] of Object.entries(files)) {
@@ -338,7 +397,7 @@ function main(argv) {
   let w = 0;
   for (const [rel, b] of Object.entries(sounds)) { const p = path.join(out, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, b); if (rel.endsWith('.wav')) w++; bytes += b.length; }
   fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 1));
-  console.log(`exported ${presets.length} characters, ${vfx.length} VFX, ${SE.Status.list.length} statuses${foes ? `, ${foes.length} foes` : ''}${envKits ? `, env kits ${envKits.join(', ')}` : ''}${mapFoes ? `, ${mapFoes.length} map foes` : ''}${manifest.skills ? `, ${Object.keys(manifest.skills).length} skills` : ''}${fxSheets ? `, ${fxSheets.length} sheet effects${fxSheets.some((id) => SE.VfxSheet.SHEETS[id].lib === 'pixelfx') ? ' (pixelfx ones, MIT: see fx-sheets/NOTICE.md)' : ''}` : ''}: ${n + (fxSheets ? fxSheets.length : 0)} PNG${w ? ` + ${w} WAV` : ''} (${(bytes / 1024).toFixed(0)} KB) + manifest.json -> ${path.relative(process.cwd(), out) || out}`);
+  console.log(`exported ${presets.length} characters, ${Object.keys(manifest.vfx || {}).length} VFX, ${SE.Status.list.length} statuses${foes ? `, ${foes.length} foes` : ''}${envKits ? `, env kits ${envKits.join(', ')}` : ''}${mapFoes ? `, ${mapFoes.length} map foes` : ''}${godot ? ', Godot data' : ''}${manifest.skills ? `, ${Object.keys(manifest.skills).length} skills` : ''}${fxSheets ? `, ${fxSheets.length} sheet effects${fxSheets.some((id) => SE.VfxSheet.SHEETS[id].lib === 'pixelfx') ? ' (pixelfx ones, MIT: see fx-sheets/NOTICE.md)' : ''}` : ''}: ${n + (fxSheets ? fxSheets.length : 0)} PNG${w ? ` + ${w} WAV` : ''} (${(bytes / 1024).toFixed(0)} KB) + manifest.json -> ${path.relative(process.cwd(), out) || out}`);
   return 0;
 }
 
