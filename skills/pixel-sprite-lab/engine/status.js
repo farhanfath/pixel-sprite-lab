@@ -7,7 +7,9 @@
  *   tick: share of max HP lost at the start of each turn (burn, poison); skip: the turn is lost (freeze, stun);
  *   atk: damage multiplier while it lasts (buff); sfx: its procedural sound (burn hiss, freeze clink, poison bubble,
  *   stun buzz, buff chime). Sheets, manifest, RPG Kit gallery and battle arena follow the registry.
- * Status.render(id, {size, dir, frame}) -> {w,h,data,anchor,events,palette,oob,edge}
+ * Status.render(id, {size, dir, frame}) -> {w,h,data,anchor,events,palette,oob,edge}; a foe (round A3): Status.render(id,
+ *   {marks: SE.Foes.marks(foe), frame}) draws the same overlay on the foe's frame, fitted to its opaque box (body = the box,
+ *   head = around its top mark), facing front.
  * Status.buildSheet(size, {}) -> {image, animations}: one row per status x direction, frames in columns.
  */
 (function (g) {
@@ -18,7 +20,15 @@
   // body landmarks for a direction: left/right edge of the torso, and how wide the legs stand
   function body(M, V) {
     var t = M.torso, s = M.torsoSide;
-    return V.side ? { l: s.x - 1, r: s.x + s.w, legs: 5 } : { l: t.x - 1, r: t.x + t.w, legs: M.big ? 8 : 6 };
+    return V.side ? { l: s.x - 1, r: s.x + s.w, legs: 5 } : { l: t.x - 1, r: t.x + t.w, legs: M.legs || (M.big ? 8 : 6) };
+  }
+  // a foe's stand-in for the character metrics, from its marks (frame size, anchor, top, opaque box): the torso spans the box,
+  // the legs its width, the head sits on the top mark; k (detail scale) from the box height, 1 to 2
+  function foeMetrics(mk) {
+    var b = mk.box, k = Math.max(1, Math.min(2, b.h / 40)), hw = Math.round(6 * k);
+    return { W: mk.w, H: mk.h, cx: b.x + (b.w >> 1), footY: mk.anchor.y - 1, big: true, k: k, legs: Math.max(6, (b.w >> 1) - 4), ring: Math.max(10, Math.round(b.w * 0.45)),
+      torso: { x: b.x + 2, y: b.y + Math.round(b.h * 0.35), w: b.w - 4, h: Math.round(b.h * 0.35) }, torsoSide: { x: b.x + 2, w: b.w - 4 },
+      shoulderY: b.y + Math.round(b.h * 0.35), hipY: b.y + Math.round(b.h * 0.75), head: { x: mk.top.x - hw, y: mk.top.y, w: 2 * hw, h: Math.round(8 * k) } };
   }
 
   // tongue of fire standing on (x, by), h tall, swaying sideways at the tip
@@ -91,7 +101,7 @@
   }
 
   function buff(cv, M, V, f, k) {
-    var B = body(M, V), gy = M.footY + 0.4, rx = (V.side ? 8 : 10) * k * [1, 0.92, 0.86, 0.92][f], ry = 1.3 * k;
+    var B = body(M, V), gy = M.footY + 0.4, rx = (M.ring || (V.side ? 8 : 10) * k) * [1, 0.92, 0.86, 0.92][f], ry = 1.3 * k;
     var ring = cv.mask().ell(M.cx, gy, rx, ry).minus(cv.mask().ell(M.cx, gy, rx - 1.4, Math.max(0.5, ry - 0.9)));
     cv.commit(ring.and(cv.mask().rect(0, Math.ceil(M.footY), cv.w, cv.h)), 'core', { lv: 4 });  // front half only: the back half would cut the legs
     [B.l - 3 * k, B.l - 0.5, B.r + 0.5, B.r + 3 * k, M.cx - 1].forEach(function (x, i) {  // light rising past the body
@@ -124,14 +134,14 @@
   function render(id, o) {
     o = o || {};
     var S = STATUS[id]; if (!S) throw new Error('unknown status: ' + id + ' (one of: ' + Object.keys(STATUS).join(', ') + ')');
-    var M = SE.METRICS[o.size || 'L']; if (!M) throw new Error('unknown size: ' + o.size);
-    var dir = o.dir || 'down'; if (SE.Poses.DIRS.indexOf(dir) < 0) throw new Error('unknown dir: ' + dir);
+    var M = o.marks ? foeMetrics(o.marks) : SE.METRICS[o.size || 'L']; if (!M) throw new Error('unknown size: ' + o.size);
+    var dir = o.marks ? 'down' : o.dir || 'down'; if (SE.Poses.DIRS.indexOf(dir) < 0) throw new Error('unknown dir: ' + dir);
     var V = { dir: dir, front: dir === 'down', back: dir === 'up', side: dir === 'left' || dir === 'right' };
     var cv = canvasFor(S.element, M.W, M.H), f = (o.frame || 0) % S.frames.length;
     cv.flip = dir === 'right';  // logical side view faces left, like the characters
-    var m = S.draw(cv, M, V, f, M.W / 32) || {};
+    var m = S.draw(cv, M, V, f, o.marks ? M.k : M.W / 32) || {};
     var data = cv.render({ ao: false });
-    return { w: M.W, h: M.H, data: data, anchor: { x: M.cx, y: M.footY + 1 }, events: m.events || [], palette: cv.palette(), oob: cv.oob, edge: !!cv.edgeTouch };
+    return { w: M.W, h: M.H, data: data, anchor: o.marks ? o.marks.anchor : { x: M.cx, y: M.footY + 1 }, events: m.events || [], palette: cv.palette(), oob: cv.oob, edge: !!cv.edgeTouch };
   }
 
   // 7x7 HUD icon in the status colour (for battle UIs)

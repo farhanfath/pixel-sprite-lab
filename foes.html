@@ -14,7 +14,7 @@
   .foe-grid { display: flex; flex-wrap: wrap; gap: 14px; }
   .foe-cell { display: grid; gap: 6px; justify-items: center; color: var(--muted); font-size: 13px; }
   .foe-cell canvas { image-rendering: pixelated; border: 2px solid var(--edge); background: var(--well); }
-  .foe-one { display: flex; gap: 10px; align-items: flex-end; margin-top: 14px; color: var(--muted); font-size: 13px; }
+  .foe-one { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 14px; color: var(--muted); font-size: 13px; }
   .foe-one canvas { image-rendering: pixelated; }
   .foe-rosters { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 14px; }
   .foe-rosters a { display: grid; gap: 6px; color: var(--muted); font-size: 13px; text-decoration: none; }
@@ -50,7 +50,7 @@
 <script src="skills/pixel-sprite-lab/engine/env-kit.js?v=086da19e"></script>
 <script src="skills/pixel-sprite-lab/engine/atlas.js?v=8bf176ff"></script>
 <script src="skills/pixel-sprite-lab/engine/poses.js?v=0e1d0f7c"></script>
-<script src="skills/pixel-sprite-lab/engine/foes.js?v=4ce0a8f5"></script>
+<script src="skills/pixel-sprite-lab/engine/foes.js?v=dda08cf4"></script>
 <script>
 (function () {
   'use strict';
@@ -64,9 +64,9 @@
   }
   var players = [];
   // one canvas per pose; one-shot poses play, wait, then start again (ko holds its last frame a while first)
-  function player(F, pose, z) {
+  function player(F, pose, z, ph) {
     var d = SE.Foes.dims(F.size), PD = SE.Foes.POSES[pose], c = canvasFor(d.w, d.h, z);
-    var frames = PD.frames.map(function (_, f) { return SE.Foes.render(F, { pose: pose, frame: f }); });
+    var frames = PD.frames.map(function (_, f) { return SE.Foes.render(F, ph === 2 ? { pose: pose, frame: f, phase: 2 } : { pose: pose, frame: f }); });
     var p = { c: c, f: 0, t: 0, frames: frames, PD: PD, z: z };
     paint(c, frames[0], z); players.push(p);
     return c;
@@ -88,19 +88,21 @@
       sec.querySelector('h2').textContent = F.name;
       sec.querySelector('p').textContent = F.family + ', ' + F.size + ' px · HP ' + F.stats.hp + ', speed ' + F.stats.spd + ' · ' + (skills.length > 1 ? 'skills ' : 'skill ') + skills.join(', ');
       var grid = sec.querySelector('.foe-grid'), one = sec.querySelector('.foe-one');
-      SE.Foes.ORDER.filter(function (p) { return F.poses.indexOf(p) >= 0; }).forEach(function (pose) {
+      // every row of its sheet: a boss's poses, the same in phase 2 (crown alight) and its transition
+      SE.Foes.rows(F).forEach(function (row) {
+        var pose = row[0], ph = row[1], label = pose === 'phase2' ? 'phase 2 starts' : pose + (ph === 2 ? ' (phase 2)' : '');
         var cell = document.createElement('div'); cell.className = 'foe-cell';
-        var c = player(F, pose, Z); c.setAttribute('role', 'img'); c.setAttribute('aria-label', F.name + ', ' + pose + ' animation');
-        cell.appendChild(c); cell.appendChild(document.createTextNode(pose));
+        var c = player(F, pose, Z, ph); c.setAttribute('role', 'img'); c.setAttribute('aria-label', F.name + ', ' + label + ' animation');
+        cell.appendChild(c); cell.appendChild(document.createTextNode(label));
         grid.appendChild(cell);
-        one.appendChild(player(F, pose, 1));
+        one.appendChild(player(F, pose, 1, ph));
       });
       one.appendChild(document.createTextNode('1x'));
       root.appendChild(sec);
     });
     // battle line-ups: the enemy half of the RPG Kit's battle stage (wall 44 px, wood floor), each foe where SE.Foes.place
     // puts it, idling; a click opens that fight in the RPG Kit
-    var BW = 128, BH = 132, WALL = 44, rosters = document.createElement('section');
+    var BW = 160, BH = 132, WALL = 44, rosters = document.createElement('section');
     rosters.className = 'card'; rosters.id = 'rosters';
     rosters.innerHTML = '<div class="sec-head"><h2>Battle line-ups</h2><p>The enemy side of the RPG Kit battle, one to three foes per fight, placed as the battle places them. Open one to fight it there (Enemies menu, or <code>rpg.html?foes=&lt;id&gt;</code>).</p></div><div class="foe-rosters"></div>';
     var wall = SE.Env.render('wall', 0), floor = SE.Env.render('floor_wood_a', 0);
@@ -113,7 +115,8 @@
       a.appendChild(c); var cap = document.createElement('span'); cap.textContent = R.name; a.appendChild(cap);
       rosters.querySelector('.foe-rosters').appendChild(a);
       var units = list.map(function (F, i) {
-        var mk = SE.Foes.marks(F), fr = SE.Foes.POSES.idle.frames.map(function (_, f) { return tile(SE.Foes.render(F, { pose: 'idle', frame: f })); });
+        var ph = R.phase === 2 && SE.Foes.PHASE2[F.id] ? 2 : 1;
+        var mk = SE.Foes.marks(F), fr = SE.Foes.POSES.idle.frames.map(function (_, f) { return tile(SE.Foes.render(F, ph === 2 ? { pose: 'idle', frame: f, phase: 2 } : { pose: 'idle', frame: f })); });
         return { x: at[i][0] - mk.anchor.x, y: at[i][1] - mk.anchor.y, foot: at[i][1], fr: fr, seed: i * 370 };
       }).sort(function (p, q) { return p.foot - q.foot; });
       stages.push({ c: c, units: units });

@@ -1152,6 +1152,59 @@ function foeErrors(F, R) {
   for (const [what, fn, re] of [['unknown foe in a roster', () => SE.Foes.units(['naga-raja']), /unknown foe: naga-raja/], ['4 foes placed', () => SE.Foes.place([K, K, K, K]), /1 to 3 foes/]]) {
     let msg = ''; try { fn(); } catch (e) { msg = e.message; } foeMutations++; need(re.test(msg), `foe mutation "${what}" was not caught (${msg || 'accepted'})`);
   }
+  // round A3, the boss line-ups: the boss alone in the middle slot; with its summons, they stand in the gap in front of it, clear
+  // of its frame by 6+ px (it hides none of them) and of the party's front; every frame of every row (both phases) stays on the
+  // 288x132 stage, and its damage numbers (rising 14 px, a crit 4 more) stay on it while A2 foes keep theirs where they were
+  {
+    const NG = SE.Foes.byId('naga-gua'), rsrc = rs, numOk = /return Math\.max\(20, V\.y - mk\.anchor\.y \+ mk\.top\.y - 16\); \}/.test(rsrc);
+    const bossR = SE.Foes.ROSTERS.filter((r) => r.foes.includes('naga-gua'));
+    need(bossR.map((r) => r.id).join() === 'naga,naga-p2' && bossR[1].phase === 2 && bossR[0].foes.length === 1 && bossR[1].foes.filter((id) => id === 'lendir-lumut').length === 2, 'boss line-ups: the boss alone, and phase 2 with its 2 Lendir');
+    const bossErr = (list, at) => {
+      const E = [], bi = list.indexOf(NG), b = SE.Foes.dims(NG.size), bx1 = at[bi][0] + (b.w >> 1);
+      if (at[bi][0] !== SE.Foes.SPOTS[1][0] || at[bi][1] !== SE.Foes.SPOTS[1][1]) E.push(`boss not in the middle slot (${at[bi]})`);
+      list.forEach((F, i) => { if (i === bi) return; const x0 = at[i][0] - (SE.Foes.dims(F.size).w >> 1); if (x0 < bx1 + 6) E.push(`${F.id} at ${at[i]} is behind the boss (its frame from ${x0}, the boss's to ${bx1})`); });
+      return E;
+    };
+    for (const R of bossR) { const list = R.foes.map((id) => SE.Foes.byId(id)); for (const e of bossErr(list, SE.Foes.place(list))) fail(`roster ${R.id}: ${e}`); }
+    foeMutations++; { const list = bossR[1].foes.map((id) => SE.Foes.byId(id)); need(bossErr(list, [[74, 80], [52, 102], [30, 124]]).length === 2, 'foe mutation "summons on the usual slots, behind the boss" was not caught'); }
+    for (const R of SE.Foes.ROSTERS) R.foes.forEach((id, i) => {
+      const F = SE.Foes.byId(id), [x, y] = SE.Foes.place(R.foes.map((q) => SE.Foes.byId(q)))[i], mk = SE.Foes.marks(F), ph = R.phase === 2 && SE.Foes.PHASE2[id] ? [1, 2] : [1];
+      let top = 1e9; for (const [p, rph] of SE.Foes.rows(F)) if (ph.includes(rph)) SE.Foes.POSES[p].frames.forEach((_, f) => { top = Math.min(top, SE.Foes.poseBox(F, p, f).y0); });
+      const raw = y - mk.anchor.y + mk.top.y - 16, ny = Math.max(20, raw);
+      need(y + top >= 0 && x - (mk.w >> 1) >= 0 && x + (mk.w >> 1) <= BW && y + 2 <= BH, `roster ${R.id}: ${id} leaves the stage (top ${y + top})`);
+      need(ny - 18 >= 0 && (F.family === 'serpent' || ny === raw), `roster ${R.id}: ${id}'s damage numbers leave the stage or moved (${raw} -> ${ny})`);
+    });
+    need(numOk, 'rpg-skills.js: a foe\'s damage numbers start at y 20 or lower');
+    // phase 2 as the RPG Kit plays it (rpg-skills.js phase2Check after every act and turn start): never above half HP, once, at
+    // speed 13 from the next round's order; the phase-2 line-up starts there (half HP, speed 13 in round 1)
+    const skAll = Object.fromEntries(SE.Skills.BUILTIN.concat(SE.Foes.SKILLS).map((x) => [x.id, x]));
+    const partyU = [{ name: 'Farhan', hp: 100, spd: 12, attack: 'slash', skills: ['fireball', 'icespike', 'thunder'] }, { name: 'Nova', hp: 125, spd: 9, attack: 'slash', skills: ['heal'] }, { name: 'Maya', hp: 95, spd: 14, attack: 'arrow', skills: ['poisonrain'] }];
+    let entered = 0;
+    const phaseErrors = (due) => {
+      const E = [];
+      for (let seed = 1; seed <= 10; seed++) {
+        const b = SE.Battle.create({ party: partyU, enemies: SE.Foes.units(['naga-gua']), skills: skAll, seed }), boss = b.units.find((u) => u.foe);
+        let n = 0, at = null, round = 0;
+        const check = () => b.units.forEach((u) => { if (due(u)) { if (u.hp > u.maxHp / 2) E.push(`seed ${seed}: phase 2 at ${u.hp}/${u.maxHp}`); SE.Foes.enterPhase2(u); n++; at = b.round; } });
+        while (!SE.Battle.winner(b) && round++ < 400) { const r = SE.Battle.begin(b); check(); if (!r.skip && !r.ko) { const a = SE.Battle.ai(b, r.unit); SE.Battle.act(b, r.unit, a.skill, a.target); check(); } SE.Battle.next(b); if (at != null && b.round > at && b.turn === 0 && boss.hp > 0 && boss.spd !== 13) E.push(`seed ${seed}: phase 2 speed not ${13}`); }
+        if (boss.hp <= 0 || boss.hp <= boss.maxHp / 2) { if (n !== 1) E.push(`seed ${seed}: phase 2 entered ${n} times`); } else if (n) E.push(`seed ${seed}: phase 2 above half HP`);
+        if (n) entered++;
+      }
+      return E;
+    };
+    for (const e of phaseErrors(SE.Foes.phase2Due)) fail(`boss battle ${e}`);
+    need(entered >= 5, `boss battle: phase 2 reached in only ${entered} of 10 seeds`);
+    foeMutations++; need(phaseErrors((u) => u.foe && u.phase !== 2 && u.hp > 0 && u.hp < u.maxHp).length > 0, 'foe mutation "phase 2 on the first hit" was not caught');
+    need(/var p2 = roster && roster\.phase === 2;/.test(rsrc) && /if \(p2\) enemies\.forEach\(function \(e\) \{ var P = SE\.Foes\.PHASE2\[e\.foe\.id\]; if \(P\) e\.spd = P\.spd; \}\);/.test(rsrc) && (rsrc.match(/if \(roster\) phase2(Check|Shown)\(/g) || []).length === 3 && /!\(run\.hold > now\)/.test(rsrc), 'rpg-skills.js: phase 2 runs only in a foe roster, and the phase-2 line-up starts at speed 13');
+    // a status on a foe: its overlay fitted to the foe's box (palette, deterministic, near the box), as well as tint and icon
+    for (const F of SE.Foes.BUILTIN) { const mk = SE.Foes.marks(F); for (const id of SE.Status.list) SE.Status.STATUS[id].frames.forEach((_, f) => {
+      const r = SE.Status.render(id, { marks: mk, frame: f }), r2 = SE.Status.render(id, { marks: mk, frame: f }); let n = 0, far = 0;
+      offPalette(`foe status ${F.id}/${id}#${f}`, r.data, r.w, r.palette);
+      for (let i = 0; i < r.data.length; i += 4) if (r.data[i + 3]) { n++; const x = (i / 4) % r.w, y = Math.floor(i / 4 / r.w); if (x < mk.box.x - 10 || x > mk.box.x + mk.box.w + 10 || y < mk.box.y - 10 || y > Math.max(mk.box.y + mk.box.h, mk.anchor.y) + 3) far++; }  // a flyer's ring and ice lie on the floor below it
+      need(r.w === mk.w && r.h === mk.h && n >= 8 && !far && Buffer.from(r.data).equals(Buffer.from(r2.data)), `foe status ${F.id}/${id}#${f}: overlay missing, not deterministic or off its box (${n} px, ${far} far)`);
+    }); }
+    need(/sts\.forEach\(function \(id\) \{ g\.drawImage\(foeStatus\(U\.foe, id, /.test(rsrc), 'rpg-skills.js: a foe\'s status overlay is not drawn');
+  }
   // a charging foe (round A2 fix): against each party slot it stops with its hit-frame body 2+ px short of the target's, never
   // nearer than its skill's own blink, and with no frame of its pose on another hero it shares 8+ rows with; a foe wider than a
   // character leaves a light trail (1 copy, alpha <= 0.3), a character-sized one the character trail. Each shown to catch the
