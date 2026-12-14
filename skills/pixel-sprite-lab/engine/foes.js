@@ -113,7 +113,10 @@
     }
     var low = q.sy && q.sy < 0.6, n = H >= 24 && !low ? 3 : 2, ey = b.y0 + Math.max(3, Math.round(h * 0.4));
     if (low) ey = b.y0 + Math.max(2, Math.round(h * 0.35));
-    face(cv, cx - 2, cx + 4, ey, q.eyes || 'open', n, H >= 24);
+    // q.view (map walk, foes-map.js): "down" faces the viewer, "up" shows the back (no face), "left" mirrors the face only
+    // (light stays top left); none = the battle look, facing right
+    var ew = H >= 24 ? 3 : 2, ex = q.view === 'down' ? [cx - 2 - ew, cx + 2] : q.view === 'left' ? [cx - 4 - ew, cx + 2 - ew] : [cx - 2, cx + 4];
+    if (q.view !== 'up') face(cv, ex[0], ex[1], ey, q.eyes || 'open', n, H >= 24);
     ev.hit = { x: Math.round(cx + rx), y: Math.round(b.y0 + h * 0.55), box: [cx, b.y0, cx + rx + 2, b.y1 + 1] };
     ev.release = { x: Math.round(cx + rx * 0.5), y: b.y0 };
   }
