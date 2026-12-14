@@ -622,6 +622,28 @@ for (const f of ['rpg.js', 'lab.js']) {
   checks++; if (!m || JSON.stringify(JSON.parse(m[1])) !== JSON.stringify(JSON.parse(fs.readFileSync(path.join(HERE, 'skills/pixel-sprite-lab/examples/farhan.json'), 'utf8'))[0])) fail(`${f} MASCOT differs from examples/farhan.json[0]`);
 }
 
+// every page's nav has the same tabs in the same order, and marks its own tab as the current page
+const NAV = [['./', 'Sprite Lab', 'index.html'], ['rpg.html', 'RPG Kit'], ['foes.html', 'Foes'], ['map.html', 'Map']];
+function navErrors(html, page) {
+  const nav = (html.match(/<nav[^>]*>([\s\S]*?)<\/nav>/) || [])[1];
+  if (!nav) return 'no nav';
+  const tabs = [...nav.matchAll(/<a href="([^"]+)"( aria-current="page")?>([^<]*)<\/a>/g)].filter((m) => !/^https?:/.test(m[1]));
+  const want = NAV.map(([h, t]) => `${h} ${t}`).join(', '), got = tabs.map((m) => `${m[1]} ${m[3]}`).join(', ');
+  if (got !== want) return `the nav tabs should be ${want} (got ${got || 'none'})`;
+  const cur = tabs.filter((m) => m[2]).map((m) => m[1]), self = NAV.find(([h, , f]) => (f || h) === page)[0];
+  return cur.length === 1 && cur[0] === self ? '' : `the nav should mark ${self} (only) as the current page (marks ${cur.join(', ') || 'none'})`;
+}
+// the nav rule catches a page that lost its Map tab, a renamed tab, and a page that marks another tab as current
+{
+  const idx = fs.readFileSync(path.join(HERE, 'index.html'), 'utf8');
+  for (const [what, html, page] of [
+    ['Map tab removed', idx.replace(/\s*<a href="map\.html">Map<\/a>/, ''), 'index.html'],
+    ['tab renamed', idx.replace('>Foes</a>', '>Bestiary</a>'), 'index.html'],
+    ['wrong current tab', idx, 'rpg.html']]) {
+    checks++; if (!navErrors(html, page)) fail(`nav mutation not caught: ${what}`);
+  }
+}
+
 // cache busting: Pages caches for 10 minutes, so every local script and stylesheet in the pages is loaded as
 // file?v=<first 8 hex of its sha1>; a stale hash means new HTML could run with old JS. Fix with: npm run stamp
 for (const page of ['index.html', 'rpg.html', 'foes.html', 'map.html']) {
@@ -631,7 +653,7 @@ for (const page of ['index.html', 'rpg.html', 'foes.html', 'map.html']) {
     const want = crypto.createHash('sha1').update(fs.readFileSync(path.join(HERE, file), 'utf8').replace(/\r\n/g, '\n')).digest('hex').slice(0, 8);
     checks++; if (v !== want) fail(`${page}: ${file}?v=${v || '(none)'} should be ?v=${want} (run npm run stamp)`);
   }
-  checks++; if (!/<nav[^>]*>[\s\S]*href="\.\/"[\s\S]*href="rpg\.html"[\s\S]*<\/nav>/.test(html)) fail(`${page}: the nav needs the Sprite Lab and RPG Kit tabs`);
+  checks++; const nav = navErrors(html, page); if (nav) fail(`${page}: ${nav}`);
 }
 
 // environment kit
@@ -760,6 +782,7 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
   // "constructor" or "__proto__" is an unknown kit, item or pose and never reaches Object.prototype
   const obj = (o) => !!o && typeof o === 'object', own = (o, k) => obj(o) && Object.prototype.hasOwnProperty.call(o, k), same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
   need(man.minorVersion !== 10 || !!(man.envKits || man.mapFoes), '1.10 without envKits or mapFoes');
+  for (const key of ['envKits', 'mapFoes']) if (key in man) need(obj(man[key]) && !Array.isArray(man[key]), `${key}: not an object (${JSON.stringify(man[key])})`);
   for (const [kit, k] of Object.entries(man.envKits || {})) {
     need(obj(k), `envKits ${kit}: not an object`); if (!obj(k)) continue;
     const K = own(SE.Env.kits, kit) ? SE.Env.kits[kit] : null, dim = k && typeof k.sheet === 'string' && pngSize(k.sheet), items = k && k.items && typeof k.items === 'object' ? k.items : {};
@@ -1602,10 +1625,11 @@ function caveErrors(r) {
   const msh = SE.MapFoes.buildSheet(L);
   offPalette('sheet map-foes/lendir-lumut', msh.image.data, msh.image.w, msh.image.palette);
   need(msh.image.w === 4 * w && msh.image.h === 8 * h, 'map lendir: sheet size');
-  // battle foe sheets stay as they were on main (b81b6bd): pixels pinned, so the map poses cannot leak into them
+  // battle foe sheets stay as they were on main (b81b6bd; naga-gua as #13 put it on main, ee287f0): pixels pinned, so the map
+  // poses cannot leak into them
   const PIN = {
     'lendir-lumut': 'cac651aab9f83690', 'jamur-racun': '111c181453c07cbc', 'babi-hutan': '0555374eaff126f6', 'babi-hutan-raja': 'ef32594ef4cf2682',
-    'kelelawar-gua': 'c4a03171c92ed6c9', 'golem-batu-candi': '6636d2754178ae9b' };
+    'kelelawar-gua': 'c4a03171c92ed6c9', 'golem-batu-candi': '6636d2754178ae9b', 'naga-gua': 'bbabc06541e03d0c' };
   for (const [id, want] of Object.entries(PIN)) {
     const sh = SE.Foes.buildSheet(SE.Foes.byId(id)), got = crypto.createHash('sha256').update(Buffer.from(sh.image.data)).digest('hex').slice(0, 16);
     need(got === want, `battle foe sheet ${id}: pixels changed (${got}, pinned ${want})`);
@@ -1712,6 +1736,9 @@ function caveErrors(r) {
     ['map anchor off the feet', (x) => { x.mapFoes['lendir-lumut'].anchor.y = 0; return x; }, /lendir-lumut: directions\/anchor/],
     ['a foe without a map walk', (x) => rekey(x, 'lendir-lumut', 'jamur-racun'), /mapFoes jamur-racun: version, size or sheet/],
     ['kit null', (x) => { x.envKits.cave = null; return x; }, /envKits cave: not an object/],
+    ['envKits null', (x) => { x.envKits = null; return x; }, /envKits: not an object/],
+    ['mapFoes null', (x) => { x.mapFoes = null; return x; }, /mapFoes: not an object/],
+    ['mapFoes a list', (x) => { x.mapFoes = [x.mapFoes['lendir-lumut']]; return x; }, /mapFoes: not an object/],
     ['item null', (x) => { x.envKits.cave.items.cave_wall_up = null; return x; }, /cave_wall_up: not an item of the kit, or no frames/],
     ['item frame null', (x) => { x.envKits.cave.items.cave_door_up_sealed.frames[2] = null; return x; }, /cave_door_up_sealed: a frame is not an object/],
     ['map foe null', (x) => { x.mapFoes['lendir-lumut'] = null; return x; }, /mapFoes lendir-lumut: not an object/],

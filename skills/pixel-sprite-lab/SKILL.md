@@ -103,7 +103,7 @@ Read frame rects from the manifest instead of computing them:
 `manifest.characters[id].sizes["32x48"].animations["walk_left"].frames` -> `[{ x, y, w, h, duration }]` (duration in ms).
 Anchor (feet) is `sizes[...].anchor`: `{16, 46}` at 32x48, `{12, 30}` at 24x32. Poses: idle, walk, sit, type, talk, read, run, cheer, stretch, play, game, use, sleep, cast, attack, hurt, jump, ko. Directions: down (front), up (back), left, right. `manifest.conventions` restates the layout, anchor and duration unit; `manifest.env` describes the environment atlas (`items[id].frames`, `anchor`, `footprint`, `seats`).
 
-Manifest `version: 1, minorVersion: 8` (`9` when a foe has a phase 2). Additions over 1.0 are optional fields only, and older rects do not move (new pose rows come after `cast`, new effect rows after the existing effects):
+Manifest `version: 1, minorVersion: 8` (`9` when a foe has a phase 2, `10` with `--env` or `--map-foes`, which wins over 9). Additions over 1.0 are optional fields only, and older rects do not move (new pose rows come after `cast`, new effect rows after the existing effects):
 
 - With `--hitbox`, every character frame has `hitbox: { x, y, w, h }` (opaque pixels, from the frame top-left).
 - `cast_<dir>` (4 frames: 180, 140, 120, 260 ms, `loop: false`) has `events: [{ type: "release", x, y }]` on frame index 2: spawn the projectile with its anchor on that point when the frame starts. Play `cast` once, then return to `idle`.
