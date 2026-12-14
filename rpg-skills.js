@@ -41,12 +41,16 @@
   function statusIcon(id) { return cached('i|' + id, function () { return toCanvas(SE.Status.icon(id)); }); }
   function castPreset(p, S) { return S.weapon && p.weapon !== S.weapon ? Object.assign({}, p, { weapon: S.weapon }) : p; }
   /* foes (engine/foes.js, ?foes=<roster>): drawn native, facing right, from their anchor; a pose a foe lacks (run, cheer, a
-     cast it has not got) shows its idle frame. Effects hit a foe's center, numbers and status icons sit above its top. */
-  function foeSprite(F, pose, f) {
+     cast it has not got) shows its idle frame. Effects hit a foe's center, numbers and status icons sit above its top. A boss
+     in phase 2 (ph 2) draws its "_p2" poses; its transition is the pose "phase2". */
+  function foeSprite(F, pose, f, ph) {
     if (F.poses.indexOf(pose) < 0) pose = 'idle';
     f = Math.min(f || 0, SE.Foes.POSES[pose].frames.length - 1);
-    return cached('foe|' + F.id + '|' + pose + f, function () { var r = SE.Foes.render(F, { pose: pose, frame: f }); var c = toCanvas(r); c.events = r.events; return c; });
+    var p2 = ph === 2 && pose !== 'phase2';
+    return cached('foe|' + F.id + '|' + pose + f + (p2 ? '|p2' : ''), function () { var r = SE.Foes.render(F, p2 ? { pose: pose, frame: f, phase: 2 } : { pose: pose, frame: f }); var c = toCanvas(r); c.events = r.events; return c; });
   }
+  // a status on a foe (round A3): the status overlay drawn to the foe's opaque box, on its frame (engine/status.js)
+  function foeStatus(F, id, f) { return cached('foe|' + F.id + '|s|' + id + f, function () { return toCanvas(SE.Status.render(id, { marks: foeMarks(F), frame: f })); }); }
   function foeMarks(F) { return cached('foe|' + F.id + '|marks', function () { return SE.Foes.marks(F); }); }
   function anc(V) { return V.foe ? foeMarks(V.foe).anchor : { x: M.cx, y: FOOT }; }
   function reach(V) { return V.foe ? foeMarks(V.foe).w >> 1 : 8; }
@@ -54,18 +58,20 @@
   function hitPt(V) { if (!V.foe) return { x: V.x, y: V.y - 22 }; var mk = foeMarks(V.foe); return { x: V.x - mk.anchor.x + mk.center.x, y: V.y - mk.anchor.y + mk.center.y }; }
   // a unit's body in stage px (SE.Foes.strikeX keeps a charging foe off the bodies it is not hitting)
   function bodyOf(V) { if (!V.foe) return SE.Foes.heroBody(V.x, V.y); var mk = foeMarks(V.foe), x0 = V.x - mk.anchor.x + mk.box.x, y0 = V.y - mk.anchor.y + mk.box.y; return { x0: x0, x1: x0 + mk.box.w - 1, y0: y0, y1: y0 + mk.box.h - 1 }; }
-  function numY(V) { if (!V.foe) return V.y - 52; var mk = foeMarks(V.foe); return V.y - mk.anchor.y + mk.top.y - 16; }
+  // (a foe's numbers start 20 px down at least, so a tall boss's rise and fade stay on the stage)
+  function numY(V) { if (!V.foe) return V.y - 52; var mk = foeMarks(V.foe); return Math.max(20, V.y - mk.anchor.y + mk.top.y - 16); }
   function numColor(S, crit, heal) { return heal ? '#9be3a0' : crit ? '#ffd86b' : SE.Vfx.element(S.element).core; }
   // unit view: { p, x, y, dir, pose, frame, flash, tint: [hex, a], dx, lift, status: [ids], dummy }
   function drawUnit(g, U, t) {
     var ox = Math.round(U.x + (U.dx || 0)), oy = Math.round(U.y - (U.lift || 0));
     if (U.foe) {
-      // a status shows as a pulsing tint in its colour and its icon above the foe (no overlay drawn to its shape yet)
-      var mk = foeMarks(U.foe), fs = foeSprite(U.foe, U.pose || 'idle', U.frame || 0), sts = U.status || [];
+      // a status shows as a pulsing tint in its colour, its overlay fitted to the foe's box and its icon above the foe
+      var mk = foeMarks(U.foe), fs = foeSprite(U.foe, U.pose || 'idle', U.frame || 0, U.phase), sts = U.status || [];
       if (U.flash) fs = K.tinted(fs, '#fff6e6', 0.85); else if (U.tint) fs = K.tinted(fs, U.tint[0], U.tint[1]);
       else if (sts.length) fs = K.tinted(fs, SE.Vfx.element(SE.Status.STATUS[sts[0]].element).base, Math.floor(t / 400) % 2 ? 0.22 : 0.34);
       var fx0 = ox - mk.anchor.x, fy0 = oy - mk.anchor.y;
       g.drawImage(fs, fx0, fy0);
+      sts.forEach(function (id) { g.drawImage(foeStatus(U.foe, id, frameIn(SE.Status.STATUS[id].frames, t, true)), fx0, fy0); });
       sts.forEach(function (id, k) { g.drawImage(statusIcon(id), Math.round(fx0 + mk.top.x - (sts.length * 8 - 1) / 2) + k * 8, fy0 + mk.top.y - 9); });
       return;
     }
@@ -601,7 +607,11 @@
 
   function newBattle() {
     var enemies = roster ? SE.Foes.units(roster.foes).map(function (e) { e.attack = foeKey(e.attack); e.skills = e.skills.map(foeKey); return e; }) : ENEMIES, foeAt = roster && SE.Foes.place(enemies.map(function (e) { return e.foe; }));
+    // a phase-2 line-up starts its boss as phase 2 leaves it: phase-2 speed (round 1 already), lit, at its phase-2 HP share
+    var p2 = roster && roster.phase === 2;
+    if (p2) enemies.forEach(function (e) { var P = SE.Foes.PHASE2[e.foe.id]; if (P) e.spd = P.spd; });
     B = SE.Battle.create({ party: PARTY, enemies: enemies, skills: battleSkills(), seed: seed });
+    if (p2) B.units.forEach(function (u) { var P = u.foe && SE.Foes.PHASE2[u.foe.id]; if (P) { u.hp = Math.round(u.maxHp * P.at); SE.Foes.enterPhase2(u); u.p2At = -1e9; } });
     B.units.forEach(function (u) { var s = u.foe ? foeAt[+u.key.slice(1)] : SPOTS[u.side][+u.key.slice(1)]; u.view = { p: u.p, x: s[0], y: s[1], dir: u.side === 'party' ? 'left' : 'right' }; if (u.foe) u.view.foe = u.foe; u.shown = u.hp; u.koAt = null; });
     run = { step: 'begin', at: btLoop ? btLoop.at : 0, numbers: [], sounds: [], banner: null, act: null };
     bt.cap.textContent = 'Battle ' + seed + ': ' + PARTY.map(function (p) { return p.name; }).join(', ') + ' against ' + enemies.map(function (p) { return p.name; }).join(', ') + '.';
@@ -626,6 +636,18 @@
     });
   }
   function unitName(k) { return SE.Battle.unit(B, k).name; }
+  // a boss enters phase 2 (SE.Foes.phase2Due/enterPhase2) once the HP that took it there is shown: it finishes its hurt, plays
+  // its transition (pose "phase2") and then its "_p2" poses; the next turn waits for the transition
+  var P2T = SE.Foes ? SE.Foes.POSES.phase2.frames.reduce(function (s, x) { return s + x; }, 0) : 0;
+  function phase2Check(now) { B.units.forEach(function (x) { if (SE.Foes.phase2Due(x)) { SE.Foes.enterPhase2(x); x.p2Pending = true; } }); if (now != null) phase2Shown(now); }
+  function phase2Shown(at) {
+    B.units.forEach(function (u) {
+      if (!u.p2Pending || (run.act && run.step === 'act' && run.act.tg.some(function (T) { return T.u === u && T.applied < T.hitAt.length; }))) return;
+      u.p2Pending = false; u.p2At = at + 480; run.hold = u.p2At + P2T + 150;
+      run.numbers.push({ at: u.p2At, x: u.view.x, y: numY(u.view), text: 'PHASE 2', color: '#ffd86b', big: true });
+      say2(u.name + ' enters phase 2: its crown lights up and it moves faster.');
+    });
+  }
   function say2(msg) { bt.cap.textContent = msg; }
 
   // drives the fight on the loop's clock: begin turn -> (ticks / skip) -> choose -> act -> next
@@ -634,6 +656,7 @@
       var w = SE.Battle.winner(B);
       if (w) { run.step = 'over'; run.banner = { text: w === 'party' ? 'VICTORY' : 'DEFEAT', at: now, side: w }; say2((w === 'party' ? 'Victory' : 'Defeat') + ' in round ' + B.round + '.' + (bt.auto.checked ? ' A new battle starts in a moment.' : '')); renderHud(); return; }
       var r = SE.Battle.begin(B), u = SE.Battle.unit(B, r.unit);
+      if (roster) phase2Check(now + 300);  // a burn or poison tick can take a boss to phase 2
       r.ticks.forEach(function (tk, i) { run.sounds.push({ at: now + i * 250, sound: SE.Status.STATUS[tk.status].sfx }); u.shown = Math.max(0, u.shown - tk.amount); run.numbers.push({ at: now + i * 250, x: u.view.x, y: numY(u.view), text: String(tk.amount), color: SE.Vfx.element(SE.Status.STATUS[tk.status].element).core }); });
       if (r.ko) u.koAt = now;
       run.wait = now + (r.ticks.length ? 650 : 0) + (r.skip ? 750 : 0);
@@ -649,13 +672,14 @@
       else if (!run.menu) { run.menu = { unit: cu.key, stage: 'root' }; renderMenu(); }
     }
     if (run.step === 'act' && now >= run.act.t0 + run.act.end) run.step = 'done', run.wait = now + 250;
-    if (run.step === 'done' && now >= run.wait) { SE.Battle.next(B); run.step = 'begin'; renderHud(); }
+    if (run.step === 'done' && now >= run.wait && !(run.hold > now)) { SE.Battle.next(B); run.step = 'begin'; renderHud(); }
     if (run.step === 'over' && bt.auto.checked && now - run.banner.at > 3200) { seed = (seed % 9999) + 1; newBattle(); }
   }
   function start(u, skillId, targetKey, now) {
     run.menu = null; renderMenu();
     if (skillId === 'defend') { SE.Battle.act(B, u.key, 'defend'); run.step = 'done'; run.wait = now + 500; run.numbers.push({ at: now, x: u.view.x, y: numY(u.view), text: 'GUARD', color: '#f1e8dc' }); say2(u.name + ' defends: half damage until their next turn.'); renderHud(); return; }
     var S = B.skills[skillId], res = SE.Battle.act(B, u.key, skillId, targetKey), all = res.all || [res], t = SE.Battle.unit(B, res.target);
+    if (roster) phase2Check(null);
     var tgs = all.map(function (r) { return SE.Battle.unit(B, r.target); });
     var A = new Action(S, u.view, res.all ? tgs.map(function (x) { return x.view; }) : t.view, res, -HEAD, B.units.filter(function (x) { return x.side !== u.side && SE.Battle.alive(x); }).map(function (x) { return x.view; })), shId = bt.sheets.checked && SE.VfxSheet.DEMO[S.id], sh = shId && K.Sheet.get(shId);
     if (sh) A.useSheet(sh);
@@ -688,6 +712,7 @@
         if (T.res.ko && T.applied === T.hitAt.length) T.u.koAt = at;
       }
     });
+    if (roster) phase2Shown(at);
     // a foe that has blinked to its target stands in front of it
     var depth = function (u) { return A && A.unit === u && u.foe && st.casterY != null ? st.casterY + 0.5 : u.view.y; };
     var units = B.units.slice().sort(function (a, b) { return depth(a) - depth(b); }), banner = run.banner;
@@ -698,6 +723,7 @@
       else if (banner && banner.side === u.side) { V.pose = 'cheer'; V.frame = frameIn(SE.Poses.POSES.cheer.frames, at, true); }
       if (A && A.unit === u) { V.x = st.casterX; if (st.casterY != null) V.y = st.casterY; V.dir = st.dir; V.p = A.p; if (st.pose) { V.pose = st.pose; V.frame = st.frame; } }
       if (look) { if (look.pose && u.koAt == null) { V.pose = look.pose; V.frame = look.frame; } V.flash = look.flash; V.tint = look.tint; V.dx = look.dx; if (A.unit === u && st.pose) { V.pose = st.pose; V.frame = st.frame; } }
+      if (u.foe && u.phase === 2 && u.p2At != null && at >= u.p2At) { V.phase = 2; if (V.pose === 'idle' && at - u.p2At < P2T) { V.pose = 'phase2'; V.frame = frameIn(SE.Foes.POSES.phase2.frames, at - u.p2At); } }
       if (u.defend && V.pose === 'idle') V.tint = ['#e8e4da', 0.18];
       drawUnit(g, V, at);
       // HP bar and status icons under the feet
@@ -718,7 +744,7 @@
       var u = SE.Battle.unit(B, k); if (!SE.Battle.alive(u)) return;
       var y = i ? 3 : 1, mk = u.foe && foeMarks(u.foe);
       g.fillStyle = u.side === 'party' ? '#3f5a7a' : '#7a3a3a'; g.fillRect(ox - 1, y - 1, 20, 18);
-      if (mk) g.drawImage(foeSprite(u.foe, 'idle', 0), u.foe.family === 'quadruped' ? mk.box.x + mk.box.w - 18 : mk.center.x - 9, mk.box.y, 18, 16, ox, y, 18, 16);  // its head: a beast's front end, else its top middle
+      if (mk) g.drawImage(foeSprite(u.foe, 'idle', 0), u.foe.family === 'quadruped' || u.foe.family === 'serpent' ? mk.box.x + mk.box.w - 18 : mk.center.x - 9, mk.box.y, 18, 16, ox, y, 18, 16);  // its head: a beast's front end, else its top middle
       else g.drawImage(sprite(u.p, 'L', 'idle', 'down', 0), 6, 1, 18, 16, ox, y, 18, 16);
       if (u === cur && !banner) { g.fillStyle = '#e8b04a'; g.fillRect(ox - 1, y + 17, 20, 2); }
       ox += 22;

@@ -716,18 +716,21 @@
 
   /* ---------- Battle placement (round A2): the RPG Kit's side view puts enemies on the left, facing right ----------
      SPOTS = the three enemy feet of rpg-skills.js. One foe takes the middle slot, two the outer ones, three all of them with the
-     widest in the middle; a foe whose frame would cross the stage's left edge moves right until it clears it by 2 px. */
-  var SPOTS = [[74, 80], [52, 102], [30, 124]];
+     widest in the middle; a foe whose frame would cross the stage's left edge moves right until it clears it by 2 px.
+     A boss (round A3: wider than 64, two slots) always takes the middle slot, and the foes with it (its phase-2 summons) stand
+     on the back and front rows in the gap in front of it, 6 px clear of its frame, so it hides none of them. */
+  var SPOTS = [[74, 80], [52, 102], [30, 124]], BOSS_W = 64;
   function place(list) {
-    var n = list.length, slots = n === 1 ? [1] : n === 2 ? [0, 2] : null;
+    var n = list.length;
     if (n < 1 || n > 3) throw new Error('place: 1 to 3 foes');
-    if (!slots) {
-      var wi = 0; list.forEach(function (F, i) { if (dims(F.size).w > dims(list[wi].size).w) wi = i; });
-      var rest = [0, 2]; slots = list.map(function (F, i) { return i === wi ? 1 : rest.shift(); });
-    }
+    var wi = 0; list.forEach(function (F, i) { if (dims(F.size).w > dims(list[wi].size).w) wi = i; });
+    var boss = dims(list[wi].size).w > BOSS_W, slots = n === 1 ? [1] : n === 2 && !boss ? [0, 2] : null;
+    if (!slots) { var rest = [0, 2]; slots = list.map(function (F, i) { return i === wi ? 1 : rest.shift(); }); }
     // a middle foe wider than a character (32) pushes the back foe right by the excess half, off its head
     var mid = slots.indexOf(1), push = n === 3 ? Math.max(0, (dims(list[mid].size).w >> 1) - 16) : 0;
-    return list.map(function (F, i) { var s = SPOTS[slots[i]], d = dims(F.size); return [Math.max(s[0] + (slots[i] === 0 ? push : 0), (d.w >> 1) + 2), s[1]]; });
+    var out = list.map(function (F, i) { var s = SPOTS[slots[i]], d = dims(F.size); return [Math.max(s[0] + (slots[i] === 0 ? push : 0), (d.w >> 1) + 2), s[1]]; });
+    if (boss) { var bw = dims(list[wi].size).w; out.forEach(function (p, i) { if (i !== wi) p[0] = out[wi][0] + (bw >> 1) + 6 + (dims(list[i].size).w >> 1); }); }
+    return out;
   }
   /* Where a charging foe strikes from (its skill blinks it to the target): the skill's own distance dx, or more so its body
      on the hit frame stops 2 px short of the target's, then further back along its facing until its body (the opaque box of
@@ -772,8 +775,16 @@
     { id: 'babi', name: 'Babi Hutan + 2 Lendir', foes: ['lendir-lumut', 'babi-hutan', 'lendir-lumut'] },
     { id: 'golem', name: 'Golem Batu Candi', foes: ['golem-batu-candi'] },
     { id: 'golem-jamur', name: 'Golem + Jamur Racun', foes: ['golem-batu-candi', 'jamur-racun'] },
-    { id: 'elite', name: 'Babi Hutan Raja + 2 Kelelawar (elite)', foes: ['kelelawar-gua', 'babi-hutan-raja', 'kelelawar-gua'] }
+    { id: 'elite', name: 'Babi Hutan Raja + 2 Kelelawar (elite)', foes: ['kelelawar-gua', 'babi-hutan-raja', 'kelelawar-gua'] },
+    // round A3: the boss alone (phase 2 at half HP), and as phase 2 leaves it: half HP, lit, with the 2 Lendir it summoned
+    { id: 'naga', name: 'Naga Gua (boss)', foes: ['naga-gua'] },
+    { id: 'naga-p2', name: 'Naga Gua phase 2 + 2 Lendir (boss)', foes: ['lendir-lumut', 'naga-gua', 'lendir-lumut'], phase: 2 }
   ];
+  /* phase 2 in a battle (the RPG Kit plays it; the game has its own logic): due when a boss with a PHASE2 entry, alive and not
+     yet in phase 2, is at or below its share of max HP (battle unit: { foe, hp, maxHp, spd }); entering it sets phase 2 and
+     the phase-2 speed, which the battle uses from the next round's order on */
+  function phase2Due(u) { var P = u.foe && Object.prototype.hasOwnProperty.call(PHASE2, u.foe.id) && PHASE2[u.foe.id]; return !!P && u.phase !== 2 && u.hp > 0 && u.hp <= u.maxHp * P.at; }
+  function enterPhase2(u) { u.phase = 2; u.spd = PHASE2[u.foe.id].spd; return u; }
   // a battle unit for SE.Battle: the first skill is its attack, the rest its skills; same foe twice gets A, B, C
   function units(ids) {
     var seen = {};
@@ -914,7 +925,7 @@
   SE.Foes = {
     FORMAT: FORMAT, VERSION: VERSION, ORDER: ORDER, NEED: NEED, POSES: POSES, FAMILIES: FAMILIES, BUILTIN: BUILTIN, SKILLS: SKILLS,
     list: BUILTIN.map(function (f) { return f.id; }),
-    byId: byId, marks: marks, rows: rows, PHASE2: PHASE2, place: place, strikeX: strikeX, poseBox: poseBox, heroBody: heroBody, trail: trail, SPOTS: SPOTS, ROSTERS: ROSTERS, units: units,
+    byId: byId, marks: marks, rows: rows, PHASE2: PHASE2, phase2Due: phase2Due, enterPhase2: enterPhase2, place: place, strikeX: strikeX, poseBox: poseBox, heroBody: heroBody, trail: trail, SPOTS: SPOTS, ROSTERS: ROSTERS, units: units,
     skillById: skillById, validate: validate, render: render, buildSheet: buildSheet, dims: dims
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
