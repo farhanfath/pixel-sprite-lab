@@ -148,14 +148,23 @@ export function checkSheet(s, notice) {
 
 // fx-sheets/<id>.json -> the manifest entry (pixel-sprite-atlas 1.6, manifest.fxSheets[id]); rel = the PNG's path in the export.
 // source: pixelfx renders { lib 'pixelfx', effect, commit, license, notice }; originals (1.6) { lib 'pixel-sprite-lab', effect, seed, license }
-export function manifestEntry(s, rel) {
-  const { json } = s, px = SE.VfxSheet.info(json), sl = json.meta.spriteLab;
+// allAt (--godot, 1.11): every entry names where it plays, "ground" (the default), "contact" or "group"; else only "group" does
+export const sheetAt = (id) => SE.VfxSheet.SHEETS[id].at || 'ground';
+export function manifestEntry(s, rel, allAt = false) {
+  const { json } = s, px = SE.VfxSheet.info(json), sl = json.meta.spriteLab, at = sheetAt(s.id);
   return {
     sheet: rel, sheetW: json.meta.size.w, sheetH: json.meta.size.h, element: sl.element, skill: sl.skill,
     fps: px.fps, loop: px.loop, frameW: px.frameSize[0], frameH: px.frameSize[1], anchor: { x: px.pivot[0], y: px.pivot[1] },
-    blend: 'mix', hitStop: sl.hitStop, shake: sl.shake, ...(SE.VfxSheet.SHEETS[s.id].at === 'group' && { at: 'group' }),
+    blend: 'mix', hitStop: sl.hitStop, shake: sl.shake, ...((allAt || at === 'group') && { at }),
     frames: json.frames.map((f) => ({ ...f.frame, duration: f.duration, ...(f.events && { events: f.events }) })),
     source: sl.source.lib === 'pixelfx' ? { lib: 'pixelfx', effect: sl.source.effect, commit: sl.source.commit, license: 'MIT', notice: 'fx-sheets/NOTICE.md' }
       : { lib: 'pixel-sprite-lab', effect: sl.source.effect, seed: sl.source.seed, license: 'MIT' }
   };
+}
+
+// the sheet JSON as export-sheet.mjs copies it next to its PNG (read by docs/godot/fx_sheet.gd): meta.spriteLab.at added
+export function sheetJson(s) {
+  const json = JSON.parse(JSON.stringify(s.json));
+  json.meta.spriteLab.at = sheetAt(s.id);
+  return JSON.stringify(json, null, 1) + '\n';
 }
