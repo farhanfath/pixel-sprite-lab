@@ -233,6 +233,72 @@
     });
   });
 
+  /* ---------- batu dan objek (Ronde B, --godot): prop bergaris luar, ukuran pas (pad 0), latar transparan ----------
+     Di luar list kit, jadi env-cave.png (--env cave) tidak berubah; dikemas ke env-cave-godot.png bersama tile. */
+  var TILE_IDS = Object.keys(ITEMS);
+  function prop(id, o) { o.kind = 'prop'; o.pad = 0; o.anchor = { x: o.w >> 1, y: o.h - 1 }; ITEMS[id] = o; }
+  // batu candi tegak 16x32 (rintangan 'o', blok 1x2): tutup terang, wajah berlajur, lumut menjuntai, kaki lembap
+  function rock(cv) {
+    var face = cv.mask().rrect(1, 7, 14, 24, 2); cv.commit(face, 'rock', { hi: 'l', sh: 'br' });
+    cv.hdots(2, 13, 15, 'rock', 1); cv.hdots(2, 13, 23, 'rock', 1);
+    cv.vdots(9, 9, 14, 'rock', 1); cv.vdots(5, 16, 22, 'rock', 1); cv.vdots(11, 24, 28, 'rock', 1);
+    [[10, 9], [6, 16], [12, 24], [2, 16]].forEach(function (q) { cv.dot(q[0], q[1], 'rock', 4); });
+    var cap = cv.mask().rrect(2, 2, 12, 7, 3); cv.commit(cap, 'rock', { lv: 4 });
+    cv.hdots(3, 12, 8, 'rock', 3); cv.dot(5, 4, 'rock', 3); cv.dot(10, 5, 'rock', 3);
+    [[3, 7], [4, 7], [4, 8], [4, 9], [5, 7], [10, 6], [11, 7], [11, 8], [11, 9], [11, 10], [12, 7]].forEach(function (q, i) { cv.dot(q[0], q[1], i % 3 ? 'moss' : 'moss2', i % 4 ? 3 : 2); });
+    fill(cv, 2, 28, 12, 2, 'damp', 3); cv.hdots(2, 13, 30, 'damp', 2); cv.dot(3, 27, 'moss', 3); cv.dot(12, 28, 'moss', 2);
+  }
+  // peti kayu 16x16: lid = 0 tertutup, 1 terangkat, 2 terbuka (tutup tegak di belakang, isi berkilau)
+  function chest(cv, lid, relic) {
+    var mat = relic ? 'rock' : 'door', trim = relic ? 'gold' : 'iron';
+    var body = cv.mask().rect(2, 8, 12, 7); cv.commit(body, mat, { hi: 'l', sh: 'br' });
+    if (lid === 0) {
+      var top = cv.mask().rrect(1, 3, 14, 6, 2); cv.commit(top, mat, { hi: 'top', sh: 'b' });
+      cv.hdots(2, 13, 8, mat, 1);
+    } else {
+      var back = lid === 1 ? cv.mask().rrect(1, 1, 14, 5, 2) : cv.mask().rect(2, 1, 12, 5); cv.commit(back, mat, lid === 1 ? { hi: 'top', sh: 'b' } : { lv: 2 });
+      var inside = cv.mask().rect(3, lid === 1 ? 6 : 6, 10, 3); cv.commit(inside, 'void', { lv: lid === 1 ? 1 : 2 });
+      if (relic) { cv.hdots(4, 11, 7, 'seal', lid === 1 ? 2 : 4); cv.dot(7, 6, 'seal', 4); cv.dot(8, 6, 'seal', 3); }
+      else { cv.dot(5, 7, 'gold', 4); cv.dot(8, 6, 'gold', 3); cv.dot(10, 7, 'gold', 4); }
+    }
+    cv.hdots(2, 13, 11, mat, 2);
+    var bands = cv.mask().rect(4, lid === 0 ? 3 : 8, 2, lid === 0 ? 12 : 7).rect(10, lid === 0 ? 3 : 8, 2, lid === 0 ? 12 : 7); cv.commit(bands, trim, { hi: 'tl', sh: 'br' });
+    if (relic) kawung(cv, 7, 11, 'seal', lid === 0 ? 3 : 4);
+    else { var lock = cv.mask().rect(7, 8, 2, 3); cv.commit(lock, 'gold', { hi: 'tl', sh: 'br' }); cv.dot(7, 9, 'iron', 1); }
+  }
+  // api unggun 16x24: cincin batu, dua kayu bersilang, lidah api berkedip (4 frame berulang), bara melayang
+  var FLAME = [[9, 6, 7], [11, 7, 6], [8, 5, 8], [10, 8, 6]];
+  function campfire(cv, f) {
+    cv.def('fire', '#e0704a').def('flame', '#ffd86b');
+    var logs = cv.mask().seg(3, 20, 12, 17, 1.6).seg(12, 20, 3, 17, 1.6); cv.commit(logs, 'door', { hi: 'top', sh: 'b' });
+    [[2.5, 20.5], [6, 21.5], [10, 21.5], [13.5, 20.5], [3, 18], [13, 18]].forEach(function (q) { var m = cv.mask().ell(q[0], q[1], 1.8, 1.3); cv.commit(m, 'rock', { hi: 'tl', sh: 'br' }); });
+    var H = FLAME[f % 4], base = 18;
+    var outer = cv.mask().poly([[4, base], [5, base - H[1]], [7, base - 4], [8, base - H[0]], [10, base - 4], [11, base - H[2]], [12, base]]); cv.commit(outer, 'fire', { hi: 'top', sh: 'none' });
+    var core = cv.mask().poly([[6, base], [7, base - 3], [8, base - H[0] + 4], [9, base - 3], [10, base]]); cv.commit(core, 'flame', { lv: 4 });
+    cv.hdots(6, 10, base, 'flame', 3);
+    [[3 + f, 3 + (f % 2)], [12 - f, 5 - (f % 2)], [7 + (f % 3), 1 + f % 2]].forEach(function (q, i) { if ((i + f) % 3 !== 2) cv.dot(q[0], q[1], i % 2 ? 'fire' : 'flame', 4); });
+  }
+  prop('cave_rock', { w: 16, h: 32, name: 'Batu candi berlumut', footprint: { w: 1, h: 2 }, draw: function (cv) { rock(cv); } });
+  prop('cave_chest_closed', { w: 16, h: 16, state: 'closed', name: 'Peti (tertutup)', footprint: BLOCK1, draw: function (cv) { chest(cv, 0, false); } });
+  prop('cave_chest_open', { w: 16, h: 16, state: 'open', frames: 3, ms: [100, 100, 200], hold: true, name: 'Peti (membuka)', footprint: BLOCK1, draw: function (cv, f) { chest(cv, f ? 2 : 1, false); if (f === 1) cv.dot(8, 4, 'gold', 4); } });
+  prop('cave_chest_relic_closed', { w: 16, h: 16, state: 'closed', name: 'Peti relik (tertutup)', footprint: BLOCK1, draw: function (cv) { chest(cv, 0, true); } });
+  prop('cave_chest_relic_open', { w: 16, h: 16, state: 'open', frames: 3, ms: [100, 100, 200], hold: true, name: 'Peti relik (membuka)', footprint: BLOCK1, draw: function (cv, f) { chest(cv, f ? 2 : 1, true); if (f === 1) { cv.dot(8, 4, 'seal', 4); cv.dot(6, 3, 'seal', 3); } } });
+  prop('cave_campfire_lit', { w: 16, h: 24, state: 'lit', frames: 4, ms: [120, 100, 140, 110], loop: true, name: 'Api unggun (menyala)', footprint: BLOCK1, draw: function (cv, f) { campfire(cv, f); } });
+
+  /* Nama untuk game (Godot, --godot): tile -> item kit; objek -> state -> item (frame dan durasinya). */
+  var TILES = { floor_a: 'cave_floor_a', floor_b: 'cave_floor_b', rock: 'cave_rock' };
+  var COMPASS = { n: 'up', s: 'down', w: 'left', e: 'right' }, CORNER = { nw: 'up_left', ne: 'up_right', sw: 'down_left', se: 'down_right' };
+  Object.keys(COMPASS).forEach(function (k) { TILES['wall_straight_' + k] = 'cave_wall_' + COMPASS[k]; });
+  Object.keys(CORNER).forEach(function (k) { TILES['wall_corner_outer_' + k] = 'cave_corner_out_' + CORNER[k]; TILES['wall_corner_inner_' + k] = 'cave_corner_in_' + CORNER[k]; });
+  var OBJECTS = {};
+  ['up', 'down', 'left', 'right'].forEach(function (s) {
+    OBJECTS['door_' + s] = {};
+    ['open', 'closed', 'sealed'].forEach(function (st) { TILES['door_' + s + '_' + st] = OBJECTS['door_' + s][st] = 'cave_door_' + s + '_' + st; });
+  });
+  OBJECTS.chest = { closed: 'cave_chest_closed', open: 'cave_chest_open' };
+  OBJECTS.chest_relic = { closed: 'cave_chest_relic_closed', open: 'cave_chest_relic_open' };
+  OBJECTS.campfire = { lit: 'cave_campfire_lit' };
+
   /* Ruangan contoh 12x8 tile untuk galeri dan bukti: dinding, empat sudut dalam, sebongkah batu 2x3 (empat sudut luar),
      empat pintu (utara tersegel, timur tersegel, barat terbuka, selatan tertutup) -> [{ id, col, row }] (row = baris anchor) */
   function sampleRoom() {
@@ -253,6 +319,6 @@
   // pojok kiri-atas gambar sebuah item yang anchor-nya di tile (col, row)
   function place(id, col, row) { var it = ITEMS[id]; return { x: col * 16, y: (row + 1) * 16 - it.h }; }
 
-  SE.Env.addKit('cave', { name: 'Gua Lumut', mats: mats, items: ITEMS });
-  SE.EnvCave = { sampleRoom: sampleRoom, place: place, FLOOR: FLOOR };
+  SE.Env.addKit('cave', { name: 'Gua Lumut', mats: mats, items: ITEMS, list: TILE_IDS });
+  SE.EnvCave = { sampleRoom: sampleRoom, place: place, FLOOR: FLOOR, TILES: TILES, OBJECTS: OBJECTS, extra: Object.keys(ITEMS).filter(function (k) { return TILE_IDS.indexOf(k) < 0; }) };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
