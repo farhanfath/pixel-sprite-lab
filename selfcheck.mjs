@@ -1950,6 +1950,7 @@ function own0(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); 
   const size = (rel) => (g.files[rel] ? { w: g.files[rel].w, h: g.files[rel].h } : g.sounds[rel] && /\.png$/.test(rel) ? { w: g.sounds[rel].readUInt32BE(16), h: g.sounds[rel].readUInt32BE(20) } : null);
   const v111 = JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures/manifest-v1.11.json'), 'utf8'));
   validateManifest(v111, size, 'fixtures/manifest-v1.11.json', 1, false);
+  validateManifest(g.manifest, size, 'manifest --godot (memory)', 1, false);
   need(v111.minorVersion === 11 && v111.env.cave && v111.status.icons && v111.godot && v111.mapFoes['lendir-lumut'].footprint, 'fixtures/manifest-v1.11.json is not a 1.11 manifest');
   need(JSON.stringify(g.manifest) === JSON.stringify(v111), 'fixtures/manifest-v1.11.json differs from the current --godot export (regenerate it if the change is intended)');
   validateManifest(auto, (rel) => autoB.files[rel] && { w: autoB.files[rel].w, h: autoB.files[rel].h }, 'manifest --godot with foes (memory)', 0, false);
