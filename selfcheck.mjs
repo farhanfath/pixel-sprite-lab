@@ -61,7 +61,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SE = require('./skills/pixel-sprite-lab/engine/node-load.cjs');
 
 const fails = [];
-function fail(msg) { if (fails.length < 40) console.log('  FAIL: ' + msg); fails.push(msg); }
+let capture = null;  // set to an array to collect failures quietly (manifest mutations below)
+function fail(msg) { if (capture) { capture.push(msg); return; } if (fails.length < 40) console.log('  FAIL: ' + msg); fails.push(msg); }
 
 let combos = 0, checks = 0, palettePx = 0;
 const t0 = Date.now();
@@ -755,18 +756,23 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
       }
     }
   }
-  // 1.10: environment kits (--env) and map walk sprites (--map-foes)
+  // 1.10: environment kits (--env) and map walk sprites (--map-foes). Names come from the file: own keys only, so
+  // "constructor" or "__proto__" is an unknown kit, item or pose and never reaches Object.prototype
+  const own = (o, k) => !!o && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k), same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
   need(man.minorVersion !== 10 || !!(man.envKits || man.mapFoes), '1.10 without envKits or mapFoes');
   for (const [kit, k] of Object.entries(man.envKits || {})) {
-    const K = SE.Env.kits[kit], dim = pngSize(k.sheet);
+    const K = own(SE.Env.kits, kit) ? SE.Env.kits[kit] : null, dim = k && typeof k.sheet === 'string' && pngSize(k.sheet), items = k && k.items && typeof k.items === 'object' ? k.items : {};
     need(man.minorVersion >= 10 && K && k.sheet === `env-${kit}.png` && dim && dim.w === k.sheetW && dim.h === k.sheetH && k.tile === 16, `envKits ${kit}: unknown kit, version or sheet`);
-    need(K && Object.keys(k.items).join() === K.list.join(), `envKits ${kit}: items`);
+    if (!K) continue;
+    need(Object.keys(items).join() === K.list.join(), `envKits ${kit}: items`);
     const boxes = [];
-    for (const [id, it] of Object.entries(k.items)) {
-      const n = (K && K.items[id] && K.items[id].frames) || 1;
-      need(it.frames.length === n && it.loop === (n > 1) && it.kind === 'tile' && 'side' in it && 'state' in it, `envKits ${kit}/${id}: frames, loop, kind, side, state`);
-      need(it.footprint === null || (it.footprint.w * 16 <= it.frames[0].w && it.footprint.h * 16 <= it.frames[0].h), `envKits ${kit}/${id}: footprint larger than the item`);
-      for (const fr of it.frames) { need(fr.x >= 0 && fr.y >= 0 && fr.x + fr.w <= k.sheetW && fr.y + fr.h <= k.sheetH && fr.duration === (n > 1 ? 260 : 0), `envKits ${kit}/${id}: rect/duration`); boxes.push([id, fr]); }
+    for (const [id, it] of Object.entries(items)) {
+      const D = own(K.items, id) ? K.items[id] : null, n = (D && D.frames) || 1, fr0 = it && Array.isArray(it.frames) && it.frames[0];
+      need(!!D && !!fr0, `envKits ${kit}/${id}: not an item of the kit, or no frames`); if (!D || !fr0) continue;
+      need(it.frames.length === n && it.loop === (n > 1) && it.kind === 'tile' && it.side === (D.side || null) && it.state === (D.state || null), `envKits ${kit}/${id}: frames, loop, kind, side or state differ from the kit`);
+      need(fr0.w === D.w && fr0.h === D.h && same(it.anchor, { x: D.w >> 1, y: D.h - 1 }) && same(it.anchor, D.anchor), `envKits ${kit}/${id}: size or anchor (should be ${D.w}x${D.h}, bottom centre)`);
+      need(same(it.footprint, D.footprint || null) && (it.footprint === null || (it.footprint.w >= 1 && it.footprint.h >= 1 && it.footprint.w * 16 <= D.w && it.footprint.h * 16 <= D.h)), `envKits ${kit}/${id}: footprint differs from the kit or lies outside the item`);
+      for (const fr of it.frames) { need(fr.x >= 0 && fr.y >= 0 && fr.w === D.w && fr.h === D.h && fr.x + fr.w <= k.sheetW && fr.y + fr.h <= k.sheetH && fr.duration === (n > 1 ? 260 : 0), `envKits ${kit}/${id}: rect/duration`); boxes.push([id, fr]); }
     }
     for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
       const a = boxes[i][1], b = boxes[j][1];
@@ -774,14 +780,16 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
     }
   }
   for (const [id, f] of Object.entries(man.mapFoes || {})) {
-    const F = SE.Foes.byId(id), dim = pngSize(f.sheet), [w, h] = (f.size || '').split('x').map(Number);
-    need(man.minorVersion >= 10 && F && f.size === F.size && f.frameW === w && f.frameH === h && f.sheet === `map-foes/${id}.png` && dim && dim.w === f.sheetW && dim.h === f.sheetH, `mapFoes ${id}: version, size or sheet`);
-    need(f.directions.join() === 'down,up,left,right' && f.anchor.x === w >> 1 && f.anchor.y === h - 2, `mapFoes ${id}: directions/anchor`);
-    need(Object.keys(f.animations).join() === Object.keys(SE.MapFoes.POSES).flatMap((p) => f.directions.map((d) => `${p}_${d}`)).join(), `mapFoes ${id}: animations`);
-    for (const [an, a] of Object.entries(f.animations)) {
-      const PD = SE.MapFoes.POSES[a.pose];
-      need(an === `${a.pose}_${a.dir}` && a.loop === true && a.frames.length === PD.frames.length, `mapFoes ${id}/${an}: name/loop/frames`);
-      a.frames.forEach((fr, i) => need(fr.x + fr.w <= f.sheetW && fr.y + fr.h <= f.sheetH && fr.w === w && fr.h === h && fr.duration === PD.frames[i] && fr.hitbox === undefined && fr.events === undefined, `mapFoes ${id}/${an}: rect/duration`));
+    const F = SE.Foes.byId(id), dim = f && typeof f.sheet === 'string' && pngSize(f.sheet), [w, h] = (f && typeof f.size === 'string' ? f.size : '').split('x').map(Number);
+    need(man.minorVersion >= 10 && F && SE.MapFoes.supports(F) && f.size === F.size && f.frameW === w && f.frameH === h && f.sheet === `map-foes/${id}.png` && dim && dim.w === f.sheetW && dim.h === f.sheetH, `mapFoes ${id}: version, size or sheet`);
+    need(Array.isArray(f.directions) && f.directions.join() === SE.MapFoes.DIRS.join() && same(f.anchor, { x: w >> 1, y: h - 2 }), `mapFoes ${id}: directions/anchor`);
+    const anims = f.animations && typeof f.animations === 'object' ? f.animations : {};
+    need(Object.keys(anims).join() === Object.keys(SE.MapFoes.POSES).flatMap((p) => SE.MapFoes.DIRS.map((d) => `${p}_${d}`)).join(), `mapFoes ${id}: animations`);
+    for (const [an, a] of Object.entries(anims)) {
+      const PD = a && own(SE.MapFoes.POSES, a.pose) ? SE.MapFoes.POSES[a.pose] : null;
+      need(!!PD && an === `${a.pose}_${a.dir}` && SE.MapFoes.DIRS.includes(a.dir) && a.loop === true && Array.isArray(a.frames) && a.frames.length === PD.frames.length, `mapFoes ${id}/${an}: pose, name, loop or frames`);
+      if (!PD || !Array.isArray(a.frames)) continue;
+      a.frames.forEach((fr, i) => need(fr.x >= 0 && fr.y >= 0 && fr.x + fr.w <= f.sheetW && fr.y + fr.h <= f.sheetH && fr.w === w && fr.h === h && fr.duration === PD.frames[i] && fr.hitbox === undefined && fr.events === undefined, `mapFoes ${id}/${an}: rect/duration`));
     }
   }
   for (const [name, v] of Object.entries(man.vfx || {})) for (const label2 of Object.values(SIZES)) {
@@ -1660,6 +1668,30 @@ function caveErrors(r) {
   validateManifest(v110, (rel) => (m.files[rel] ? { w: m.files[rel].w, h: m.files[rel].h } : null), 'fixtures/manifest-v1.10.json', 1, false);
   need(v110.minorVersion === 10 && Object.keys(v110.envKits).join() === 'cave' && Object.keys(v110.mapFoes).join() === 'lendir-lumut' && v110.conventions.envKits && v110.conventions.mapFoes, 'fixtures/manifest-v1.10.json is not a 1.10 manifest with the cave kit and the Lendir');
   need(JSON.stringify(m.manifest) === JSON.stringify(v110), 'fixtures/manifest-v1.10.json differs from the current --env cave --map-foes export (regenerate it if the change is intended)');
+  // validateManifest on a broken 1.10 file: each break is reported (never a crash), the unbroken file passes
+  const vErrors = (man) => { capture = []; try { validateManifest(man, (rel) => (m.files[rel] ? { w: m.files[rel].w, h: m.files[rel].h } : null), 'mutant', 1, false); } catch (e) { capture.push('CRASH ' + e.message); } const E = capture; capture = null; return E; };
+  need(vErrors(v110).length === 0, 'manifest mutations: the unbroken 1.10 sample fails');
+  const rekey = (o, from, to) => JSON.parse(JSON.stringify(o).split(`"${from}":`).join(`"${to}":`));
+  for (const [what, fn, re] of [
+    ['kit named constructor', (x) => rekey(x, 'cave', 'constructor'), /envKits constructor: unknown kit/],
+    ['kit named __proto__', (x) => rekey(x, 'cave', '__proto__'), /envKits __proto__: unknown kit/],
+    ['item named toString', (x) => rekey(x, 'cave_floor_a', 'toString'), /envKits cave(: items|\/toString: not an item)/],
+    ['map pose constructor', (x) => { x.mapFoes['lendir-lumut'].animations.idle_down.pose = 'constructor'; return x; }, /idle_down: pose/],
+    ['map pose __proto__', (x) => rekey(x, 'idle_up', '__proto__'), /mapFoes lendir-lumut: animations/],
+    ['wall on the wrong side', (x) => { x.envKits.cave.items.cave_wall_left.side = 'right'; return x; }, /cave_wall_left: .*side or state/],
+    ['side missing', (x) => { delete x.envKits.cave.items.cave_wall_up.side; return x; }, /cave_wall_up: .*side or state/],
+    ['sealed door marked closed', (x) => { x.envKits.cave.items.cave_door_up_sealed.state = 'closed'; return x; }, /cave_door_up_sealed: .*side or state/],
+    ['door with a made-up state', (x) => { x.envKits.cave.items.cave_door_left_open.state = 'ajar'; return x; }, /cave_door_left_open: .*side or state/],
+    ['anchor one row up', (x) => { x.envKits.cave.items.cave_wall_up.anchor.y--; return x; }, /cave_wall_up: size or anchor/],
+    ['anchor off centre', (x) => { x.envKits.cave.items.cave_door_down_closed.anchor.x = 0; return x; }, /cave_door_down_closed: size or anchor/],
+    ['footprint smaller than the wall', (x) => { x.envKits.cave.items.cave_wall_up.footprint = { w: 1, h: 1 }; return x; }, /cave_wall_up: footprint/],
+    ['open door that blocks', (x) => { x.envKits.cave.items.cave_door_up_open.footprint = { w: 2, h: 1 }; return x; }, /cave_door_up_open: footprint/],
+    ['closed door you can walk through', (x) => { x.envKits.cave.items.cave_door_right_closed.footprint = null; return x; }, /cave_door_right_closed: footprint/],
+    ['map anchor off the feet', (x) => { x.mapFoes['lendir-lumut'].anchor.y = 0; return x; }, /lendir-lumut: directions\/anchor/],
+    ['a foe without a map walk', (x) => rekey(x, 'lendir-lumut', 'jamur-racun'), /mapFoes jamur-racun: version, size or sheet/]]) {
+    const E = vErrors(fn(JSON.parse(JSON.stringify(v110)))); manifestMutations++;
+    need(E.length > 0 && !E.some((e) => e.startsWith('CRASH')) && E.some((e) => re.test(e)), `manifest mutation not caught: ${what} (${E.slice(0, 3).join('; ') || 'no error'})`);
+  }
   sheetCheck(m.files);
   const { envKits: _e, mapFoes: _m, ...rest } = m.manifest, { envKits: _e2, mapFoes: _m2, ...conv } = rest.conventions;
   need(JSON.stringify({ ...rest, minorVersion: 8, conventions: conv }) === JSON.stringify(buildAll(loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples/characters.json')).slice(0, 1), parseVfx('fire')).manifest), '--env/--map-foes changed something outside envKits and mapFoes');
@@ -1689,7 +1721,7 @@ console.log(`  palette: ${palettePx} pixels of frames and exported sheets checke
 console.log(`  status: ${SE.Status.list.length} overlays x 4 directions x 2 sizes = ${statusFrames} frames rendered (on the mascot and Nova); skills: ${SE.Skills.BUILTIN.length} built-in presets; battle: ${battleTurns} simulated turns; sfx: ${sfxCount} sounds rendered and checked as WAV`);
 console.log(`  sheet effects: ${SE.VfxSheet.pixelfx.length} from pixelfx + ${SE.VfxSheet.own.length} original (${(fxSheetPx / 1e6).toFixed(2)} Mpx) passed the VFX sheet rules; the originals drawn again by fx-forge.mjs (${fxOwnFrames} frames), byte for byte; ${fxMutations} mutations each caught`);
 console.log(`  foes: ${SE.Foes.BUILTIN.length} built-in (${Object.keys(SE.Foes.FAMILIES).join(', ')}) = ${foeFrames} frames checked against the foe frame rules; ${foeMutations} mutations each caught; ${SE.Foes.SKILLS.length} foe skill presets; ${SE.Foes.ROSTERS.length} battle line-ups, each played to a winner on 10 seeds`);
-console.log(`  environment: ${SE.Env.list.length} items, ${envFrames} frames; cave kit (opt-in): ${SE.Env.kits.cave.list.length} items, ${caveFrames} frames checked against the kit rules, ${caveMutations} mutations each caught; map walk: ${mapFrames} Lendir frames`);
+console.log(`  environment: ${SE.Env.list.length} items, ${envFrames} frames; cave kit (opt-in): ${SE.Env.kits.cave.list.length} items, ${caveFrames} frames checked against the kit rules, ${caveMutations} render and ${manifestMutations} manifest mutations each caught; map walk: ${mapFrames} Lendir frames`);
 console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.0'))}, 1.1 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.1') || f.includes('1.1 rect'))}, 1.2 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.2') || f.includes('1.2 rect'))}, 1.3 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.3') || f.includes('1.3 rect'))}, 1.4 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.4') || f.includes('1.4 rect'))}, 1.5 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.5'))}, 1.6 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.6'))}, 1.7 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.7'))}, 1.8 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.8'))}, 1.9 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.9'))}, --hitbox valid=${!fails.some((f) => f.startsWith('manifest --hitbox'))} (default is ${(hitboxRatio * 100).toFixed(0)}% of its size), disk ${disk}`);
 console.log(`  checks: ${checks}, failed: ${fails.length}, time ${ms} ms`);
 console.log(fails.length ? 'RESULT: FAIL' : 'RESULT: PASS');
