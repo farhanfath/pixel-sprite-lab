@@ -1,6 +1,6 @@
 # Mapping Pixel Sprite Lab output to Godot 4
 
-This is a plan, not an exporter. It says how the files `export-sheet.mjs` writes (sprite sheets, `manifest.json` 1.4 with `status`, and `skills` when exported with `--skills`) become Godot 4 resources and nodes for a side-view, turn-based battle. Round B added `--godot` (manifest 1.11, section 5): not `.tres` resources but the data a game needs to build them at run time from PNG + JSON (ELYVANE's `src/view/sprite_lab.gd` does). The tested GDScript in this repository is `docs/godot/fx_sheet.gd`.
+Sections 1 to 4 are a plan: they say how the files `export-sheet.mjs` writes (sprite sheets, `manifest.json` 1.4 with `status`, and `skills` when exported with `--skills`) become Godot 4 resources and nodes for a side-view, turn-based battle. Round B added `--godot` (manifest 1.11, section 5): not `.tres` resources but the data a game needs to build them at run time from PNG + JSON (ELYVANE's `src/view/sprite_lab.gd` does). The tested GDScript in this repository is `docs/godot/fx_sheet.gd`.
 
 Coordinates in the manifest are pixels from a frame's top-left corner. Times are milliseconds. Godot wants seconds, so divide by 1000.
 
