@@ -2,7 +2,7 @@
 // Writes one PNG sheet per character per size, an environment atlas and manifest.json.
 // No dependencies: the engine is loaded through engine/node-load.cjs, PNGs are written by the engine's
 // own encoder with Node's built-in zlib.
-// Usage: node export-sheet.mjs [--chars characters.json] [--out dir] [--vfx fire,ice,...] [--class wizard] [--hitbox] [--skills file.json|builtin] [--fx-sheets all|id,id] [--foes file.json|builtin]
+// Usage: node export-sheet.mjs [--chars characters.json] [--out dir] [--vfx fire,ice,...] [--class wizard] [--hitbox] [--skills file.json|builtin] [--fx-sheets all|id,id] [--foes file.json|builtin] [--env cave] [--map-foes builtin|id,id]
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -17,7 +17,7 @@ export const SIZES = { L: '32x48', S: '24x32' };
 
 export const DEFAULT_VFX = Object.keys(SE.Vfx.ELEMENTS);
 
-const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] [--vfx <list>] [--class <id>] [--hitbox] [--skills <file.json>] [--fx-sheets <list>] [--foes <file.json>]
+const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] [--vfx <list>] [--class <id>] [--hitbox] [--skills <file.json>] [--fx-sheets <list>] [--foes <file.json>] [--env <kits>] [--map-foes <list>]
   --chars  JSON array of character definitions (same fields as presets.js). Default: the built-in presets.
   --out    output folder. Default: ./export in the current directory.
   --vfx    comma-separated effect colours: ${DEFAULT_VFX.join(', ')} or name=#hex (e.g. arcane=#9a6ae0); "none" skips.
@@ -33,6 +33,10 @@ const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] 
            Copies fx-sheets/<id>.png (and fx-sheets/NOTICE.md with any pixelfx sheet: keep it with them) and adds manifest.fxSheets.
   --foes   non-human foes ("pixel-sprite-foe" v1: one object or an array), opt-in; "builtin" = ${SE.Foes.list.join(', ')}.
            Each writes foes-<WxH>/<id>.png (facing right only) and manifest.foes; their skill presets go into manifest.skills.
+  --env    extra environment kits for the dungeon map, opt-in: ${Object.keys(SE.Env.kits).join(', ')}. Each writes env-<kit>.png and
+           manifest.envKits[kit] (items as in manifest.env, plus side and state). env.png itself never changes.
+  --map-foes  map walk sprites for roaming foes, opt-in: "builtin" = ${SE.MapFoes.list.join(', ')}, or a comma list of built-in foe ids.
+           Each writes map-foes/<id>.png (idle and walk in four directions) and manifest.mapFoes.
   Status overlays (${SE.Status.list.join(', ')}) are always written: status-32x48.png and status-24x32.png.`;
 
 // --fx-sheets: "all" or a comma list of registry ids -> [id]
@@ -61,6 +65,25 @@ export function loadSkills(file) {
     out[s.id] = s;
   });
   return out;
+}
+
+// --env: comma list of kit names -> [name]
+export function parseEnvKits(list) {
+  const ids = list.split(',').map((t) => t.trim()).filter(Boolean);
+  for (const id of ids) if (!Object.prototype.hasOwnProperty.call(SE.Env.kits, id)) throw new Error(`--env: unknown kit "${id}" (one of: ${Object.keys(SE.Env.kits).join(', ')})`);
+  if (!ids.length) throw new Error('--env: no kits named');
+  return [...new Set(ids)];
+}
+// --map-foes: "builtin" or a comma list of built-in foe ids that have a map walk -> [preset]
+export function parseMapFoes(list) {
+  const ids = list === 'builtin' ? SE.MapFoes.list : [...new Set(list.split(',').map((t) => t.trim()).filter(Boolean))];
+  if (!ids.length) throw new Error('--map-foes: no foes named');
+  return ids.map((id) => {
+    const F = SE.Foes.byId(id);
+    if (!F) throw new Error(`--map-foes: unknown foe "${id}" (one of: ${SE.Foes.list.join(', ')})`);
+    if (!SE.MapFoes.supports(F)) throw new Error(`--map-foes: ${id} has no map walk yet (so far: ${SE.MapFoes.list.join(', ')})`);
+    return F;
+  });
 }
 
 // --foes: reads foe presets from a file ("builtin" = the built-in list) and checks each one; -> [preset]
@@ -120,11 +143,11 @@ export function loadChars(file) {
   });
 }
 
-// Environment atlas: simple shelf packing, 256 px wide, every animation frame is its own cell.
-function buildEnv() {
-  const W = 256, cells = [];
-  SE.Env.list.forEach((id) => {
-    const it = SE.Env.items[id];
+// Environment atlas: simple shelf packing, 256 px wide, every animation frame is its own cell. kit = an opt-in kit (--env).
+function buildEnv(kit) {
+  const W = 256, cells = [], K = kit ? SE.Env.kits[kit] : { list: SE.Env.list, items: SE.Env.items };
+  K.list.forEach((id) => {
+    const it = K.items[id];
     for (let f = 0; f < (it.frames || 1); f++) cells.push({ id, f, r: SE.Env.render(id, f) });
   });
   const order = cells.slice().sort((a, b) => b.r.h - a.r.h || a.id.localeCompare(b.id));
@@ -137,11 +160,11 @@ function buildEnv() {
   const items = {};
   cells.forEach((c) => {
     img.blit(c.r.data, c.r.w, c.r.h, c.x, c.y, 1);
-    const it = SE.Env.items[c.id];
+    const it = K.items[c.id];
     const e = items[c.id] || (items[c.id] = {
       name: it.name, kind: it.kind, frames: [],
       anchor: c.r.anchor, footprint: c.r.footprint, seats: c.r.seats ? c.r.seats.map((s) => ({ id: s.id, dx: s.dx, dy: s.dy, dir: s.dir })) : null,
-      onDesk: c.r.onDesk, loop: (it.frames || 1) > 1
+      onDesk: c.r.onDesk, loop: (it.frames || 1) > 1, ...(kit && { side: c.r.side, state: c.r.state })
     });
     e.frames.push({ x: c.x, y: c.y, w: c.r.w, h: c.r.h, duration: (it.frames || 1) > 1 ? 260 : 0 });
   });
@@ -155,7 +178,7 @@ export function withClass(presets, cls) {
   return presets.map((p) => (p.class ? p : SE.Rpg.applyClass(p, cls)));
 }
 
-export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join(',')), opt = { hitbox: false }, skills = null, fxSheets = null, foes = null) {
+export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join(',')), opt = { hitbox: false }, skills = null, fxSheets = null, foes = null, envKits = null, mapFoes = null) {
   const files = {}, raw = {};
   // a foe's skills travel with it: added to manifest.skills (and their sounds to manifest.sfx)
   // a --skills preset with the same id must be that skill unchanged: the foe was validated against its own
@@ -175,10 +198,14 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
   // minorVersion 8 adds, with --foes, non-human foes (manifest.foes, own sheets foes-<WxH>/<id>.png; round A1);
   // minorVersion 9 adds a boss's phase 2 (pose "phase2", animations "<pose>_p2_right" with phase 2; round A3). It is written
   // only when a foe has a phase 2, so a manifest without one stays a 1.8 manifest, byte for byte.
+  // minorVersion 10 adds, with --env and --map-foes, the dungeon map: environment kits (manifest.envKits, env-<kit>.png) and map
+  // walk sprites (manifest.mapFoes, map-foes/<id>.png). Written only when one of the two is asked for; it wins over 9 (a 1.10
+  // reader knows phase 2), so an export with neither stays 1.8 or 1.9, byte for byte.
   // Every rect an older reader uses stays where it was; readers ignore fields they do not know.
   const phase2 = !!foes && foes.some((f) => f.poses.includes('phase2'));
+  const mapped = !!(envKits || mapFoes);
   const manifest = {
-    format: 'pixel-sprite-atlas', version: 1, minorVersion: phase2 ? 9 : 8, generator: 'export-sheet.mjs',
+    format: 'pixel-sprite-atlas', version: 1, minorVersion: mapped ? 10 : phase2 ? 9 : 8, generator: 'export-sheet.mjs',
     conventions: {
       directions: SE.Poses.DIRS,
       poses: SE.Poses.list,
@@ -194,6 +221,8 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
       ...(skills && { skills: 'skills[id]: a "pixel-sprite-skill" v1 preset (pose, trigger event, projectile/effect animations, per-phase frame ms, hit-stop, shake, damage, status, sfx; optional area = every foe, multiHit = strikes on one target, moves = caster/target keyframes, projectile.path "up"); see docs/godot-mapping.md' }),
       ...(fxSheets && { fxSheets: 'fxSheets[id]: a one-shot spell effect, source.lib "pixel-sprite-lab" (our own, drawn by fx-forge.mjs) or "pixelfx" (rendered from pixelfx, MIT; keep fx-sheets/NOTICE.md with it): one sheet, frames { x, y, w, h, duration } at fps, anchor = the effect origin (ground point or contact point), drawn facing right (mirror for left), straight alpha with glow (blend "mix"; "add" glows more on dark stages). Frame events "impact"/"tick" are its hits; line the first one up with the skill preset\'s first hit (a multiHit or area preset: every event is a strike, with hit-stop and shake on each). at "group": play it once on the middle of the targets\' feet; otherwise an area skill plays it on each target, area.stagger ms apart. hitStop/shake are suggestions, the preset decides' }),
       ...(foes && { foes: 'foes[id]: a non-human foe ("pixel-sprite-foe" v1): family, element, stats { hp, spd } (power is in its skills), skills = ids in manifest.skills, poses. Drawn facing right only (directions ["right"]), one size: sizes["WxH"] with its own sheet, row = pose (idle, attack, cast, hurt, ko: the ones it has), column = frame, animations "<pose>_right" with the character events (attack "hit", cast "release" on frame 2) and ko hold. anchor = bottom centre of the feet, put it on the characters\' floor line; center = where an effect at the target lands; top = the top of the body, draw damage numbers and the status icon above it' + (phase2 ? '. A boss (poses lists "phase2") has after those rows the same poses in phase 2 ("<pose>_p2_right", phase: 2) and last the one-shot "phase2_right" (held): play phase2 once when it enters phase 2, then use the _p2 animations' : '') }),
+      ...(envKits && { envKits: 'envKits[kit]: an opt-in environment atlas for the top-down 3/4 dungeon map, built like env (16 px grid, items with frames, anchor, footprint), plus side (up = the north wall whose face shows, down, left, right; corners up_left ...) and state (doors: open, closed, sealed; sealed loops its glow). Tiles have no outline and join edge to edge. Put an item with its top-left at (col * 16, (row + 1) * 16 - h): col = its leftmost tile, row = its bottom tile; anchor = bottom centre (y-sort); footprint = the w x h tiles that block walking, bottom row on row, from col; null = walkable' }),
+      ...(mapFoes && { mapFoes: 'mapFoes[id]: map walk sprite of the battle foe manifest.foes[id] would describe (same creature, same frame size): sheet, frameW/frameH, anchor (feet), directions down, up, left, right, animations "idle_<dir>" and "walk_<dir>" (loop; walk = one hop per cycle, move it while it plays). The frames carry the battle sprite\'s soft ground shadow' }),
       ...(skills && { sfx: 'sfx.sounds[name]: a WAV file; "<skill>_cast" plays as the wind-up starts, "<skill>_travel" as the projectile leaves, "<skill>_impact" on every hit, "status_<id>" when the status lands, ticks or costs a turn' })
     },
     teams: {},
@@ -252,6 +281,19 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
         sizes: { [f.size]: { sheet: rel, sheetW: sh.image.w, sheetH: sh.image.h, frameW: sh.frameW, frameH: sh.frameH, anchor: sh.anchor, center: sh.center, top: sh.top, animations: sh.animations } } };
     }
   }
+  for (const kit of envKits || []) {
+    const e = buildEnv(kit), rel = `env-${kit}.png`;
+    files[rel] = e.img;
+    (manifest.envKits || (manifest.envKits = {}))[kit] = { name: SE.Env.kits[kit].name, sheet: rel, sheetW: e.img.w, sheetH: e.img.h, tile: SE.Env.TILE, items: e.items };
+  }
+  if (mapFoes) {
+    manifest.mapFoes = {};
+    for (const F of mapFoes) {
+      const sh = SE.MapFoes.buildSheet(F), rel = `map-foes/${F.id}.png`;
+      files[rel] = sh.image;
+      manifest.mapFoes[F.id] = { name: F.name, size: F.size, directions: SE.MapFoes.DIRS, sheet: rel, sheetW: sh.image.w, sheetH: sh.image.h, frameW: sh.frameW, frameH: sh.frameH, anchor: sh.anchor, animations: sh.animations };
+    }
+  }
   const sounds = {};
   if (skills) {
     manifest.skills = skills;
@@ -265,21 +307,22 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
 }
 
 function main(argv) {
-  let out = path.resolve('export'), chars = null, vfxArg = DEFAULT_VFX.join(','), hitbox = false, cls = null, skillsArg = null, fxArg = null, foesArg = null;
+  let out = path.resolve('export'), chars = null, vfxArg = DEFAULT_VFX.join(','), hitbox = false, cls = null, skillsArg = null, fxArg = null, foesArg = null, envArg = null, mapArg = null;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--help' || a === '-h') { console.log(USAGE); return 0; }
     if (a === '--hitbox') { hitbox = true; continue; }
-    if ((a === '--out' || a === '--chars' || a === '--vfx' || a === '--class' || a === '--skills' || a === '--fx-sheets' || a === '--foes') && argv[i + 1] && !argv[i + 1].startsWith('--')) {
-      if (a === '--out') out = path.resolve(argv[++i]); else if (a === '--vfx') vfxArg = argv[++i]; else if (a === '--class') cls = argv[++i];
+    if ((a === '--out' || a === '--chars' || a === '--vfx' || a === '--class' || a === '--skills' || a === '--fx-sheets' || a === '--foes' || a === '--env' || a === '--map-foes') && argv[i + 1] && !argv[i + 1].startsWith('--')) {
+      if (a === '--env') envArg = argv[++i]; else if (a === '--map-foes') mapArg = argv[++i];
+      else if (a === '--out') out = path.resolve(argv[++i]); else if (a === '--vfx') vfxArg = argv[++i]; else if (a === '--class') cls = argv[++i];
       else if (a === '--skills') skillsArg = argv[++i]; else if (a === '--fx-sheets') fxArg = argv[++i]; else if (a === '--foes') foesArg = argv[++i]; else chars = path.resolve(argv[++i]);
     } else { console.error(`Unknown or incomplete argument: ${a}\n${USAGE}`); return 2; }
   }
-  let presets, vfx, skills = null, fxSheets = null, foes = null;
-  try { presets = withClass(chars ? loadChars(chars) : SE.PRESETS, cls); vfx = parseVfx(vfxArg); if (skillsArg) skills = loadSkills(skillsArg === 'builtin' ? 'builtin' : path.resolve(skillsArg)); if (fxArg) fxSheets = parseFxSheets(fxArg); if (foesArg) foes = loadFoes(foesArg === 'builtin' ? 'builtin' : path.resolve(foesArg)); }
+  let presets, vfx, skills = null, fxSheets = null, foes = null, envKits = null, mapFoes = null;
+  try { presets = withClass(chars ? loadChars(chars) : SE.PRESETS, cls); vfx = parseVfx(vfxArg); if (skillsArg) skills = loadSkills(skillsArg === 'builtin' ? 'builtin' : path.resolve(skillsArg)); if (fxArg) fxSheets = parseFxSheets(fxArg); if (foesArg) foes = loadFoes(foesArg === 'builtin' ? 'builtin' : path.resolve(foesArg)); if (envArg) envKits = parseEnvKits(envArg); if (mapArg) mapFoes = parseMapFoes(mapArg); }
   catch (e) { console.error(`Error: ${e.message}`); return 1; }
   let built;
-  try { built = buildAll(presets, vfx, { hitbox }, skills, fxSheets, foes); } catch (e) { console.error(`Error: ${e.message}`); return 1; }  // --skills over a foe skill
+  try { built = buildAll(presets, vfx, { hitbox }, skills, fxSheets, foes, envKits, mapFoes); } catch (e) { console.error(`Error: ${e.message}`); return 1; }  // --skills over a foe skill
   const { manifest, files, sounds } = built;
   let n = 0, bytes = 0;
   for (const [rel, img] of Object.entries(files)) {
@@ -290,7 +333,7 @@ function main(argv) {
   let w = 0;
   for (const [rel, b] of Object.entries(sounds)) { const p = path.join(out, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, b); if (rel.endsWith('.wav')) w++; bytes += b.length; }
   fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 1));
-  console.log(`exported ${presets.length} characters, ${vfx.length} VFX, ${SE.Status.list.length} statuses${foes ? `, ${foes.length} foes` : ''}${manifest.skills ? `, ${Object.keys(manifest.skills).length} skills` : ''}${fxSheets ? `, ${fxSheets.length} sheet effects${fxSheets.some((id) => SE.VfxSheet.SHEETS[id].lib === 'pixelfx') ? ' (pixelfx ones, MIT: see fx-sheets/NOTICE.md)' : ''}` : ''}: ${n + (fxSheets ? fxSheets.length : 0)} PNG${w ? ` + ${w} WAV` : ''} (${(bytes / 1024).toFixed(0)} KB) + manifest.json -> ${path.relative(process.cwd(), out) || out}`);
+  console.log(`exported ${presets.length} characters, ${vfx.length} VFX, ${SE.Status.list.length} statuses${foes ? `, ${foes.length} foes` : ''}${envKits ? `, env kits ${envKits.join(', ')}` : ''}${mapFoes ? `, ${mapFoes.length} map foes` : ''}${manifest.skills ? `, ${Object.keys(manifest.skills).length} skills` : ''}${fxSheets ? `, ${fxSheets.length} sheet effects${fxSheets.some((id) => SE.VfxSheet.SHEETS[id].lib === 'pixelfx') ? ' (pixelfx ones, MIT: see fx-sheets/NOTICE.md)' : ''}` : ''}: ${n + (fxSheets ? fxSheets.length : 0)} PNG${w ? ` + ${w} WAV` : ''} (${(bytes / 1024).toFixed(0)} KB) + manifest.json -> ${path.relative(process.cwd(), out) || out}`);
   return 0;
 }
 

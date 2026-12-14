@@ -29,3 +29,10 @@ jobs:
           test -s foes/foes-32x24/lendir-lumut.png && test -s foes/foes-64x40/babi-hutan-raja.png && grep -q '"minorVersion": 8' foes/manifest.json && grep -q '"seruduk"' foes/manifest.json
           node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --foes "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/examples/foes.json" --out foes2
           ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --foes "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/examples/skills.json" --out bad
+      - name: skill CLI exports the dungeon map kit opt-in
+        run: |
+          cd "$RUNNER_TEMP"
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --env cave --map-foes builtin --vfx none --out map
+          test -s map/env-cave.png && test -s map/map-foes/lendir-lumut.png && grep -q '"minorVersion": 10' map/manifest.json && grep -q '"cave_door_up_sealed"' map/manifest.json
+          ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --env forest --out bad
+          ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --map-foes jamur-racun --out bad
