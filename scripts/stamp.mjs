@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-for (const page of ['index.html', 'rpg.html', 'foes.html']) {
+for (const page of ['index.html', 'rpg.html', 'foes.html', 'map.html']) {
   const file = path.join(ROOT, page), html = fs.readFileSync(file, 'utf8');
   const out = html.replace(/(src|href)="([^"#:?]+\.(?:js|css))(?:\?v=[0-9a-f]*)?"/g, (m, attr, ref) =>
     `${attr}="${ref}?v=${crypto.createHash('sha1').update(fs.readFileSync(path.join(ROOT, ref), 'utf8').replace(/\r\n/g, '\n')).digest('hex').slice(0, 8)}"`);

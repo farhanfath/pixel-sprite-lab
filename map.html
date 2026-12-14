@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map · Pixel Sprite Lab: a top-down cave tileset and map walk sprites</title>
+<meta name="description" content="The Gua Lumut cave kit for a top-down 3/4 dungeon map (16 px tiles, 16x32 walls, open, closed and sealed doors on four sides), the moss slime's four-way map walk and the party leaders' attack in four directions, drawn live by the engine.">
+<link rel="canonical" href="https://pixel-sprite-lab.farhanfath.com/map.html">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<meta name="theme-color" content="#1d191e">
+<link rel="preload" href="assets/fonts/pixelify-sans-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="lab.css?v=7f1137b7">
+<style>
+  .map-grid { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+  .map-cell { display: grid; gap: 6px; justify-items: center; color: var(--muted); font-size: 12px; text-align: center; max-width: 130px; }
+  .map-cell canvas, .map-room canvas { image-rendering: pixelated; border: 2px solid var(--edge); background: var(--well); }
+  .map-cell code { font-size: 11px; word-break: break-all; }
+  .map-one { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-top: 14px; color: var(--muted); font-size: 13px; }
+  .map-one canvas { image-rendering: pixelated; }
+  .map-room { display: grid; gap: 10px; justify-items: start; }
+  .map-zoom { display: flex; gap: 14px; color: var(--muted); font-size: 14px; }
+  .map-room-wrap { max-width: 100%; overflow-x: auto; }
+</style>
+</head>
+<body>
+<header class="hero hero-sm">
+  <div class="wrap">
+    <nav class="tabs" aria-label="Pages">
+      <a href="./">Sprite Lab</a>
+      <a href="rpg.html">RPG Kit</a>
+      <a href="foes.html">Foes</a>
+      <a href="map.html" aria-current="page">Map</a>
+      <a href="https://github.com/farhanfath/pixel-sprite-lab">GitHub</a>
+    </nav>
+    <div class="hero-copy">
+      <h1>Map</h1>
+      <p class="lede">A top-down 3/4 dungeon map: the <code>cave</code> kit (16 px tiles, 16x32 walls, doors on all four sides) and map walk sprites. <span>Both are opt-in in the export (<code>--env cave</code>, <code>--map-foes builtin</code>); the default export does not change.</span></p>
+    </div>
+  </div>
+</header>
+
+<main class="wrap" id="map"></main>
+
+<footer class="wrap foot">
+  <p><a href="./">Sprite Lab</a> · <a href="rpg.html">RPG Kit</a> · <a href="foes.html">Foes</a> · <a href="https://github.com/farhanfath/pixel-sprite-lab/blob/main/LICENSE">MIT licence</a> · <a href="https://github.com/farhanfath/pixel-sprite-lab">GitHub</a></p>
+  <p id="err" class="err" hidden></p>
+</footer>
+
+<script src="skills/pixel-sprite-lab/engine/palette.js?v=f5c20520"></script>
+<script src="skills/pixel-sprite-lab/engine/raster.js?v=5879944c"></script>
+<script src="skills/pixel-sprite-lab/engine/parts-body.js?v=3c5dcf51"></script>
+<script src="skills/pixel-sprite-lab/engine/parts-hair.js?v=0c7fa272"></script>
+<script src="skills/pixel-sprite-lab/engine/parts-outfit.js?v=a5ce6433"></script>
+<script src="skills/pixel-sprite-lab/engine/parts-acc.js?v=cd9ad616"></script>
+<script src="skills/pixel-sprite-lab/engine/poses.js?v=0e1d0f7c"></script>
+<script src="skills/pixel-sprite-lab/engine/rpg.js?v=03b946fa"></script>
+<script src="skills/pixel-sprite-lab/engine/character.js?v=64e6a66d"></script>
+<script src="skills/pixel-sprite-lab/engine/env-kit.js?v=4b15723c"></script>
+<script src="skills/pixel-sprite-lab/engine/env-cave.js?v=61b1b230"></script>
+<script src="skills/pixel-sprite-lab/engine/atlas.js?v=8bf176ff"></script>
+<script src="skills/pixel-sprite-lab/engine/foes.js?v=74cf21bd"></script>
+<script src="skills/pixel-sprite-lab/engine/foes-map.js?v=3ed354f0"></script>
+<script src="skills/pixel-sprite-lab/presets.js?v=4446af15"></script>
+<script>
+(function () {
+  'use strict';
+  var SE = window.SpriteEngine, root = document.getElementById('map'), K = SE.Env.kits.cave, SEALED_MS = 260;
+  function canvasFor(w, h, z) { var c = document.createElement('canvas'); c.width = w * z; c.height = h * z; return c; }
+  function src(r) { var c = document.createElement('canvas'); c.width = r.w; c.height = r.h; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(r.data), r.w, r.h), 0, 0); return c; }
+  function paint(c, img) { var g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); }
+  function section(id, title, text) {
+    var s = document.createElement('section'); s.className = 'card'; s.id = id;
+    s.innerHTML = '<div class="sec-head"><h2></h2><p></p></div>';
+    s.querySelector('h2').textContent = title; s.querySelector('p').innerHTML = text;
+    root.appendChild(s); return s;
+  }
+  // a looping player: frames = [canvas], durs = [ms]; every player is repainted from one clock
+  var players = [];
+  function player(frames, durs, z, label) {
+    var c = canvasFor(frames[0].width, frames[0].height, z), total = durs.reduce(function (s, x) { return s + x; }, 0);
+    c.setAttribute('role', 'img'); c.setAttribute('aria-label', label);
+    players.push({ c: c, frames: frames, durs: durs, total: total, f: -1 });
+    return c;
+  }
+  function frameAt(durs, total, t) { t %= total; for (var f = 0; f < durs.length; f++) { t -= durs[f]; if (t < 0) return f; } return 0; }
+  function cell(parent, canvas, caption) { var d = document.createElement('div'); d.className = 'map-cell'; d.appendChild(canvas); d.insertAdjacentHTML('beforeend', caption); parent.appendChild(d); }
+
+  try {
+    var envFrames = {};
+    function envFrame(id, f) { var k = id + '|' + f; return envFrames[k] || (envFrames[k] = src(SE.Env.render(id, f))); }
+    function envPlayer(id, z) {
+      var n = K.items[id].frames || 1, fr = [], du = [];
+      for (var f = 0; f < n; f++) { fr.push(envFrame(id, f)); du.push(SEALED_MS); }
+      return player(fr, du, z, K.items[id].name);
+    }
+    var L = SE.Foes.byId('lendir-lumut'), MP = SE.MapFoes.POSES;
+    var lendir = {};
+    function lendirFrames(pose, dir) { var k = pose + '_' + dir; return lendir[k] || (lendir[k] = MP[pose].frames.map(function (_, f) { return src(SE.Foes.render(L, { pose: 'map_' + pose + '_' + dir, frame: f })); })); }
+    var lead = SE.presetById('farhan') || SE.PRESETS[0], LEADERS = ['warrior', 'wizard', 'archer'].map(function (c) { return { cls: c, p: SE.Rpg.applyClass(lead, c) }; });
+    var AT = SE.Poses.POSES.attack, IDLE = SE.Poses.POSES.idle, chars = {};
+    function charFrames(p, pose, dir) { var k = p.class + pose + dir; return chars[k] || (chars[k] = SE.Poses.POSES[pose].frames.map(function (_, f) { return src(SE.renderCharacter(p, { size: 'L', pose: pose, dir: dir, frame: f })); })); }
+
+    /* ---------- sample room: 12x8 tiles, a Lendir patrolling round the warrior, who swings in four directions ---------- */
+    var R = SE.EnvCave.sampleRoom(), RW = R.cols * 16, RH = R.rows * 16;
+    var sr = section('room', 'Sample room', 'Twelve by eight tiles of the cave kit: the north wall with its face, the side and south walls seen from above, the four inner corners, a rock (the four outer corners) and a door on each side: north and east <b>sealed</b> (the kawung seal pulses), west open, south closed. The Lendir hops a loop round the leader, who swings in each direction in turn. Sorted by the foot (anchor) row, so the Lendir goes behind the rock.');
+    sr.insertAdjacentHTML('beforeend', '<div class="map-room"><div class="map-zoom" role="radiogroup" aria-label="Zoom"><label><input type="radio" name="z" value="1"> 1x</label><label><input type="radio" name="z" value="3" checked> 3x</label><label><input type="radio" name="z" value="4"> 4x</label></div><div class="map-room-wrap"></div></div>');
+    var roomC = canvasFor(RW, RH, 3), scene = canvasFor(RW, RH, 1), bg = canvasFor(RW, RH, 1);
+    roomC.setAttribute('role', 'img'); roomC.setAttribute('aria-label', 'Sample cave room with a patrolling moss slime and the warrior leader');
+    sr.querySelector('.map-room-wrap').appendChild(roomC);
+    sr.querySelectorAll('input[name=z]').forEach(function (r) { r.addEventListener('change', function () { var z = +r.value; roomC.width = RW * z; roomC.height = RH * z; }); });
+    var bgG = bg.getContext('2d'), still = [];
+    R.tiles.forEach(function (t) {
+      var at = SE.EnvCave.place(t.id, t.col, t.row), it = K.items[t.id];
+      if (/^cave_floor/.test(t.id)) bgG.drawImage(envFrame(t.id, 0), at.x, at.y);
+      else still.push({ foot: (t.row + 1) * 16, id: t.id, x: at.x, y: at.y, n: it.frames || 1 });
+    });
+    // the patrol: feet waypoints, a pause on each corner; 22 px a second
+    var PATH = [[40, 104], [112, 104], [112, 58], [40, 58]], SPEED = 22, PAUSE = 640, legs = [], tot = 0;
+    PATH.forEach(function (a, i) {
+      var b = PATH[(i + 1) % PATH.length], len = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]), ms = len / SPEED * 1000;
+      var dir = b[0] > a[0] ? 'right' : b[0] < a[0] ? 'left' : b[1] > a[1] ? 'down' : 'up';
+      legs.push({ a: a, b: b, ms: ms, dir: dir, t0: tot }); tot += ms + PAUSE;
+    });
+    function slimeAt(t) {
+      t %= tot;
+      for (var i = 0; i < legs.length; i++) {
+        var g = legs[i], u = t - g.t0;
+        if (u < g.ms) { var k = u / g.ms; return { x: g.a[0] + (g.b[0] - g.a[0]) * k, y: g.a[1] + (g.b[1] - g.a[1]) * k, pose: 'walk', dir: g.dir, t: u }; }
+        if (u < g.ms + PAUSE) return { x: g.b[0], y: g.b[1], pose: 'idle', dir: legs[(i + 1) % legs.length].dir, t: u - g.ms };
+      }
+      return { x: PATH[0][0], y: PATH[0][1], pose: 'idle', dir: 'right', t: 0 };
+    }
+    var LEAD = [76, 86], SWING = AT.frames.reduce(function (s, x) { return s + x; }, 0) + 700, DIRS = SE.Poses.DIRS;
+    var anchorL = SE.Foes.marks(L).anchor, anchorC = { x: 16, y: 46 };
+    function drawRoom(now) {
+      var g = scene.getContext('2d');
+      g.drawImage(bg, 0, 0);
+      var s = slimeAt(now), sf = lendirFrames(s.pose, s.dir), si = frameAt(MP[s.pose].frames, MP[s.pose].frames.reduce(function (a, b) { return a + b; }, 0), s.t);
+      var k = Math.floor(now / SWING) % 4, u = now % SWING, w = LEADERS[0].p, swingF = u < SWING - 700 ? frameAt(AT.frames, SWING - 700, u) : -1;
+      var leadImg = swingF >= 0 ? charFrames(w, 'attack', DIRS[k])[swingF] : charFrames(w, 'idle', DIRS[k])[frameAt(IDLE.frames, IDLE.frames.reduce(function (a, b) { return a + b; }, 0), u)];
+      var list = still.map(function (o) { return { foot: o.foot, draw: function () { g.drawImage(envFrame(o.id, o.n > 1 ? Math.floor(now / SEALED_MS) % o.n : 0), o.x, o.y); } }; });
+      list.push({ foot: Math.round(s.y), draw: function () { g.drawImage(sf[si], Math.round(s.x - anchorL.x), Math.round(s.y - anchorL.y)); } });
+      list.push({ foot: LEAD[1], draw: function () { g.drawImage(leadImg, LEAD[0] - anchorC.x, LEAD[1] - anchorC.y); } });
+      list.sort(function (a, b) { return a.foot - b.foot; }).forEach(function (o) { o.draw(); });
+      paint(roomC, scene);
+    }
+
+    /* ---------- the kit ---------- */
+    var sk = section('tiles', 'Cave kit (Gua Lumut)', 'Every item of <code>--env cave</code> at 3x, with its id, size and the tiles it blocks (<code>footprint</code>; none = walkable). Tiles have no outline so they join edge to edge; every pixel is one ramp step of a cave material. The real size is below.');
+    var grid = document.createElement('div'); grid.className = 'map-grid'; sk.appendChild(grid);
+    var one = document.createElement('div'); one.className = 'map-one'; sk.appendChild(one);
+    K.list.forEach(function (id) {
+      var it = K.items[id], fp = it.footprint ? it.footprint.w + 'x' + it.footprint.h : 'none';
+      cell(grid, envPlayer(id, 3), '<code>' + id.replace(/^cave_/, '') + '</code><span>' + it.w + 'x' + it.h + ' · blocks ' + fp + (it.frames ? ' · ' + it.frames + ' frames' : '') + '</span>');
+      one.appendChild(envPlayer(id, 1));
+    });
+    one.appendChild(document.createTextNode('1x'));
+
+    /* ---------- the Lendir's map walk ---------- */
+    var sl = section('lendir', 'Lendir Lumut on the map', 'The battle slime itself (32x24, two tiles wide beside a 32x48 leader), facing four ways: a short idle and a four-frame hop (squash, take off, top, land). Front shows the face, back only the moss, the side views turn the face. At 4x, the real size below.');
+    var lg = document.createElement('div'); lg.className = 'map-grid'; sl.appendChild(lg);
+    var l1 = document.createElement('div'); l1.className = 'map-one'; sl.appendChild(l1);
+    Object.keys(MP).forEach(function (pose) {
+      SE.MapFoes.DIRS.forEach(function (dir) {
+        cell(lg, player(lendirFrames(pose, dir), MP[pose].frames, 4, 'Lendir ' + pose + ' ' + dir), '<code>' + pose + '_' + dir + '</code>');
+        l1.appendChild(player(lendirFrames(pose, dir), MP[pose].frames, 1, 'Lendir ' + pose + ' ' + dir + ', real size'));
+      });
+    });
+    l1.appendChild(document.createTextNode('1x'));
+
+    /* ---------- the leaders' attack ---------- */
+    var sa = section('attack', 'Leader attack, four directions', 'The map swing (GDD 4b) is the existing <code>attack_&lt;dir&gt;</code> animation of the 32x48 sheet, for each leader class. At 2x.');
+    LEADERS.forEach(function (L2) {
+      var row = document.createElement('div'); row.className = 'map-grid'; row.style.marginBottom = '12px'; sa.appendChild(row);
+      DIRS.forEach(function (dir) {
+        var fr = charFrames(L2.p, 'attack', dir), du = AT.frames.slice(); du[du.length - 1] += 500;
+        cell(row, player(fr, du, 2, L2.cls + ' attack ' + dir), '<code>' + L2.cls + ' attack_' + dir + '</code>');
+      });
+    });
+
+    var t0 = performance.now();
+    (function tick(now) {
+      var t = now - t0;
+      players.forEach(function (p) { var f = frameAt(p.durs, p.total, t); if (f !== p.f) { p.f = f; paint(p.c, p.frames[f]); } });
+      drawRoom(t);
+      requestAnimationFrame(tick);
+    })(t0);
+  } catch (e) { var el = document.getElementById('err'); el.hidden = false; el.textContent = 'Error: ' + e.message; throw e; }
+})();
+</script>
+</body>
+</html>
