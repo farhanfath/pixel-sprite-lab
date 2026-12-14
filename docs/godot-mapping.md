@@ -1,6 +1,6 @@
 # Mapping Pixel Sprite Lab output to Godot 4
 
-This is a plan, not an exporter. It says how the files `export-sheet.mjs` writes (sprite sheets, `manifest.json` 1.4 with `status`, and `skills` when exported with `--skills`) become Godot 4 resources and nodes for a side-view, turn-based battle. A `--godot` option that writes these resources is planned for the next stage (see the end); nothing here exists in Godot form yet.
+This is a plan, not an exporter. It says how the files `export-sheet.mjs` writes (sprite sheets, `manifest.json` 1.4 with `status`, and `skills` when exported with `--skills`) become Godot 4 resources and nodes for a side-view, turn-based battle. Round B added `--godot` (manifest 1.11, section 5): not `.tres` resources but the data a game needs to build them at run time from PNG + JSON (ELYVANE's `src/view/sprite_lab.gd` does). The tested GDScript in this repository is `docs/godot/fx_sheet.gd`.
 
 Coordinates in the manifest are pixels from a frame's top-left corner. Times are milliseconds. Godot wants seconds, so divide by 1000.
 
@@ -27,7 +27,7 @@ Frame events (`frames[i].events: [{ type, x, y }]`) do not exist in `SpriteFrame
 
 ## 1a. Foes (`--foes`, manifest 1.8; a boss's phase 2, 1.9)
 
-**Not built yet:** nothing in the repository reads `manifest.foes` in Godot today, and the planned `--godot` exporter does not cover foes yet. Round A3 checked only that Godot 4.8 can load the boss: a throwaway headless script outside the repository read a 1.9 manifest and `foes-96x80/naga-gua.png`, built `SpriteFrames` from the 11 animations with `AtlasTexture` regions (frame counts, loops, `hold`, `hit`/`release` events) and saved the held frames pixel-identical to the sheet. The plan:
+Foes are on the `--godot` path as they are (section 5): their sizes have what a runtime `SpriteFrames` builder needs, and `npm test` checks them as one reads them. Round A3 checked only that Godot 4.8 can load the boss: a throwaway headless script outside the repository read a 1.9 manifest and `foes-96x80/naga-gua.png`, built `SpriteFrames` from the 11 animations with `AtlasTexture` regions (frame counts, loops, `hold`, `hit`/`release` events) and saved the held frames pixel-identical to the sheet. The plan:
 
 - **Same structure as characters.** `manifest.foes[id].sizes["WxH"]` is built like a character size: `sheet`, `frameW`/`frameH`, `anchor`, `animations` with frames, durations, `loop`, `hold` and events (`hit` on attack frame 2 with its hitbox, `release` on cast frame 2). Build its `SpriteFrames` the same way as in section 1.
 - **One size and one direction.** Each foe has exactly one size, the one key of `sizes` (for example `"32x24"`, `"64x40"`). Read the key rather than assuming `32x48`. The only direction is `right` (`idle_right`, `attack_right`, ...). Foes stand on the left of the battle facing right; a foe that has to face left can use `flip_h` with `offset.x = anchor.x - frameW`.
@@ -210,7 +210,7 @@ Turn loop, as in the RPG Kit: order the living units by speed each round; at the
 
 ## 4a. Dungeon map: cave kit and map walk (1.10, opt-in)
 
-**Not built yet in Godot form.** There is no TileSet `.tres`, no autotile and no importer for `envKits` or `mapFoes`: that is round B (with the `--godot` exporter below) and has not started. What exists is the export (`--env cave`, `--map-foes builtin`) and the page `map.html`. For the one-room prototype (GDD v0.4 section 8) the plan is placeholder tiles made in Godot plus the Lendir sheet; until round B, this is how the manifest maps by hand:
+There is no TileSet `.tres` and no autotile, on purpose: the game picks tiles by name from `manifest.env.cave` (`--godot`, section 5) and draws them itself. How `envKits` (`--env cave`) and `mapFoes` map by hand:
 
 - **Tiles.** `manifest.envKits.cave` items are built like `env` items. Every item is whole tiles (16 px). Floors (`cave_floor_a/b`, footprint `null`) go on a floor `TileMapLayer`. Walls, corners and doors go on a second layer, or as `Sprite2D` children of a `y_sort_enabled` node when they must sort against characters: draw an item with its top-left at `(col * 16, (row + 1) * 16 - h)` (`col` = leftmost tile, `row` = bottom tile), sort on its anchor (bottom centre). A 16x32 wall therefore covers its own tile and the one above it.
 - **Collision.** `footprint { w, h }` = the tiles that block walking, bottom row on `row`, from `col`; give those cells a physics polygon in the TileSet (or a `StaticBody2D`). `null` = walkable (floors, open doors).
@@ -218,15 +218,15 @@ Turn loop, as in the RPG Kit: order the living units by speed each round; at the
 - **Map foes.** `manifest.mapFoes[id]` is built like a character size: one `SpriteFrames` with `idle_<dir>` and `walk_<dir>` (all looping) for `down`, `up`, `left`, `right`, `offset = -anchor`. Move the node while `walk_<dir>` plays (one hop per 460 ms cycle). The frame is the battle foe's own size (Lendir 32x24), so the battle can use `manifest.foes[id]` for the same creature.
 - **Leader swing.** `characters[id].sizes["32x48"].animations["attack_<dir>"]` (4 frames, `hit` event on frame 2) in the facing direction; nothing new is exported for it.
 
-## 5. Planned exporter (`--godot`, next stage)
+## 5. `--godot` (round B, manifest 1.11)
 
-Not built yet. The plan:
+`--godot` adds, next to the normal export and only when asked for, what a game needs to load the folder at run time as `res://assets/sprite_lab/` (paths in the manifest are relative to it). PNG + JSON only: no `.tres`, `.tscn`, TileSet, autotile, plugin, GDExtension or C#, and nothing that needs an editor import step beyond the PNGs (import them with Filter Nearest, as `manifest.godot.textureFilter` says).
 
-- `--godot <dir>` next to the normal export, no new dependencies, text resources only:
-  - `characters/<id>.tres`: `SpriteFrames` with `ext_resource` links to the PNGs and one `AtlasTexture` sub-resource per frame (the mapping in section 1), plus `<id>_events.json` or a `Resource` with the frame events.
-  - `vfx/<name>.tres` and `status.tres`: the same for effects and status overlays.
-  - `sfx/*.wav` are already written by `--skills`; the exporter would add their `.import` defaults and the audio track keys to the skill `Animation`.
-  - `skills/<id>.tres`: the preset as a `Resource` (or the JSON as is) and `skill_player.gd`, which builds the `Animation` at run time because `travel` and facing are only known then.
-  - `battle_rules.gd`: a port of `engine/battle.js` (turn order, ticks, damage roll, AI) with the same seeded results, checked against the JS version.
-- `npm test` would parse the written `.tres` files back (header, resource ids, every region inside its sheet) and compare frame counts and times with the manifest.
-- Open questions for that stage: one `SpriteFrames` per character or per size, how to ship hex-coloured effects, and whether skill `Animation` resources should be baked per facing.
+- **One builder for everything.** Every sized entry (`characters[id].sizes[...]`, `foes[id].sizes[...]`, `status.sizes[...]`, `mapFoes[id]`, `vfx[name].sizes[...]` and `env.cave`) has `sheet` and `animations` whose frames are `{ x, y, w, h, duration }` in ms with `loop` and `hold`: one `SpriteFrames` per sheet, one `AtlasTexture` per frame, speed `manifest.godot.fps` (10) and frame duration `duration / 100`. Body sprites: `centered = false`, `offset = -anchor`, the node on the feet.
+- **Cave tiles** (`env.cave.tiles[name]`, on `env.cave.sheet` = `env-cave-godot.png`): `{ item, x, y, w, h, anchor, footprint, animation? }` by the names the game uses: `floor_a`, `floor_b`, `wall_straight_<n|s|w|e>`, `wall_corner_outer_<nw|ne|sw|se>`, `wall_corner_inner_<nw|ne|sw|se>`, `door_<up|down|left|right>_<open|closed|sealed>`, `rock`. Placement and `footprint` as in section 4a (`rock` = 16×32, blocks 1×2: the template's `o`). Floors on the ground layer; walls, rocks and doors y-sorted with the characters on their anchor. A sealed door animates: its tile names its animation (same name).
+- **Interactive objects** (`env.cave.objects[name]`): `{ frameW, frameH, anchor, states: { <state>: { animation, footprint } } }` for `door_<side>` (`open` walkable, `closed`, `sealed`), `chest` and `chest_relic` (`closed`, `open`) and `campfire` (`lit`). One `AnimatedSprite2D` per object with the `SpriteFrames` of `env.cave` (all `<object>_<state>` animations in one): play `states[state].animation`; `chest_open` is one-shot and holds its last frame; the collision is the state's `footprint` (tiles, as for tiles). The game's core decides the state; the view picks the name.
+- **Map foes**: `mapFoes[id].footprint` = the collision box `{ x, y, w, h }` in px from the frame's top-left, on the feet (`Rect2(position - anchor + Vector2(x, y), Vector2(w, h))`).
+- **Effects**: `fxSheets[id].at` on every sheet (`ground`, `contact`, `group`), and `--fx-sheets` copies `fx-sheets/<id>.json` next to the PNG with `meta.spriteLab.at`, which `FxSheet.load_sheet` returns as `at`. Every skill element has its engine effect sheet: a hex element `#9a6ae0` is `vfx["9a6ae0"]`.
+- **Status icons**: `status.icons` = 7×7 icons in `status-icons.png`, `icons[status] = { x, y, w, h }`.
+
+Not covered: skill `Animation` resources (built at run time from the preset, section 3) and a port of the battle rules.
