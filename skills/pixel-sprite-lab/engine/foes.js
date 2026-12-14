@@ -12,7 +12,9 @@
   var SE = g.SpriteEngine || (g.SpriteEngine = {});
 
   var FORMAT = 'pixel-sprite-foe', VERSION = 1;
-  var ORDER = ['idle', 'attack', 'cast', 'hurt', 'ko'], NEED = ['idle', 'hurt', 'ko'];
+  // phase2 (round A3, a boss): listing it gives every other pose a phase-2 variant ("<pose>_p2") and adds the one-shot
+  // transition "phase2", held on its last frame
+  var ORDER = ['idle', 'attack', 'cast', 'hurt', 'ko', 'phase2'], NEED = ['idle', 'hurt', 'ko'];
   // attack/cast/hurt/ko keep the character timings, so one skill preset's phases fit heroes and foes alike
   var CP = SE.Poses.POSES;
   var POSES = {
@@ -20,7 +22,8 @@
     attack: { frames: CP.attack.frames.slice(), loop: false, hit: CP.attack.hit },
     cast: { frames: CP.cast.frames.slice(), loop: false, release: CP.cast.release },
     hurt: { frames: CP.hurt.frames.slice(), loop: false },
-    ko: { frames: CP.ko.frames.slice(), loop: false, hold: true }
+    ko: { frames: CP.ko.frames.slice(), loop: false, hold: true },
+    phase2: { frames: [220, 180, 320, 420], loop: false, hold: true }
   };
 
   function mix(a, b, t) {
@@ -441,6 +444,173 @@
     return 0;
   }
 
+  /* ---------- serpent: the cave dragon boss (round A3), a chain of circles along a spline (plan 96x96, ground row 93) ----------
+     The tail lies on the floor behind it, the body coils up and back, the neck rises forward to a crowned head facing right
+     (a Javanese naga makuta). Each body section is one part shaded as a tube lit from the top left, pale belly plates on the
+     inner side, red fins on the back. per frame: ph breathing phase, hx/hy head offset (the neck bends to follow it), jaw (0
+     shut .. 1.4 wide), down (0 coiled .. 1 lying on the floor), eyes (open | shut | ko), swell (chest), flame (breath at the
+     mouth), glow (crown alight; phase 2 draws every pose with glow 1). */
+  var SERP = {
+    idle: [{ ph: 0 }, { ph: 1, hx: 1, hy: -2 }, { ph: 2, hx: 2, hy: -3.5, jaw: 0.15 }, { ph: 3, hx: 1, hy: -1.5 }],
+    attack: [{ hx: -6, hy: -3, jaw: 0.3, swell: 0.5 }, { hx: -2, hy: -1, jaw: 1.4 }, { hx: 6, hy: 4, jaw: 0.1 }, { hx: 2, hy: 2, jaw: 0.2 }],
+    cast: [{ hx: -2, hy: -2, swell: 0.6 }, { hx: -5, hy: -3.5, swell: 1.2, jaw: 0.2, throat: 1 }, { hx: -3, hy: 1, jaw: 1.4, flame: 1 }, { hx: -2, hy: 0, jaw: 0.5, flame: 0.45 }],
+    hurt: [{ hx: -5, hy: -1, jaw: 0.6, eyes: 'shut' }, { hx: -3, jaw: 0.3, eyes: 'shut' }, { hx: -1 }],
+    ko: [{ hx: -2, hy: 2, down: 0.12, jaw: 0.4, eyes: 'shut' }, { down: 0.45, jaw: 0.6, eyes: 'shut' }, { down: 0.85, jaw: 0.4, eyes: 'ko' }, { down: 1, jaw: 0.2, eyes: 'ko' }],
+    // phase 2 starts: it bows, rears up and roars while the crown lights up, then stands lit (held)
+    phase2: [{ hx: -2, hy: 2, eyes: 'shut', glow: 0.2 }, { hx: -4, hy: -3, jaw: 0.3, swell: 1, glow: 0.5 }, { hx: 1, hy: -2, jaw: 1.4, glow: 1 }, { hx: 1, hy: -1, glow: 1 }]
+  };
+  //            x    y    radius: tail on the floor behind (right), a coil (left, up, over the top, down the front), the neck up to the head
+  var SPINE = [[82, 90.5, 1.2], [70, 90.5, 3], [54, 89.5, 5], [36, 87.5, 6.6], [20, 80, 7.6], [17, 66, 8], [27, 56, 8], [43, 58, 7.6],
+    [52, 69, 7.2], [61, 64, 6.8], [62, 53, 6.2], [57, 44, 5.8], [55, 36, 5.6], [58, 31, 5.6]];
+  // ko: slumped, the neck along the floor and the head lying on it
+  var SPINE_DOWN = [[82, 90.5, 1.2], [70, 90.5, 3], [54, 89.5, 5], [36, 88, 6.6], [21, 85, 7.4], [17, 77, 7.8], [24, 71, 7.8], [36, 75, 7.6],
+    [43, 83, 7.2], [48, 87, 6.6], [52, 87.5, 6.2], [55, 86.5, 5.8], [57, 85, 5.6], [58, 83, 5.6]];
+  var NECK = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1, 0.3, 0.55, 0.8, 1], CUTS = [5, 9, 14];  // sections tail..P4, P4..P8, P8..neck end
+  function catmull(P, i, t) {
+    var a = P[Math.max(0, i - 1)], b = P[i], c = P[Math.min(P.length - 1, i + 1)], d = P[Math.min(P.length - 1, i + 2)], t2 = t * t, t3 = t2 * t;
+    return [0, 1, 2].map(function (k) { return 0.5 * (2 * b[k] + (-a[k] + c[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t2 + (-a[k] + 3 * b[k] - 3 * c[k] + d[k]) * t3); });
+  }
+  function serpent(cv, M, F, q, ev) {
+    var k = M.W / 96, kh = M.H / 96, s = Math.min(k, kh), ph = (q.ph || 0) * Math.PI / 2, dn = q.down || 0, glow = q.glow || 0;
+    function X(x) { return M.cx + (x - 48) * k; }
+    function Y(y) { return M.footY - (93 - y) * kh; }
+    cv.def('flame', mix(F.colors.eye, '#ff6a2a', 0.45));
+    cv.def('lit', mix(F.colors.accent, '#fff09a', 0.55));
+    // breathing: a ripple runs down the coil, the chest swells, the tail tip flicks; the neck bends toward the head offset
+    var P = SPINE.map(function (p, i) {
+      var D = SPINE_DOWN[i], bx = p[0] + (D[0] - p[0]) * dn, by = p[1] + (D[1] - p[1]) * dn, r = p[2] + (D[2] - p[2]) * dn;
+      var rip = i >= 4 && i <= 8 ? Math.sin(ph + i) * 0.8 * (1 - dn) : 0, flick = i === 0 ? Math.sin(ph + Math.PI) * 1.4 * (1 - dn) : 0;
+      var sw = i >= 4 && i <= 9 ? 1 + Math.sin(ph) * 0.03 + (q.swell || 0) * 0.05 : 1;
+      return [X(bx + rip * 0.6 + (q.hx || 0) * NECK[i]), Y(by + rip * 0.5 + flick + (q.hy || 0) * NECK[i]), r * s * sw];
+    });
+    cv.groundShadow(M.cx - 4 * k, M.footY + 1.3, 36 * k, 2 * kh, 84);
+    // rasterise each section: light level and belly per pixel, commit it as one part, then set the levels
+    var W = M.W, H = M.H, arc = 0, last = null, fins = [], sec0 = 0, belly = cv.mi('belly');
+    CUTS.forEach(function (end, si) {
+      var lvl = new Int8Array(W * H), bel = new Uint8Array(W * H), mk = cv.mask();
+      for (var i = sec0; i < end && i < P.length - 1; i++) for (var t = 0; t < 1; t += 0.04) {
+        var c = catmull(P, i, t), n = catmull(P, i, t + 0.04), tx = n[0] - c[0], ty = n[1] - c[1], tl = Math.hypot(tx, ty) || 1;
+        tx /= tl; ty /= tl;
+        var nx = -ty, ny = tx, r = c[2];  // (nx, ny): the belly side
+        if (last) arc += Math.hypot(c[0] - last[0], c[1] - last[1]);
+        last = c;
+        if (i >= 2 && Math.round(arc) % Math.round(5 * s) === 0 && (!fins.length || arc - fins[fins.length - 1].arc > 3 * s)) fins.push({ x: c[0] - nx * r, y: c[1] - ny * r, nx: -nx, ny: -ny, tx: tx, ty: ty, arc: arc });
+        for (var y = Math.floor(c[1] - r - 1); y <= Math.ceil(c[1] + r + 1); y++) for (var x = Math.floor(c[0] - r - 1); x <= Math.ceil(c[0] + r + 1); x++) {
+          if (x < 0 || y < 0 || x >= W || y >= H || y > M.footY) continue;
+          var dx = x + 0.5 - c[0], dy = y + 0.5 - c[1];
+          if (dx * dx + dy * dy > r * r) continue;
+          var j = y * W + x, ux = dx / r, uy = dy / r, li = -0.62 * ux - 0.78 * uy, side = ux * nx + uy * ny;
+          mk.d[j] = 1;
+          lvl[j] = li > 0.5 ? 4 : li > -0.25 ? 3 : li > -0.7 ? 2 : 1;
+          bel[j] = side > 0.38 ? 1 + (Math.round(arc / (2.2 * s)) % 2) : 0;
+        }
+      }
+      var pid = cv.commit(mk, 'body', { hi: 'none', sh: 'none' });
+      each(cv, pid, function (x, y, j) {
+        cv.l[j] = lvl[j] || 3;
+        if (bel[j]) { cv.m[j] = belly; cv.l[j] = Math.max(1, Math.min(4, lvl[j] + (bel[j] === 2 ? -1 : 0))); }
+      });
+      // scales: a sparse staggered grid of dark pixels with a lit one above, on the back side only
+      each(cv, pid, function (x, y, j) {
+        if (bel[j] || cv.m[j] === belly || y % 3 !== 1 || (x + (Math.floor(y / 3) % 2) * 2) % 4 !== 0 || cv.l[j] < 3) return;
+        cv.l[j]--; if (y > 0 && cv.p[j - W] === pid && cv.l[j - W] === 3) cv.l[j - W] = 4;
+      });
+      if (q.throat && si === 2) each(cv, pid, function (x, y, j) { if (cv.m[j] === belly && y < P[13][1] + 12 * kh && cv.l[j] >= 2) { cv.m[j] = cv.mi('flame'); } });
+      sec0 = end - 1;
+    });
+    // dorsal fins along the back, behind the body (tail end small, neck tall); phase 2 tips them with light
+    fins.forEach(function (f, i) {
+      if (f.arc < 14 * s) return;
+      var hgt = (2 + 3.2 * Math.min(1, f.arc / (110 * s))) * s * (1 - dn * 0.4), w = 1.8 * s;
+      var bx = f.x - f.nx * 0.8, by = f.y - f.ny * 0.8;
+      var fm = cv.mask().poly([[bx - f.tx * w, by - f.ty * w], [bx + f.tx * w, by + f.ty * w], [bx + f.nx * hgt - f.tx * w * 1.3, by + f.ny * hgt - f.ty * w * 1.3]]);
+      ground(fm, M);
+      var mp = cv.commit(fm, 'fin', { hi: 'tl', sh: 'br', behind: true });
+      if (i % 2) each(cv, mp, function (x, y, j) { if (cv.l[j] === 3) cv.l[j] = 2; });
+      if (glow > 0.9) each(cv, mp, function (x, y, j) { if (cv.l[j] >= 3) cv.m[j] = cv.mi('flame'); });
+    });
+    head(cv, M, F, q, ev, X, Y, s * HS, k, kh, P[13][0], P[13][1], glow);
+  }
+  var HS = 1.3;  // the head is drawn this much larger than its plan, so it reads at 1x
+  // the head at the neck's end (nx, ny in px), facing right: drawn on its own plan with the neck end at 64,22, scaled by HS. A
+  // short deep muzzle with an upturned lip curl, a heavy brow over a slit eye, jaws hinged at the back, horns swept back, the
+  // makuta crown on top
+  function head(cv, M, F, q, ev, X, Y, s, k, kh, nx, ny, glow) {
+    k *= HS; kh *= HS;
+    function HX(x) { return nx + (x - 64) * k; } function HY(y) { return ny + (y - 22) * kh; }
+    function HP(list) { return list.map(function (p) { return [HX(p[0]), HY(p[1])]; }); }
+    var ja = (q.jaw || 0) * 0.3, ca = Math.cos(ja), sa = Math.sin(ja);
+    function J(list) { return HP(list.map(function (p) { var dx = p[0] - 62, dy = p[1] - 25; return [62 + dx * ca - dy * sa, 25 + dx * sa + dy * ca]; })); }
+    var eyes = q.eyes || 'open';
+    // two horns swept back behind the head
+    [[[59, 15.6], [62.5, 13], [58, 11.6], [53.5, 10.4], [49, 10.6], [46.5, 12], [50.5, 11.8], [55, 13.4]],
+      [[61, 13.4], [64.5, 11.2], [61, 8.4], [57, 5.8], [52.5, 4.6], [50, 5.6], [54, 6.6], [58, 10]]].forEach(function (h, i) {
+      var hp = cv.commit(cv.mask().poly(HP(h)), 'fang', { hi: 'tl', sh: 'br', behind: true, dl: i ? 0 : -1 });
+      each(cv, hp, function (x, y, j) { if (x > HX(57) && cv.l[j] > 1) cv.l[j]--; });  // darker toward the root
+    });
+    // mouth, lower jaw (turned open about its hinge), then the skull and muzzle over them
+    var lowTop = [[61, 25], [70, 25.6], [78, 25.2], [83, 24.8]];
+    if (q.jaw) cv.commit(cv.mask().poly(HP([[61, 24], [84, 23.6]]).concat(J(lowTop.slice().reverse()))), 'fin', { lv: 1, cast: false });
+    var jaw = cv.mask().poly(J(lowTop.concat([[83.5, 26.6], [77, 28.6], [69, 29.6], [62, 29]])));
+    var jp = cv.commit(ground(jaw, M), 'body', { hi: 'none', sh: 'br' });
+    each(cv, jp, function (x, y, j) { var b = J([[70, 28.6]])[0]; if (y >= b[1] - 0.5) { cv.m[j] = cv.mi('belly'); cv.l[j] = 2; } });
+    var skull = cv.mask().ell(HX(66), HY(19.5), 8 * s, 7.4 * s).ell(HX(72.5), HY(12.8), 4.2 * s, 2.8 * s)
+      .poly(HP([[63, 14], [70, 13.4], [76, 14.6], [80.5, 16], [84, 17.8], [85.5, 20.6], [84.4, 23.4], [78, 24.4], [70, 25.4], [60, 25]]));
+    var spid = cv.commit(ground(skull, M), 'body', { hi: 'top', sh: 'br', deep: true });
+    form(cv, spid, 0.8, 0.92);
+    // the upper lip curls up at the tip of the muzzle (ukel), a nostril behind it, ridges on the muzzle
+    var curl = cv.mask().path(HP([[82.5, 17.5], [85, 15.6], [86.2, 13.2], [85, 11.8], [83.6, 12.6]]), 1.5 * s);
+    cv.commit(curl, 'body', { hi: 'tl', sh: 'br' });
+    cv.dot(HX(82.6), HY(18.6), 'body', 1, true); cv.dot(HX(83.4), HY(18.6), 'body', 1, true);
+    [[76, 15.4], [79, 16.4]].forEach(function (p) { cv.dot(HX(p[0]), HY(p[1]), 'body', 4, true); });
+    // fangs: upper ones hang from the muzzle, lower ones stand on the jaw
+    [[83, 24, 2], [78.5, 24.4, 2], [73, 25, 1]].forEach(function (f) { for (var n = 0; n < Math.max(1, Math.round(f[2] * s)); n++) cv.dot(HX(f[0]), HY(f[1]) + n, 'fang', n ? 3 : 4); });
+    if (q.jaw) J([[81.5, 24.4], [76, 24.8]]).forEach(function (p) { cv.dot(p[0], p[1], 'fang', 4); if (q.jaw > 0.6) cv.dot(p[0], p[1] - 1, 'fang', 3); });
+    // the eye under a heavy brow: a slit pupil, shut (a dark line) or ko (x)
+    var ex = HX(70.5), ey = HY(17.2);
+    if (eyes === 'open') {
+      [[0, 0, 4], [1, 0, 4], [2, 0, 4], [3, 0, 3], [0, 1, 3], [1, 1, 3], [2, 1, 2], [3, 1, 2]].forEach(function (e) { cv.dot(ex + e[0], ey + e[1], 'eye', e[2]); });
+      cv.dot(ex + 2, ey, 'body', 1); cv.dot(ex + 2, ey + 1, 'body', 1);
+    } else if (eyes === 'shut') { cv.dot(ex, ey + 1, 'body', 1); cv.dot(ex + 1, ey + 1, 'body', 1); cv.dot(ex + 2, ey, 'body', 1); }
+    else { cv.dot(ex, ey - 1, 'body', 1); cv.dot(ex + 2, ey - 1, 'body', 1); cv.dot(ex + 1, ey, 'body', 1); cv.dot(ex, ey + 1, 'body', 1); cv.dot(ex + 2, ey + 1, 'body', 1); }
+    cv.commit(cv.mask().path(HP([[76.5, 15.6], [73.5, 14.8], [70, 15.2], [67, 16]]), 1.4 * s), 'body', { lv: 1, over: true, cast: false });
+    // whisker (barbel) from the lip, curling down and back under the jaw; the ear ornament (sumping), a gold curl
+    cv.commit(ground(cv.mask().path(HP([[80, 25], [79.5, 30.5], [76.5, 34.6], [72.5, 37.4]]), Math.max(1, 1.1 * s)), M), 'accent', { hi: 'tl', sh: 'none', lv: 3, cast: false });
+    cv.commit(ground(cv.mask().path(HP([[61, 22], [57, 25], [56.5, 29.5], [59, 31.5], [61, 30]]), 1.8 * s), M), 'accent', { hi: 'tl', sh: 'br' });
+    // crown (makuta): a peaked tier leaning back, a three-point front plate (jamang), a band over the brow, a gem;
+    // alight (glow) it turns pale gold and sparks hang beside it
+    var cm = glow > 0.4 ? 'lit' : 'accent', TIER = HP([[55.5, 13.5], [66, 13], [65, 9], [61.5, 6], [58, 4], [56.5, 7], [54.5, 10]]);
+    var PLATE = HP([[63, 14.2], [72, 14.2], [72.5, 10.5], [71, 11.6], [70.2, 7.6], [68.6, 11], [67.2, 8.2], [66, 11.4], [64, 10]]);
+    var tp = cv.commit(cv.mask().poly(TIER), cm, { hi: 'tl', sh: 'br' });
+    each(cv, tp, function (x, y, j) { if (Math.abs(y + 0.5 - HY(9.6)) < 0.55) cv.l[j] = glow > 0.4 ? 2 : 1; });
+    var pp = cv.commit(cv.mask().poly(PLATE), cm, { hi: 'tl', sh: 'br' });
+    each(cv, pp, function (x, y, j) { if (y >= HY(12.8)) cv.l[j] = glow > 0.4 ? 3 : 2; });
+    cv.commit(cv.mask().rect(Math.round(HX(54)), Math.round(HY(13)), Math.round(18 * k), Math.max(1, Math.round(1.2 * kh))), cm, { lv: 4, over: true, cast: false });
+    var gx = HX(68), gy = HY(11.4);
+    cv.dot(gx, gy, 'gem', 4); cv.dot(gx + 1, gy, 'gem', glow > 0.4 ? 4 : 2); cv.dot(gx, gy + 1, 'gem', glow > 0.4 ? 3 : 2); cv.dot(gx + 1, gy + 1, 'gem', glow > 0.4 ? 2 : 1);
+    if (glow > 0.4) {
+      // a ring of fire-light hugging the crown, and sparks beside it
+      var cr = cv.mask().poly(TIER).poly(PLATE);
+      for (var yy = 1; yy < cv.h - 1; yy++) for (var xx = 1; xx < cv.w - 1; xx++) {
+        var jj = yy * cv.w + xx;
+        if (cv.m[jj] >= 0 || !(cr.has(xx + 1, yy) || cr.has(xx - 1, yy) || cr.has(xx, yy + 1) || cr.has(xx, yy - 1))) continue;
+        if (yy < HY(13)) cv.dot(xx, yy, 'flame', glow > 0.9 ? 4 : 3);
+      }
+      var sp = [[52, 5], [75, 6.5], [50.5, 9], [76.5, 10.5]], on = ((q.ph || 0) + (q.hx || 0) + 4) % 2;
+      sp.forEach(function (p, i) { if (glow > 0.9 || i < 2) cv.dot(HX(p[0]), HY(p[1]), 'lit', (i + on) % 2 ? 4 : 3); });
+      if (eyes === 'open') { cv.dot(ex - 1, ey, 'flame', 4); cv.dot(ex + 3, ey, 'flame', 3); }
+    }
+    // breath: a tongue of fire from the open mouth
+    if (q.flame) {
+      var fl = q.flame, fx = HX(84), fy = HY(25.4);
+      var fm = cv.mask().poly([[fx - 1, fy - 1.5], [fx + 4 * fl, fy - 4 * fl], [fx + 8 * fl, fy - 2.5 * fl], [fx + 11 * fl, fy - 0.5], [fx + 8.5 * fl, fy + 3 * fl], [fx + 4 * fl, fy + 4 * fl], [fx - 1, fy + 2]]);
+      var fp = cv.commit(fm, 'flame', { hi: 'none', sh: 'none', cast: false, lv: 2 });
+      each(cv, fp, function (x, y, j) { var d = Math.abs(y + 0.5 - fy); cv.l[j] = d < 1.2 && x < fx + 6 * fl ? 4 : d < 2.4 ? 3 : 2; });
+    }
+    ev.hit = { x: Math.round(HX(86)), y: Math.round(HY(23)), box: [HX(70), HY(14), HX(88), HY(31)] };
+    ev.release = { x: Math.round(HX(86)), y: Math.round(HY(24.5)) };
+  }
+
   /* ---------- registry ---------- */
   var FAMILIES = {
     blob: {
@@ -459,6 +629,10 @@
     golem: {
       name: 'Golem', colors: ['body', 'moss', 'glow'], parts: { relief: ['kawung', 'plain'], moss: ['none', 'patch'] },
       min: [40, 40], poses: GOLEM, air: {}, draw: golem
+    },
+    serpent: {
+      name: 'Serpent', colors: ['body', 'belly', 'accent', 'fin', 'fang', 'gem', 'eye'], parts: {},
+      min: [64, 56], poses: SERP, air: {}, draw: serpent
     }
   };
 
@@ -479,11 +653,12 @@
     if (!fam) throw new Error('unknown family: ' + F.family);
     var d = dims(F.size), pose = o.pose || 'idle', PD = POSES[pose];
     if (!PD) throw new Error('unknown foe pose: ' + pose);
+    if (o.phase === 2 && F.poses.indexOf('phase2') < 0) throw new Error(F.id + ' has no phase 2');
     var frame = (o.frame || 0) % PD.frames.length;
     var M = { W: d.w, H: d.h, cx: d.w >> 1, footY: d.h - 3 };
-    var cv = new SE.Canvas(d.w, d.h), ev = {};
+    var cv = new SE.Canvas(d.w, d.h), ev = {}, q = fam.poses[pose][frame];
     defMats(cv, F);
-    fam.draw(cv, M, F, fam.poses[pose][frame], ev);
+    fam.draw(cv, M, F, o.phase === 2 ? Object.assign({}, q, { glow: 1 }) : q, ev);
     var data = cv.render(), events = [];
     function clampX(v) { return Math.max(0, Math.min(d.w - 1, v)); }
     function clampY(v) { return Math.max(0, Math.min(d.h - 1, v)); }
@@ -501,16 +676,22 @@
   }
 
   /* One sheet: row = pose (ORDER, the preset's poses only), column = frame. Frames carry events (attack: "hit", cast: "release")
-     and, with opt.hitbox, the opaque box and the event's damage area, the same way as character sheets. */
+     and, with opt.hitbox, the opaque box and the event's damage area, the same way as character sheets. A boss (poses list
+     "phase2") then has a row per pose in phase 2 ("<pose>_p2_right", phase: 2) and last the transition "phase2_right". */
+  function rows(F) {
+    var poses = ORDER.filter(function (p) { return p !== 'phase2' && F.poses.indexOf(p) >= 0; }), out = poses.map(function (p) { return [p, 1]; });
+    if (F.poses.indexOf('phase2') >= 0) out = out.concat(poses.map(function (p) { return [p, 2]; }), [['phase2', 1]]);
+    return out;
+  }
   function buildSheet(F, opt) {
-    var d = dims(F.size), poses = ORDER.filter(function (p) { return F.poses.indexOf(p) >= 0; });
-    var maxF = 0; poses.forEach(function (p) { maxF = Math.max(maxF, POSES[p].frames.length); });
+    var d = dims(F.size), poses = rows(F);
+    var maxF = 0; poses.forEach(function (p) { maxF = Math.max(maxF, POSES[p[0]].frames.length); });
     var img = new SE.Atlas.Image(maxF * d.w, poses.length * d.h), anims = {};
     img.palette = [];
-    poses.forEach(function (p, row) {
-      var PD = POSES[p];
+    poses.forEach(function (pp, row) {
+      var p = pp[0], ph = pp[1], PD = POSES[p];
       var frames = PD.frames.map(function (dur, f) {
-        var r = render(F, { pose: p, frame: f });
+        var r = render(F, ph === 2 ? { pose: p, frame: f, phase: 2 } : { pose: p, frame: f });
         img.blit(r.data, r.w, r.h, f * d.w, row * d.h, 1);
         img.palette = SE.Atlas.mergePalette(img.palette, r.palette);
         var fr = { x: f * d.w, y: row * d.h, w: d.w, h: d.h, duration: dur };
@@ -518,9 +699,9 @@
         if (r.events.length) fr.events = r.events.map(function (e) { var c = { type: e.type, x: e.x, y: e.y }; if (opt && opt.hitbox && e.hitbox) c.hitbox = e.hitbox; return c; });
         return fr;
       });
-      var a = { pose: p, dir: 'right', loop: PD.loop, frames: frames };
+      var a = ph === 2 ? { pose: p, phase: 2, dir: 'right', loop: PD.loop, frames: frames } : { pose: p, dir: 'right', loop: PD.loop, frames: frames };
       if (PD.hold) a.hold = true;
-      anims[p + '_right'] = a;
+      anims[p + (ph === 2 ? '_p2' : '') + '_right'] = a;
     });
     var mk = marks(F);
     return { image: img, frameW: d.w, frameH: d.h, anchor: mk.anchor, center: mk.center, top: mk.top, animations: anims };
@@ -631,7 +812,12 @@
     // the elite's roar: "buff" on itself and every ally (target ally + area), in its attack pose since a quadruped has no cast;
     // its one "home" move keeps the battle from dashing it to the first ally as a melee hit
     S({ id: 'raungan', name: 'Raungan', element: '#e8b04a', target: 'ally', area: { stagger: 120 }, pose: 'attack', trigger: 'hit', effect: { id: 'heal', at: 'target', delay: 0, frames: [80, 80, 90, 100, 110, 130] }, moves: [{ at: 0, who: 'caster', do: 'home' }],
-      hitStop: 0, shake: { amp: 2, ms: 260 }, damage: { kind: 'heal', power: 0, crit: 0 }, status: { id: 'buff', chance: 1, turns: 2 }, react: 'heal' }, ATTACK)
+      hitStop: 0, shake: { amp: 2, ms: 260 }, damage: { kind: 'heal', power: 0, crit: 0 }, status: { id: 'buff', chance: 1, turns: 2 }, react: 'heal' }, ATTACK),
+    // round A3, the boss: a lunging bite (power 20) and a fire breath over the whole party (area, power 12, the explosion
+    // tinted, Burn as Fireball has it); its phase 2 summons and speed are the game's logic (Foes.PHASE2), not preset fields
+    Object.assign(charge('gigitan-naga', 'Gigitan Naga', '#c64a2a', -30, 20, 120, 3), { react: 'hit' }),
+    S({ id: 'napas-api', name: 'Napas Api', element: '#e8662a', target: 'enemy', area: { stagger: 120 }, pose: 'cast', trigger: 'release', effect: { id: 'explosion', at: 'target', delay: 120, frames: [60, 80, 90, 110, 130, 150] },
+      hitStop: 60, shake: { amp: 2, ms: 260 }, damage: { kind: 'damage', power: 12, crit: 0.05 }, status: { id: 'burn', chance: 0.5, turns: 3 }, react: 'hit' }, CAST)
   ];
   function byId(id) { return BUILTIN.filter(function (f) { return f.id === id; })[0] || null; }
   function skillById(id) { return SKILLS.filter(function (s) { return s.id === id; })[0] || (SE.Skills && SE.Skills.byId(id)) || null; }
@@ -651,8 +837,14 @@
     F({ id: 'kelelawar-gua', name: 'Kelelawar Gua', family: 'flyer', size: '32x32', element: '#8a3a5a', colors: { body: '#56465f', wing: '#94506a', belly: '#7a6a78', fang: '#f2ead8', eye: '#ff7a2a' },
       stats: { hp: 28, spd: 15 }, poses: ['idle', 'attack', 'hurt', 'ko'], skills: ['gigitan'] }),
     F({ id: 'golem-batu-candi', name: 'Golem Batu Candi', family: 'golem', size: '48x48', element: '#8a8478', colors: { body: '#86817a', moss: '#6f8a3a', glow: '#7fe6d4' },
-      parts: { relief: 'kawung', moss: 'patch' }, stats: { hp: 90, spd: 5 }, poses: ['idle', 'attack', 'cast', 'hurt', 'ko'], skills: ['hantam', 'kulit-batu'] })
+      parts: { relief: 'kawung', moss: 'patch' }, stats: { hp: 90, spd: 5 }, poses: ['idle', 'attack', 'cast', 'hurt', 'ko'], skills: ['hantam', 'kulit-batu'] }),
+    // round A3: the boss, 96x80 (measured against the battle stage in the spike), blue so it stands apart from the Lendir
+    F({ id: 'naga-gua', name: 'Naga Gua', family: 'serpent', size: '96x80', element: '#c64a2a', colors: { body: '#34508a', belly: '#e2cf8e', accent: '#e0b448', fin: '#b8402e', fang: '#f4ecd6', gem: '#d83a3a', eye: '#ffd25a' },
+      stats: { hp: 400, spd: 10 }, poses: ['idle', 'attack', 'cast', 'hurt', 'ko', 'phase2'], skills: ['gigitan-naga', 'napas-api'] })
   ];
+  // phase 2 of a boss (GDD v0.2): at half its HP or less it plays "phase2", then its "_p2" poses, at this speed; the two
+  // Lendir it summons are the game's to add (the RPG Kit shows them as their own line-up). Not a preset field.
+  var PHASE2 = { 'naga-gua': { at: 0.5, spd: 13, summon: ['lendir-lumut', 'lendir-lumut'] } };
 
   /* Strict check -> ["field: problem"], same style as Skills.validate */
   var KEYS = ['format', 'version', 'id', 'name', 'family', 'size', 'element', 'colors', 'parts', 'stats', 'poses', 'skills'];
@@ -722,7 +914,7 @@
   SE.Foes = {
     FORMAT: FORMAT, VERSION: VERSION, ORDER: ORDER, NEED: NEED, POSES: POSES, FAMILIES: FAMILIES, BUILTIN: BUILTIN, SKILLS: SKILLS,
     list: BUILTIN.map(function (f) { return f.id; }),
-    byId: byId, marks: marks, place: place, strikeX: strikeX, poseBox: poseBox, heroBody: heroBody, trail: trail, SPOTS: SPOTS, ROSTERS: ROSTERS, units: units,
+    byId: byId, marks: marks, rows: rows, PHASE2: PHASE2, place: place, strikeX: strikeX, poseBox: poseBox, heroBody: heroBody, trail: trail, SPOTS: SPOTS, ROSTERS: ROSTERS, units: units,
     skillById: skillById, validate: validate, render: render, buildSheet: buildSheet, dims: dims
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
