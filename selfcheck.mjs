@@ -1342,8 +1342,11 @@ function foeErrors(F, R) {
   // larger is not always safer (the README examples): fit depends on width and height together and on the poses listed
   bad(L, (c) => { c.size = '35x96'; }, /^size: 35x96: the hurt pose \(frame 0\) draws pixels on or past the frame edge/, 'tall odd-width slime');
   bad(B, (c) => { c.size = '60x28'; c.poses.push('cast'); }, /^size: 60x28: the cast pose \(frame 2\) draws pixels on or past/, 'wide low quadruped with a cast');
-  // and what it accepts really fits: every size around those limits is either refused or passes the frame rules
-  for (const [F, sizes] of [[J, ['32x26', '32x28', '32x29', '32x30', '24x30', '48x30']], [L, ['30x24', '31x24', '32x22', '33x24', '34x24']], [N, ['75x69', '77x71', '80x72', '80x74', '80x75', '86x69', '86x74', '86x75', '96x80']]]) for (const size of sizes) {
+  // and what it accepts really fits: every size around those limits is either refused or passes the frame rules; the boss's
+  // are sizes the validator accepts next to refused ones (80x74, 86x74), so each is drawn in both phases, none skipped
+  const bossFit = ['78x74', '80x75', '82x74', '84x74', '86x75', '96x80'];
+  need(bossFit.every((size) => !SE.Foes.validate({ ...N, size }).length), `the boss sizes near its limit (${bossFit.join(', ')}) should all be accepted`);
+  for (const [F, sizes] of [[J, ['32x26', '32x28', '32x29', '32x30', '24x30', '48x30']], [L, ['30x24', '31x24', '32x22', '33x24', '34x24']], [N, bossFit]]) for (const size of sizes) {
     const c = { ...F, size };
     if (!SE.Foes.validate(c).length) for (const e of foeErrors(c, R0(c))) fail(`accepted size ${size}: ${e}`); else checks++;
   }
