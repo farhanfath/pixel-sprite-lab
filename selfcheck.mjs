@@ -973,10 +973,11 @@ function foeErrors(F, R) {
   const sig = (r) => Buffer.from(r.data.buffer, r.data.byteOffset, r.data.length).toString('base64');
   const opaque = (r, y0 = 0, y1 = h - 1) => { let n = 0; for (let y = y0; y <= y1; y++) for (let x = 0; x < w; x++) if (r.data[(y * w + x) * 4 + 3] === 255) n++; return n; };
   const first = {};
-  for (const pose of F.poses) {
-    const PD = SE.Foes.POSES[pose], sigs = new Set();
+  // a boss (round A3) is checked on every row of its sheet: each pose, each pose in phase 2 and the transition
+  for (const [pose, ph] of SE.Foes.rows(F)) {
+    const PD = SE.Foes.POSES[pose], sigs = new Set(), name = `${pose}${ph === 2 ? '_p2' : ''}_right`;
     for (let f = 0; f < PD.frames.length; f++) {
-      const tag = `${F.id}/${pose}_right#${f}`, r = R(pose, f);
+      const tag = `${F.id}/${name}#${f}`, r = R(pose, f, ph);
       if (r.w !== w || r.h !== h || r.data.length !== w * h * 4) { E.push(`${tag}: frame size ${r.w}x${r.h}`); continue; }
       const legal = new Set(r.palette.map((c) => (c[0] << 16) | (c[1] << 8) | c[2]));
       let off = 0, edge = 0;
@@ -988,32 +989,32 @@ function foeErrors(F, R) {
       }
       if (off) E.push(`${tag}: ${off} pixels outside the palette`);
       if (r.oob || edge) E.push(`${tag}: ${r.oob} pixels outside the frame, ${edge} on its edge`);
-      if (sig(r) !== sig(R(pose, f))) E.push(`${tag}: not deterministic`);
+      if (sig(r) !== sig(R(pose, f, ph))) E.push(`${tag}: not deterministic`);
       if (opaque(r) < w * h / 12) E.push(`${tag}: frame (nearly) empty`);
       if (!(air[pose] || []).includes(f) && !opaque(r, h - 4, h - 2)) E.push(`${tag}: feet not on the anchor y=${h - 2}`);
       if (r.anchor.x !== w >> 1 || r.anchor.y !== h - 2) E.push(`${tag}: anchor not the bottom centre`);
       const want = pose === 'attack' && f === PD.hit ? 'hit' : pose === 'cast' && f === PD.release ? 'release' : '';
       if (r.events.map((e) => e.type).join() !== want) E.push(`${tag}: events [${r.events.map((e) => e.type)}], want [${want}]`);
       for (const e of r.events) if (!(e.x >= 0 && e.x < w && e.y >= 0 && e.y < h) || (e.hitbox && !(e.hitbox.x >= 0 && e.hitbox.y >= 0 && e.hitbox.w > 0 && e.hitbox.h > 0 && e.hitbox.x + e.hitbox.w <= w && e.hitbox.y + e.hitbox.h <= h))) E.push(`${tag}: event or its hitbox outside the frame`);
-      sigs.add(sig(r)); if (!f) first[pose] = sig(r);
-      if (pose === 'ko' && f === PD.frames.length - 1 && opaque(r) < w * h / 16) E.push(`${tag}: the held ko frame is (nearly) empty`);
+      sigs.add(sig(r)); if (!f && ph === 1) first[pose] = sig(r);
+      if ((pose === 'ko' || pose === 'phase2') && f === PD.frames.length - 1 && opaque(r) < w * h / 16) E.push(`${tag}: the held ${pose} frame is (nearly) empty`);
     }
-    if (sigs.size < 2) E.push(`${F.id}/${pose}_right: all frames identical (not animated)`);
-    if (pose === 'ko' && !PD.hold) E.push(`${F.id}/ko_right: not held`);
+    if (sigs.size < 2) E.push(`${F.id}/${name}: all frames identical (not animated)`);
+    if ((pose === 'ko' || pose === 'phase2') && !PD.hold) E.push(`${F.id}/${name}: not held`);
   }
   if (first.hurt && first.hurt === first.idle) E.push(`${F.id}: hurt looks the same as idle`);
   return E;
 }
 {
   const need = (c, m) => { checks++; if (!c) fail(m); };
-  const R0 = (F) => (pose, frame) => SE.Foes.render(F, { pose, frame });
+  const R0 = (F) => (pose, frame, phase) => SE.Foes.render(F, phase === 2 ? { pose, frame, phase } : { pose, frame });
   for (const F of SE.Foes.BUILTIN) {
     need(SE.Foes.validate(F).length === 0, `foe ${F.id}: invalid preset (${SE.Foes.validate(F).join('; ')})`);
     for (const e of foeErrors(F, R0(F))) fail(e);
-    foeFrames += F.poses.reduce((n, p) => n + SE.Foes.POSES[p].frames.length, 0);
+    foeFrames += SE.Foes.rows(F).reduce((n, [p]) => n + SE.Foes.POSES[p].frames.length, 0);
     const sh = SE.Foes.buildSheet(F), { w, h } = SE.Foes.dims(F.size);
     offPalette(`foe sheet ${F.id}`, sh.image.data, sh.image.w, sh.image.palette);
-    need(sh.image.w === 4 * w && sh.image.h === F.poses.length * h && sh.frameW === w && sh.frameH === h, `foe sheet ${F.id}: size`);
+    need(sh.image.w === 4 * w && sh.image.h === SE.Foes.rows(F).length * h && sh.frameW === w && sh.frameH === h, `foe sheet ${F.id}: size`);
   }
   // the elite's boss markers: a gold crown above the head and tusks that reach past the plain boar's snout line, in every frame
   {
@@ -1027,7 +1028,7 @@ function foeErrors(F, R) {
   need(new Set(SE.Foes.BUILTIN.map((f) => f.family)).size === Object.keys(SE.Foes.FAMILIES).length, 'foes: a family has no built-in foe, so it is never rendered');
   // each rule catches a render broken in its own way (and the unbroken one passes)
   const L = SE.Foes.byId('lendir-lumut'), J = SE.Foes.byId('jamur-racun'), B = SE.Foes.byId('babi-hutan');
-  const wrap = (F, fn) => (pose, frame) => { const r = SE.Foes.render(F, { pose, frame }); const c = { ...r, data: Uint8ClampedArray.from(r.data), events: r.events.map((e) => ({ ...e })) }; fn(c, pose, frame); return c; };
+  const wrap = (F, fn) => (pose, frame, phase) => { const r = SE.Foes.render(F, phase === 2 ? { pose, frame, phase } : { pose, frame }); const c = { ...r, data: Uint8ClampedArray.from(r.data), events: r.events.map((e) => ({ ...e })) }; fn(c, pose, frame, phase); return c; };
   const put = (r, x, y, rgba) => r.data.set(rgba, (y * r.w + x) * 4);
   let n = 0;
   const FMUT = [
@@ -1073,6 +1074,37 @@ function foeErrors(F, R) {
     ['ko flyer stays up', K, /should fall to the floor/, (r, p, f) => p === 'ko' && f === 3 && r.data.set(SE.Foes.render(K, { pose: 'idle', frame: 0 }).data)]
   ]) { foeMutations++; const errs = hoverErrors(F, wrap(F, mutate)); need(errs.some((e) => re.test(e)), `foe mutation "${what}" was not caught (${errs.join('; ') || 'no error'})`); }
   foeMutations++; need(!castGlow(wrap(G, (r, p) => p === 'cast' && r.data.set(SE.Foes.render(G, { pose: 'idle', frame: 0 }).data))), 'foe mutation "golem cast without glow" was not caught');
+  // round A3, the boss: phase 2 lights the crown (pale gold; also a fire rim and fire-tipped fins) in every frame of every "_p2" pose and
+  // at the end of the transition, never in phase 1, and the transition starts unlit; its idle moves enough to read at 1x (the
+  // top of the head rises 2+ px and 150+ pixels change across the loop; the spike's moved 1.8 px)
+  const N = SE.Foes.byId('naga-gua');
+  const mixc = (a, b, t) => '#' + [1, 3, 5].map((i) => { const A = parseInt(a.slice(i, i + 2), 16), B = parseInt(b.slice(i, i + 2), 16), v = Math.round(A + (B - A) * t); return (v < 16 ? '0' : '') + v.toString(16); }).join('');
+  const litSet = new Set(SE.color.ramp(mixc(N.colors.accent, '#fff09a', 0.55)).map((c) => c.join(',')));  // the lit crown's ramp
+  const litPx = (r) => { let n = 0; for (let i = 0; i < r.data.length; i += 4) if (r.data[i + 3] === 255 && litSet.has(`${r.data[i]},${r.data[i + 1]},${r.data[i + 2]}`)) n++; return n; };
+  const top = (r) => { for (let i = 0; i < r.data.length; i += 4) if (r.data[i + 3] === 255) return Math.floor(i / 4 / r.w); return -1; };
+  const bossErrors = (F, R) => {
+    const E = [], ph2 = SE.Foes.POSES.phase2.frames.length;
+    for (const p of F.poses.filter((q) => q !== 'phase2')) SE.Foes.POSES[p].frames.forEach((_, f) => {
+      const a = litPx(R(p, f, 1)), b = litPx(R(p, f, 2));
+      if (b < 40 || b < a + 30) E.push(`${F.id}/${p}_p2#${f}: the crown is not lit in phase 2 (${b} lit px, phase 1 ${a})`);
+      if (a > 12) E.push(`${F.id}/${p}#${f}: lit in phase 1 (${a} px)`);
+    });
+    if (litPx(R('phase2', 0, 1)) > 12 || litPx(R('phase2', ph2 - 1, 1)) < 40) E.push(`${F.id}/phase2: should start unlit and end lit`);
+    const idle = [0, 1, 2, 3].map((f) => R('idle', f, 1)), tops = idle.map(top);
+    let moved = 0; for (let i = 0; i < idle[0].data.length; i += 4) if (idle[0].data[i + 3] !== idle[2].data[i + 3]) moved++;
+    if (Math.max(...tops) - Math.min(...tops) < 2 || moved < 150) E.push(`${F.id}/idle: moves too little to read at 1x (head ${Math.max(...tops) - Math.min(...tops)} px, ${moved} px change)`);
+    return E;
+  };
+  for (const e of bossErrors(N, R0(N))) fail(e);
+  for (const [what, mutate, re] of [
+    ['phase 2 drawn as phase 1', (r, p, f, ph) => ph === 2 && r.data.set(SE.Foes.render(N, { pose: p, frame: f }).data), /not lit in phase 2/],
+    ['boss idle barely moving', (r, p, f, ph) => p === 'idle' && f && r.data.set(SE.Foes.render(N, { pose: 'idle', frame: 0 }).data), /moves too little/],
+    ['transition never lights up', (r, p, f) => p === 'phase2' && r.data.set(SE.Foes.render(N, { pose: 'idle', frame: 0 }).data), /start unlit and end lit/]
+  ]) { foeMutations++; const errs = bossErrors(N, wrap(N, mutate)); need(errs.some((e) => re.test(e)), `foe mutation "${what}" was not caught (${errs.slice(0, 2).join('; ') || 'no error'})`); }
+  { let msg = ''; try { SE.Foes.render(L, { pose: 'idle', frame: 0, phase: 2 }); } catch (e) { msg = e.message; } need(/has no phase 2/.test(msg), 'render: phase 2 of a foe without one should throw'); }
+  { const P2 = SE.Foes.PHASE2['naga-gua'], NA = SE.Foes.skillById('napas-api');
+    need(Object.keys(SE.Foes.PHASE2).every((id) => SE.Foes.byId(id).poses.includes('phase2')) && P2.at === 0.5 && P2.spd === 13 && P2.summon.join() === 'lendir-lumut,lendir-lumut', 'boss: phase 2 at half HP, speed 13, 2 Lendir (GDD v0.2)');
+    need(NA.area && NA.target === 'enemy' && NA.damage.power === 12 && NA.pose === 'cast' && NA.status.id === 'burn' && SE.Vfx.EFFECTS[NA.effect.id], 'boss skill napas-api: an area fire breath of power 12 with Burn, an existing effect'); }
   // the battle line-ups: known foes, 1 to 3 each, every frame inside the enemy half of the 288x132 stage (clear of the left edge
   // by 2 px, of the party's front at x 198, the top and the floor's bottom); SE.Foes.SPOTS is the battle's enemy SPOTS
   const BW = 288, BH = 132, rs = fs.readFileSync(path.join(HERE, 'rpg-skills.js'), 'utf8');
@@ -1098,7 +1130,7 @@ function foeErrors(F, R) {
       need(!!SE.Battle.winner(b), `roster ${R.id}, seed ${seed}: no winner after 400 turns`);
     }
   }
-  for (const [what, fn, re] of [['unknown foe in a roster', () => SE.Foes.units(['naga-gua']), /unknown foe: naga-gua/], ['4 foes placed', () => SE.Foes.place([K, K, K, K]), /1 to 3 foes/]]) {
+  for (const [what, fn, re] of [['unknown foe in a roster', () => SE.Foes.units(['naga-raja']), /unknown foe: naga-raja/], ['4 foes placed', () => SE.Foes.place([K, K, K, K]), /1 to 3 foes/]]) {
     let msg = ''; try { fn(); } catch (e) { msg = e.message; } foeMutations++; need(re.test(msg), `foe mutation "${what}" was not caught (${msg || 'accepted'})`);
   }
   // a charging foe (round A2 fix): against each party slot it stops with its hit-frame body 2+ px short of the target's, never
@@ -1155,6 +1187,9 @@ function foeErrors(F, R) {
   bad(L, (c) => { c.poses = ['idle', 'attack', 'hurt']; }, /^poses: needs idle, hurt, ko \(missing ko\)/, 'ko missing');
   bad(L, (c) => { c.poses = ['idle', 'idle', 'hurt', 'ko', 'attack']; }, /^poses\[1\]: "idle" is listed twice/, 'pose twice');
   bad(L, (c) => { c.poses.push('walk'); }, /^poses\[4\]: "walk" must be one of/, 'unknown pose');
+  bad(L, (c) => { c.poses.push('phase2'); }, /^poses\[4\]: a blob has no phase2 pose/, 'phase 2 on a blob');
+  bad(N, (c) => { c.size = '64x56'; }, /^size: 64x56: the idle pose \(frame 2\) draws pixels on or past the frame edge/, 'boss too small for its idle');
+  bad(N, (c) => { c.size = '80x64'; }, /^size: 80x64: the phase2 pose \(frame 1\) draws pixels on or past the frame edge/, 'boss too low for its transition');
   // names of Object.prototype members are refused by field, never read off the prototype (a TypeError before)
   bad(L, (c) => { c.family = 'constructor'; }, /^family: "constructor" must be one of/, 'family "constructor"');
   bad(L, (c) => { c.family = '__proto__'; }, /^family: "__proto__" must be one of/, 'family "__proto__"');
@@ -1203,7 +1238,7 @@ function foeErrors(F, R) {
     const r = SE.Battle.act(b, 'e1', 'raungan', null);
     need(r.all.length === 3 && r.all.every((x) => x.status === 'buff') && b.units.filter((u) => u.side === 'enemy').every((u) => u.status.buff === 2), 'foe skill raungan: should buff the elite and both bats'); }
   // GDD v0.2 section 5 numbers, as given
-  const GDD = { 'lendir-lumut': [30, 8, 6, '32x24'], 'jamur-racun': [35, 7, 4, '32x32'], 'babi-hutan': [60, 9, 14, '48x32'], 'babi-hutan-raja': [160, 11, 18, '64x40'], 'kelelawar-gua': [28, 15, 7, '32x32'], 'golem-batu-candi': [90, 5, 12, '48x48'] };
+  const GDD = { 'lendir-lumut': [30, 8, 6, '32x24'], 'jamur-racun': [35, 7, 4, '32x32'], 'babi-hutan': [60, 9, 14, '48x32'], 'babi-hutan-raja': [160, 11, 18, '64x40'], 'kelelawar-gua': [28, 15, 7, '32x32'], 'golem-batu-candi': [90, 5, 12, '48x48'], 'naga-gua': [400, 10, 20, '96x80'] };
   for (const [id, [hp, spd, power, size]] of Object.entries(GDD)) { const F = SE.Foes.byId(id); need(F && F.stats.hp === hp && F.stats.spd === spd && F.size === size && SE.Foes.skillById(F.skills[0]).damage.power === power, `foe ${id}: stats, size or power differ from the GDD`); }
   // examples/foes.json = the built-ins; --foes reads it, and a broken file stops with the field named
   const ex = path.join(HERE, 'skills/pixel-sprite-lab/examples/foes.json');

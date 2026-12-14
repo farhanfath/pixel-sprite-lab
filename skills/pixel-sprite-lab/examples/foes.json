@@ -196,5 +196,39 @@
       "hantam",
       "kulit-batu"
     ]
+  },
+  {
+    "format": "pixel-sprite-foe",
+    "version": 1,
+    "id": "naga-gua",
+    "name": "Naga Gua",
+    "family": "serpent",
+    "size": "96x80",
+    "element": "#c64a2a",
+    "colors": {
+      "body": "#34508a",
+      "belly": "#e2cf8e",
+      "accent": "#e0b448",
+      "fin": "#b8402e",
+      "fang": "#f4ecd6",
+      "gem": "#d83a3a",
+      "eye": "#ffd25a"
+    },
+    "stats": {
+      "hp": 400,
+      "spd": 10
+    },
+    "poses": [
+      "idle",
+      "attack",
+      "cast",
+      "hurt",
+      "ko",
+      "phase2"
+    ],
+    "skills": [
+      "gigitan-naga",
+      "napas-api"
+    ]
   }
 ]
