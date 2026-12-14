@@ -3,6 +3,7 @@
  * SE.Env.render(id, frame) -> {w,h,data,anchor,footprint,seats,frames}
  * anchor = titik pijak di lantai (dipakai untuk urut-Y); footprint = petak lantai yang diblok (tile);
  * seats = titik duduk relatif anchor (untuk menempatkan karakter pose duduk/mengetik).
+ * SE.Env.addKit(nama, {name, mats, items}) mendaftarkan kit opt-in (mis. env-cave.js); item kit tidak masuk list/env.png.
  */
 (function (g) {
   'use strict';
@@ -246,28 +247,35 @@
     }
   }
 
+  // opt-in kits (env-cave.js): own items and materials, kept out of ITEMS and list so the default atlas never changes
+  var KITS = {}, KIT_OF = {};
+  function addKit(name, def) {
+    Object.keys(def.items).forEach(function (k) { if (ITEMS[k] || KIT_OF[k]) throw new Error('duplicate environment item: ' + k); KIT_OF[k] = name; });
+    KITS[name] = { name: def.name, mats: def.mats, items: def.items, list: Object.keys(def.items) };
+  }
+
   var cache = {};
   function render(id, frame) {
-    var it = ITEMS[id];
+    var kit = Object.prototype.hasOwnProperty.call(KIT_OF, id) ? KITS[KIT_OF[id]] : null, it = kit ? kit.items[id] : ITEMS[id];
     if (!it) throw new Error('unknown environment item: ' + id);
     frame = frame || 0;
     var key = id + '|' + frame;
     if (cache[key]) return cache[key];
     var flat = it.kind === 'tile', pad = flat ? 0 : 1;  // props diberi 1 px tepi agar garis luar tidak terpotong
     var cv = new SE.Canvas(it.w + pad * 2, it.h + pad * 2);
-    mats(cv);
+    if (kit) kit.mats(cv); else mats(cv);
     cv.ox = pad; cv.oy = pad;
     it.draw(cv, frame);
     cv.flip = false;
     var data = cv.render({ outline: !flat, ao: !flat });
     var an = it.anchor || { x: 0, y: 0 };
-    var r = { id: id, pad: pad, w: cv.w, h: cv.h, data: data, kind: it.kind, anchor: { x: an.x + pad, y: an.y + pad }, footprint: it.footprint || null, seats: it.seats || null, frames: it.frames || 1, oob: cv.oob, name: it.name, onDesk: !!it.onDesk };
+    var r = { id: id, pad: pad, w: cv.w, h: cv.h, data: data, kind: it.kind, anchor: { x: an.x + pad, y: an.y + pad }, footprint: it.footprint || null, seats: it.seats || null, frames: it.frames || 1, oob: cv.oob, name: it.name, onDesk: !!it.onDesk, palette: cv.palette(), kit: kit ? KIT_OF[id] : null, side: it.side || null, state: it.state || null };
     cache[key] = r;
     return r;
   }
 
   // util: shared helpers for item packs that extend the kit; add() registers more items.
-  SE.Env = { items: ITEMS, list: Object.keys(ITEMS), render: render, TILE: 16,
+  SE.Env = { items: ITEMS, list: Object.keys(ITEMS), render: render, TILE: 16, kits: KITS, addKit: addKit,
     util: { fill: fill, planks: planks, carpet: carpet, wall: wall, monitor: monitor, chair: chair },
     add: function (more) { for (var k in more) { ITEMS[k] = more[k]; if (SE.Env.list.indexOf(k) < 0) SE.Env.list.push(k); } } };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
