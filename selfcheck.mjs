@@ -1681,6 +1681,15 @@ function caveErrors(r) {
   validateManifest(v110, (rel) => (m.files[rel] ? { w: m.files[rel].w, h: m.files[rel].h } : null), 'fixtures/manifest-v1.10.json', 1, false);
   need(v110.minorVersion === 10 && Object.keys(v110.envKits).join() === 'cave' && Object.keys(v110.mapFoes).join() === 'lendir-lumut' && v110.conventions.envKits && v110.conventions.mapFoes, 'fixtures/manifest-v1.10.json is not a 1.10 manifest with the cave kit and the Lendir');
   need(JSON.stringify(m.manifest) === JSON.stringify(v110), 'fixtures/manifest-v1.10.json differs from the current --env cave --map-foes export (regenerate it if the change is intended)');
+  // the boss and the map together: 1.10 wins over 1.9, and the boss's phase 2 and conventions.foes stay as a 1.9 export has them
+  {
+    const robin = loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples/characters.json')).slice(0, 1);
+    const both = buildAll(robin, parseVfx('fire'), undefined, null, null, loadFoes('builtin'), parseEnvKits('cave'), parseMapFoes('builtin'));
+    const boss = buildAll(robin, parseVfx('fire'), undefined, null, null, loadFoes('builtin')).manifest;
+    need(boss.minorVersion === 9 && both.manifest.minorVersion === 10, `--foes with --env/--map-foes: minorVersion ${both.manifest.minorVersion} (boss alone ${boss.minorVersion}), should be 10 (9)`);
+    need(JSON.stringify(both.manifest.foes) === JSON.stringify(boss.foes) && both.manifest.conventions.foes === boss.conventions.foes && both.manifest.foes['naga-gua'], '--foes with --env/--map-foes: the foes or conventions.foes differ from the 1.9 export');
+    validateManifest(both.manifest, (rel) => both.files[rel] && { w: both.files[rel].w, h: both.files[rel].h }, 'manifest boss + map (memory)', 1, false);
+  }
   // validateManifest on a broken 1.10 file: each break is reported (never a crash), the unbroken file passes
   const vErrors = (man) => { capture = []; try { validateManifest(man, (rel) => (m.files[rel] ? { w: m.files[rel].w, h: m.files[rel].h } : null), 'mutant', 1, false); } catch (e) { capture.push('CRASH ' + e.message); } const E = capture; capture = null; return E; };
   need(vErrors(v110).length === 0, 'manifest mutations: the unbroken 1.10 sample fails');
