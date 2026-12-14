@@ -172,10 +172,13 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
   // minorVersion 5 adds, with --fx-sheets, sheet effects rendered from pixelfx (manifest.fxSheets, own sheets);
   // minorVersion 6 lets fxSheets hold our original effects too (source.lib "pixel-sprite-lab" with a seed, no notice);
   // minorVersion 7 adds fxSheets[id].at "group" and, in skill presets, area, multiHit, moves and projectile.path (round 5);
-  // minorVersion 8 adds, with --foes, non-human foes (manifest.foes, own sheets foes-<WxH>/<id>.png; round A1).
+  // minorVersion 8 adds, with --foes, non-human foes (manifest.foes, own sheets foes-<WxH>/<id>.png; round A1);
+  // minorVersion 9 adds a boss's phase 2 (pose "phase2", animations "<pose>_p2_right" with phase 2; round A3). It is written
+  // only when a foe has a phase 2, so a manifest without one stays a 1.8 manifest, byte for byte.
   // Every rect an older reader uses stays where it was; readers ignore fields they do not know.
+  const phase2 = !!foes && foes.some((f) => f.poses.includes('phase2'));
   const manifest = {
-    format: 'pixel-sprite-atlas', version: 1, minorVersion: 8, generator: 'export-sheet.mjs',
+    format: 'pixel-sprite-atlas', version: 1, minorVersion: phase2 ? 9 : 8, generator: 'export-sheet.mjs',
     conventions: {
       directions: SE.Poses.DIRS,
       poses: SE.Poses.list,
@@ -190,7 +193,7 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
       status: 'status.sizes[size].animations["<status>_<dir>"]: a looping overlay the size of a character frame with the same foot anchor; draw it over the character, facing the same way, while the status lasts. status.effects[id]: tick = share of max HP lost each turn, skip = the turn is lost, atk = damage multiplier',
       ...(skills && { skills: 'skills[id]: a "pixel-sprite-skill" v1 preset (pose, trigger event, projectile/effect animations, per-phase frame ms, hit-stop, shake, damage, status, sfx; optional area = every foe, multiHit = strikes on one target, moves = caster/target keyframes, projectile.path "up"); see docs/godot-mapping.md' }),
       ...(fxSheets && { fxSheets: 'fxSheets[id]: a one-shot spell effect, source.lib "pixel-sprite-lab" (our own, drawn by fx-forge.mjs) or "pixelfx" (rendered from pixelfx, MIT; keep fx-sheets/NOTICE.md with it): one sheet, frames { x, y, w, h, duration } at fps, anchor = the effect origin (ground point or contact point), drawn facing right (mirror for left), straight alpha with glow (blend "mix"; "add" glows more on dark stages). Frame events "impact"/"tick" are its hits; line the first one up with the skill preset\'s first hit (a multiHit or area preset: every event is a strike, with hit-stop and shake on each). at "group": play it once on the middle of the targets\' feet; otherwise an area skill plays it on each target, area.stagger ms apart. hitStop/shake are suggestions, the preset decides' }),
-      ...(foes && { foes: 'foes[id]: a non-human foe ("pixel-sprite-foe" v1): family, element, stats { hp, spd } (power is in its skills), skills = ids in manifest.skills, poses. Drawn facing right only (directions ["right"]), one size: sizes["WxH"] with its own sheet, row = pose (idle, attack, cast, hurt, ko: the ones it has), column = frame, animations "<pose>_right" with the character events (attack "hit", cast "release" on frame 2) and ko hold. anchor = bottom centre of the feet, put it on the characters\' floor line; center = where an effect at the target lands; top = the top of the body, draw damage numbers and the status icon above it' }),
+      ...(foes && { foes: 'foes[id]: a non-human foe ("pixel-sprite-foe" v1): family, element, stats { hp, spd } (power is in its skills), skills = ids in manifest.skills, poses. Drawn facing right only (directions ["right"]), one size: sizes["WxH"] with its own sheet, row = pose (idle, attack, cast, hurt, ko: the ones it has), column = frame, animations "<pose>_right" with the character events (attack "hit", cast "release" on frame 2) and ko hold. anchor = bottom centre of the feet, put it on the characters\' floor line; center = where an effect at the target lands; top = the top of the body, draw damage numbers and the status icon above it' + (phase2 ? '. A boss (poses lists "phase2") has after those rows the same poses in phase 2 ("<pose>_p2_right", phase: 2) and last the one-shot "phase2_right" (held): play phase2 once when it enters phase 2, then use the _p2 animations' : '') }),
       ...(skills && { sfx: 'sfx.sounds[name]: a WAV file; "<skill>_cast" plays as the wind-up starts, "<skill>_travel" as the projectile leaves, "<skill>_impact" on every hit, "status_<id>" when the status lands, ticks or costs a turn' })
     },
     teams: {},
