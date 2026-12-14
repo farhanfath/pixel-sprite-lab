@@ -758,9 +758,10 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
   }
   // 1.10: environment kits (--env) and map walk sprites (--map-foes). Names come from the file: own keys only, so
   // "constructor" or "__proto__" is an unknown kit, item or pose and never reaches Object.prototype
-  const own = (o, k) => !!o && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k), same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  const obj = (o) => !!o && typeof o === 'object', own = (o, k) => obj(o) && Object.prototype.hasOwnProperty.call(o, k), same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
   need(man.minorVersion !== 10 || !!(man.envKits || man.mapFoes), '1.10 without envKits or mapFoes');
   for (const [kit, k] of Object.entries(man.envKits || {})) {
+    need(obj(k), `envKits ${kit}: not an object`); if (!obj(k)) continue;
     const K = own(SE.Env.kits, kit) ? SE.Env.kits[kit] : null, dim = k && typeof k.sheet === 'string' && pngSize(k.sheet), items = k && k.items && typeof k.items === 'object' ? k.items : {};
     need(man.minorVersion >= 10 && K && k.sheet === `env-${kit}.png` && dim && dim.w === k.sheetW && dim.h === k.sheetH && k.tile === 16, `envKits ${kit}: unknown kit, version or sheet`);
     if (!K) continue;
@@ -772,7 +773,7 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
       need(it.frames.length === n && it.loop === (n > 1) && it.kind === 'tile' && it.side === (D.side || null) && it.state === (D.state || null), `envKits ${kit}/${id}: frames, loop, kind, side or state differ from the kit`);
       need(fr0.w === D.w && fr0.h === D.h && same(it.anchor, { x: D.w >> 1, y: D.h - 1 }) && same(it.anchor, D.anchor), `envKits ${kit}/${id}: size or anchor (should be ${D.w}x${D.h}, bottom centre)`);
       need(same(it.footprint, D.footprint || null) && (it.footprint === null || (it.footprint.w >= 1 && it.footprint.h >= 1 && it.footprint.w * 16 <= D.w && it.footprint.h * 16 <= D.h)), `envKits ${kit}/${id}: footprint differs from the kit or lies outside the item`);
-      for (const fr of it.frames) { need(fr.x >= 0 && fr.y >= 0 && fr.w === D.w && fr.h === D.h && fr.x + fr.w <= k.sheetW && fr.y + fr.h <= k.sheetH && fr.duration === (n > 1 ? 260 : 0), `envKits ${kit}/${id}: rect/duration`); boxes.push([id, fr]); }
+      for (const fr of it.frames) { need(obj(fr), `envKits ${kit}/${id}: a frame is not an object`); if (!obj(fr)) continue; need(fr.x >= 0 && fr.y >= 0 && fr.w === D.w && fr.h === D.h && fr.x + fr.w <= k.sheetW && fr.y + fr.h <= k.sheetH && fr.duration === (n > 1 ? 260 : 0), `envKits ${kit}/${id}: rect/duration`); boxes.push([id, fr]); }
     }
     for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
       const a = boxes[i][1], b = boxes[j][1];
@@ -780,6 +781,7 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
     }
   }
   for (const [id, f] of Object.entries(man.mapFoes || {})) {
+    need(obj(f), `mapFoes ${id}: not an object`); if (!obj(f)) continue;
     const F = SE.Foes.byId(id), dim = f && typeof f.sheet === 'string' && pngSize(f.sheet), [w, h] = (f && typeof f.size === 'string' ? f.size : '').split('x').map(Number);
     need(man.minorVersion >= 10 && F && SE.MapFoes.supports(F) && f.size === F.size && f.frameW === w && f.frameH === h && f.sheet === `map-foes/${id}.png` && dim && dim.w === f.sheetW && dim.h === f.sheetH, `mapFoes ${id}: version, size or sheet`);
     need(Array.isArray(f.directions) && f.directions.join() === SE.MapFoes.DIRS.join() && same(f.anchor, { x: w >> 1, y: h - 2 }), `mapFoes ${id}: directions/anchor`);
@@ -789,7 +791,7 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
       const PD = a && own(SE.MapFoes.POSES, a.pose) ? SE.MapFoes.POSES[a.pose] : null;
       need(!!PD && an === `${a.pose}_${a.dir}` && SE.MapFoes.DIRS.includes(a.dir) && a.loop === true && Array.isArray(a.frames) && a.frames.length === PD.frames.length, `mapFoes ${id}/${an}: pose, name, loop or frames`);
       if (!PD || !Array.isArray(a.frames)) continue;
-      a.frames.forEach((fr, i) => need(fr.x >= 0 && fr.y >= 0 && fr.x + fr.w <= f.sheetW && fr.y + fr.h <= f.sheetH && fr.w === w && fr.h === h && fr.duration === PD.frames[i] && fr.hitbox === undefined && fr.events === undefined, `mapFoes ${id}/${an}: rect/duration`));
+      a.frames.forEach((fr, i) => need(obj(fr) && fr.x >= 0 && fr.y >= 0 && fr.x + fr.w <= f.sheetW && fr.y + fr.h <= f.sheetH && fr.w === w && fr.h === h && fr.duration === PD.frames[i] && fr.hitbox === undefined && fr.events === undefined, `mapFoes ${id}/${an}: rect/duration`));
     }
   }
   for (const [name, v] of Object.entries(man.vfx || {})) for (const label2 of Object.values(SIZES)) {
@@ -1511,11 +1513,12 @@ function caveErrors(r) {
     need(seal.every((r) => diff(r, closed) >= 24), `cave: sealed ${s} door too close to the closed one (${Math.min(...seal.map((r) => diff(r, closed)))} px differ)`);
   }
   // east is west mirrored: every *_right item (wall, inner corners, doors) is nearer the mirror image of its *_left twin
-  // than the twin itself (only the shading may differ), and a wall band's bright lip is on the edge that faces the room
+  // than the twin itself (only the shading may differ: up to 8 px on doors and corners, a quarter of a wall, whose top speckle is
+  // not symmetric), and a wall band's bright lip is on the edge that faces the room
   const pdiff = (a, b, mirror) => { let n = 0; for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) { const i = (y * a.w + x) * 4, j = (y * a.w + (mirror ? a.w - 1 - x : x)) * 4; if (a.data[i] !== b.data[j] || a.data[i + 1] !== b.data[j + 1] || a.data[i + 2] !== b.data[j + 2]) n++; } return n; };
   for (const id of K.list.filter((i) => /_left/.test(i) && !/corner_out/.test(i))) for (let f = 0; f < (K.items[id].frames || 1); f++) {
     const A = SE.Env.render(id, f), B = SE.Env.render(id.replace('_left', '_right'), f), mi = pdiff(A, B, true), di = pdiff(A, B, false);
-    need(A.w === B.w && A.h === B.h && mi < di && mi <= (A.w * A.h) >> 2, `cave: ${id.replace('_left', '_right')}#${f} is not the mirror of ${id} (${mi} px off the mirror, ${di} off the copy)`);
+    need(A.w === B.w && A.h === B.h && mi < di && mi <= (/^cave_wall_/.test(id) ? (A.w * A.h) >> 2 : 8), `cave: ${id.replace('_left', '_right')}#${f} is not the mirror of ${id} (${mi} px off the mirror, ${di} off the copy)`);
   }
   const lum = (r, pts) => pts.reduce((t, [x, y]) => { const i = (y * r.w + x) * 4; return t + r.data[i] + r.data[i + 1] + r.data[i + 2]; }, 0);
   const col = (x) => [...Array(16)].map((_, y) => [x, y]), row = (y) => [...Array(16)].map((_, x) => [x, y]);
@@ -1626,12 +1629,13 @@ function caveErrors(r) {
       sigs.push(crypto.createHash('sha1').update(all).digest('hex'));
     }
     need(new Set(sigs).size === 4, `leader ${c.id}: attack frames the same in two directions`);
-    // each direction is the right one: the wind-up and the recovery (frames 0 and 3) are nearest the idle of the same
-    // direction (head and shoulders, top 20 rows), and in the swing (1, 2) the body and the hit point move to the side it faces
+    // each direction is the right one: the wind-up and the recovery (frames 0 and 3; from the back, up, every frame) are nearest
+    // the idle of the same direction (head and shoulders, top 20 rows); in the swing (1, 2) the body and the hit point move to the
+    // side it faces, and the down hit lands lower in the frame than the up one
     const ds = (an, i) => SE.Poses.DIRS.map((e) => leadDist(img, an.frames[i], s.animations[`idle_${e}`].frames[0]));
     for (const d of SE.Poses.DIRS) {
       const a = s.animations[`attack_${d}`]; if (!a) continue;
-      for (const i of [0, 3]) {
+      for (const i of d === 'up' ? [0, 1, 2, 3] : [0, 3]) {
         const D = ds(a, i), mine = D[SE.Poses.DIRS.indexOf(d)];
         need(D.every((v, k) => SE.Poses.DIRS[k] === d || v > mine), `leader ${c.id}: attack_${d}#${i} looks like another direction (to idle ${SE.Poses.DIRS.join('/')}: ${D.join('/')})`);
       }
@@ -1640,6 +1644,8 @@ function caveErrors(r) {
         need([1, 2].every((i) => (leadCx(img, a.frames[i]) - idle) * sgn >= 0.3) && ev && (ev.x - s.frameW / 2) * sgn > 4, `leader ${c.id}: attack_${d} swings to the wrong side`);
       }
     }
+    const evY = (d) => { const e = (s.animations[`attack_${d}`] || { frames: [] }).frames.flatMap((fr) => fr.events || [])[0]; return e ? e.y : NaN; };
+    need(evY('down') > evY('up'), `leader ${c.id}: the down swing does not land below the up one (hit y ${evY('down')}, ${evY('up')})`);
   }
   // the test above catches a sheet whose left and right swings trade places
   {
@@ -1647,6 +1653,13 @@ function caveErrors(r) {
     [s.animations.attack_left, s.animations.attack_right] = [s.animations.attack_right, s.animations.attack_left];
     const caught = ['left', 'right'].some((d) => { const D = SE.Poses.DIRS.map((e) => leadDist(img, s.animations[`attack_${d}`].frames[0], s.animations[`idle_${e}`].frames[0])); return !D.every((v, k) => SE.Poses.DIRS[k] === d || v > D[SE.Poses.DIRS.indexOf(d)]); });
     need(caught, 'leader attack mutation not caught: attack_left and attack_right swapped');
+    // and, from the back, a swing frame taken from the front: attack_up frame 1 replaced by attack_down frame 1, each class
+    for (const c of rpg) {
+      const t = JSON.parse(JSON.stringify(lm.manifest.characters[c.id].sizes['32x48'])), im = lm.files[t.sheet];
+      t.animations.attack_up.frames[1] = t.animations.attack_down.frames[1];
+      const D = SE.Poses.DIRS.map((e) => leadDist(im, t.animations.attack_up.frames[1], t.animations[`idle_${e}`].frames[0]));
+      need(!D.every((v, k) => SE.Poses.DIRS[k] === 'up' || v > D[SE.Poses.DIRS.indexOf('up')]), `leader attack mutation not caught: ${c.id} attack_up#1 drawn facing down`);
+    }
   }
   // --env / --map-foes: refuse unknown names; write 1.10 only when used
   let threw = 0; try { parseEnvKits('cave,nope'); } catch (e) { threw++; } try { parseMapFoes('jamur-racun'); } catch (e) { threw++; } try { parseMapFoes('nope'); } catch (e) { threw++; } try { parseEnvKits(''); } catch (e) { threw++; }
@@ -1688,7 +1701,13 @@ function caveErrors(r) {
     ['open door that blocks', (x) => { x.envKits.cave.items.cave_door_up_open.footprint = { w: 2, h: 1 }; return x; }, /cave_door_up_open: footprint/],
     ['closed door you can walk through', (x) => { x.envKits.cave.items.cave_door_right_closed.footprint = null; return x; }, /cave_door_right_closed: footprint/],
     ['map anchor off the feet', (x) => { x.mapFoes['lendir-lumut'].anchor.y = 0; return x; }, /lendir-lumut: directions\/anchor/],
-    ['a foe without a map walk', (x) => rekey(x, 'lendir-lumut', 'jamur-racun'), /mapFoes jamur-racun: version, size or sheet/]]) {
+    ['a foe without a map walk', (x) => rekey(x, 'lendir-lumut', 'jamur-racun'), /mapFoes jamur-racun: version, size or sheet/],
+    ['kit null', (x) => { x.envKits.cave = null; return x; }, /envKits cave: not an object/],
+    ['item null', (x) => { x.envKits.cave.items.cave_wall_up = null; return x; }, /cave_wall_up: not an item of the kit, or no frames/],
+    ['item frame null', (x) => { x.envKits.cave.items.cave_door_up_sealed.frames[2] = null; return x; }, /cave_door_up_sealed: a frame is not an object/],
+    ['map foe null', (x) => { x.mapFoes['lendir-lumut'] = null; return x; }, /mapFoes lendir-lumut: not an object/],
+    ['map animation null', (x) => { x.mapFoes['lendir-lumut'].animations.walk_left = null; return x; }, /walk_left: pose, name, loop or frames/],
+    ['map frame null', (x) => { x.mapFoes['lendir-lumut'].animations.walk_up.frames[1] = null; return x; }, /walk_up: rect\/duration/]]) {
     const E = vErrors(fn(JSON.parse(JSON.stringify(v110)))); manifestMutations++;
     need(E.length > 0 && !E.some((e) => e.startsWith('CRASH')) && E.some((e) => re.test(e)), `manifest mutation not caught: ${what} (${E.slice(0, 3).join('; ') || 'no error'})`);
   }
