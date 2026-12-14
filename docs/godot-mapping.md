@@ -208,6 +208,16 @@ Battle (Node2D, battle.gd: turn order, menus, AI, the rules from engine/battle.j
 
 Turn loop, as in the RPG Kit: order the living units by speed each round; at the start of a unit's turn tick its statuses (damage, skip, count down); the unit picks an action (menu for the party, AI for foes); roll damage and the status once, then play the skill's `Animation`, showing each part of the damage at its `apply_hit`; then the next unit. Use one seeded random generator (`RandomNumberGenerator.seed`) so a battle can be replayed.
 
+## 4a. Dungeon map: cave kit and map walk (1.10, opt-in)
+
+**Not built yet in Godot form.** There is no TileSet `.tres`, no autotile and no importer for `envKits` or `mapFoes`: that is round B (with the `--godot` exporter below) and has not started. What exists is the export (`--env cave`, `--map-foes builtin`) and the page `map.html`. For the one-room prototype (GDD v0.4 section 8) the plan is placeholder tiles made in Godot plus the Lendir sheet; until round B, this is how the manifest maps by hand:
+
+- **Tiles.** `manifest.envKits.cave` items are built like `env` items. Every item is whole tiles (16 px). Floors (`cave_floor_a/b`, footprint `null`) go on a floor `TileMapLayer`. Walls, corners and doors go on a second layer, or as `Sprite2D` children of a `y_sort_enabled` node when they must sort against characters: draw an item with its top-left at `(col * 16, (row + 1) * 16 - h)` (`col` = leftmost tile, `row` = bottom tile), sort on its anchor (bottom centre). A 16x32 wall therefore covers its own tile and the one above it.
+- **Collision.** `footprint { w, h }` = the tiles that block walking, bottom row on `row`, from `col`; give those cells a physics polygon in the TileSet (or a `StaticBody2D`). `null` = walkable (floors, open doors).
+- **Sides and doors.** `side` says which wall of the room an item belongs to (`up` = the north wall whose face shows; corners `up_left` ...). Doors: `cave_door_<side>_<state>`, `state` `open` / `closed` / `sealed`, sized 2 tiles along the wall (up 32x32, down 32x16, left/right 16x32) to match the GDD's 2-tile doors at the middle of each side. A sealed door has 4 frames of 260 ms (`loop: true`): an animated tile or an `AnimatedSprite2D`. Swap `sealed` for `open` when the room is cleared.
+- **Map foes.** `manifest.mapFoes[id]` is built like a character size: one `SpriteFrames` with `idle_<dir>` and `walk_<dir>` (all looping) for `down`, `up`, `left`, `right`, `offset = -anchor`. Move the node while `walk_<dir>` plays (one hop per 460 ms cycle). The frame is the battle foe's own size (Lendir 32x24), so the battle can use `manifest.foes[id]` for the same creature.
+- **Leader swing.** `characters[id].sizes["32x48"].animations["attack_<dir>"]` (4 frames, `hit` event on frame 2) in the facing direction; nothing new is exported for it.
+
 ## 5. Planned exporter (`--godot`, next stage)
 
 Not built yet. The plan:
