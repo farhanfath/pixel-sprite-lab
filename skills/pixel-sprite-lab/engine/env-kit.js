@@ -251,7 +251,8 @@
   var KITS = {}, KIT_OF = {}, own = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   function addKit(name, def) {
     Object.keys(def.items).forEach(function (k) { if (own(ITEMS, k) || own(KIT_OF, k)) throw new Error('duplicate environment item: ' + k); KIT_OF[k] = name; });
-    KITS[name] = { name: def.name, mats: def.mats, items: def.items, list: Object.keys(def.items) };
+    // def.list: the items its atlas (env-<kit>.png) holds, default all; the rest render (and pack for --godot) but stay out of it
+    KITS[name] = { name: def.name, mats: def.mats, items: def.items, list: def.list || Object.keys(def.items) };
   }
 
   var cache = {};
@@ -261,7 +262,7 @@
     frame = frame || 0;
     var key = id + '|' + frame;
     if (cache[key]) return cache[key];
-    var flat = it.kind === 'tile', pad = flat ? 0 : 1;  // props diberi 1 px tepi agar garis luar tidak terpotong
+    var flat = it.kind === 'tile', pad = flat ? 0 : it.pad !== undefined ? it.pad : 1;  // props diberi 1 px tepi agar garis luar tidak terpotong (pad 0: digambar dengan tepi sendiri)
     var cv = new SE.Canvas(it.w + pad * 2, it.h + pad * 2);
     if (kit) kit.mats(cv); else mats(cv);
     cv.ox = pad; cv.oy = pad;
