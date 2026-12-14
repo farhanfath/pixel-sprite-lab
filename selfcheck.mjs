@@ -622,7 +622,7 @@ for (const f of ['rpg.js', 'lab.js']) {
 
 // cache busting: Pages caches for 10 minutes, so every local script and stylesheet in the pages is loaded as
 // file?v=<first 8 hex of its sha1>; a stale hash means new HTML could run with old JS. Fix with: npm run stamp
-for (const page of ['index.html', 'rpg.html', 'foes.html']) {
+for (const page of ['index.html', 'rpg.html', 'foes.html', 'map.html']) {
   const html = fs.readFileSync(path.join(HERE, page), 'utf8'), refs = [...html.matchAll(/(?:src|href)="([^"#:?]+\.(?:js|css))(\?v=([0-9a-f]+))?"/g)];
   checks++; if (!refs.length) fail(`${page}: no scripts found`);
   for (const [, file, , v] of refs) {
