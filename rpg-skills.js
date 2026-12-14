@@ -52,6 +52,8 @@
   function reach(V) { return V.foe ? foeMarks(V.foe).w >> 1 : 8; }
   // where an effect lands on a unit standing at V (a character: 22 px above the feet)
   function hitPt(V) { if (!V.foe) return { x: V.x, y: V.y - 22 }; var mk = foeMarks(V.foe); return { x: V.x - mk.anchor.x + mk.center.x, y: V.y - mk.anchor.y + mk.center.y }; }
+  // a unit's body in stage px (SE.Foes.strikeX keeps a charging foe off the bodies it is not hitting)
+  function bodyOf(V) { if (!V.foe) return SE.Foes.heroBody(V.x, V.y); var mk = foeMarks(V.foe), x0 = V.x - mk.anchor.x + mk.box.x, y0 = V.y - mk.anchor.y + mk.box.y; return { x0: x0, x1: x0 + mk.box.w - 1, y0: y0, y1: y0 + mk.box.h - 1 }; }
   function numY(V) { if (!V.foe) return V.y - 52; var mk = foeMarks(V.foe); return V.y - mk.anchor.y + mk.top.y - 16; }
   function numColor(S, crit, heal) { return heal ? '#9be3a0' : crit ? '#ffd86b' : SE.Vfx.element(S.element).core; }
   // unit view: { p, x, y, dir, pose, frame, flash, tint: [hex, a], dx, lift, status: [ids], dummy }
@@ -85,8 +87,9 @@
   /* One skill played from a caster to a target (both unit views; an area skill gets the list of target views). Melee moves
      (trigger "hit", no projectile, no moves) dash to the target first and back after. state(t) says, for t ms since the start,
      where everything is; hit i on the first target lands at hitAt[i], strike s on target s.target at strikes[k].at (hit-stops
-     before it included). top: the stage's top in scene y (a projectile with path "up" flies off it). */
-  function Action(S, caster, target, res, top) {
+     before it included). top: the stage's top in scene y (a projectile with path "up" flies off it). others: the views of the
+     living units on the target's side (a foe's charge stays off them). */
+  function Action(S, caster, target, res, top, others) {
     var dir = caster.dir, sign = dir === 'right' ? 1 : -1, tgs = Array.isArray(target) ? target : [target], self = S.target === 'self' || tgs[0] === caster;
     var melee = S.trigger === 'hit' && !S.projectile && !self && !S.moves;
     this.S = S; this.caster = caster; this.target = self ? caster : tgs[0]; this.tgts = self ? [caster] : tgs; this.res = res || {}; this.sign = sign;
@@ -98,13 +101,18 @@
     var ev = (caster.foe ? foeSprite(caster.foe, S.pose, tf) : sprite(this.p, 'L', S.pose, dir, tf)).events[0] || (caster.foe ? foeMarks(caster.foe).center : { x: M.cx + sign * 8, y: 26 });
     // a foe's charge (engine/foes.js) blinks to its target first: it strikes from there
     var bl = caster.foe && (S.moves || []).filter(function (m) { return m.who === 'caster' && m.do === 'blink'; })[0];
-    var sx = bl ? this.target.x + bl.x * sign : this.stand, sy = bl ? this.target.y + bl.y : caster.y;
+    // ... from where SE.Foes.strikeX says: its body short of the target's and off every other unit it would cover
+    var me = this; if (bl) this.blinkX = SE.Foes.strikeX(caster.foe, S.pose, { x: this.target.x, y: this.target.y + bl.y, half: this.target.foe ? reach(this.target) : 9 },
+      (others || []).filter(function (o) { return o !== caster && me.tgts.indexOf(o) < 0; }).map(bodyOf), sign, bl.x);
+    var sx = bl ? this.blinkX : this.stand, sy = bl ? this.target.y + bl.y : caster.y;
     this.spawn = { x: sx - an.x + ev.x, y: sy - an.y + ev.y };
     var front = this.target.x - sign * (this.target.foe ? Math.max(7, reach(this.target) - 4) : 7), up = S.projectile && S.projectile.path === 'up';
     this.tl = SE.Skills.timeline(S, { travel: up ? this.spawn.y - (top || 0) + 16 : S.projectile ? Math.abs(front - this.spawn.x) : 0, dir: dir, targets: this.tgts.length });
     // a shot at a foe drifts from the hand to the foe's center on the way; at a character it flies level, as before
     this.aimY = this.target.foe && S.projectile && !up ? hitPt(this.target).y : this.spawn.y; this.travel = Math.abs(front - this.spawn.x);
     this.contact = S.projectile && !up ? { x: front, y: this.aimY } : this.spawn;
+    // a charging foe that stops short of its target (a big one, kept off the others) lands its strike on the target's front
+    if (bl) { var fr = this.target.x - sign * reach(this.target); if (sign * (fr - this.spawn.x) > 4) this.contact = { x: fr, y: hitPt(this.target).y }; }
     if (S.effect) {
       var E = SE.Vfx.EFFECTS[S.effect.id], at = S.effect.at, A0 = this;
       this.fxAts = this.tgts.map(function (Tg) { var T = at === 'self' ? { x: A0.stand, y: caster.y, foe: caster.foe } : Tg; return at === 'contact' ? A0.contact : E.ground ? { x: T.x, y: T.y - 1 } : hitPt(T); });
@@ -128,7 +136,7 @@
     (A.S.moves || []).forEach(function (m) {
       if (m.who !== 'caster' || u < m.at) return;
       var from = { x: p.x, y: p.y, dir: p.dir };
-      if (m.do === 'blink') { p.x = A.target.x + m.x * A.sign; p.y = A.target.y + m.y; p.dir = (p.x < A.target.x) ? 'right' : 'left'; }
+      if (m.do === 'blink') { p.x = A.blinkX != null ? A.blinkX : A.target.x + m.x * A.sign; p.y = A.target.y + m.y; p.dir = (p.x < A.target.x) ? 'right' : 'left'; }
       else { p.x = A.home; p.y = A.caster.y; p.dir = A.caster.dir; }
       if (u - m.at < GHOST) p.ghosts.push({ x: from.x, y: from.y, dir: from.dir, tx: p.x, ty: p.y, age: u - m.at });
     });
@@ -227,14 +235,16 @@
   Action.prototype.drawGhosts = function (g, st) {
     var A = this, R = SE.VfxSheet.SHEETS[SE.VfxSheet.DEMO[A.S.id]], ramp = R ? SE.VfxSheet.ramp(R.element) : null, base = SE.Vfx.element(A.S.element).base;
     var col = function (k) { return ramp ? ramp[k] : base; }, an = anc(A.caster), tf = A.S.phases.windup.frames.length;
+    // a foe wider than a character leaves a lighter trail (SE.Foes.trail); a character's is unchanged
+    var tr = A.caster.foe && cached('foe|' + A.caster.foe.id + '|trail', function () { return SE.Foes.trail(A.caster.foe); });
     (st.ghosts || []).forEach(function (h) {
       var life = 1 - h.age / GHOST, src = A.caster.foe ? foeSprite(A.caster.foe, A.S.pose, tf) : sprite(A.p, 'L', A.S.pose, h.dir, tf);
-      [[26, 5, 0.9], [17, 4, 0.7], [8, 3, 0.5]].forEach(function (s) {  // smear: height above the feet, ramp step, alpha
+      (tr ? tr.smear : [[26, 5, 0.9], [17, 4, 0.7], [8, 3, 0.5]]).forEach(function (s) {  // smear: height above the feet, ramp step, alpha
         var x0 = h.x, y0 = h.y - s[0], x1 = h.tx, y1 = h.ty - s[0], n = Math.max(1, Math.round(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
         g.fillStyle = col(s[1]);
         for (var i = 0; i <= n; i++) { g.globalAlpha = s[2] * life * (0.25 + 0.75 * i / n); g.fillRect(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), 1, 1); }
       });
-      [[0.15, 2, 0.3], [0.4, 3, 0.45], [0.65, 4, 0.65]].forEach(function (c) {  // copies: share of the way to the new spot, ramp step, alpha
+      (tr ? tr.copies : [[0.15, 2, 0.3], [0.4, 3, 0.45], [0.65, 4, 0.65]]).forEach(function (c) {  // copies: share of the way to the new spot, ramp step, alpha
         g.globalAlpha = c[2] * life;
         g.drawImage(K.tinted(src, col(c[1]), 0.7), Math.round(h.x + (h.tx - h.x) * c[0] - an.x), Math.round(h.y + (h.ty - h.y) * c[0] - an.y));
       });
@@ -647,7 +657,7 @@
     if (skillId === 'defend') { SE.Battle.act(B, u.key, 'defend'); run.step = 'done'; run.wait = now + 500; run.numbers.push({ at: now, x: u.view.x, y: numY(u.view), text: 'GUARD', color: '#f1e8dc' }); say2(u.name + ' defends: half damage until their next turn.'); renderHud(); return; }
     var S = B.skills[skillId], res = SE.Battle.act(B, u.key, skillId, targetKey), all = res.all || [res], t = SE.Battle.unit(B, res.target);
     var tgs = all.map(function (r) { return SE.Battle.unit(B, r.target); });
-    var A = new Action(S, u.view, res.all ? tgs.map(function (x) { return x.view; }) : t.view, res, -HEAD), shId = bt.sheets.checked && SE.VfxSheet.DEMO[S.id], sh = shId && K.Sheet.get(shId);
+    var A = new Action(S, u.view, res.all ? tgs.map(function (x) { return x.view; }) : t.view, res, -HEAD, B.units.filter(function (x) { return x.side !== u.side && SE.Battle.alive(x); }).map(function (x) { return x.view; })), shId = bt.sheets.checked && SE.VfxSheet.DEMO[S.id], sh = shId && K.Sheet.get(shId);
     if (sh) A.useSheet(sh);
     A.t0 = now; A.unit = u; A.tgt = t; A.tg = tgs.map(function (x, i) { return { u: x, res: all[i], applied: 0, hitAt: A.hitsOf(i) }; });
     A.sounds.forEach(function (x) { run.sounds.push({ at: now + x.at, sound: x.sound }); });
