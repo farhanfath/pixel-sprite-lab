@@ -244,7 +244,7 @@
     // a foe wider than a character leaves a lighter trail (SE.Foes.trail); a character's is unchanged
     var tr = A.caster.foe && cached('foe|' + A.caster.foe.id + '|trail', function () { return SE.Foes.trail(A.caster.foe); });
     (st.ghosts || []).forEach(function (h) {
-      var life = 1 - h.age / GHOST, src = A.caster.foe ? foeSprite(A.caster.foe, A.S.pose, tf) : sprite(A.p, 'L', A.S.pose, h.dir, tf);
+      var life = 1 - h.age / GHOST, src = A.caster.foe ? foeSprite(A.caster.foe, A.S.pose, tf, A.unit && A.unit.phase === 2 && A.unit.p2At != null && A.t0 >= A.unit.p2At ? 2 : 1) : sprite(A.p, 'L', A.S.pose, h.dir, tf);
       (tr ? tr.smear : [[26, 5, 0.9], [17, 4, 0.7], [8, 3, 0.5]]).forEach(function (s) {  // smear: height above the feet, ramp step, alpha
         var x0 = h.x, y0 = h.y - s[0], x1 = h.tx, y1 = h.ty - s[0], n = Math.max(1, Math.round(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
         g.fillStyle = col(s[1]);
@@ -637,7 +637,7 @@
   }
   function unitName(k) { return SE.Battle.unit(B, k).name; }
   // a boss enters phase 2 (SE.Foes.phase2Due/enterPhase2) once the HP that took it there is shown: it finishes its hurt, plays
-  // its transition (pose "phase2") and then its "_p2" poses; the next turn waits for the transition
+  // its transition (pose "phase2") and then its "_p2" poses; the next action (its own, after a tick) waits for the transition
   var P2T = SE.Foes ? SE.Foes.POSES.phase2.frames.reduce(function (s, x) { return s + x; }, 0) : 0;
   function phase2Check(now) { B.units.forEach(function (x) { if (SE.Foes.phase2Due(x)) { SE.Foes.enterPhase2(x); x.p2Pending = true; } }); if (now != null) phase2Shown(now); }
   function phase2Shown(at) {
@@ -666,7 +666,8 @@
       if (r.skip) say2(u.name + ' is ' + (r.skip === 'freeze' ? 'frozen' : 'stunned') + ' and loses the turn.');
       renderHud();
     }
-    if (run.step === 'choose' && now >= run.wait) {
+    // a boss's phase 2 started by a tick at its own turn start plays out before it acts (run.hold, as for the next turn)
+    if (run.step === 'choose' && now >= run.wait && !(run.hold > now)) {
       var cu = SE.Battle.current(B);
       if (cu.side === 'enemy' || bt.auto.checked) { var a = SE.Battle.ai(B, cu.key); start(cu, a.skill, a.target, now); }
       else if (!run.menu) { run.menu = { unit: cu.key, stage: 'root' }; renderMenu(); }
@@ -744,7 +745,7 @@
       var u = SE.Battle.unit(B, k); if (!SE.Battle.alive(u)) return;
       var y = i ? 3 : 1, mk = u.foe && foeMarks(u.foe);
       g.fillStyle = u.side === 'party' ? '#3f5a7a' : '#7a3a3a'; g.fillRect(ox - 1, y - 1, 20, 18);
-      if (mk) g.drawImage(foeSprite(u.foe, 'idle', 0), u.foe.family === 'quadruped' || u.foe.family === 'serpent' ? mk.box.x + mk.box.w - 18 : mk.center.x - 9, mk.box.y, 18, 16, ox, y, 18, 16);  // its head: a beast's front end, else its top middle
+      if (mk) g.drawImage(foeSprite(u.foe, 'idle', 0, u.phase === 2 && u.p2At != null && at >= u.p2At ? 2 : 1), u.foe.family === 'quadruped' || u.foe.family === 'serpent' ? mk.box.x + mk.box.w - 18 : mk.center.x - 9, mk.box.y, 18, 16, ox, y, 18, 16);  // its head: a beast's front end, else its top middle
       else g.drawImage(sprite(u.p, 'L', 'idle', 'down', 0), 6, 1, 18, 16, ox, y, 18, 16);
       if (u === cur && !banner) { g.fillStyle = '#e8b04a'; g.fillRect(ox - 1, y + 17, 20, 2); }
       ox += 22;

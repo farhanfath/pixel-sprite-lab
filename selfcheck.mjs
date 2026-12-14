@@ -1153,7 +1153,7 @@ function foeErrors(F, R) {
     let msg = ''; try { fn(); } catch (e) { msg = e.message; } foeMutations++; need(re.test(msg), `foe mutation "${what}" was not caught (${msg || 'accepted'})`);
   }
   // round A3, the boss line-ups: the boss alone in the middle slot; with its summons, they stand in the gap in front of it, clear
-  // of its frame by 6+ px (it hides none of them) and of the party's front; every frame of every row (both phases) stays on the
+  // of its frame by BOSS_GAP px (it hides none of them, and a hero striking it stands on none of them) and of the party's front; every frame of every row (both phases) stays on the
   // 288x132 stage, and its damage numbers (rising 14 px, a crit 4 more) stay on it while A2 foes keep theirs where they were
   {
     const NG = SE.Foes.byId('naga-gua'), rsrc = rs, numOk = /return Math\.max\(20, V\.y - mk\.anchor\.y \+ mk\.top\.y - 16\); \}/.test(rsrc);
@@ -1162,7 +1162,7 @@ function foeErrors(F, R) {
     const bossErr = (list, at) => {
       const E = [], bi = list.indexOf(NG), b = SE.Foes.dims(NG.size), bx1 = at[bi][0] + (b.w >> 1);
       if (at[bi][0] !== SE.Foes.SPOTS[1][0] || at[bi][1] !== SE.Foes.SPOTS[1][1]) E.push(`boss not in the middle slot (${at[bi]})`);
-      list.forEach((F, i) => { if (i === bi) return; const x0 = at[i][0] - (SE.Foes.dims(F.size).w >> 1); if (x0 < bx1 + 6) E.push(`${F.id} at ${at[i]} is behind the boss (its frame from ${x0}, the boss's to ${bx1})`); });
+      list.forEach((F, i) => { if (i === bi) return; const x0 = at[i][0] - (SE.Foes.dims(F.size).w >> 1); if (x0 < bx1 + SE.Foes.BOSS_GAP) E.push(`${F.id} at ${at[i]} is behind the boss or where a hero strikes it (its frame from ${x0}, the boss's to ${bx1})`); });
       return E;
     };
     for (const R of bossR) { const list = R.foes.map((id) => SE.Foes.byId(id)); for (const e of bossErr(list, SE.Foes.place(list))) fail(`roster ${R.id}: ${e}`); }
@@ -1204,6 +1204,64 @@ function foeErrors(F, R) {
       need(r.w === mk.w && r.h === mk.h && n >= 8 && !far && Buffer.from(r.data).equals(Buffer.from(r2.data)), `foe status ${F.id}/${id}#${f}: overlay missing, not deterministic or off its box (${n} px, ${far} far)`);
     }); }
     need(/sts\.forEach\(function \(id\) \{ g\.drawImage\(foeStatus\(U\.foe, id, /.test(rsrc), 'rpg-skills.js: a foe\'s status overlay is not drawn');
+    // ... sized from the foe: on the boss the buff ring and the frost round the feet span most of its box (a character-sized
+    // ring or stance would cover a third of it)
+    { const mk = SE.Foes.marks(NG); for (const id of ['buff', 'freeze']) { let x0 = 1e9, x1 = -1; SE.Status.STATUS[id].frames.forEach((_, f) => { const r = SE.Status.render(id, { marks: mk, frame: f }); for (let y = mk.anchor.y - 1; y < r.h; y++) for (let x = 0; x < r.w; x++) if (r.data[(y * r.w + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); } }); need(x1 - x0 + 1 >= 0.7 * mk.box.w, `foe status naga-gua/${id}: spans ${x1 - x0 + 1} px at its feet, not most of its ${mk.box.w} px box`); } }
+    // render takes phase 1 or 2 only (a "2" string is refused, not drawn as phase 1), and a boss's pose box (strikeX) holds both
+    // phases: its lit crown reaches higher in phase 2
+    { let msg = ''; try { SE.Foes.render(NG, { pose: 'idle', frame: 0, phase: '2' }); } catch (e) { msg = e.message; } need(/phase must be 1 or 2/.test(msg), 'SE.Foes.render: phase "2" (a string) is not refused'); }
+    { const pb = SE.Foes.poseBox(NG, 'idle'), a = SE.Foes.marks(NG).anchor; let y0 = 1e9; SE.Foes.POSES.idle.frames.forEach((_, f) => { const r = SE.Foes.render(NG, { pose: 'idle', frame: f, phase: 2 }); y0 = Math.min(y0, SE.Atlas.opaqueBox(r.data, r.w, r.h).y - a.y); }); need(pb.y0 <= y0, `SE.Foes.poseBox: the boss's idle box (top ${pb.y0}) leaves out its phase-2 crown (top ${y0})`); }
+    // phase2Due: a knocked-out boss does not enter phase 2, and only a boss listed in PHASE2 itself does (not a key every object
+    // inherits, even if something adds "at" to Object.prototype)
+    need(!SE.Foes.phase2Due({ foe: NG, hp: 0, maxHp: 400 }) && SE.Foes.phase2Due({ foe: NG, hp: 200, maxHp: 400 }) && !SE.Foes.phase2Due({ foe: NG, hp: 200, maxHp: 400, phase: 2 }), 'SE.Foes.phase2Due: a knocked-out boss or one already in phase 2 enters phase 2');
+    try { Object.prototype.at = 1; need(['constructor', 'toString', '__proto__'].every((id) => !SE.Foes.phase2Due({ foe: { id }, hp: 1, maxHp: 10 })), 'SE.Foes.phase2Due: an inherited key counts as a boss'); } finally { delete Object.prototype.at; }
+    // the battle as the page plays it (scripts/battle-node.cjs runs rpg-skills.js in Node): on these seeds the boss reaches half HP
+    // from a hit or from a burn/poison tick at its own turn start. The transition starts only once that HP is shown, the phase2
+    // pose fills its whole time and no turn begins or acts until it is over; before it the boss draws phase-1 sprites, after it only "_p2"
+    // ones (the turn-order head too, a serpent's from its front end)
+    const BN = require('./scripts/battle-node.cjs'), P2T = SE.Foes.POSES.phase2.frames.reduce((a, b) => a + b, 0);
+    const run1 = (H, draws, seed, each) => { const L = H.battle; L.at = 0; H.newBattle(seed); draws(); for (let t = 0; t <= 240000; t += 50) { L.at = t; L.redraw(); const f = H.fight(); each(t, f, draws()); if (f.run.step === 'over' && t - f.run.banner.at > 1000) return; } };
+    const nagaKey = (d) => d.key && d.key.startsWith('foe|naga-gua|') && !/\|(s\||marks)/.test(d.key);
+    {
+      const { H, draws } = BN.load('?foes=naga');
+      let reached = 0, ticked = 0;
+      for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 15, 16, 22, 23, 25, 28, 33, 34, 41, 43, 59, 70, 77, 86, 99, 101, 105, 106, 112, 119]) {
+        let p2 = null, bad = [];
+        run1(H, draws, seed, (t, f, ds) => {
+          const b = f.B.units.find((u) => u.foe), A = f.run.act, nk = ds.filter(nagaKey);
+          if (!p2 && b.p2At > 0) { p2 = { at: t, p2At: b.p2At, act: A && f.run.step === 'act' ? A : null, turn: f.B.round + '/' + f.B.turn }; if (b.shown > b.maxHp / 2) bad.push(`transition at ${t} while it still shows ${b.shown}/${b.maxHp}`); if (!p2.act) ticked++; }
+          if (!p2) { if (nk.some((d) => d.key.endsWith('|p2'))) bad.push(`phase-2 sprite at ${t} before phase 2`); return; }
+          if (A && A.t0 > p2.at && A.t0 < p2.p2At + P2T) bad.push(`${A.unit.name} acts at ${A.t0}, during the transition (${p2.p2At}..${p2.p2At + P2T})`);
+          if (t < p2.p2At + P2T && f.B.round + '/' + f.B.turn !== p2.turn) bad.push(`the next turn begins at ${t}, during the transition`);
+          const scene = nk.filter((d) => d.args.length === 2);
+          if (b.hp > 0 && t >= p2.p2At && t < p2.p2At + P2T && !scene.some((d) => d.key.startsWith('foe|naga-gua|phase2'))) bad.push(`no phase2 pose at ${t}`);
+          if (t >= p2.p2At + P2T && nk.some((d) => !d.key.endsWith('|p2') && !d.key.startsWith('foe|naga-gua|phase2'))) bad.push(`phase-1 sprite at ${t} in phase 2 (${nk.map((d) => d.key).join(' ')})`);
+          ds.filter((d) => nagaKey(d) && d.args.length === 8 && d.args[2] === 18).forEach((d) => { const r = d.img.r, [sx, sy] = d.args; let xm = -1; for (let y = sy; y < sy + 16; y++) for (let x = 0; x < r.w; x++) if (r.data[(y * r.w + x) * 4 + 3]) xm = Math.max(xm, x); if (xm >= sx + 18) bad.push(`turn-order head cut from x ${sx}, not its front end (x ${xm})`); });
+        });
+        if (p2) reached++;
+        for (const e of [...new Set(bad)].slice(0, 3)) fail(`boss battle seed ${seed} (page): ${e}`);
+      }
+      need(reached >= 25 && ticked >= 3, `boss battle (page): phase 2 reached in ${reached} seeds, ${ticked} of them from a tick (want 25+ and 3+)`);
+    }
+    // the phase-2 line-up: the boss at half HP, phase 2 and speed 13 from the start, lit, no transition; a hero striking it in
+    // melee stands on none of the living Lendir in front of it
+    {
+      const { H, draws } = BN.load('?foes=naga-p2'), mkL = SE.Foes.marks(SE.Foes.byId('lendir-lumut'));
+      let melee = 0;
+      for (let seed = 1; seed <= 12; seed++) {
+        const bad = [];
+        run1(H, draws, seed, (t, f, ds) => {
+          const b = f.B.units.find((u) => u.foe && u.foe.id === 'naga-gua'), A = f.run.act;
+          if (t === 0 && (b.hp !== 200 || b.phase !== 2 || b.spd !== 13 || !ds.some((d) => nagaKey(d) && d.key.endsWith('|p2')) || ds.some((d) => nagaKey(d) && d.key.startsWith('foe|naga-gua|phase2')))) bad.push(`starts at ${b.hp}/${b.maxHp}, phase ${b.phase}, spd ${b.spd}, not lit or replaying its transition`);
+          if (A && f.run.step === 'act' && A.unit.side === 'party' && A.tgt === b && A.stand !== A.home && A.state(t - A.t0).casterX === A.stand) {
+            melee++; const hb = SE.Foes.heroBody(A.stand, A.caster.y);
+            f.B.units.filter((u) => u.foe && u !== b && u.hp > 0).forEach((u) => { const x0 = u.view.x - mkL.anchor.x + mkL.box.x, y0 = u.view.y - mkL.anchor.y + mkL.box.y; if (hb.x1 >= x0 && hb.x0 <= x0 + mkL.box.w - 1 && hb.y1 >= y0 && hb.y0 <= y0 + mkL.box.h - 1) bad.push(`${A.unit.name} strikes the boss standing on ${u.name} (${A.stand},${A.caster.y})`); });
+          }
+        });
+        for (const e of [...new Set(bad)].slice(0, 3)) fail(`boss phase-2 line-up seed ${seed} (page): ${e}`);
+      }
+      need(melee > 0, 'boss phase-2 line-up (page): no hero struck the boss in melee in 12 seeds');
+    }
   }
   // a charging foe (round A2 fix): against each party slot it stops with its hit-frame body 2+ px short of the target's, never
   // nearer than its skill's own blink, and with no frame of its pose on another hero it shares 8+ rows with; a foe wider than a
@@ -1261,7 +1319,8 @@ function foeErrors(F, R) {
   bad(L, (c) => { c.poses.push('walk'); }, /^poses\[4\]: "walk" must be one of/, 'unknown pose');
   bad(L, (c) => { c.poses.push('phase2'); }, /^poses\[4\]: a blob has no phase2 pose/, 'phase 2 on a blob');
   bad(N, (c) => { c.size = '64x56'; }, /^size: 64x56: the idle pose \(frame 2\) draws pixels on or past the frame edge/, 'boss too small for its idle');
-  bad(N, (c) => { c.size = '80x64'; }, /^size: 80x64: the phase2 pose \(frame 1\) draws pixels on or past the frame edge/, 'boss too low for its transition');
+  bad(N, (c) => { c.size = '80x64'; }, /^size: 80x64: the idle pose in phase 2 \(frame 2\) draws pixels on or past the frame edge/, 'boss too low for its lit crown');
+  bad(N, (c) => { c.size = '80x72'; }, /^size: 80x72: the idle pose in phase 2 \(frame 2\) draws pixels on or past the frame edge/, 'boss whose phase-2 crown flames reach the top (phase 1 fits)');
   // names of Object.prototype members are refused by field, never read off the prototype (a TypeError before)
   bad(L, (c) => { c.family = 'constructor'; }, /^family: "constructor" must be one of/, 'family "constructor"');
   bad(L, (c) => { c.family = '__proto__'; }, /^family: "__proto__" must be one of/, 'family "__proto__"');
@@ -1284,7 +1343,7 @@ function foeErrors(F, R) {
   bad(L, (c) => { c.size = '35x96'; }, /^size: 35x96: the hurt pose \(frame 0\) draws pixels on or past the frame edge/, 'tall odd-width slime');
   bad(B, (c) => { c.size = '60x28'; c.poses.push('cast'); }, /^size: 60x28: the cast pose \(frame 2\) draws pixels on or past/, 'wide low quadruped with a cast');
   // and what it accepts really fits: every size around those limits is either refused or passes the frame rules
-  for (const [F, sizes] of [[J, ['32x26', '32x28', '32x29', '32x30', '24x30', '48x30']], [L, ['30x24', '31x24', '32x22', '33x24', '34x24']]]) for (const size of sizes) {
+  for (const [F, sizes] of [[J, ['32x26', '32x28', '32x29', '32x30', '24x30', '48x30']], [L, ['30x24', '31x24', '32x22', '33x24', '34x24']], [N, ['75x69', '77x71', '80x72', '80x74', '80x75', '86x69', '86x74', '86x75', '96x80']]]) for (const size of sizes) {
     const c = { ...F, size };
     if (!SE.Foes.validate(c).length) for (const e of foeErrors(c, R0(c))) fail(`accepted size ${size}: ${e}`); else checks++;
   }

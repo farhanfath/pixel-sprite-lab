@@ -653,6 +653,7 @@
     if (!fam) throw new Error('unknown family: ' + F.family);
     var d = dims(F.size), pose = o.pose || 'idle', PD = POSES[pose];
     if (!PD) throw new Error('unknown foe pose: ' + pose);
+    if (o.phase !== undefined && o.phase !== 1 && o.phase !== 2) throw new Error('foe phase must be 1 or 2, not ' + JSON.stringify(o.phase));
     if (o.phase === 2 && F.poses.indexOf('phase2') < 0) throw new Error(F.id + ' has no phase 2');
     var frame = (o.frame || 0) % PD.frames.length;
     var M = { W: d.w, H: d.h, cx: d.w >> 1, footY: d.h - 3 };
@@ -718,8 +719,10 @@
      SPOTS = the three enemy feet of rpg-skills.js. One foe takes the middle slot, two the outer ones, three all of them with the
      widest in the middle; a foe whose frame would cross the stage's left edge moves right until it clears it by 2 px.
      A boss (round A3: wider than 64, two slots) always takes the middle slot, and the foes with it (its phase-2 summons) stand
-     on the back and front rows in the gap in front of it, 6 px clear of its frame, so it hides none of them. */
-  var SPOTS = [[74, 80], [52, 102], [30, 124]], BOSS_W = 64;
+     on the back and front rows in the gap in front of it, BOSS_GAP px clear of its frame: room for a character striking the
+     boss in melee (its feet 8 + 6 px from the boss's frame, rpg-skills.js; its body 9 px either side) plus 2 px, so the boss
+     hides none of them and a hero hitting it stands on none of them. */
+  var SPOTS = [[74, 80], [52, 102], [30, 124]], BOSS_W = 64, BOSS_GAP = 8 + 6 + 9 + 2;
   function place(list) {
     var n = list.length;
     if (n < 1 || n > 3) throw new Error('place: 1 to 3 foes');
@@ -729,7 +732,7 @@
     // a middle foe wider than a character (32) pushes the back foe right by the excess half, off its head
     var mid = slots.indexOf(1), push = n === 3 ? Math.max(0, (dims(list[mid].size).w >> 1) - 16) : 0;
     var out = list.map(function (F, i) { var s = SPOTS[slots[i]], d = dims(F.size); return [Math.max(s[0] + (slots[i] === 0 ? push : 0), (d.w >> 1) + 2), s[1]]; });
-    if (boss) { var bw = dims(list[wi].size).w; out.forEach(function (p, i) { if (i !== wi) p[0] = out[wi][0] + (bw >> 1) + 6 + (dims(list[i].size).w >> 1); }); }
+    if (boss) { var bw = dims(list[wi].size).w; out.forEach(function (p, i) { if (i !== wi) p[0] = out[wi][0] + (bw >> 1) + BOSS_GAP + (dims(list[i].size).w >> 1); }); }
     return out;
   }
   /* Where a charging foe strikes from (its skill blinks it to the target): the skill's own distance dx, or more so its body
@@ -737,15 +740,21 @@
      every frame of the pose) shares no column with any other unit's body it shares 8+ rows with, so a big
      foe never stands on a unit it is not hitting. Boxes: { x0, x1, y0, y1 } in stage px; sign +1 = facing right. */
   function heroBody(x, y) { return { x0: x - 9, x1: x + 9, y0: y - 40, y1: y }; }  // a character's body around its feet
+  var boxMemo = typeof WeakMap === 'function' ? new WeakMap() : null;  // a preset's boxes, drawn once (every charge asks)
   function poseBox(F, pose, only) {
-    var b = null;
+    var memo = boxMemo && (boxMemo.get(F) || (boxMemo.set(F, {}), boxMemo.get(F))), key = pose + '|' + only;
+    if (memo && memo[key]) return Object.assign({}, memo[key]);
+    var b = null, phases = pose !== 'phase2' && F.poses.indexOf('phase2') >= 0 ? [1, 2] : [1];  // a boss: both phases (its lit crown is taller)
     POSES[pose].frames.forEach(function (_, f) {
       if (only != null && f !== only) return;
-      var r = render(F, { pose: pose, frame: f }), o = SE.Atlas.opaqueBox(r.data, r.w, r.h);
-      b = b ? { x0: Math.min(b.x0, o.x), x1: Math.max(b.x1, o.x + o.w - 1), y0: Math.min(b.y0, o.y), y1: Math.max(b.y1, o.y + o.h - 1) } : { x0: o.x, x1: o.x + o.w - 1, y0: o.y, y1: o.y + o.h - 1 };
+      phases.forEach(function (ph) {
+        var r = render(F, ph === 2 ? { pose: pose, frame: f, phase: 2 } : { pose: pose, frame: f }), o = SE.Atlas.opaqueBox(r.data, r.w, r.h);
+        b = b ? { x0: Math.min(b.x0, o.x), x1: Math.max(b.x1, o.x + o.w - 1), y0: Math.min(b.y0, o.y), y1: Math.max(b.y1, o.y + o.h - 1) } : { x0: o.x, x1: o.x + o.w - 1, y0: o.y, y1: o.y + o.h - 1 };
+      });
     });
-    var a = marks(F).anchor;
-    return { x0: b.x0 - a.x, x1: b.x1 - a.x, y0: b.y0 - a.y, y1: b.y1 - a.y };  // relative to the feet
+    var a = marks(F).anchor, out = { x0: b.x0 - a.x, x1: b.x1 - a.x, y0: b.y0 - a.y, y1: b.y1 - a.y };  // relative to the feet
+    if (memo) memo[key] = out;
+    return Object.assign({}, out);
   }
   function strikeX(F, pose, target, others, sign, dx) {
     var pb = poseBox(F, pose), hb = poseBox(F, pose, POSES[pose].hit != null ? POSES[pose].hit : POSES[pose].release), front = sign > 0 ? hb.x1 : -hb.x0;
@@ -884,7 +893,7 @@
     }
     if (P.parts !== undefined && obj(P.parts, 'parts') && fam) Object.keys(P.parts).forEach(function (k) {
       var allowed = own(fam.parts, k) ? fam.parts[k] : null;
-      if (!allowed) err('parts.' + k, 'unknown field (a ' + P.family + ' has: ' + Object.keys(fam.parts).join(', ') + ')');
+      if (!allowed) err('parts.' + k, 'unknown field (a ' + P.family + (Object.keys(fam.parts).length ? ' has: ' + Object.keys(fam.parts).join(', ') : ' has no parts') + ')');
       else if (allowed.indexOf(P.parts[k]) < 0) err('parts.' + k, JSON.stringify(P.parts[k]) + ' must be one of: ' + allowed.join(', '));
     });
     if (P.stats !== undefined && obj(P.stats, 'stats')) {
@@ -909,13 +918,15 @@
       else if (poses && poses.indexOf(Sk.pose) < 0) err('skills[' + i + ']', id + ' uses the ' + Sk.pose + ' pose, which poses does not list');
     });
     // the size must hold every frame of the listed poses with nothing on the frame border (a mushroom's spores and ko need
-    // more height than the family minimum, a narrow slime's squash more width), so draw them once and look
-    if (!E.length) poses.some(function (pose) {
+    // more height than the family minimum, a narrow slime's squash more width), so draw them once and look; a boss's
+    // phase-2 rows too (its lit crown's flame ring reaches higher than phase 1)
+    if (!E.length) rows(P).some(function (row) {
+      var pose = row[0], ph = row[1];
       return POSES[pose].frames.some(function (_, f) {
-        var r = render(P, { pose: pose, frame: f }), w = r.w, h = r.h, edge = r.oob > 0;
+        var r = render(P, ph === 2 ? { pose: pose, frame: f, phase: 2 } : { pose: pose, frame: f }), w = r.w, h = r.h, edge = r.oob > 0;
         for (var x = 0; x < w && !edge; x++) edge = r.data[x * 4 + 3] === 255 || r.data[((h - 1) * w + x) * 4 + 3] === 255;
         for (var y = 0; y < h && !edge; y++) edge = r.data[y * w * 4 + 3] === 255 || r.data[(y * w + w - 1) * 4 + 3] === 255;
-        if (edge) err('size', P.size + ': the ' + pose + ' pose (frame ' + f + ') draws pixels on or past the frame edge at this size; fit depends on width and height together, try another size');
+        if (edge) err('size', P.size + ': the ' + pose + ' pose' + (ph === 2 ? ' in phase 2' : '') + ' (frame ' + f + ') draws pixels on or past the frame edge at this size; fit depends on width and height together, try another size');
         return edge;
       });
     });
@@ -925,7 +936,7 @@
   SE.Foes = {
     FORMAT: FORMAT, VERSION: VERSION, ORDER: ORDER, NEED: NEED, POSES: POSES, FAMILIES: FAMILIES, BUILTIN: BUILTIN, SKILLS: SKILLS,
     list: BUILTIN.map(function (f) { return f.id; }),
-    byId: byId, marks: marks, rows: rows, PHASE2: PHASE2, phase2Due: phase2Due, enterPhase2: enterPhase2, place: place, strikeX: strikeX, poseBox: poseBox, heroBody: heroBody, trail: trail, SPOTS: SPOTS, ROSTERS: ROSTERS, units: units,
+    byId: byId, marks: marks, rows: rows, PHASE2: PHASE2, phase2Due: phase2Due, enterPhase2: enterPhase2, place: place, BOSS_GAP: BOSS_GAP, strikeX: strikeX, poseBox: poseBox, heroBody: heroBody, trail: trail, SPOTS: SPOTS, ROSTERS: ROSTERS, units: units,
     skillById: skillById, validate: validate, render: render, buildSheet: buildSheet, dims: dims
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
