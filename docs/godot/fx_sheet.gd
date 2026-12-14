@@ -4,7 +4,8 @@
 # the fields are the same, so meta.pixelfx.* below means whichever of the two the JSON has.
 # Tested on Godot 4.8 stable (gl_compatibility). Copy it into your project; it is an example, not an addon.
 #
-#   var fx := FxSheet.load_sheet("res://vfx/thunder-strike.json")   # { name, frames, fps, loop, pivot, size, events, act, ... }
+#   var fx := FxSheet.load_sheet("res://vfx/thunder-strike.json")   # { name, frames, fps, loop, pivot, size, events, act, at, ... };
+#                                                                    # {} (and an error in the log) if the file is not a sheet JSON
 #   var spr := FxSheet.make_sprite(fx, "left")                     # pivot on the node position, mirrored for left
 #   add_child(spr); spr.global_position = target_feet; spr.play(fx.name)
 #   # glow on a dark stage: spr.material = FxSheet.glow_material()
@@ -22,6 +23,8 @@
 #   meta.pixelfx.act.hits[i].t      -> the same, for raw pixelfx sheets (effect time in s)
 #   meta.spriteLab.hitStop, .shake  -> suggested hit-stop (ms) and shake {amp, ms}; the skill preset's own values win
 #   meta.pixelfx.act.poses          -> ignored: they drive pixelfx's own dummy, not our characters
+#   meta.spriteLab.at               -> "at" in the result: "ground" (the target's feet), "contact" (the contact point) or
+#                                      "group" (written by export-sheet.mjs --fx-sheets; "" in a sheet JSON without it)
 #   manifest fxSheets[id].at "group" -> play once on the middle of the targets' feet (black-hole); otherwise an area preset
 #                                      plays it on each target, area.stagger ms apart (key_hits with target = i)
 #   preset multiHit / area          -> every event is a strike: key_hits(..., every_hit = true) for hit-stop and shake on each
@@ -32,7 +35,10 @@ extends RefCounted
 
 static func load_sheet(json_path: String, target_fps: float = 0.0) -> Dictionary:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(json_path))
-	assert(parsed is Dictionary and parsed.has("frames") and parsed.has("meta"), "not a sprite sheet JSON: " + json_path)
+	# a plain check, not assert: release builds strip asserts and would go on with a bad file
+	if not (parsed is Dictionary and parsed.has("frames") and parsed.has("meta")):
+		push_error("FxSheet: not a sprite sheet JSON: " + json_path)
+		return {}
 	var data: Dictionary = parsed
 	var meta: Dictionary = data.meta
 	var px: Dictionary = meta.get("sheet", meta.get("pixelfx", {}))
@@ -70,7 +76,7 @@ static func load_sheet(json_path: String, target_fps: float = 0.0) -> Dictionary
 		"name": anim, "frames": sf, "fps": fps, "loop": bool(px.get("loop", false)),
 		"pivot": Vector2(px.get("pivot", [0, 0])[0], px.get("pivot", [0, 0])[1]),
 		"size": Vector2(size[0], size[1]), "events": events, "act": px.get("act", null),
-		"hit_stop": int(sl.get("hitStop", 0)), "shake_amp": int(shake.get("amp", 0)), "shake_ms": int(shake.get("ms", 0)),
+		"at": str(sl.get("at", "")), "hit_stop": int(sl.get("hitStop", 0)), "shake_amp": int(shake.get("amp", 0)), "shake_ms": int(shake.get("ms", 0)),
 	}
 
 
