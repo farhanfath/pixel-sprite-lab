@@ -71,6 +71,12 @@ const t0 = Date.now();
 // the render defined (r.palette), a semi-transparent one is the ground shadow. Debug colours (the magenta/cyan event dots
 // and red frame marks of preview overlays) must never reach a sheet, even if some material happened to produce them.
 const MARKERS = new Set([0xff00ff, 0x00ffff, 0xff0000]);
+// the cave tiles and objects agreed with the game (round B, 1.11): names, and what nw/ne/sw/se and n/s/w/e mean in the kit
+const GODOT_DIR = { n: 'up', s: 'down', w: 'left', e: 'right', nw: 'up_left', ne: 'up_right', sw: 'down_left', se: 'down_right' };
+const GODOT_TILES = ['floor_a', 'floor_b', 'rock', ...['n', 's', 'w', 'e'].map((d) => `wall_straight_${d}`), ...['outer', 'inner'].flatMap((k) => ['nw', 'ne', 'sw', 'se'].map((d) => `wall_corner_${k}_${d}`)),
+  ...['up', 'down', 'left', 'right'].flatMap((d) => ['open', 'closed', 'sealed'].map((st) => `door_${d}_${st}`))];
+const GODOT_OBJECTS = ['door_up', 'chest', 'chest_relic', 'campfire'];
+const same0 = (x, y) => JSON.stringify(x) === JSON.stringify(y);
 const SHADOW = (SE.Canvas.SHADOW[0] << 16) | (SE.Canvas.SHADOW[1] << 8) | SE.Canvas.SHADOW[2];
 function offPalette(tag, data, w, palette) {
   const legal = new Set(palette.map((c) => (c[0] << 16) | (c[1] << 8) | c[2]));
@@ -677,7 +683,7 @@ for (const id of SE.Env.list) {
 // hitbox: true = every frame must have one (--hitbox), false = none may (default export), undefined = either (1.0 fixture)
 function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbox) {
   const need = (c, m) => { checks++; if (!c) fail(`${label}: ${m}`); };
-  need(man.format === 'pixel-sprite-atlas' && man.version === 1 && [undefined, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].includes(man.minorVersion), 'format/version');
+  need(man.format === 'pixel-sprite-atlas' && man.version === 1 && [undefined, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].includes(man.minorVersion), 'format/version');
   const poses = man.conventions.poses;
   need(poses.every((p) => SE.Poses.POSES[p]), 'unknown pose in conventions');
   need(Object.keys(man.characters).length === nChars, 'character count');
@@ -815,6 +821,81 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
       need(!!PD && an === `${a.pose}_${a.dir}` && SE.MapFoes.DIRS.includes(a.dir) && a.loop === true && Array.isArray(a.frames) && a.frames.length === PD.frames.length, `mapFoes ${id}/${an}: pose, name, loop or frames`);
       if (!PD || !Array.isArray(a.frames)) continue;
       a.frames.forEach((fr, i) => need(obj(fr) && fr.x >= 0 && fr.y >= 0 && fr.x + fr.w <= f.sheetW && fr.y + fr.h <= f.sheetH && fr.w === w && fr.h === h && fr.duration === PD.frames[i] && fr.hitbox === undefined && fr.events === undefined, `mapFoes ${id}/${an}: rect/duration`));
+    }
+  }
+  // 1.11 (--godot): env.cave by the game's names, status icons, map foe collision boxes, "at" on every sheet effect. Checked against
+  // the agreed names and their meaning (side, state, size), not against the engine's own name table, so a wrong mapping is caught
+  need(man.minorVersion !== 11 || 'godot' in man, '1.11 without godot');
+  if ('godot' in man) {
+    const G = man.godot;
+    need(obj(G) && G.root === 'res://assets/sprite_lab/' && G.fps === 10 && G.textureFilter === 'nearest' && man.minorVersion >= 11, 'godot: root, fps, textureFilter or version');
+    const C = obj(man.env) && man.env.cave, dim = obj(C) && typeof C.sheet === 'string' && pngSize(C.sheet);
+    need(obj(C) && C.sheet === 'env-cave-godot.png' && dim && dim.w === C.sheetW && dim.h === C.sheetH && C.tile === 16, 'env.cave: missing, or sheet size');
+    const K = SE.Env.kits.cave, tiles = obj(C) && obj(C.tiles) ? C.tiles : {}, objs = obj(C) && obj(C.objects) ? C.objects : {}, anims = obj(C) && obj(C.animations) ? C.animations : {};
+    const inSheet = (f) => obj(f) && f.x >= 0 && f.y >= 0 && f.w > 0 && f.h > 0 && f.x + f.w <= C.sheetW && f.y + f.h <= C.sheetH;
+    need(Object.keys(tiles).slice().sort().join() === GODOT_TILES.slice().sort().join(), `env.cave: tiles should be exactly the agreed names (${Object.keys(tiles).length} of ${GODOT_TILES.length})`);
+    const rects = new Map();
+    for (const [name, t] of Object.entries(tiles)) {
+      const D = obj(t) && own(K.items, t.item) ? K.items[t.item] : null;
+      need(!!D, `env.cave tile ${name}: not an item of the cave kit`); if (!D) continue;
+      const m = /^(wall_straight|wall_corner_outer|wall_corner_inner|door)_(\w+?)(?:_(open|closed|sealed))?$/.exec(name);
+      const ok = name === 'rock' ? D.kind === 'prop' && !D.side && D.w === 16 && D.h === 32 && same(D.footprint, { w: 1, h: 2 })
+        : /^floor_[ab]$/.test(name) ? /^cave_floor_/.test(t.item) && !D.footprint
+        : m && m[1] === 'wall_straight' ? /^cave_wall_/.test(t.item) && D.side === GODOT_DIR[m[2]]
+        : m && m[1] !== 'door' ? t.item.startsWith(m[1] === 'wall_corner_outer' ? 'cave_corner_out_' : 'cave_corner_in_') && D.side === GODOT_DIR[m[2]]
+        : !!m && /^cave_door_/.test(t.item) && D.side === m[2] && D.state === m[3];
+      need(ok, `env.cave tile ${name}: item ${t.item} is not that tile (side, state or size)`);
+      need(inSheet(t) && t.w === D.w && t.h === D.h && same(t.anchor, { x: D.w >> 1, y: D.h - 1 }) && same(t.footprint, D.footprint || null), `env.cave tile ${name}: rect, anchor or footprint`);
+      need((D.frames || 1) > 1 ? t.animation === name && own(anims, name) && same(anims[name].frames[0], { ...anims[name].frames[0], x: t.x, y: t.y, w: t.w, h: t.h }) : t.animation === undefined, `env.cave tile ${name}: animation`);
+      if (inSheet(t)) rects.set(`${t.x},${t.y},${t.w},${t.h}`, name);
+    }
+    need(GODOT_OBJECTS.every((o) => own(objs, o)), `env.cave: objects should hold ${GODOT_OBJECTS.join(', ')}`);
+    const STATES = { door: 'open,closed,sealed', chest: 'closed,open', chest_relic: 'closed,open', campfire: 'lit' };
+    for (const [o, ob] of Object.entries(objs)) {
+      const want = own(STATES, o.startsWith('door_') ? 'door' : o) ? STATES[o.startsWith('door_') ? 'door' : o] : null, door = o.startsWith('door_');
+      need(obj(ob) && !!want && obj(ob.states) && Object.keys(ob.states).join() === want && ob.frameW > 0 && ob.frameH > 0 && same(ob.anchor, { x: ob.frameW >> 1, y: ob.frameH - 1 }), `env.cave object ${o}: unknown, states or anchor`);
+      if (!obj(ob) || !obj(ob.states)) continue;
+      for (const [st, s] of Object.entries(ob.states)) {
+        const a = obj(s) && own(anims, s.animation) ? anims[s.animation] : null;
+        need(!!a && s.animation === `${o}_${st}` && a.object === o && a.state === st, `env.cave object ${o}/${st}: animation`);
+        need(obj(s) && (door && st === 'open' ? s.footprint === null : obj(s.footprint) && s.footprint.w >= 1 && s.footprint.h >= 1 && s.footprint.w * 16 <= ob.frameW && s.footprint.h * 16 <= ob.frameH), `env.cave object ${o}/${st}: footprint`);
+        if (!a || !Array.isArray(a.frames)) continue;
+        const kind = st === 'sealed' || st === 'lit' ? 'loop' : st === 'open' && !door ? 'hold' : 'still';
+        need(kind === 'loop' ? a.loop === true && !a.hold && a.frames.length >= 2 : kind === 'hold' ? a.loop === false && a.hold === true && a.frames.length >= 2 : a.loop === false && !a.hold && a.frames.length === 1, `env.cave object ${o}/${st}: loop, hold or frame count`);
+        need(a.frames.every((f) => inSheet(f) && f.w === ob.frameW && f.h === ob.frameH && Number.isInteger(f.duration) && f.duration > 0), `env.cave object ${o}/${st}: frame rect or duration`);
+        for (const f of a.frames) if (inSheet(f)) rects.set(`${f.x},${f.y},${f.w},${f.h}`, `${o}_${st}`);
+      }
+    }
+    need(Object.keys(anims).every((n) => Object.values(objs).some((ob) => obj(ob) && obj(ob.states) && Object.values(ob.states).some((s) => obj(s) && s.animation === n))), 'env.cave: an animation that no object state uses');
+    const R = [...rects].map(([k, n]) => [n, k.split(',').map(Number)]);
+    for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) {
+      const [a, b] = [R[i][1], R[j][1]];
+      if (a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]) need(false, `env.cave: ${R[i][0]} overlaps ${R[j][0]}`);
+    }
+    const I = obj(man.status) && man.status.icons, idim = obj(I) && typeof I.sheet === 'string' && pngSize(I.sheet);
+    need(obj(I) && I.sheet === 'status-icons.png' && idim && idim.w === I.sheetW && idim.h === I.sheetH && I.frameW === 7 && I.frameH === 7 && obj(I.icons) && Object.keys(I.icons).join() === SE.Status.list.join()
+      && Object.values(I.icons).every((r) => obj(r) && r.w === 7 && r.h === 7 && r.x >= 0 && r.y >= 0 && r.x + 7 <= I.sheetW && r.y + 7 <= I.sheetH), 'status.icons: sheet, size or icons');
+  } else need(!(obj(man.env) && 'cave' in man.env) && !(obj(man.status) && 'icons' in man.status), 'env.cave or status.icons without --godot');
+  for (const [id, f] of Object.entries(man.mapFoes || {})) if (obj(f)) {
+    const b = f.footprint;
+    need('godot' in man ? obj(b) && b.w > 0 && b.h > 0 && b.x >= 0 && b.y >= 0 && b.x + b.w <= f.frameW && b.y + b.h === f.anchor.y + 1 && b.x * 2 + b.w === f.anchor.x * 2 : b === undefined, `mapFoes ${id}: footprint (a box on the feet with --godot, none without)`);
+  }
+  for (const [id, x] of Object.entries(man.fxSheets || {})) if (SE.VfxSheet.SHEETS[id]) {
+    const at = SE.VfxSheet.SHEETS[id].at || 'ground';
+    need('godot' in man ? x.at === at : x.at === (at === 'group' ? 'group' : undefined), `fxSheets ${id}: at ${x.at} (${'godot' in man ? 'should be ' + at : 'only "group" without --godot'})`);
+  }
+  // what SpriteLab.frames_of (the game's importer) builds a SpriteFrames from: a sheet and frames inside it that last (duration > 0)
+  if ('godot' in man) {
+    const entries = [];
+    for (const [id, ch] of Object.entries(man.characters)) for (const [k, s] of Object.entries(ch.sizes)) entries.push([`characters ${id}/${k}`, s]);
+    for (const [id, f] of Object.entries(man.foes || {})) for (const [k, s] of Object.entries(f.sizes)) entries.push([`foes ${id}/${k}`, s]);
+    for (const [k, s] of Object.entries(man.status.sizes)) entries.push([`status/${k}`, s]);
+    for (const [id, f] of Object.entries(man.mapFoes || {})) entries.push([`mapFoes ${id}`, f]);
+    for (const [id, v] of Object.entries(man.vfx || {})) for (const [k, s] of Object.entries(v.sizes)) entries.push([`vfx ${id}/${k}`, s]);
+    if (obj(man.env) && obj(man.env.cave)) entries.push(['env.cave', man.env.cave]);
+    for (const [tag, e] of entries) {
+      const d = obj(e) && typeof e.sheet === 'string' && pngSize(e.sheet), A = obj(e) && obj(e.animations) ? Object.values(e.animations) : [];
+      need(!!d && A.length > 0 && A.every((a) => obj(a) && Array.isArray(a.frames) && a.frames.length > 0 && a.frames.every((f) => obj(f) && f.x >= 0 && f.y >= 0 && f.x + f.w <= d.w && f.y + f.h <= d.h && f.duration > 0)), `godot import ${tag}: a sheet with frames inside it that last`);
     }
   }
   for (const [name, v] of Object.entries(man.vfx || {})) for (const label2 of Object.values(SIZES)) {
@@ -1752,6 +1833,188 @@ function caveErrors(r) {
   need(JSON.stringify({ ...rest, minorVersion: 8, conventions: conv }) === JSON.stringify(buildAll(loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples/characters.json')).slice(0, 1), parseVfx('fire')).manifest), '--env/--map-foes changed something outside envKits and mapFoes');
 }
 
+// Round B (1.11, --godot): the rock and the interactive objects of the cave kit, the Godot block, the sheet JSON copies, fx_sheet.gd
+let propFrames = 0, propMutations = 0, godotMutations = 0;
+// rules for one rendered cave rock or object (a prop: outlined, transparent around it, its own exact size)
+function propErrors(r) {
+  const E = [], legal = new Set(r.palette.map((c) => (c[0] << 16) | (c[1] << 8) | c[2]));
+  let off = 0, soft = 0, op = 0;
+  for (let i = 0; i < r.data.length; i += 4) {
+    const a = r.data[i + 3]; if (!a) continue;
+    if (a !== 255) { soft++; continue; }
+    op++;
+    const c = (r.data[i] << 16) | (r.data[i + 1] << 8) | r.data[i + 2];
+    if (!legal.has(c) || MARKERS.has(c)) off++;
+  }
+  if (off) E.push(`${off} pixels that are not a ramp step of its materials`);
+  if (soft) E.push(`${soft} half-transparent pixels`);
+  if (op < 40) E.push(`only ${op} opaque pixels`);
+  if (r.oob) E.push(`${r.oob} pixels drawn outside the item`);
+  if (r.w % 16 || r.h % 8) E.push(`size ${r.w}x${r.h} is not whole tiles wide and half tiles high`);
+  if (r.anchor.x !== r.w >> 1 || r.anchor.y !== r.h - 1) E.push(`anchor ${r.anchor.x},${r.anchor.y} is not the bottom centre`);
+  if (!r.footprint || r.footprint.w * 16 > r.w || r.footprint.h * 16 > r.h || r.footprint.w < 1 || r.footprint.h < 1) E.push('footprint missing or outside the item');
+  return E;
+}
+// a copied sheet JSON (export-sheet.mjs --fx-sheets) is the repo's JSON plus meta.spriteLab.at
+function fxJsonErrors(id, text) {
+  let j; try { j = JSON.parse(text); } catch (e) { return [`${id}: not JSON`]; }
+  const want = JSON.parse(JSON.stringify(readSheet(id).json)), at = SE.VfxSheet.SHEETS[id].at || 'ground';
+  const E = [];
+  if (!j.meta || !j.meta.spriteLab || j.meta.spriteLab.at !== at) E.push(`${id}: meta.spriteLab.at ${j.meta && j.meta.spriteLab && j.meta.spriteLab.at} (should be ${at})`);
+  want.meta.spriteLab.at = at;
+  if (JSON.stringify(j) !== JSON.stringify(want)) E.push(`${id}: differs from fx-sheets/${id}.json beyond meta.spriteLab.at`);
+  return E;
+}
+// docs/godot/fx_sheet.gd: load_sheet checks its input with push_error + return (release builds strip assert) and returns "at"
+function gdErrors(text) {
+  const body = (text.replace(/\r\n/g, '\n').split('static func load_sheet')[1] || '').split('\nstatic func')[0], E = [];
+  if (!body) return ['no load_sheet'];
+  if (/\bassert\s*\(/.test(body)) E.push('load_sheet still uses assert');
+  if (!/if not \(parsed is Dictionary[^\n]*\):\n\t\tpush_error\([^\n]*\)\n\t\treturn \{\}/.test(body)) E.push('load_sheet: no push_error + return {} on a bad file');
+  if (!/"at": str\(sl\.get\("at", ""\)\)/.test(body)) E.push('load_sheet: does not return "at"');
+  return E;
+}
+// SpriteLab.vfx_name (src/view/sprite_lab.gd in the game): a built-in element as itself, a hex one as its lower-case hex
+const vfxName = (vfx, el) => (own0(vfx, el) ? el : own0(vfx, el.replace(/^#/, '').toLowerCase()) ? el.replace(/^#/, '').toLowerCase() : null);
+function own0(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
+{
+  const need = (c, m) => { checks++; if (!c) fail(m); };
+  const K = SE.Env.kits.cave, X = SE.EnvCave.extra;
+  need(X.join() === 'cave_rock,cave_chest_closed,cave_chest_open,cave_chest_relic_closed,cave_chest_relic_open,cave_campfire_lit' && X.every((id) => !K.list.includes(id) && K.items[id].kind === 'prop'), 'cave props: rock and objects missing, or inside the kit atlas list (env-cave.png would change)');
+  const R = (id, f = 0) => SE.Env.render(id, f), sig = (r) => crypto.createHash('sha1').update(r.data).digest('hex');
+  for (const id of X) {
+    const n = K.items[id].frames || 1, sigs = new Set();
+    for (let f = 0; f < n; f++) { propFrames++; const r = R(id, f); for (const e of propErrors(r)) fail(`cave ${id}#${f}: ${e}`); palettePx += r.w * r.h; sigs.add(sig(r)); }
+    need(sigs.size === n, `cave ${id}: frames not all different`);
+    if (n > 1) need(K.items[id].ms && K.items[id].ms.length === n && K.items[id].ms.every((v) => v > 0), `cave ${id}: ms per frame`);
+  }
+  need(R('cave_rock').w === 16 && R('cave_rock').h === 32 && same0(K.items.cave_rock.footprint, { w: 1, h: 2 }), 'cave rock: 16x32 with a 1x2 footprint (the template obstacle)');
+  for (const c of ['cave_chest', 'cave_chest_relic']) {
+    need(K.items[`${c}_open`].hold && !K.items[`${c}_open`].loop && sig(R(`${c}_open`, 2)) !== sig(R(`${c}_closed`)), `${c}: opening should hold on an open frame unlike the closed one`);
+  }
+  need(sig(R('cave_chest_closed')) !== sig(R('cave_chest_relic_closed')), 'cave: the relic chest looks like the plain one');
+  const fireRamp = new Set(SE.color.ramp('#e0704a').concat(SE.color.ramp('#ffd86b')).map((c) => c.join()));
+  for (let f = 0; f < 4; f++) { const r = R('cave_campfire_lit', f); let n = 0; for (let i = 0; i < r.data.length; i += 4) if (r.data[i + 3] && fireRamp.has(r.data.slice(i, i + 3).join())) n++; need(n >= 20, `cave campfire#${f}: only ${n} flame pixels`); }
+  // each prop rule catches a render broken its own way
+  const base = R('cave_chest_closed');
+  need(propErrors(base).length === 0, 'prop mutations: the unbroken chest fails');
+  const mut = (fn) => { const c = { ...base, data: Uint8ClampedArray.from(base.data), anchor: { ...base.anchor }, footprint: base.footprint && { ...base.footprint } }; fn(c); return propErrors(c); };
+  const firstOp = [...Array(base.data.length / 4).keys()].find((i) => base.data[i * 4 + 3] === 255) * 4;
+  for (const [what, fn, re] of [
+    ['an off-ramp colour', (c) => { c.data[firstOp] = (c.data[firstOp] + 1) % 256; }, /not a ramp step/],
+    ['a debug marker colour', (c) => { c.data.set([255, 0, 255, 255], firstOp); c.palette = c.palette.concat([[255, 0, 255]]); }, /not a ramp step/],
+    ['a half-transparent pixel', (c) => { c.data[firstOp + 3] = 128; }, /half-transparent/],
+    ['an empty render', (c) => { c.data.fill(0); }, /opaque pixels/],
+    ['pixels drawn outside', (c) => { c.oob = 2; }, /outside the item/],
+    ['an anchor off the bottom centre', (c) => { c.anchor.x += 1; }, /bottom centre/],
+    ['no footprint', (c) => { c.footprint = null; }, /footprint missing/],
+    ['a size off the grid', (c) => { c.w = 17; }, /whole tiles/]]) {
+    const E = mut(fn); propMutations++;
+    need(E.some((e) => re.test(e)), `prop mutation not caught: ${what} (${E.join('; ') || 'no error'})`);
+  }
+  // the copied sheet JSONs: every --fx-sheets export writes fx-sheets/<id>.json next to the PNG, the repo's JSON plus "at"
+  const fx = buildAll([], [], undefined, null, parseFxSheets('all'));
+  for (const id of SE.VfxSheet.list) { const b = fx.sounds[`fx-sheets/${id}.json`]; need(!!b, `--fx-sheets: fx-sheets/${id}.json not copied`); if (b) for (const e of fxJsonErrors(id, b.toString('utf8'))) fail(`--fx-sheets copy ${e}`); }
+  need(JSON.parse(fx.sounds['fx-sheets/black-hole.json']).meta.spriteLab.at === 'group' && JSON.parse(fx.sounds['fx-sheets/keris-batik.json']).meta.spriteLab.at === 'contact', '--fx-sheets copy: black-hole should be "group" and keris-batik "contact"');
+  const bh = fx.sounds['fx-sheets/black-hole.json'].toString('utf8');
+  for (const [what, text, re] of [
+    ['at dropped', bh.replace(/,\s*"at": "group"/, ''), /at undefined/], ['at changed', bh.replace('"at": "group"', '"at": "ground"'), /should be group/],
+    ['a frame moved', bh.replace('"x": 142', '"x": 143'), /beyond meta/], ['not JSON', bh.slice(0, -3), /not JSON/]]) {
+    godotMutations++; const E = fxJsonErrors('black-hole', text);
+    need(E.some((e) => re.test(e)), `sheet JSON copy mutation not caught: ${what} (${E.join('; ') || 'no error'})`);
+  }
+  // fx_sheet.gd: no assert in load_sheet, a plain check instead, and "at" returned
+  const gd = fs.readFileSync(path.join(HERE, 'docs/godot/fx_sheet.gd'), 'utf8');
+  for (const e of gdErrors(gd)) fail(`docs/godot/fx_sheet.gd: ${e}`); checks++;
+  for (const [what, text, re] of [
+    ['assert back', gd.replace(/\tif not \(parsed[\s\S]*?return \{\}\n/, '\tassert(parsed is Dictionary, "not a sprite sheet JSON")\n'), /assert|push_error/],
+    ['check without return', gd.replace(/\n\t\treturn \{\}\n/, '\n'), /push_error \+ return/], ['no at', gd.replace('"at": str(sl.get("at", "")), ', ''), /"at"/]]) {
+    godotMutations++; const E = gdErrors(text);
+    need(E.some((e) => re.test(e)), `fx_sheet.gd mutation not caught: ${what} (${E.join('; ') || 'no error'})`);
+  }
+  // hex elements: --vfx <hex>=#<hex> gives an effect sheet SpriteLab.vfx_name finds; --godot adds one for every skill element missing
+  const presets = JSON.parse(fs.readFileSync(path.join(HERE, 'skills/pixel-sprite-lab/examples/skills.json'), 'utf8')).concat(JSON.parse(fs.readFileSync(path.join(HERE, 'skills/pixel-sprite-lab/examples/skills-sheets.json'), 'utf8')));
+  const skills = Object.fromEntries(presets.map((p) => [p.id, p])), hex = [...new Set(presets.map((p) => p.element).filter((e) => e.startsWith('#')))];
+  const listed = buildAll([], parseVfx(['fire', 'ice', 'electric', 'poison', 'light'].concat(hex.map((h) => `${h.slice(1)}=${h}`)).join(',')), undefined, skills).manifest;
+  need(hex.length >= 6 && presets.every((p) => { const n = vfxName(listed.vfx, p.element); return n && (p.element.startsWith('#') ? listed.vfx[n].base === p.element.toLowerCase() : true) && listed.vfx[n].sizes['32x48'].sheet === `vfx-32x48/${n}.png`; }), '--vfx hex=#hex: a preset element without its effect sheet');
+  const autoB = buildAll([], parseVfx('fire'), undefined, skills, null, loadFoes('builtin'), null, null, true), auto = autoB.manifest, plain = buildAll([], parseVfx('fire'), undefined, skills, null, loadFoes('builtin')).manifest;
+  need(Object.values(auto.skills).every((s) => { const n = vfxName(auto.vfx, s.element); return n && auto.vfx[n].base === (SE.Vfx.ELEMENTS[s.element] ? SE.Vfx.ELEMENTS[s.element].base : s.element.toLowerCase()); }), '--godot: a skill element (presets and foes) without its effect sheet');
+  need(Object.keys(plain.vfx).join() === 'fire', 'without --godot the effect sheets are only the ones --vfx names');
+  // the boss on the Godot path: the 96x80 Naga sheet with its 11 animations (phase 2 "_p2" and the held "phase2_right")
+  const naga = auto.foes['naga-gua'].sizes['96x80'];
+  need(Object.keys(naga.animations).length === 11 && naga.animations.phase2_right.hold === true && Object.keys(naga.animations).filter((a) => a.includes('_p2_')).length === 5, `godot: the Naga should carry 11 animations, 5 in phase 2 and the held phase2_right (${Object.keys(naga.animations).join(', ')})`);
+
+  // the 1.11 sample (Robin, --vfx fire, --fx-sheets keris-batik,black-hole, --map-foes builtin, --godot): the exporter writes exactly this
+  const robin = loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples/characters.json')).slice(0, 1);
+  const g = buildAll(robin, parseVfx('fire'), undefined, null, parseFxSheets('keris-batik,black-hole'), null, null, parseMapFoes('builtin'), true);
+  const size = (rel) => (g.files[rel] ? { w: g.files[rel].w, h: g.files[rel].h } : g.sounds[rel] && /\.png$/.test(rel) ? { w: g.sounds[rel].readUInt32BE(16), h: g.sounds[rel].readUInt32BE(20) } : null);
+  const v111 = JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures/manifest-v1.11.json'), 'utf8'));
+  validateManifest(v111, size, 'fixtures/manifest-v1.11.json', 1, false);
+  need(v111.minorVersion === 11 && v111.env.cave && v111.status.icons && v111.godot && v111.mapFoes['lendir-lumut'].footprint, 'fixtures/manifest-v1.11.json is not a 1.11 manifest');
+  need(JSON.stringify(g.manifest) === JSON.stringify(v111), 'fixtures/manifest-v1.11.json differs from the current --godot export (regenerate it if the change is intended)');
+  validateManifest(auto, (rel) => autoB.files[rel] && { w: autoB.files[rel].w, h: autoB.files[rel].h }, 'manifest --godot with foes (memory)', 0, false);
+  sheetCheck(g.files);
+  offPalette('sheet env-cave-godot.png', g.files['env-cave-godot.png'].data, g.files['env-cave-godot.png'].w, g.files['env-cave-godot.png'].palette || [].concat(...K.list.concat(X).map((id) => R(id).palette)));
+  // --godot only adds: without its keys the manifest is the same export without --godot, byte for byte, and the files too
+  const ng = buildAll(robin, parseVfx('fire'), undefined, null, parseFxSheets('keris-batik,black-hole'), null, null, parseMapFoes('builtin'));
+  const strip = (m) => { const x = JSON.parse(JSON.stringify(m)); delete x.godot; delete x.env.cave; delete x.status.icons; delete x.conventions.godot; x.minorVersion = 10; for (const f of Object.values(x.mapFoes)) delete f.footprint; for (const [id, f] of Object.entries(x.fxSheets)) if (f.at !== 'group') delete f.at; return JSON.stringify(x); };
+  need(strip(g.manifest) === JSON.stringify(ng.manifest), '--godot changed something outside its own keys');
+  need(Object.keys(g.files).filter((k) => !ng.files[k]).sort().join() === 'env-cave-godot.png,status-icons.png' && Object.keys(ng.files).every((k) => g.files[k] && Buffer.compare(Buffer.from(g.files[k].data), Buffer.from(ng.files[k].data)) === 0), '--godot: files other than env-cave-godot.png and status-icons.png added or changed');
+  // the agreed format, written down: tiles and objects by name (also what README and SKILL.md list)
+  need(GODOT_TILES.every((t) => own0(v111.env.cave.tiles, t)) && GODOT_OBJECTS.every((o) => own0(v111.env.cave.objects, o)), 'env.cave: an agreed tile or object name missing');
+  // validateManifest on a broken 1.11 file: each break is reported (never a crash), the unbroken file passes
+  const vE = (man) => { capture = []; try { validateManifest(man, size, 'mutant', 1, false); } catch (e) { capture.push('CRASH ' + e.message); } const E = capture; capture = null; return E; };
+  need(vE(v111).length === 0, 'godot mutations: the unbroken 1.11 sample fails');
+  const C = (x) => x.env.cave;
+  for (const [what, fn, re] of [
+    ['no godot block', (x) => { delete x.godot; return x; }, /1.11 without godot/],
+    ['godot root absolute', (x) => { x.godot.root = 'D:/game/assets/sprite_lab/'; return x; }, /godot: root/],
+    ['a 1.10 with godot data', (x) => { x.minorVersion = 10; return x; }, /godot: root, fps, textureFilter or version/],
+    ['tile name missing', (x) => { delete C(x).tiles.rock; return x; }, /agreed names/],
+    ['tile name extra', (x) => { C(x).tiles.lava = C(x).tiles.floor_a; return x; }, /agreed names/],
+    ['inner corner on the outer item', (x) => { C(x).tiles.wall_corner_inner_ne.item = 'cave_corner_out_up_right'; return x; }, /wall_corner_inner_ne: item/],
+    ['corners swapped nw/ne', (x) => { const t = C(x).tiles; [t.wall_corner_outer_nw, t.wall_corner_outer_ne] = [t.wall_corner_outer_ne, t.wall_corner_outer_nw]; return x; }, /wall_corner_outer_(nw|ne): item/],
+    ['north wall on the south item', (x) => { C(x).tiles.wall_straight_n.item = 'cave_wall_down'; return x; }, /wall_straight_n: item/],
+    ['door state wrong', (x) => { C(x).tiles.door_left_closed.item = 'cave_door_left_sealed'; return x; }, /door_left_closed: item/],
+    ['rock as a wall', (x) => { C(x).tiles.rock.item = 'cave_wall_up'; return x; }, /tile rock: item/],
+    ['tile outside the atlas', (x) => { C(x).tiles.floor_b.x = C(x).sheetW; return x; }, /floor_b: rect/],
+    ['tile anchor off the feet', (x) => { C(x).tiles.rock.anchor.y = 16; return x; }, /tile rock: rect, anchor/],
+    ['wall you can walk through', (x) => { C(x).tiles.wall_straight_w.footprint = null; return x; }, /wall_straight_w: rect, anchor or footprint/],
+    ['sealed tile without its animation', (x) => { delete C(x).tiles.door_up_sealed.animation; return x; }, /door_up_sealed: animation/],
+    ['tile over another', (x) => { C(x).tiles.floor_b.x = C(x).tiles.floor_a.x + 4; C(x).tiles.floor_b.y = C(x).tiles.floor_a.y; return x; }, /overlaps/],
+    ['object missing', (x) => { delete C(x).objects.campfire; return x; }, /objects should hold/],
+    ['object state missing', (x) => { delete C(x).objects.chest.states.open; return x; }, /object chest: unknown, states/],
+    ['object anchor off', (x) => { C(x).objects.chest_relic.anchor.y = 3; return x; }, /chest_relic: unknown, states or anchor/],
+    ['open door that blocks', (x) => { C(x).objects.door_up.states.open.footprint = { w: 2, h: 2 }; return x; }, /door_up\/open: footprint/],
+    ['chest you can walk through', (x) => { C(x).objects.chest.states.closed.footprint = null; return x; }, /chest\/closed: footprint/],
+    ['state on another animation', (x) => { C(x).objects.chest.states.open.animation = 'chest_closed'; return x; }, /chest\/open: animation/],
+    ['chest opening loops', (x) => { C(x).animations.chest_open.loop = true; return x; }, /chest\/open: loop, hold/],
+    ['seal that does not pulse', (x) => { C(x).animations.door_up_sealed.frames.length = 1; return x; }, /door_up\/sealed: loop, hold|door_up_sealed/],
+    ['zero-length frame', (x) => { C(x).animations.chest_closed.frames[0].duration = 0; return x; }, /chest\/closed: frame rect or duration|godot import env.cave/],
+    ['animation frame off the atlas', (x) => { C(x).animations.campfire_lit.frames[2].y = C(x).sheetH; return x; }, /campfire\/lit: frame rect|godot import env.cave/],
+    ['unused animation', (x) => { C(x).animations.spare = C(x).animations.chest_closed; return x; }, /no object state uses/],
+    ['cave null', (x) => { x.env.cave = null; return x; }, /env.cave: missing/],
+    ['status icons missing', (x) => { delete x.status.icons; return x; }, /status.icons/],
+    ['status icon not 7x7', (x) => { x.status.icons.icons.burn.w = 8; return x; }, /status.icons/],
+    ['map foe box off the feet', (x) => { x.mapFoes['lendir-lumut'].footprint.y -= 1; return x; }, /lendir-lumut: footprint/],
+    ['map foe box missing', (x) => { delete x.mapFoes['lendir-lumut'].footprint; return x; }, /lendir-lumut: footprint/],
+    ['contact sheet marked ground', (x) => { x.fxSheets['keris-batik'].at = 'ground'; return x; }, /keris-batik: at/],
+    ['group sheet without at', (x) => { delete x.fxSheets['black-hole'].at; return x; }, /black-hole: at/],
+    ['character frame that never shows', (x) => { x.characters.robin.sizes['32x48'].animations.walk_down.frames[1].duration = 0; return x; }, /rect\/duration|godot import characters/]]) {
+    const E = vE(fn(JSON.parse(JSON.stringify(v111)))); godotMutations++;
+    need(E.length > 0 && !E.some((e) => e.startsWith('CRASH')) && E.some((e) => re.test(e)), `godot manifest mutation not caught: ${what} (${E.slice(0, 3).join('; ') || 'no error'})`);
+  }
+  // and the other way: a 1.10 manifest carrying godot data is refused
+  const v110 = JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures/manifest-v1.10.json'), 'utf8'));
+  v110.mapFoes['lendir-lumut'].footprint = { x: 4, y: 7, w: 24, h: 16 }; godotMutations++;
+  capture = []; try { validateManifest(v110, () => ({ w: 1e5, h: 1e5 }), 'mutant', 1, false); } catch (e) { capture.push('CRASH ' + e.message); }
+  const E10 = capture; capture = null;
+  need(E10.some((e) => /lendir-lumut: footprint/.test(e)), `godot manifest mutation not caught: a 1.10 map foe with a footprint (${E10.slice(0, 2).join('; ') || 'no error'})`);
+  // --godot from the command line: refused with a value, accepted alone
+  let threw = 0; try { buildAll([], [], undefined, null, null, null, null, null, true); } catch (e) { threw++; }
+  need(threw === 0 && buildAll([], [], undefined, null, null, null, null, null, true).manifest.minorVersion === 11 && buildAll([], []).manifest.minorVersion === 8, '--godot: 1.11 with it, 1.8 without');
+}
+
 const outDir = path.join(HERE, 'export'), mf = path.join(outDir, 'manifest.json');
 let disk = 'not present (run export-sheet.mjs)';
 if (fs.existsSync(mf)) {
@@ -1777,7 +2040,8 @@ console.log(`  status: ${SE.Status.list.length} overlays x 4 directions x 2 size
 console.log(`  sheet effects: ${SE.VfxSheet.pixelfx.length} from pixelfx + ${SE.VfxSheet.own.length} original (${(fxSheetPx / 1e6).toFixed(2)} Mpx) passed the VFX sheet rules; the originals drawn again by fx-forge.mjs (${fxOwnFrames} frames), byte for byte; ${fxMutations} mutations each caught`);
 console.log(`  foes: ${SE.Foes.BUILTIN.length} built-in (${Object.keys(SE.Foes.FAMILIES).join(', ')}) = ${foeFrames} frames checked against the foe frame rules; ${foeMutations} mutations each caught; ${SE.Foes.SKILLS.length} foe skill presets; ${SE.Foes.ROSTERS.length} battle line-ups, each played to a winner on 10 seeds`);
 console.log(`  environment: ${SE.Env.list.length} items, ${envFrames} frames; cave kit (opt-in): ${SE.Env.kits.cave.list.length} items, ${caveFrames} frames checked against the kit rules, ${caveMutations} render and ${manifestMutations} manifest mutations each caught; map walk: ${mapFrames} Lendir frames`);
-console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.0'))}, 1.1 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.1') || f.includes('1.1 rect'))}, 1.2 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.2') || f.includes('1.2 rect'))}, 1.3 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.3') || f.includes('1.3 rect'))}, 1.4 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.4') || f.includes('1.4 rect'))}, 1.5 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.5'))}, 1.6 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.6'))}, 1.7 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.7'))}, 1.8 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.8'))}, 1.9 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.9'))}, --hitbox valid=${!fails.some((f) => f.startsWith('manifest --hitbox'))} (default is ${(hitboxRatio * 100).toFixed(0)}% of its size), disk ${disk}`);
+console.log(`  godot (1.11, --godot): cave rock and objects ${SE.EnvCave.extra.length} items, ${propFrames} frames checked against the prop rules, ${propMutations} render mutations each caught; ${GODOT_TILES.length} tiles and ${GODOT_OBJECTS.length}+ objects by the game's names, sheet JSON copies, fx_sheet.gd and the 1.11 manifest: ${godotMutations} mutations each caught`);
+console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.0'))}, 1.1 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.1.json') || f.includes('1.1 rect'))}, 1.2 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.2') || f.includes('1.2 rect'))}, 1.3 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.3') || f.includes('1.3 rect'))}, 1.4 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.4') || f.includes('1.4 rect'))}, 1.5 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.5'))}, 1.6 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.6'))}, 1.7 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.7'))}, 1.8 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.8'))}, 1.9 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.9'))}, 1.11 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.11'))}, --hitbox valid=${!fails.some((f) => f.startsWith('manifest --hitbox'))} (default is ${(hitboxRatio * 100).toFixed(0)}% of its size), disk ${disk}`);
 console.log(`  checks: ${checks}, failed: ${fails.length}, time ${ms} ms`);
 console.log(fails.length ? 'RESULT: FAIL' : 'RESULT: PASS');
 process.exit(fails.length ? 1 : 0);

@@ -36,3 +36,11 @@ jobs:
           test -s map/env-cave.png && test -s map/map-foes/lendir-lumut.png && grep -q '"minorVersion": 10' map/manifest.json && grep -q '"cave_door_up_sealed"' map/manifest.json
           ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --env forest --out bad
           ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --map-foes jamur-racun --out bad
+      - name: skill CLI exports the Godot data opt-in
+        run: |
+          cd "$RUNNER_TEMP"
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --foes builtin --map-foes builtin --fx-sheets keris-batik,black-hole --vfx none --godot --out godot/assets/sprite_lab
+          cd godot/assets/sprite_lab
+          test -s env-cave-godot.png && test -s status-icons.png && test -s fx-sheets/black-hole.json && grep -q '"minorVersion": 11' manifest.json && grep -q '"wall_corner_inner_se"' manifest.json && grep -q '"at": "group"' fx-sheets/black-hole.json
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --fx-sheets black-hole --vfx none --out ../../../plain
+          grep -q '"minorVersion": 8' ../../../plain/manifest.json && test ! -e ../../../plain/env-cave-godot.png
