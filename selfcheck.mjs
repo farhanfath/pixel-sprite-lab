@@ -38,10 +38,11 @@
 // 10 seeds, and the battle's default (no ?foes) code path keeps its numbers, effect point, melee gap and Heroes default.
 // ELYVANE map P1a (1.10): the cave kit (engine/env-cave.js, opt-in) passes the kit rules (every pixel opaque and one ramp step of a
 // cave material, nothing outside the item, anchor bottom centre, footprint inside the item, floor joints meet at every edge, sealed
-// doors pulse and differ from closed ones), each rule shown to fail on a mutated render; the Lendir map walk (engine/foes-map.js)
-// passes its own (four directions, palette only, inside the frame, feet on the anchor, the hop lifts it, up has no face) and the
-// battle foe sheets stay pinned; the leaders' attack in four directions is in the 32x48 sheets and not empty; --env and --map-foes
-// write 1.10 only when asked; the 1.10 sample is exact.
+// doors pulse and differ from closed ones, east mirrors west, lips face the room), each rule shown to fail on a mutated render; the
+// Lendir map walk (engine/foes-map.js) passes its own (four directions, palette only, inside the frame, feet on the anchor, the hop
+// lifts it, up has no face, eyes and lean to the side it goes) and the battle foe sheets stay pinned; the leaders' attack in four
+// directions is in the 32x48 sheets, not empty, and each the right direction; --env and --map-foes write 1.10 only when asked and
+// refuse prototype names; the 1.10 sample is exact and validateManifest reports every broken 1.10 field it is given (no crash).
 // Palette: every pixel of every frame (presets, examples, all classes on every preset, VFX, status overlays) and of the exported sheets
 // comes from the engine palette, and no debug marker colour (magenta/cyan event dots, red marks) reaches a sheet.
 // Run: node selfcheck.mjs
@@ -1452,7 +1453,11 @@ JSON.parse(JSON.stringify(manifest));
 }
 
 // ELYVANE map P1a: the cave kit, the Lendir map walk, the leaders' attack in four directions, 1.10
-let caveFrames = 0, caveMutations = 0, mapFrames = 0;
+let caveFrames = 0, caveMutations = 0, mapFrames = 0, manifestMutations = 0;
+// leader frames in a sheet: pixels differing in the top 20 rows (head and shoulders), and the x centre of the opaque pixels
+function leadPx(img, fr, x, y) { const i = ((fr.y + y) * img.w + fr.x + x) * 4; return img.data[i + 3] ? (img.data[i] << 16) | (img.data[i + 1] << 8) | img.data[i + 2] : -1; }
+function leadDist(img, A, B) { let n = 0; for (let y = 0; y < 20; y++) for (let x = 0; x < A.w; x++) if (leadPx(img, A, x, y) !== leadPx(img, B, x, y)) n++; return n; }
+function leadCx(img, fr) { let t = 0, n = 0; for (let y = 0; y < fr.h; y++) for (let x = 0; x < fr.w; x++) if (leadPx(img, fr, x, y) >= 0) { t += x; n++; } return t / n; }
 // kit rules for one rendered cave item: r = SE.Env.render() result (palette = the ramps of the kit's materials)
 function caveErrors(r) {
   const E = [], legal = new Set(r.palette.map((c) => (c[0] << 16) | (c[1] << 8) | c[2]));
@@ -1496,6 +1501,25 @@ function caveErrors(r) {
     need(new Set(seal.map(sig)).size === 4, `cave: sealed ${s} door frames are not all different`);
     const diff = (a, b) => { let n = 0; for (let i = 0; i < a.data.length; i += 4) if (a.data[i] !== b.data[i] || a.data[i + 1] !== b.data[i + 1] || a.data[i + 2] !== b.data[i + 2]) n++; return n; };
     need(seal.every((r) => diff(r, closed) >= 24), `cave: sealed ${s} door too close to the closed one (${Math.min(...seal.map((r) => diff(r, closed)))} px differ)`);
+  }
+  // east is west mirrored: every *_right item (wall, inner corners, doors) is nearer the mirror image of its *_left twin
+  // than the twin itself (only the shading may differ), and a wall band's bright lip is on the edge that faces the room
+  const pdiff = (a, b, mirror) => { let n = 0; for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) { const i = (y * a.w + x) * 4, j = (y * a.w + (mirror ? a.w - 1 - x : x)) * 4; if (a.data[i] !== b.data[j] || a.data[i + 1] !== b.data[j + 1] || a.data[i + 2] !== b.data[j + 2]) n++; } return n; };
+  for (const id of K.list.filter((i) => /_left/.test(i) && !/corner_out/.test(i))) for (let f = 0; f < (K.items[id].frames || 1); f++) {
+    const A = SE.Env.render(id, f), B = SE.Env.render(id.replace('_left', '_right'), f), mi = pdiff(A, B, true), di = pdiff(A, B, false);
+    need(A.w === B.w && A.h === B.h && mi < di && mi <= (A.w * A.h) >> 2, `cave: ${id.replace('_left', '_right')}#${f} is not the mirror of ${id} (${mi} px off the mirror, ${di} off the copy)`);
+  }
+  const lum = (r, pts) => pts.reduce((t, [x, y]) => { const i = (y * r.w + x) * 4; return t + r.data[i] + r.data[i + 1] + r.data[i + 2]; }, 0);
+  const col = (x) => [...Array(16)].map((_, y) => [x, y]), row = (y) => [...Array(16)].map((_, x) => [x, y]);
+  for (const [s, near, far] of [['left', col(15), col(0)], ['right', col(0), col(15)], ['down', row(0), row(15)]]) {
+    const r = SE.Env.render(`cave_wall_${s}`, 0);
+    need(lum(r, near) > lum(r, far) * 1.15, `cave: wall ${s} has its lip on the wrong edge (the room side should be the bright one)`);
+  }
+  // the seal pulses: the frames' brightness rises to one peak and falls back, by a clear amount (not only the runes turning)
+  for (const s of ['up', 'down', 'left', 'right']) {
+    const L4 = [0, 1, 2, 3].map((f) => { const r = SE.Env.render(`cave_door_${s}_sealed`, f); return lum(r, [...Array(r.w * r.h)].map((_, i) => [i % r.w, Math.floor(i / r.w)])); });
+    const turns = L4.filter((v, i) => Math.sign(v - L4[(i + 3) % 4]) !== Math.sign(L4[(i + 1) % 4] - v)).length;
+    need(Math.max(...L4) - Math.min(...L4) >= Math.min(...L4) * 0.015 && L4.every((v, i) => v !== L4[(i + 1) % 4]) && turns === 2, `cave: sealed ${s} door does not pulse (brightness per frame ${L4.join(', ')})`);
   }
   for (const id of ['cave_floor_a', 'cave_floor_b']) need(st(id).footprint === null && !st(id).side, `cave: ${id} should be walkable`);
   // floors join in any mix: every variant's joints cross the edges at the same place (left/right row, top/bottom column)
@@ -1554,6 +1578,16 @@ function caveErrors(r) {
   }
   const side = (d) => crypto.createHash('sha1').update(SE.Foes.render(L, { pose: `map_walk_${d}`, frame: 1 }).data).digest('hex');
   need(new Set(SE.MapFoes.DIRS.map(side)).size === 4, 'map lendir: the four directions should look different');
+  // walking left or right it leans the way it goes, and its eyes sit on that side of the body (down: in the middle)
+  const cx = (r, eyes) => { const e = SE.color.ramp(L.colors.eye)[1].join(); let t = 0, n = 0; for (let i = 0; i < r.data.length; i += 4) if (r.data[i + 3] === 255 && (!eyes || r.data.slice(i, i + 3).join() === e)) { t += (i / 4) % w; n++; } return n ? t / n : NaN; };
+  for (const f of [1, 2]) {
+    const W = (d) => SE.Foes.render(L, { pose: 'map_walk_' + d, frame: f }), base = cx(W('down'));
+    need(cx(W('right')) - base >= 0.5 && base - cx(W('left')) >= 0.5, `map lendir walk#${f}: does not lean the way it walks (left ${(cx(W('left')) - base).toFixed(2)}, right ${(cx(W('right')) - base).toFixed(2)})`);
+  }
+  for (const pose of Object.keys(SE.MapFoes.POSES)) {
+    const R = (d) => SE.Foes.render(L, { pose: `map_${pose}_${d}`, frame: 0 }), off = (d) => cx(R(d), true) - cx(R(d));
+    need(off('right') >= 1.5 && off('left') <= -1.5 && Math.abs(off('down')) <= 1, `map lendir ${pose}: face on the wrong side (eyes off the body centre: left ${off('left').toFixed(2)}, down ${off('down').toFixed(2)}, right ${off('right').toFixed(2)})`);
+  }
   const msh = SE.MapFoes.buildSheet(L);
   offPalette('sheet map-foes/lendir-lumut', msh.image.data, msh.image.w, msh.image.palette);
   need(msh.image.w === 4 * w && msh.image.h === 8 * h, 'map lendir: sheet size');
@@ -1584,6 +1618,27 @@ function caveErrors(r) {
       sigs.push(crypto.createHash('sha1').update(all).digest('hex'));
     }
     need(new Set(sigs).size === 4, `leader ${c.id}: attack frames the same in two directions`);
+    // each direction is the right one: the wind-up and the recovery (frames 0 and 3) are nearest the idle of the same
+    // direction (head and shoulders, top 20 rows), and in the swing (1, 2) the body and the hit point move to the side it faces
+    const ds = (an, i) => SE.Poses.DIRS.map((e) => leadDist(img, an.frames[i], s.animations[`idle_${e}`].frames[0]));
+    for (const d of SE.Poses.DIRS) {
+      const a = s.animations[`attack_${d}`]; if (!a) continue;
+      for (const i of [0, 3]) {
+        const D = ds(a, i), mine = D[SE.Poses.DIRS.indexOf(d)];
+        need(D.every((v, k) => SE.Poses.DIRS[k] === d || v > mine), `leader ${c.id}: attack_${d}#${i} looks like another direction (to idle ${SE.Poses.DIRS.join('/')}: ${D.join('/')})`);
+      }
+      if (d === 'left' || d === 'right') {
+        const sgn = d === 'right' ? 1 : -1, idle = leadCx(img, s.animations[`idle_${d}`].frames[0]), ev = a.frames.flatMap((fr) => fr.events || [])[0];
+        need([1, 2].every((i) => (leadCx(img, a.frames[i]) - idle) * sgn >= 0.3) && ev && (ev.x - s.frameW / 2) * sgn > 4, `leader ${c.id}: attack_${d} swings to the wrong side`);
+      }
+    }
+  }
+  // the test above catches a sheet whose left and right swings trade places
+  {
+    const s = JSON.parse(JSON.stringify(lm.manifest.characters[rpg[0].id].sizes['32x48'])), img = lm.files[s.sheet];
+    [s.animations.attack_left, s.animations.attack_right] = [s.animations.attack_right, s.animations.attack_left];
+    const caught = ['left', 'right'].some((d) => { const D = SE.Poses.DIRS.map((e) => leadDist(img, s.animations[`attack_${d}`].frames[0], s.animations[`idle_${e}`].frames[0])); return !D.every((v, k) => SE.Poses.DIRS[k] === d || v > D[SE.Poses.DIRS.indexOf(d)]); });
+    need(caught, 'leader attack mutation not caught: attack_left and attack_right swapped');
   }
   // --env / --map-foes: refuse unknown names; write 1.10 only when used
   let threw = 0; try { parseEnvKits('cave,nope'); } catch (e) { threw++; } try { parseMapFoes('jamur-racun'); } catch (e) { threw++; } try { parseMapFoes('nope'); } catch (e) { threw++; } try { parseEnvKits(''); } catch (e) { threw++; }
