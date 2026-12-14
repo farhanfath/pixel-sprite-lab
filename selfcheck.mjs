@@ -1588,6 +1588,16 @@ function caveErrors(r) {
   // --env / --map-foes: refuse unknown names; write 1.10 only when used
   let threw = 0; try { parseEnvKits('cave,nope'); } catch (e) { threw++; } try { parseMapFoes('jamur-racun'); } catch (e) { threw++; } try { parseMapFoes('nope'); } catch (e) { threw++; } try { parseEnvKits(''); } catch (e) { threw++; }
   need(threw === 4, '--env/--map-foes: unknown or unsupported names should be refused');
+  // names every object answers to are not kits, foes or items: refused with the field named, at parse time and in buildAll
+  for (const name of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
+    let e1 = '', e2 = '', e3 = '', e4 = '';
+    try { parseEnvKits(`cave,${name}`); } catch (e) { e1 = e.message; }
+    try { buildAll([], [], undefined, null, null, null, [name]); } catch (e) { e2 = e.message; }
+    try { parseMapFoes(name); } catch (e) { e3 = e.message; }
+    try { SE.Env.render(name, 0); } catch (e) { e4 = e.message; }
+    need(e1.startsWith(`--env: unknown kit "${name}"`) && e2.startsWith(`--env: unknown kit "${name}"`) && e3.startsWith(`--map-foes: unknown foe "${name}"`) && e4 === `unknown environment item: ${name}`,
+      `--env/--map-foes ${name}: not refused with a clear message (${[e1, e2, e3, e4].map((e) => e || 'accepted').join('; ')})`);
+  }
   need(buildAll([], []).manifest.minorVersion === 8 && !('envKits' in buildAll([], []).manifest), 'an export without --env/--map-foes should stay 1.8');
   // the 1.10 sample (Robin, --vfx fire, --env cave, --map-foes builtin): the current exporter writes exactly this
   const v110 = JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures/manifest-v1.10.json'), 'utf8'));

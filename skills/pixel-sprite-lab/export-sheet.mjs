@@ -68,9 +68,14 @@ export function loadSkills(file) {
 }
 
 // --env: comma list of kit names -> [name]
+// own keys only: "constructor", "__proto__" or "toString" are not kits even though every object answers to them
+function envKit(id) {
+  if (!Object.prototype.hasOwnProperty.call(SE.Env.kits, id)) throw new Error(`--env: unknown kit "${id}" (one of: ${Object.keys(SE.Env.kits).join(', ')})`);
+  return SE.Env.kits[id];
+}
 export function parseEnvKits(list) {
   const ids = list.split(',').map((t) => t.trim()).filter(Boolean);
-  for (const id of ids) if (!Object.prototype.hasOwnProperty.call(SE.Env.kits, id)) throw new Error(`--env: unknown kit "${id}" (one of: ${Object.keys(SE.Env.kits).join(', ')})`);
+  ids.forEach(envKit);
   if (!ids.length) throw new Error('--env: no kits named');
   return [...new Set(ids)];
 }
@@ -145,7 +150,7 @@ export function loadChars(file) {
 
 // Environment atlas: simple shelf packing, 256 px wide, every animation frame is its own cell. kit = an opt-in kit (--env).
 function buildEnv(kit) {
-  const W = 256, cells = [], K = kit ? SE.Env.kits[kit] : { list: SE.Env.list, items: SE.Env.items };
+  const W = 256, cells = [], K = kit ? envKit(kit) : { list: SE.Env.list, items: SE.Env.items };
   K.list.forEach((id) => {
     const it = K.items[id];
     for (let f = 0; f < (it.frames || 1); f++) cells.push({ id, f, r: SE.Env.render(id, f) });
@@ -284,7 +289,7 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
   for (const kit of envKits || []) {
     const e = buildEnv(kit), rel = `env-${kit}.png`;
     files[rel] = e.img;
-    (manifest.envKits || (manifest.envKits = {}))[kit] = { name: SE.Env.kits[kit].name, sheet: rel, sheetW: e.img.w, sheetH: e.img.h, tile: SE.Env.TILE, items: e.items };
+    (manifest.envKits || (manifest.envKits = {}))[kit] = { name: envKit(kit).name, sheet: rel, sheetW: e.img.w, sheetH: e.img.h, tile: SE.Env.TILE, items: e.items };
   }
   if (mapFoes) {
     manifest.mapFoes = {};

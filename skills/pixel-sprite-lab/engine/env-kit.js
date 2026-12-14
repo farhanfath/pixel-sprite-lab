@@ -248,15 +248,15 @@
   }
 
   // opt-in kits (env-cave.js): own items and materials, kept out of ITEMS and list so the default atlas never changes
-  var KITS = {}, KIT_OF = {};
+  var KITS = {}, KIT_OF = {}, own = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   function addKit(name, def) {
-    Object.keys(def.items).forEach(function (k) { if (ITEMS[k] || KIT_OF[k]) throw new Error('duplicate environment item: ' + k); KIT_OF[k] = name; });
+    Object.keys(def.items).forEach(function (k) { if (own(ITEMS, k) || own(KIT_OF, k)) throw new Error('duplicate environment item: ' + k); KIT_OF[k] = name; });
     KITS[name] = { name: def.name, mats: def.mats, items: def.items, list: Object.keys(def.items) };
   }
 
   var cache = {};
   function render(id, frame) {
-    var kit = Object.prototype.hasOwnProperty.call(KIT_OF, id) ? KITS[KIT_OF[id]] : null, it = kit ? kit.items[id] : ITEMS[id];
+    var kit = own(KIT_OF, id) ? KITS[KIT_OF[id]] : null, it = kit ? kit.items[id] : own(ITEMS, id) ? ITEMS[id] : null;
     if (!it) throw new Error('unknown environment item: ' + id);
     frame = frame || 0;
     var key = id + '|' + frame;
