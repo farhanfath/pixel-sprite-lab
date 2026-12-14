@@ -1565,6 +1565,26 @@ function caveErrors(r) {
     const sh = SE.Foes.buildSheet(SE.Foes.byId(id)), got = crypto.createHash('sha256').update(Buffer.from(sh.image.data)).digest('hex').slice(0, 16);
     need(got === want, `battle foe sheet ${id}: pixels changed (${got}, pinned ${want})`);
   }
+  // leaders on the map swing in the way they face: attack_<dir> in the 32x48 sheet of each class, four frames, not empty, all
+  // four directions different
+  const rpg = loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples/rpg.json')).filter((c) => /^Farhan /.test(c.name));
+  need(rpg.map((c) => c.class).sort().join() === 'archer,warrior,wizard', 'leaders: examples/rpg.json should hold the three Farhan classes');
+  const lm = buildAll(rpg, []);
+  for (const c of rpg) {
+    const s = lm.manifest.characters[c.id].sizes['32x48'], img = lm.files[s.sheet], sigs = [];
+    for (const d of SE.Poses.DIRS) {
+      const a = s.animations[`attack_${d}`];
+      need(a && a.frames.length === SE.Poses.POSES.attack.frames.length, `leader ${c.id}: attack_${d} missing`);
+      if (!a) continue;
+      let all = '';
+      for (const fr of a.frames) {
+        let op = 0; for (let y = fr.y; y < fr.y + fr.h; y++) for (let x = fr.x; x < fr.x + fr.w; x++) { const i = (y * img.w + x) * 4; if (img.data[i + 3] === 255) op++; all += img.data[i + 3] ? img.data[i] : '-'; }
+        need(op >= 200, `leader ${c.id}: attack_${d} frame at ${fr.x},${fr.y} (nearly) empty (${op} px)`);
+      }
+      sigs.push(crypto.createHash('sha1').update(all).digest('hex'));
+    }
+    need(new Set(sigs).size === 4, `leader ${c.id}: attack frames the same in two directions`);
+  }
   // --env / --map-foes: refuse unknown names; write 1.10 only when used
   let threw = 0; try { parseEnvKits('cave,nope'); } catch (e) { threw++; } try { parseMapFoes('jamur-racun'); } catch (e) { threw++; } try { parseMapFoes('nope'); } catch (e) { threw++; } try { parseEnvKits(''); } catch (e) { threw++; }
   need(threw === 4, '--env/--map-foes: unknown or unsupported names should be refused');
