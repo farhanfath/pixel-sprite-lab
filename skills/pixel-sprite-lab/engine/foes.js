@@ -548,6 +548,42 @@
     var mid = slots.indexOf(1), push = n === 3 ? Math.max(0, (dims(list[mid].size).w >> 1) - 16) : 0;
     return list.map(function (F, i) { var s = SPOTS[slots[i]], d = dims(F.size); return [Math.max(s[0] + (slots[i] === 0 ? push : 0), (d.w >> 1) + 2), s[1]]; });
   }
+  /* Where a charging foe strikes from (its skill blinks it to the target): the skill's own distance dx, or more so its body
+     on the hit frame stops 2 px short of the target's, then further back along its facing until its body (the opaque box of
+     every frame of the pose) shares no column with any other unit's body it shares 8+ rows with, so a big
+     foe never stands on a unit it is not hitting. Boxes: { x0, x1, y0, y1 } in stage px; sign +1 = facing right. */
+  function heroBody(x, y) { return { x0: x - 9, x1: x + 9, y0: y - 40, y1: y }; }  // a character's body around its feet
+  function poseBox(F, pose, only) {
+    var b = null;
+    POSES[pose].frames.forEach(function (_, f) {
+      if (only != null && f !== only) return;
+      var r = render(F, { pose: pose, frame: f }), o = SE.Atlas.opaqueBox(r.data, r.w, r.h);
+      b = b ? { x0: Math.min(b.x0, o.x), x1: Math.max(b.x1, o.x + o.w - 1), y0: Math.min(b.y0, o.y), y1: Math.max(b.y1, o.y + o.h - 1) } : { x0: o.x, x1: o.x + o.w - 1, y0: o.y, y1: o.y + o.h - 1 };
+    });
+    var a = marks(F).anchor;
+    return { x0: b.x0 - a.x, x1: b.x1 - a.x, y0: b.y0 - a.y, y1: b.y1 - a.y };  // relative to the feet
+  }
+  function strikeX(F, pose, target, others, sign, dx) {
+    var pb = poseBox(F, pose), hb = poseBox(F, pose, POSES[pose].hit != null ? POSES[pose].hit : POSES[pose].release), front = sign > 0 ? hb.x1 : -hb.x0;
+    var x = target.x - sign * Math.max(Math.abs(dx), front + target.half + 2);
+    for (var n = 0, moved = true; moved && n < 8; n++) {
+      moved = false;
+      others.forEach(function (o) {
+        var b = { x0: x + pb.x0, x1: x + pb.x1, y0: target.y + pb.y0, y1: target.y + pb.y1 };
+        var rows = Math.min(b.y1, o.y1) - Math.max(b.y0, o.y0) + 1, cols = Math.min(b.x1, o.x1) - Math.max(b.x0, o.x0) + 1;
+        if (rows >= 8 && cols > 0) { x -= sign * cols; moved = true; }
+      });
+    }
+    return x;
+  }
+  // the afterimage a blink leaves (rpg-skills.js drawGhosts): a foe wider than a character leaves one faint copy and its smear
+  // lines around its middle, not three copies of its whole body; null = the character trail, as it always was
+  function trail(F) {
+    if (dims(F.size).w <= 32) return null;
+    var mk = marks(F), c = mk.anchor.y - mk.center.y;
+    return { smear: [[c + 6, 5, 0.6], [c, 4, 0.5], [c - 6, 3, 0.35]], copies: [[0.65, 4, 0.25]] };
+  }
+
   // battle line-ups from the GDD (section 5), for the Battle's "Enemies" choice and the bestiary previews
   var ROSTERS = [
     { id: 'lendir', name: '3 Lendir Lumut', foes: ['lendir-lumut', 'lendir-lumut', 'lendir-lumut'] },
@@ -686,7 +722,7 @@
   SE.Foes = {
     FORMAT: FORMAT, VERSION: VERSION, ORDER: ORDER, NEED: NEED, POSES: POSES, FAMILIES: FAMILIES, BUILTIN: BUILTIN, SKILLS: SKILLS,
     list: BUILTIN.map(function (f) { return f.id; }),
-    byId: byId, marks: marks, place: place, SPOTS: SPOTS, ROSTERS: ROSTERS, units: units,
+    byId: byId, marks: marks, place: place, strikeX: strikeX, poseBox: poseBox, heroBody: heroBody, trail: trail, SPOTS: SPOTS, ROSTERS: ROSTERS, units: units,
     skillById: skillById, validate: validate, render: render, buildSheet: buildSheet, dims: dims
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

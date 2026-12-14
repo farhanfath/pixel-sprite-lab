@@ -1101,6 +1101,33 @@ function foeErrors(F, R) {
   for (const [what, fn, re] of [['unknown foe in a roster', () => SE.Foes.units(['naga-gua']), /unknown foe: naga-gua/], ['4 foes placed', () => SE.Foes.place([K, K, K, K]), /1 to 3 foes/]]) {
     let msg = ''; try { fn(); } catch (e) { msg = e.message; } foeMutations++; need(re.test(msg), `foe mutation "${what}" was not caught (${msg || 'accepted'})`);
   }
+  // a charging foe (round A2 fix): against each party slot it stops with its hit-frame body 2+ px short of the target's, never
+  // nearer than its skill's own blink, and with no frame of its pose on another hero it shares 8+ rows with; a foe wider than a
+  // character leaves a light trail (1 copy, alpha <= 0.3), a character-sized one the character trail. Each shown to catch the
+  // old behaviour (stand at the skill's blink distance, three full copies)
+  const PARTY = [[214, 80], [236, 102], [258, 124]];
+  const strikeErrors = (F, strike) => {
+    const E = [], sk = SE.Foes.skillById(F.skills.find((id) => (SE.Foes.skillById(id).moves || []).some((m) => m.do === 'blink'))), bl = sk.moves.find((m) => m.do === 'blink');
+    const pb = SE.Foes.poseBox(F, sk.pose), hb = SE.Foes.poseBox(F, sk.pose, SE.Foes.POSES[sk.pose].hit);
+    PARTY.forEach(([tx, ty], i) => {
+      const others = PARTY.filter((_, j) => j !== i).map(([x, y]) => SE.Foes.heroBody(x, y)), tb = SE.Foes.heroBody(tx, ty);
+      const x = strike(F, sk.pose, { x: tx, y: ty, half: 9 }, others, 1, bl.x);
+      if (x > tx + bl.x) E.push(`${F.id} on p${i}: nearer than its skill's blink (${tx - x} < ${-bl.x})`);
+      if (x + hb.x1 > tb.x0 - 2) E.push(`${F.id} on p${i}: its body reaches the target's (front ${x + hb.x1}, target from ${tb.x0})`);
+      others.forEach((o) => { const rows = Math.min(ty + pb.y1, o.y1) - Math.max(ty + pb.y0, o.y0) + 1, cols = Math.min(x + pb.x1, o.x1) - Math.max(x + pb.x0, o.x0) + 1; if (rows >= 8 && cols > 0) E.push(`${F.id} on p${i}: covers another hero (${cols} columns, ${rows} rows)`); });
+    });
+    return E;
+  };
+  const chargers = SE.Foes.BUILTIN.filter((F) => F.skills.some((id) => (SE.Foes.skillById(id).moves || []).some((m) => m.do === 'blink')));
+  need(chargers.length >= 5, 'foe strike: the charging foes are missing');
+  for (const F of chargers) for (const e of strikeErrors(F, SE.Foes.strikeX)) fail(e);
+  const GB = SE.Foes.byId('golem-batu-candi');
+  foeMutations++; { const errs = strikeErrors(GB, (F, p, t, o, sg, dx) => t.x + dx * sg); need(errs.some((e) => /covers another hero/.test(e)) && errs.some((e) => /reaches the target/.test(e)), `foe mutation "golem strikes from its skill's blink distance" was not caught (${errs.join('; ') || 'no error'})`); }
+  const trailErrors = (F, tr) => { const t = tr(F), wide = SE.Foes.dims(F.size).w > 32; return wide ? (!t || t.copies.length > 1 || t.copies.some((c) => c[2] > 0.3) || t.smear.some((x) => x[2] > 0.6) ? [`${F.id}: a wide foe's blink trail is not limited`] : []) : (t ? [`${F.id}: a character-sized foe should keep the character trail`] : []); };
+  for (const F of SE.Foes.BUILTIN) for (const e of trailErrors(F, SE.Foes.trail)) fail(e);
+  foeMutations++; need(trailErrors(GB, () => ({ smear: [[26, 5, 0.9], [17, 4, 0.7], [8, 3, 0.5]], copies: [[0.15, 2, 0.3], [0.4, 3, 0.45], [0.65, 4, 0.65]] })).length === 1, 'foe mutation "golem with the full character trail" was not caught');
+  // and the battle uses them only for foes: a character's blink and trail are as before
+  need(rs.includes("p.x = A.blinkX != null ? A.blinkX : A.target.x + m.x * A.sign;") && rs.includes("(tr ? tr.smear : [[26, 5, 0.9], [17, 4, 0.7], [8, 3, 0.5]])") && rs.includes("(tr ? tr.copies : [[0.15, 2, 0.3], [0.4, 3, 0.45], [0.65, 4, 0.65]])") && /var tr = A\.caster\.foe && /.test(rs) && /if \(bl\) this\.blinkX = /.test(rs) && /var bl = caster\.foe && /.test(rs), 'rpg-skills.js: the strike point and trail of foes must leave a character\'s blink and trail as they were');
   // the battle's default (no ?foes) draws as before: a character's numbers at y - 52, effects at y - 22, melee 22 px away
   // foe skills join a roster battle as "foe:<id>": a saved skill with a foe skill's id ("My Hantam" saved as hantam) is not
   // replaced in a roster battle, and without a roster the party menu hides nothing (as on main)
