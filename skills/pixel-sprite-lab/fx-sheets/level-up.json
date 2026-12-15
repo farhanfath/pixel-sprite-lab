@@ -1,0 +1,223 @@
+{
+ "frames": [
+  {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 47,
+    "h": 92
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 47,
+    "y": 0,
+    "w": 47,
+    "h": 92
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 94,
+    "y": 0,
+    "w": 47,
+    "h": 92
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 141,
+    "y": 0,
+    "w": 47,
+    "h": 92
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 188,
+    "y": 0,
+    "w": 47,
+    "h": 92
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 235,
+    "y": 0,
+    "w": 47,
+    "h": 92
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 92,
+    "w": 47,
+    "h": 92
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 47,
+    "y": 92,
+    "w": 47,
+    "h": 92
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 94,
+    "y": 92,
+    "w": 47,
+    "h": 92
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 141,
+    "y": 92,
+    "w": 47,
+    "h": 92
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 188,
+    "y": 92,
+    "w": 47,
+    "h": 92
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 235,
+    "y": 92,
+    "w": 47,
+    "h": 92
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 184,
+    "w": 47,
+    "h": 92
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 47,
+    "y": 184,
+    "w": 47,
+    "h": 92
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 94,
+    "y": 184,
+    "w": 47,
+    "h": 92
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 141,
+    "y": 184,
+    "w": 47,
+    "h": 92
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 188,
+    "y": 184,
+    "w": 47,
+    "h": 92
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 235,
+    "y": 184,
+    "w": 47,
+    "h": 92
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "level-up.png",
+  "size": {
+   "w": 282,
+   "h": 276
+  },
+  "frameTags": [
+   {
+    "name": "level-up",
+    "from": 0,
+    "to": 17,
+    "direction": "forward"
+   }
+  ],
+  "sheet": {
+   "fps": 15,
+   "loop": false,
+   "frames": 18,
+   "frameSize": [
+    47,
+    92
+   ],
+   "pivot": [
+    23,
+    84
+   ],
+   "columns": 6
+  },
+  "spriteLab": {
+   "format": "pixel-sprite-vfx-sheet",
+   "version": 1,
+   "element": "gold",
+   "skill": null,
+   "ramp": [
+    "#44302e",
+    "#775731",
+    "#a27836",
+    "#d9a23a",
+    "#e7c37d",
+    "#fff3c0",
+    "#ffffff"
+   ],
+   "hitStop": 0,
+   "shake": {
+    "amp": 0,
+    "ms": 0
+   },
+   "source": {
+    "lib": "pixel-sprite-lab",
+    "generator": "skills/pixel-sprite-lab/fx-forge.mjs",
+    "effect": "level-up",
+    "seed": 23,
+    "license": "MIT"
+   },
+   "sha1": "e4d78fc4360e8ddd3dce17170b7eea40904851f6"
+  }
+ }
+}

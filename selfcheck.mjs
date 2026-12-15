@@ -45,13 +45,19 @@
 // refuse prototype names; the 1.10 sample is exact and validateManifest reports every broken 1.10 field it is given (no crash).
 // Palette: every pixel of every frame (presets, examples, all classes on every preset, VFX, status overlays) and of the exported sheets
 // comes from the engine palette, and no debug marker colour (magenta/cyan event dots, red marks) reaches a sheet.
+// ELYVANE wave 1 (1.12): the stairs down pass the kit rules and go down (treads darker going north), the glow pulses gold; Golem
+// Penjaga passes the foe rules and reads as a boss (clearly bigger than the golem, gold in every frame) while --foes builtin and the
+// seven pinned sheets stay; level-up is a UI sheet (no hit, not in "all", drawn again byte for byte); --floors only adds (the 1.11
+// sample plus its keys, the 1.11 atlas the top of the new one byte for byte); the 1.12 sample is exact, and each 1.12 rule (stairs
+// names and items, walkable stairs, the glow loop, foe boxes on the feet and from the idle pixels, 1.12 only with its reasons) is
+// shown to catch a sample broken its own way.
 // Run: node selfcheck.mjs
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
-import { buildAll, loadChars, loadSkills, loadFoes, parseVfx, parseFxSheets, parseEnvKits, parseMapFoes, withClass, SIZES, DEFAULT_VFX } from './skills/pixel-sprite-lab/export-sheet.mjs';
+import { buildAll, loadChars, loadSkills, loadFoes, foeIds, parseVfx, parseFxSheets, parseEnvKits, parseMapFoes, withClass, SIZES, DEFAULT_VFX } from './skills/pixel-sprite-lab/export-sheet.mjs';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { readSheet, checkSheet, sha1, DIR as FX_DIR } from './skills/pixel-sprite-lab/fx-sheets.mjs';
@@ -65,7 +71,7 @@ const fails = [];
 let capture = null;  // set to an array to collect failures quietly (manifest mutations below)
 function fail(msg) { if (capture) { capture.push(msg); return; } if (fails.length < 40) console.log('  FAIL: ' + msg); fails.push(msg); }
 
-let combos = 0, checks = 0, palettePx = 0;
+let combos = 0, checks = 0, palettePx = 0, wave1 = { mutations: 0 };
 const t0 = Date.now();
 
 // Every pixel a render or sheet holds must come from the engine's palette: an opaque pixel is one ramp step of a material
@@ -77,6 +83,8 @@ const GODOT_DIR = { n: 'up', s: 'down', w: 'left', e: 'right', nw: 'up_left', ne
 const GODOT_TILES = ['floor_a', 'floor_b', 'rock', ...['n', 's', 'w', 'e'].map((d) => `wall_straight_${d}`), ...['outer', 'inner'].flatMap((k) => ['nw', 'ne', 'sw', 'se'].map((d) => `wall_corner_${k}_${d}`)),
   ...['up', 'down', 'left', 'right'].flatMap((d) => ['open', 'closed', 'sealed'].map((st) => `door_${d}_${st}`))];
 const GODOT_OBJECTS = ['door_up', 'door_down', 'door_left', 'door_right', 'chest', 'chest_relic', 'campfire'];
+// 1.12 (--godot --floors): the stairs down a beaten boss room becomes, by the game's names, and the item each object state shows
+const GODOT_STAIRS = ['stairs_down', 'stairs_down_glow'], STAIRS_ITEM = { still: 'cave_stairs_down', glow: 'cave_stairs_down_glow' };
 const same0 = (x, y) => JSON.stringify(x) === JSON.stringify(y);
 const SHADOW = (SE.Canvas.SHADOW[0] << 16) | (SE.Canvas.SHADOW[1] << 8) | SE.Canvas.SHADOW[2];
 function offPalette(tag, data, w, palette) {
@@ -684,7 +692,7 @@ for (const id of SE.Env.list) {
 // hitbox: true = every frame must have one (--hitbox), false = none may (default export), undefined = either (1.0 fixture)
 function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbox) {
   const need = (c, m) => { checks++; if (!c) fail(`${label}: ${m}`); };
-  need(man.format === 'pixel-sprite-atlas' && man.version === 1 && [undefined, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].includes(man.minorVersion), 'format/version');
+  need(man.format === 'pixel-sprite-atlas' && man.version === 1 && [undefined, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].includes(man.minorVersion), 'format/version');
   const poses = man.conventions.poses;
   need(poses.every((p) => SE.Poses.POSES[p]), 'unknown pose in conventions');
   need(Object.keys(man.characters).length === nChars, 'character count');
@@ -754,7 +762,9 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
     need(x.fps === SE.VfxSheet.FPS && x.loop === false && x.anchor.x >= 0 && x.anchor.x < x.frameW && x.anchor.y >= 0 && x.anchor.y < x.frameH, `fxSheets ${id}: fps/loop/anchor`);
     const own = SE.VfxSheet.SHEETS[id] && SE.VfxSheet.SHEETS[id].lib === 'spritelab';
     need(x.source && x.source.license === 'MIT' && (own ? x.source.lib === 'pixel-sprite-lab' && Number.isInteger(x.source.seed) && !x.source.notice && man.minorVersion >= 6 : x.source.lib === 'pixelfx' && x.source.notice === 'fx-sheets/NOTICE.md'), `fxSheets ${id}: source/licence`);
-    need(x.frames.some((f) => f.events && f.events.length), `fxSheets ${id}: no impact/tick event`);
+    // 1.12: a UI sheet (level-up) strikes nothing: no skill, no events
+    if (SE.VfxSheet.SHEETS[id] && SE.VfxSheet.SHEETS[id].ui) need(man.minorVersion >= 12 && x.skill === null && x.frames.every((f) => f.events === undefined), `fxSheets ${id}: a UI sheet (1.12) has skill null and no events`);
+    else need(x.frames.some((f) => f.events && f.events.length), `fxSheets ${id}: no impact/tick event`);
     for (const f of x.frames) {
       need(f.x >= 0 && f.y >= 0 && f.x + f.w <= x.sheetW && f.y + f.h <= x.sheetH && f.w === x.frameW && f.h === x.frameH && f.duration === Math.round(1000 / x.fps), `fxSheets ${id}: rect/duration`);
       for (const e of f.events || []) need(['impact', 'tick'].includes(e.type) && e.x >= 0 && e.x < f.w && e.y >= 0 && e.y < f.h, `fxSheets ${id}: event`);
@@ -765,13 +775,17 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
   // (poses lists "phase2") then has every pose again in phase 2 ("<pose>_p2_right", phase 2) and the held "phase2_right"
   for (const [id, f] of Object.entries(man.foes || {})) {
     const p2 = f.poses.includes('phase2');
-    need(man.minorVersion >= (p2 ? 9 : 8) && f.directions.join() === 'right' && SE.Foes.NEED.every((p) => f.poses.includes(p)) && f.skills.every((s) => man.skills && man.skills[s]), `foe ${id}: version, directions, poses or skills`);
+    need(man.minorVersion >= (SE.Foes.BOSSES.some((b) => b.id === id) ? 12 : p2 ? 9 : 8) && f.directions.join() === 'right' && SE.Foes.NEED.every((p) => f.poses.includes(p)) && f.skills.every((s) => man.skills && man.skills[s]), `foe ${id}: version, directions, poses or skills`);
     const sizes = Object.entries(f.sizes);
     need(sizes.length === 1, `foe ${id}: one size`);
     for (const [wh, s] of sizes) {
       const dim = pngSize(s.sheet), [w, h] = wh.split('x').map(Number);
       need(dim && dim.w === s.sheetW && dim.h === s.sheetH && s.sheet === `foes-${wh}/${id}.png` && s.frameW === w && s.frameH === h, `foe ${id}: sheet`);
       need([s.anchor, s.center, s.top].every((p) => p.x >= 0 && p.x < w && p.y >= 0 && p.y < h) && s.anchor.y === h - 2 && s.top.y < s.center.y && s.center.y < s.anchor.y, `foe ${id}: anchor/center/top`);
+      // 1.12 (--floors): where it stands on the map, a box on its feet: under the anchor, at least 8 px wide, at most half the frame high
+      const b = s.footprint;
+      need(man.godot && man.godot.floors === true ? !!b && typeof b === 'object' && b.w >= 8 && b.h >= 2 && b.h * 2 <= h && b.x >= 0 && b.x + b.w <= w && b.y + b.h === s.anchor.y + 1 && b.x <= s.anchor.x && s.anchor.x < b.x + b.w : b === undefined,
+        `foe ${id}: footprint (with --floors a box on the feet under the anchor; none without)`);
       need(Object.keys(s.animations).join() === SE.Foes.rows(f).map(([p, ph]) => `${p}${ph === 2 ? '_p2' : ''}_right`).join() && s.sheetH === SE.Foes.rows(f).length * h, `foe ${id}: animations`);
       for (const [an, a] of Object.entries(s.animations)) {
         const PD = SE.Foes.POSES[a.pose];
@@ -827,20 +841,23 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
   // 1.11 (--godot): env.cave by the game's names, status icons, map foe collision boxes, "at" on every sheet effect. Checked against
   // the agreed names and their meaning (side, state, size), not against the engine's own name table, so a wrong mapping is caught
   need(man.minorVersion !== 11 || 'godot' in man, '1.11 without godot');
+  need(man.minorVersion !== 12 || !!(man.godot && man.godot.floors) || Object.keys(man.fxSheets || {}).some((id) => SE.VfxSheet.SHEETS[id] && SE.VfxSheet.SHEETS[id].ui) || Object.keys(man.foes || {}).some((id) => SE.Foes.BOSSES.some((b) => b.id === id)), '1.12 without --floors, a UI sheet or a floor boss');
   if ('godot' in man) {
     const G = man.godot;
-    need(obj(G) && G.root === 'res://assets/sprite_lab/' && G.fps === 10 && G.textureFilter === 'nearest' && man.minorVersion >= 11, 'godot: root, fps, textureFilter or version');
+    need(obj(G) && G.root === 'res://assets/sprite_lab/' && G.fps === 10 && G.textureFilter === 'nearest' && man.minorVersion >= 11 && (G.floors === undefined || (G.floors === true && man.minorVersion >= 12)), 'godot: root, fps, textureFilter or version');
+    const FL = obj(G) && G.floors === true, TN = GODOT_TILES.concat(FL ? GODOT_STAIRS : []), ON = GODOT_OBJECTS.concat(FL ? ['stairs_down'] : []);
     const C = obj(man.env) && man.env.cave, dim = obj(C) && typeof C.sheet === 'string' && pngSize(C.sheet);
     need(obj(C) && C.sheet === 'env-cave-godot.png' && dim && dim.w === C.sheetW && dim.h === C.sheetH && C.tile === 16, 'env.cave: missing, or sheet size');
     const K = SE.Env.kits.cave, tiles = obj(C) && obj(C.tiles) ? C.tiles : {}, objs = obj(C) && obj(C.objects) ? C.objects : {}, anims = obj(C) && obj(C.animations) ? C.animations : {};
     const inSheet = (f) => obj(f) && f.x >= 0 && f.y >= 0 && f.w > 0 && f.h > 0 && f.x + f.w <= C.sheetW && f.y + f.h <= C.sheetH;
-    need(Object.keys(tiles).slice().sort().join() === GODOT_TILES.slice().sort().join(), `env.cave: tiles should be exactly the agreed names (${Object.keys(tiles).length} of ${GODOT_TILES.length})`);
+    need(Object.keys(tiles).slice().sort().join() === TN.slice().sort().join(), `env.cave: tiles should be exactly the agreed names (${Object.keys(tiles).length} of ${TN.length})`);
     const rects = new Map();
     for (const [name, t] of Object.entries(tiles)) {
       const D = obj(t) && own(K.items, t.item) ? K.items[t.item] : null;
       need(!!D, `env.cave tile ${name}: not an item of the cave kit`); if (!D) continue;
       const m = /^(wall_straight|wall_corner_outer|wall_corner_inner|door)_(\w+?)(?:_(open|closed|sealed))?$/.exec(name);
-      const ok = name === 'rock' ? D.kind === 'prop' && !D.side && D.w === 16 && D.h === 32 && same(D.footprint, { w: 1, h: 2 })
+      const ok = GODOT_STAIRS.includes(name) ? FL && /^cave_stairs_down/.test(t.item) && D.kind === 'tile' && D.w === 32 && D.h === 32 && !D.footprint && D.state === (name === 'stairs_down' ? 'still' : 'glow')
+        : name === 'rock' ? D.kind === 'prop' && !D.side && D.w === 16 && D.h === 32 && same(D.footprint, { w: 1, h: 2 })
         : /^floor_[ab]$/.test(name) ? /^cave_floor_/.test(t.item) && !D.footprint
         : m && m[1] === 'wall_straight' ? /^cave_wall_/.test(t.item) && D.side === GODOT_DIR[m[2]]
         : m && m[1] !== 'door' ? t.item.startsWith(m[1] === 'wall_corner_outer' ? 'cave_corner_out_' : 'cave_corner_in_') && D.side === GODOT_DIR[m[2]]
@@ -850,8 +867,8 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
       need((D.frames || 1) > 1 ? t.animation === name && own(anims, name) && same(anims[name].frames[0], { ...anims[name].frames[0], x: t.x, y: t.y, w: t.w, h: t.h }) : t.animation === undefined, `env.cave tile ${name}: animation`);
       if (inSheet(t)) rects.set(`${t.x},${t.y},${t.w},${t.h}`, name);
     }
-    need(Object.keys(objs).slice().sort().join() === GODOT_OBJECTS.slice().sort().join(), `env.cave: objects should be exactly ${GODOT_OBJECTS.join(', ')}`);
-    const STATES = { door: 'open,closed,sealed', chest: 'closed,open', chest_relic: 'closed,open', campfire: 'lit' };
+    need(Object.keys(objs).slice().sort().join() === ON.slice().sort().join(), `env.cave: objects should be exactly ${ON.join(', ')}`);
+    const STATES = { door: 'open,closed,sealed', chest: 'closed,open', chest_relic: 'closed,open', campfire: 'lit', ...(FL && { stairs_down: 'still,glow' }) };
     for (const [o, ob] of Object.entries(objs)) {
       const want = own(STATES, o.startsWith('door_') ? 'door' : o) ? STATES[o.startsWith('door_') ? 'door' : o] : null, door = o.startsWith('door_');
       need(obj(ob) && !!want && obj(ob.states) && Object.keys(ob.states).join() === want && ob.frameW > 0 && ob.frameH > 0 && same(ob.anchor, { x: ob.frameW >> 1, y: ob.frameH - 1 }), `env.cave object ${o}: unknown, states or anchor`);
@@ -859,9 +876,9 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
       for (const [st, s] of Object.entries(ob.states)) {
         const a = obj(s) && own(anims, s.animation) ? anims[s.animation] : null;
         need(!!a && s.animation === `${o}_${st}` && a.object === o && a.state === st, `env.cave object ${o}/${st}: animation`);
-        need(obj(s) && (door && st === 'open' ? s.footprint === null : obj(s.footprint) && s.footprint.w >= 1 && s.footprint.h >= 1 && s.footprint.w * 16 <= ob.frameW && s.footprint.h * 16 <= ob.frameH), `env.cave object ${o}/${st}: footprint`);
+        need(obj(s) && ((door && st === 'open') || o === 'stairs_down' ? s.footprint === null : obj(s.footprint) && s.footprint.w >= 1 && s.footprint.h >= 1 && s.footprint.w * 16 <= ob.frameW && s.footprint.h * 16 <= ob.frameH), `env.cave object ${o}/${st}: footprint`);
         if (!a || !Array.isArray(a.frames)) continue;
-        const kind = st === 'sealed' || st === 'lit' ? 'loop' : st === 'open' && !door ? 'hold' : 'still';
+        const kind = st === 'sealed' || st === 'lit' || st === 'glow' ? 'loop' : st === 'open' && !door ? 'hold' : 'still';
         need(kind === 'loop' ? a.loop === true && !a.hold && a.frames.length >= 2 : kind === 'hold' ? a.loop === false && a.hold === true && a.frames.length >= 2 : a.loop === false && !a.hold && a.frames.length === 1, `env.cave object ${o}/${st}: loop, hold or frame count`);
         need(a.frames.every((f) => inSheet(f) && f.w === ob.frameW && f.h === ob.frameH && Number.isInteger(f.duration) && f.duration > 0), `env.cave object ${o}/${st}: frame rect or duration`);
         for (const f of a.frames) if (inSheet(f)) rects.set(`${f.x},${f.y},${f.w},${f.h}`, `${o}_${st}`);
@@ -1012,9 +1029,9 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
   const m = buildAll(loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples/characters.json')).slice(0, 1), parseVfx('fire'), undefined, null, parseFxSheets('all'));
   const size = (rel) => (m.files[rel] ? { w: m.files[rel].w, h: m.files[rel].h } : m.sounds[rel] ? { w: m.sounds[rel].readUInt32BE(16), h: m.sounds[rel].readUInt32BE(20) } : null);
   validateManifest(v17, size, 'fixtures/manifest-v1.7.json', 1, false);
-  checks++; if (v17.minorVersion !== 7 || Object.keys(v17.fxSheets || {}).join() !== SE.VfxSheet.list.join() || v17.fxSheets['black-hole'].at !== 'group') fail('fixtures/manifest-v1.7.json is not a 1.7 manifest with every sheet effect (black-hole at "group")');
+  checks++; if (v17.minorVersion !== 7 || Object.keys(v17.fxSheets || {}).join() !== SE.VfxSheet.spells.join() || v17.fxSheets['black-hole'].at !== 'group') fail('fixtures/manifest-v1.7.json is not a 1.7 manifest with every sheet effect (black-hole at "group")');
   checks++; if (JSON.stringify({ ...m.manifest, minorVersion: 7 }) !== JSON.stringify(v17)) fail('fixtures/manifest-v1.7.json differs from the current --fx-sheets export but for minorVersion (1.8 only adds foes, with --foes)');
-  checks++; if (!m.sounds['fx-sheets/NOTICE.md'] || SE.VfxSheet.list.some((id) => !m.sounds[`fx-sheets/${id}.png`])) fail('--fx-sheets: sheets or NOTICE.md not exported');
+  checks++; if (!m.sounds['fx-sheets/NOTICE.md'] || SE.VfxSheet.spells.some((id) => !m.sounds[`fx-sheets/${id}.png`])) fail('--fx-sheets: sheets or NOTICE.md not exported');
   const mo = buildAll([], [], undefined, null, SE.VfxSheet.own.slice());
   checks++; if (mo.sounds['fx-sheets/NOTICE.md'] || Object.values(mo.manifest.fxSheets).some((x) => x.source.lib !== 'pixel-sprite-lab')) fail('--fx-sheets with only original sheets should carry no pixelfx notice');
   let threw = 0; try { parseFxSheets('fire-burst,nope'); } catch (e) { threw = 1; } checks++; if (!threw) fail('--fx-sheets: an unknown id should be rejected');
@@ -1135,7 +1152,7 @@ let fxSheetPx = 0, fxMutations = 0, fxOwnFrames = 0;
     checks++; if (SE.Skills.validate(S).length || SE.Skills.BUILTIN.some((b) => b.id === S.id)) fail(`opt-in skill ${S.id}: invalid or also built-in`);
     checks++; if (!SE.VfxSheet.DEMO[S.id] || SE.VfxSheet.SHEETS[SE.VfxSheet.DEMO[S.id]].skill !== S.id) fail(`opt-in skill ${S.id}: no sheet effect for it`);
   }
-  for (const id of SE.VfxSheet.own) { const R = SE.VfxSheet.SHEETS[id]; checks++; if (!SE.Skills.byId(R.skill) || !(R.vs ? SE.VfxSheet.SHEETS[R.vs] && SE.VfxSheet.SHEETS[R.vs].lib === 'pixelfx' : R.origin)) fail(`${id}: needs its skill preset and a pixelfx sheet to compare (vs) or an origin`); }
+  for (const id of SE.VfxSheet.own) { const R = SE.VfxSheet.SHEETS[id]; checks++; if (!(R.ui ? R.skill === null : SE.Skills.byId(R.skill)) || !(R.vs ? SE.VfxSheet.SHEETS[R.vs] && SE.VfxSheet.SHEETS[R.vs].lib === 'pixelfx' : R.origin)) fail(`${id}: needs its skill preset and a pixelfx sheet to compare (vs) or an origin`); }
 }
 // foes (round A1): the frame rules as one checker, run on every built-in foe x pose x frame, then on renders broken one way each
 let foeFrames = 0, foeMutations = 0;
@@ -1179,7 +1196,7 @@ function foeErrors(F, R) {
 {
   const need = (c, m) => { checks++; if (!c) fail(m); };
   const R0 = (F) => (pose, frame, phase) => SE.Foes.render(F, phase === 2 ? { pose, frame, phase } : { pose, frame });
-  for (const F of SE.Foes.BUILTIN) {
+  for (const F of SE.Foes.BUILTIN.concat(SE.Foes.BOSSES)) {
     need(SE.Foes.validate(F).length === 0, `foe ${F.id}: invalid preset (${SE.Foes.validate(F).join('; ')})`);
     for (const e of foeErrors(F, R0(F))) fail(e);
     foeFrames += SE.Foes.rows(F).reduce((n, [p]) => n + SE.Foes.POSES[p].frames.length, 0);
@@ -1916,7 +1933,7 @@ function own0(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); 
   }
   // the copied sheet JSONs: every --fx-sheets export writes fx-sheets/<id>.json next to the PNG, the repo's JSON plus "at"
   const fx = buildAll([], [], undefined, null, parseFxSheets('all'));
-  for (const id of SE.VfxSheet.list) { const b = fx.sounds[`fx-sheets/${id}.json`]; need(!!b, `--fx-sheets: fx-sheets/${id}.json not copied`); if (b) for (const e of fxJsonErrors(id, b.toString('utf8'))) fail(`--fx-sheets copy ${e}`); }
+  for (const id of SE.VfxSheet.spells) { const b = fx.sounds[`fx-sheets/${id}.json`]; need(!!b, `--fx-sheets: fx-sheets/${id}.json not copied`); if (b) for (const e of fxJsonErrors(id, b.toString('utf8'))) fail(`--fx-sheets copy ${e}`); }
   need(JSON.parse(fx.sounds['fx-sheets/black-hole.json']).meta.spriteLab.at === 'group' && JSON.parse(fx.sounds['fx-sheets/keris-batik.json']).meta.spriteLab.at === 'contact', '--fx-sheets copy: black-hole should be "group" and keris-batik "contact"');
   const bh = fx.sounds['fx-sheets/black-hole.json'].toString('utf8');
   for (const [what, text, re] of [
@@ -1958,7 +1975,7 @@ function own0(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); 
   validateManifest(auto, (rel) => autoB.files[rel] && { w: autoB.files[rel].w, h: autoB.files[rel].h }, 'manifest --godot with foes (memory)', 0, false);
   // every registry sheet with --godot, so "at" is checked on the sheets the fixture does not carry too
   const fxAll = buildAll([], [], undefined, null, parseFxSheets('all'), null, null, null, true);
-  need(Object.keys(fxAll.manifest.fxSheets).join() === SE.VfxSheet.list.join(), '--godot --fx-sheets all: a sheet missing');
+  need(Object.keys(fxAll.manifest.fxSheets).join() === SE.VfxSheet.spells.join(), '--godot --fx-sheets all: a sheet missing');
   validateManifest(fxAll.manifest, (rel) => fxAll.sounds[rel] && /\.png$/.test(rel) ? { w: fxAll.sounds[rel].readUInt32BE(16), h: fxAll.sounds[rel].readUInt32BE(20) } : fxAll.files[rel] && { w: fxAll.files[rel].w, h: fxAll.files[rel].h }, 'manifest --godot --fx-sheets all (memory)', 0, false);
   // the pixels behind each name: a tile rect is the render of its item, an object frame the render of the agreed item
   // (a door the tile of that side and state, the others cave_<object>_<state>), an icon rect SE.Status.icon of that id
@@ -1968,7 +1985,7 @@ function own0(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); 
     const is = (img, f, r) => r.w === f.w && r.h === f.h && Buffer.compare(Buffer.from(cut(img, f)), Buffer.from(r.data)) === 0;
     for (const [n, t] of Object.entries(C.tiles)) if (!is(A, t, SE.Env.render(t.item, 0))) E.push(`env.cave tile ${n}: pixels are not ${t.item}`);
     for (const [o, ob] of Object.entries(C.objects)) for (const [st, s] of Object.entries(ob.states)) {
-      const id = o.startsWith('door_') ? C.tiles[`${o}_${st}`].item : `cave_${o}_${st}`;
+      const id = o.startsWith('door_') ? C.tiles[`${o}_${st}`].item : o === 'stairs_down' ? STAIRS_ITEM[st] : `cave_${o}_${st}`;
       C.animations[s.animation].frames.forEach((f, i) => { if (!is(A, f, SE.Env.render(id, i))) E.push(`env.cave object ${o}/${st}#${i}: pixels are not ${id}`); });
     }
     for (const [id, r] of Object.entries(man.status.icons.icons)) if (!is(S, r, SE.Status.icon(id))) E.push(`status.icons ${id}: pixels are not that icon`);
@@ -2052,6 +2069,135 @@ function own0(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); 
   need(cli.status === 2 && /Unknown or incomplete argument: foo/.test(cli.stderr), `--godot foo: should exit 2 (exit ${cli.status})`);
   let threw = 0; try { buildAll([], [], undefined, null, null, null, null, null, true); } catch (e) { threw++; }
   need(threw === 0 && buildAll([], [], undefined, null, null, null, null, null, true).manifest.minorVersion === 11 && buildAll([], []).manifest.minorVersion === 8, '--godot: 1.11 with it, 1.8 without');
+
+  // ---------- ELYVANE wave 1 (1.12, GDD v0.5): stairs down (--godot --floors), level-up (a UI sheet), the floor boss Golem Penjaga ----------
+  // the stairs: two 32x32 walkable tiles of the cave kit, outside env-cave.png and outside the 1.11 atlas; the kit rules on every
+  // frame; the treads get darker going north (they go down); the glow has gold in every frame, the still one none
+  const A = SE.EnvCave.added, goldSet = new Set(SE.color.ramp('#dcb44a').map((c) => c.join()));
+  const goldPx = (r) => { let n = 0; for (let i = 0; i < r.data.length; i += 4) if (r.data[i + 3] === 255 && goldSet.has(r.data.slice(i, i + 3).join())) n++; return n; };
+  // the five treads as drawn (rows from the south, x 5..26): mean lightness falls tread by tread going north
+  const stairsErrors = (r) => {
+    const T = [[24, 31], [19, 23], [15, 18], [12, 14], [9, 11]].map(([y0, y1]) => { let s = 0; for (let y = y0; y <= y1; y++) for (let x = 5; x < 27; x++) { const i = (y * r.w + x) * 4; s += r.data[i] + r.data[i + 1] + r.data[i + 2]; } return Math.round(s / ((y1 - y0 + 1) * 22)); });
+    return T.every((v, k) => !k || v < T[k - 1]) && T[4] < T[0] * 0.7 ? [] : [`treads do not get darker going north (mean lightness south to north: ${T.join(', ')})`];
+  };
+  need(A.join() === 'cave_stairs_down,cave_stairs_down_glow' && A.every((id) => !K.list.includes(id) && !X.includes(id) && K.items[id].kind === 'tile' && K.items[id].footprint === null && K.items[id].w === 32 && K.items[id].h === 32), 'stairs: two 32x32 walkable tiles outside env-cave.png and the 1.11 atlas');
+  for (const id of A) {
+    const n = K.items[id].frames || 1, sigs = new Set();
+    for (let f = 0; f < n; f++) {
+      const r = R(id, f); caveFrames++; palettePx += r.w * r.h; sigs.add(sig(r));
+      for (const e of caveErrors(r).concat(n > 1 ? [] : stairsErrors(r))) fail(`cave ${id}#${f}: ${e}`);  // the glow's gold motes may sit on any tread
+      if (n > 1) need(goldPx(r) >= 10, `cave ${id}#${f}: only ${goldPx(r)} gold glow pixels`);
+    }
+    need(sigs.size === n, `cave ${id}: frames not all different`);
+  }
+  need(goldPx(R('cave_stairs_down')) === 0 && K.items.cave_stairs_down_glow.frames === 4 && K.items.cave_stairs_down_glow.ms.length === 4 && K.items.cave_stairs_down_glow.ms.every((v) => v > 0), 'stairs: the still one has no glow, the glow one 4 timed frames');
+  let w1Mutations = 0;
+  {
+    const r = R('cave_stairs_down'), c = { ...r, data: Uint8ClampedArray.from(r.data) };
+    for (let y = 0; y < r.h; y++) c.data.set(r.data.subarray((r.h - 1 - y) * r.w * 4, (r.h - y) * r.w * 4), y * r.w * 4);
+    w1Mutations++; need(stairsErrors(c).length > 0, 'stairs mutation not caught: treads going up (flipped)');
+  }
+  // the floor bosses (GDD v0.5): Golem Penjaga new and opt-in by id, kept out of BUILTIN; Babi Hutan Raja and the Naga the built-in
+  // ones, unchanged (pinned above). A floor boss reads as one: clearly bigger than the foe it is drawn from, gold in every frame
+  const GP = SE.Foes.byId('golem-penjaga'), GB = SE.Foes.byId('golem-batu-candi'), crown = new Set(SE.color.ramp('#e8c25a').map((c) => c.join()));
+  const bossErrors = (F, base) => {
+    const E = [], box = (G) => { const r = SE.Foes.render(G, { pose: 'idle', frame: 0 }); let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1; for (let i = 0; i < r.w * r.h; i++) if (r.data[i * 4 + 3] === 255) { const x = i % r.w, y = (i - x) / r.w; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return (x1 - x0 + 1) * (y1 - y0 + 1); };
+    if (box(F) < 1.5 * box(base)) E.push(`${F.id}: idle not clearly bigger than ${base.id} (${box(F)} vs ${box(base)} px box)`);
+    for (const p of F.poses) SE.Foes.POSES[p].frames.forEach((_, f) => {
+      const r = SE.Foes.render(F, { pose: p, frame: f }); let g = 0;
+      for (let i = 0; i < r.data.length; i += 4) if (r.data[i + 3] === 255 && crown.has(r.data.slice(i, i + 3).join())) g++;
+      if (g < 12) E.push(`${F.id}/${p}#${f}: ${g} gold crown px (a floor boss wears gold)`);
+    });
+    return E;
+  };
+  need(SE.Foes.FLOOR_BOSSES.join() === 'golem-penjaga,babi-hutan-raja,naga-gua' && SE.Foes.FLOOR_BOSSES.every((id) => SE.Foes.byId(id)), 'floor bosses: the three GDD v0.5 ids, each a foe');
+  need(!!GP && SE.Foes.BOSSES.map((f) => f.id).join() === 'golem-penjaga' && !SE.Foes.list.includes('golem-penjaga') && SE.Foes.list.length === 7, 'golem-penjaga: a floor boss kept out of BUILTIN (--foes builtin, the battle and the bestiary stay)');
+  for (const e of bossErrors(GP, GB)) fail(e);
+  for (const [what, G2, re] of [['boss at the base size', { ...GP, size: '48x48' }, /not clearly bigger/], ['boss without its crown', { ...GP, parts: { ...GP.parts, crown: 'none' } }, /gold crown px/]]) {
+    w1Mutations++; const E = bossErrors(G2, GB);
+    need(E.some((e) => re.test(e)), `boss mutation not caught: ${what} (${E.slice(0, 2).join('; ') || 'no error'})`);
+  }
+  // --foes: a list of "builtin" and ids (floor bosses too); anything else is a file name
+  need(loadFoes('builtin,golem-penjaga').map((f) => f.id).join() === SE.Foes.list.concat('golem-penjaga').join() && loadFoes('golem-penjaga,golem-penjaga').length === 1 && foeIds('lendir-lumut,nope') === null && foeIds('builtin').length === SE.Foes.list.length, '--foes: a list of built-in ids, floor bosses and "builtin"');
+  threw = 0; try { loadFoes('golem-penjaga,nope'); } catch (e) { threw = /^--foes: /.test(e.message) ? 1 : 2; }
+  need(threw === 1, '--foes with an unknown id: read as a file and refused');
+  // level-up: a UI sheet, exported only by name (--fx-sheets all is as before), no hit
+  const LU = SE.VfxSheet.SHEETS['level-up'];
+  need(!!LU && LU.ui === true && LU.skill === null && LU.hit === null && SE.VfxSheet.list.includes('level-up') && !SE.VfxSheet.spells.includes('level-up') && !parseFxSheets('all').includes('level-up') && parseFxSheets('level-up').join() === 'level-up', 'level-up: a UI sheet, named only (not in "all")');
+  {
+    const s = readSheet('level-up'), c = { ...s, json: JSON.parse(JSON.stringify(s.json)) }; c.json.frames[4].events = [{ type: 'impact', x: 2, y: 2 }]; w1Mutations++;
+    need(checkSheet(c, null).some((e) => /UI sheet/.test(e)), 'fx-sheets mutation "level-up with a hit" was not caught');
+  }
+  // 1.12 only when asked: each new asset alone writes 12, an export without them stays what it was
+  need(buildAll([], [], undefined, null, parseFxSheets('level-up')).manifest.minorVersion === 12 && buildAll([], [], undefined, null, null, loadFoes('golem-penjaga')).manifest.minorVersion === 12
+    && buildAll([], [], undefined, null, null, loadFoes('builtin')).manifest.minorVersion === 9 && buildAll([], [], undefined, null, parseFxSheets('all')).manifest.minorVersion === 8, '1.12 with level-up or a floor boss, the old version without');
+  threw = 0; try { buildAll([], [], undefined, null, null, null, null, null, false, true); } catch (e) { threw = /--floors needs --godot/.test(e.message) ? 1 : 2; }
+  const fOut = path.join(os.tmpdir(), `psl-floors-${process.pid}`), fcli = spawnSync(process.execPath, [path.join(HERE, 'skills/pixel-sprite-lab/export-sheet.mjs'), '--floors', '--vfx', 'none', '--out', fOut], { cwd: os.tmpdir(), encoding: 'utf8' });
+  need(threw === 1 && fcli.status === 1 && /--floors needs --godot/.test(fcli.stderr) && !fs.existsSync(fOut), `--floors without --godot: refused (exit 1), nothing written (exit ${fcli.status})`);
+  // --floors only adds: the 1.11 sample's command with --floors is that sample plus its own keys, and env-cave-godot.png is the
+  // 1.11 atlas byte for byte with the stairs strip below it; every other file the same
+  const g12 = buildAll(robin, parseVfx('fire'), undefined, null, parseFxSheets('keris-batik,black-hole'), null, null, parseMapFoes('builtin'), true, true);
+  const strip12 = (m) => { const x = JSON.parse(JSON.stringify(m)), Cx = x.env.cave; delete x.godot.floors; delete x.conventions.floors; x.minorVersion = 11; for (const n of GODOT_STAIRS) delete Cx.tiles[n]; delete Cx.objects.stairs_down; for (const n of Object.keys(Cx.animations)) if (n.startsWith('stairs_down_')) delete Cx.animations[n]; Cx.sheetH = v111.env.cave.sheetH; return JSON.stringify(x); };
+  need(g12.manifest.minorVersion === 12 && g12.manifest.godot.floors === true && strip12(g12.manifest) === JSON.stringify(v111), '--floors changed something outside its own keys (the 1.11 sample + stairs, godot.floors, conventions.floors)');
+  const A11 = g.files['env-cave-godot.png'], A12 = g12.files['env-cave-godot.png'];
+  need(A12.w === A11.w && A12.h === A11.h + 32 && Buffer.compare(Buffer.from(A12.data.subarray(0, A11.data.length)), Buffer.from(A11.data)) === 0, '--floors: the 1.11 atlas is not the top of env-cave-godot.png byte for byte (a 1.11 rect moved)');
+  need(Object.keys(g12.files).join() === Object.keys(g.files).join() && Object.keys(g.files).every((k) => k === 'env-cave-godot.png' || Buffer.compare(Buffer.from(g12.files[k].data), Buffer.from(g.files[k].data)) === 0), '--floors: a file other than env-cave-godot.png changed');
+  // the 1.12 sample (Robin, --vfx fire, --fx-sheets keris-batik,black-hole,level-up, --foes golem-penjaga,babi-hutan-raja, --map-foes
+  // builtin, --godot --floors): the exporter writes exactly this; names, pixels behind them and the foe boxes checked
+  const w1 = buildAll(robin, parseVfx('fire'), undefined, null, parseFxSheets('keris-batik,black-hole,level-up'), loadFoes('golem-penjaga,babi-hutan-raja'), null, parseMapFoes('builtin'), true, true);
+  const size12 = (rel) => (w1.files[rel] ? { w: w1.files[rel].w, h: w1.files[rel].h } : w1.sounds[rel] && /\.png$/.test(rel) ? { w: w1.sounds[rel].readUInt32BE(16), h: w1.sounds[rel].readUInt32BE(20) } : null);
+  const v112 = JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures/manifest-v1.12.json'), 'utf8'));
+  validateManifest(v112, size12, 'fixtures/manifest-v1.12.json', 1, false);
+  need(v112.minorVersion === 12 && v112.godot.floors === true && !!v112.env.cave.tiles.stairs_down && !!v112.fxSheets['level-up'] && !!v112.foes['golem-penjaga'].sizes['64x64'].footprint, 'fixtures/manifest-v1.12.json is not a 1.12 manifest with the stairs, level-up and the boss');
+  need(JSON.stringify(w1.manifest) === JSON.stringify(v112), 'fixtures/manifest-v1.12.json differs from the current export (regenerate it if the change is intended)');
+  // a foe's box: as wide as the opaque pixels of its idle frame 0 in the exported sheet, a third of their height, on the anchor row
+  const footErrors = (man, files) => {
+    const E = [];
+    for (const [id, f] of Object.entries(man.foes || {})) for (const s of Object.values(f.sizes)) {
+      const img = files[s.sheet], fr = s.animations.idle_right.frames[0]; let x0 = 1e9, x1 = -1, y0 = 1e9;
+      for (let y = 0; y < fr.h; y++) for (let x = 0; x < fr.w; x++) if (img.data[((fr.y + y) * img.w + fr.x + x) * 4 + 3] === 255) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); }
+      const h = Math.round((s.anchor.y + 1 - y0) / 3);
+      if (!same0(s.footprint, { x: x0, y: s.anchor.y + 1 - h, w: x1 - x0 + 1, h })) E.push(`foe ${id}: footprint ${JSON.stringify(s.footprint)} is not the idle frame's box on the feet`);
+    }
+    return E;
+  };
+  for (const e of godotPixelErrors(w1.manifest, w1.files).concat(footErrors(w1.manifest, w1.files))) fail(`--godot --floors: ${e}`);
+  checks++;
+  sheetCheck(w1.files);
+  for (const e of fxJsonErrors('level-up', w1.sounds['fx-sheets/level-up.json'].toString('utf8'))) fail(`--fx-sheets copy ${e}`);
+  // each 1.12 rule catches a sample broken its own way (never a crash); the unbroken sample passes
+  const vE12 = (man, sz = size12) => { capture = []; try { validateManifest(man, sz, 'mutant', 1, false); } catch (e) { capture.push('CRASH ' + e.message); } const E = capture; capture = null; return E; };
+  need(vE12(v112).length === 0, 'wave-1 mutations: the unbroken 1.12 sample fails');
+  const C12 = (x) => x.env.cave;
+  for (const [what, fn, re] of [
+    ['stairs tile missing', (x) => { delete C12(x).tiles.stairs_down; }, /agreed names/],
+    ['stairs that block', (x) => { C12(x).tiles.stairs_down.footprint = { w: 2, h: 2 }; }, /stairs_down: rect, anchor or footprint/],
+    ['glow tile on the still item', (x) => { C12(x).tiles.stairs_down_glow.item = 'cave_stairs_down'; }, /stairs_down_glow: item/],
+    ['stairs object that blocks', (x) => { C12(x).objects.stairs_down.states.still.footprint = { w: 1, h: 1 }; }, /stairs_down\/still: footprint/],
+    ['glow that does not loop', (x) => { C12(x).animations.stairs_down_glow.loop = false; }, /stairs_down\/glow: loop/],
+    ['stairs object missing', (x) => { delete C12(x).objects.stairs_down; }, /objects should be exactly/],
+    ['floors in a 1.11', (x) => { x.minorVersion = 11; }, /godot: root, fps, textureFilter or version/],
+    ['floors flag dropped', (x) => { delete x.godot.floors; }, /agreed names/],
+    ['level-up with a hit', (x) => { x.fxSheets['level-up'].frames[4].events = [{ type: 'impact', x: 2, y: 2 }]; }, /level-up: a UI sheet/],
+    ['level-up with a skill', (x) => { x.fxSheets['level-up'].skill = 'heal'; }, /level-up: a UI sheet/],
+    ['boss box off the feet', (x) => { x.foes['golem-penjaga'].sizes['64x64'].footprint.y -= 1; }, /golem-penjaga: footprint/],
+    ['boss box missing', (x) => { delete x.foes['babi-hutan-raja'].sizes['64x40'].footprint; }, /babi-hutan-raja: footprint/],
+    ['boss box beside the feet', (x) => { const b = x.foes['golem-penjaga'].sizes['64x64'].footprint; b.x = 0; b.w = 8; }, /golem-penjaga: footprint/],
+    ['boss in a 1.11 file', (x) => { x.minorVersion = 11; delete x.godot.floors; for (const n of GODOT_STAIRS) delete C12(x).tiles[n]; delete C12(x).objects.stairs_down; delete C12(x).animations.stairs_down_still; delete C12(x).animations.stairs_down_glow; for (const f of Object.values(x.foes)) for (const s of Object.values(f.sizes)) delete s.footprint; delete x.fxSheets['level-up']; }, /foe golem-penjaga: version/],
+    ['stairs over a 1.11 tile', (x) => { const t = C12(x).tiles; t.stairs_down.x = t.floor_a.x; t.stairs_down.y = t.floor_a.y; }, /overlaps/]]) {
+    const x = JSON.parse(JSON.stringify(v112)); fn(x); w1Mutations++; const E = vE12(x);
+    need(E.length > 0 && !E.some((e) => e.startsWith('CRASH')) && E.some((e) => re.test(e)), `wave-1 manifest mutation not caught: ${what} (${E.slice(0, 3).join('; ') || 'no error'})`);
+  }
+  { const x = JSON.parse(JSON.stringify(v111)); x.minorVersion = 12; w1Mutations++; const E = vE12(x, size); need(E.some((e) => /1\.12 without/.test(e)), `wave-1 manifest mutation not caught: 1.12 with nothing of 1.12 (${E.slice(0, 2).join('; ') || 'no error'})`); }
+  for (const [what, fn, re] of [
+    ['glow playing the still frame', (x) => { const a = C12(x).animations.stairs_down_glow; a.frames = a.frames.map((f) => ({ ...C12(x).animations.stairs_down_still.frames[0], duration: f.duration })); }, /stairs_down\/glow#\d: pixels/],
+    ['stairs tile on the door rect', (x) => { const t = C12(x).tiles; t.stairs_down = { ...t.stairs_down, x: t.door_up_open.x, y: t.door_up_open.y }; }, /tile stairs_down: pixels/],
+    ['boss box a column narrow', (x) => { x.foes['golem-penjaga'].sizes['64x64'].footprint.w -= 1; }, /golem-penjaga: footprint/]]) {
+    const x = JSON.parse(JSON.stringify(w1.manifest)); fn(x); w1Mutations++;
+    const E = godotPixelErrors(x, w1.files).concat(footErrors(x, w1.files));
+    need(E.some((e) => re.test(e)), `wave-1 pixel mutation not caught: ${what} (${E.slice(0, 2).join('; ') || 'no error'})`);
+  }
+  wave1 = { mutations: w1Mutations };
 }
 
 const outDir = path.join(HERE, 'export'), mf = path.join(outDir, 'manifest.json');
@@ -2071,6 +2217,7 @@ if (fs.existsSync(mf)) {
 
 const ms = Date.now() - t0;
 console.log(`Pixel Sprite Lab self-check`);
+console.log(`  wave 1 (1.12): stairs down (${SE.EnvCave.added.length} items, --godot --floors), level-up (UI sheet, named only), floor boss golem-penjaga (${SE.Foes.BOSSES.length} opt-in) and foe boxes; ${wave1.mutations} mutations each caught`);
 console.log(`  characters: ${SE.PRESETS.length} presets + ${EXAMPLES.length} examples x ${SE.Poses.list.length} poses x ${SE.Poses.DIRS.length} directions x ${Object.keys(SIZES).length} sizes = ${combos} frames rendered`);
 console.log(`  classes: ${SE.Rpg.classList.length} classes x ${SE.PRESETS.length + 1} characters (the mascot + every preset), every pose = ${classFrames} frames rendered (gear and face checks on 5)`);
 console.log(`  vfx: ${Object.keys(SE.Vfx.ELEMENTS).length} elements + 1 custom colour x ${SE.Vfx.list.length} effects x 2 sizes = ${vfxFrames} frames rendered`);
@@ -2080,7 +2227,7 @@ console.log(`  sheet effects: ${SE.VfxSheet.pixelfx.length} from pixelfx + ${SE.
 console.log(`  foes: ${SE.Foes.BUILTIN.length} built-in (${Object.keys(SE.Foes.FAMILIES).join(', ')}) = ${foeFrames} frames checked against the foe frame rules; ${foeMutations} mutations each caught; ${SE.Foes.SKILLS.length} foe skill presets; ${SE.Foes.ROSTERS.length} battle line-ups, each played to a winner on 10 seeds`);
 console.log(`  environment: ${SE.Env.list.length} items, ${envFrames} frames; cave kit (opt-in): ${SE.Env.kits.cave.list.length} items, ${caveFrames} frames checked against the kit rules, ${caveMutations} render and ${manifestMutations} manifest mutations each caught; map walk: ${mapFrames} Lendir frames`);
 console.log(`  godot (1.11, --godot): cave rock and objects ${SE.EnvCave.extra.length} items, ${propFrames} frames checked against the prop rules, ${propMutations} render mutations each caught; ${GODOT_TILES.length} tiles and ${GODOT_OBJECTS.length} objects by the game's names (pixels tied to their items), sheet JSON copies, fx_sheet.gd and the 1.11 manifest: ${godotMutations} mutations each caught`);
-console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.0'))}, 1.1 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.1.json') || f.includes('1.1 rect'))}, 1.2 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.2') || f.includes('1.2 rect'))}, 1.3 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.3') || f.includes('1.3 rect'))}, 1.4 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.4') || f.includes('1.4 rect'))}, 1.5 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.5'))}, 1.6 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.6'))}, 1.7 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.7'))}, 1.8 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.8'))}, 1.9 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.9'))}, 1.11 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.11'))}, --hitbox valid=${!fails.some((f) => f.startsWith('manifest --hitbox'))} (default is ${(hitboxRatio * 100).toFixed(0)}% of its size), disk ${disk}`);
+console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.0'))}, 1.1 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.1.json') || f.includes('1.1 rect'))}, 1.2 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.2') || f.includes('1.2 rect'))}, 1.3 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.3') || f.includes('1.3 rect'))}, 1.4 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.4') || f.includes('1.4 rect'))}, 1.5 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.5'))}, 1.6 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.6'))}, 1.7 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.7'))}, 1.8 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.8'))}, 1.9 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.9'))}, 1.11 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.11'))}, 1.12 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.12'))}, --hitbox valid=${!fails.some((f) => f.startsWith('manifest --hitbox'))} (default is ${(hitboxRatio * 100).toFixed(0)}% of its size), disk ${disk}`);
 console.log(`  checks: ${checks}, failed: ${fails.length}, time ${ms} ms`);
 console.log(fails.length ? 'RESULT: FAIL' : 'RESULT: PASS');
 process.exit(fails.length ? 1 : 0);

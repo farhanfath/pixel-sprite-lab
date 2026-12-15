@@ -14,6 +14,7 @@
  *   options ('ramp' = our ramp, 'dark' = its darkest step), why: the reason it was picked, lib: 'pixelfx' | 'spritelab' }.
  *   Original entries (lib 'spritelab') have no src: hits are the frames fx-forge.mjs draws the strike on, vs names the pixelfx
  *   sheet they are compared with, origin the culture or idea behind them; element may be a sheet-only ramp (RAMPS).
+ *   ui: true (1.12) = a UI effect, not a spell: skill null, hit null, no events, never in "all" (named only, e.g. level-up).
  * VfxSheet.load(id) (browser) fetches the sheet the first time it is asked for: nothing loads with the page.
  */
 (function (g) {
@@ -30,11 +31,14 @@
     'meteor-rain': { lib: 'spritelab', element: 'meteor', skill: 'meteor', hit: 'impact', hits: [9], why: 'a meteor on each foe: a shadow spreads and heats where it will land, the meteor drops in steeply on a flame tail, then a crown of flame, a ring of fire and dust along the ground, rock chunks that bounce and a smoking crater', origin: 'a meteor shower called down by the wizard: the telegraph is the shadow of what falls, each foe struck in turn, the ground shaken at every impact' },
     'flash-cut': { lib: 'spritelab', element: 'flash', skill: 'flashcut', hit: 'impact', hits: [1, 3, 5, 7], origin: 'the flash-step duel cut: the swordsman blinks from point to point, each cut a line of light left in the air, and the cuts burst together once the blade is home', why: 'four cuts of blue light through one foe from the points the warrior blinks to, a flash at each arrival and a streak along each dash, then a flare that shatters them' },
     'arrow-rain': { lib: 'spritelab', element: 'gale', skill: 'arrowrain', hit: 'impact', hits: [4, 6, 8], origin: 'the archer\'s volley: one arrow loosed straight up that splits high above and comes down as many', why: 'a pale burst high above each foe, then three salvos on the three hits: three parallel arrows each (white barbed head, dark shaft with a light rim, pale fletching) on one crisp streak, one striking with a white spark and staying stuck, two in the ground beside it with a notch and dust' },
+    // 1.12 (ELYVANE wave 1): the "Level Up!" flourish over the hero; the game writes the text, the sheet has none (unreadable at 1x)
+    'level-up': { lib: 'spritelab', element: 'gold', skill: null, hit: null, hits: [], ui: true, origin: 'the RPG level-up moment: a burst of light from the ground that rises through the hero, with a few small stars twinkling above the head', why: 'a ring of gold light at the feet, a column of rising streaks and motes through the body, then four-point stars that pop and twinkle above the head and drift up; mostly translucent glow so the hero stays visible under it' },
     'black-hole': { lib: 'spritelab', element: 'void', skill: 'blackhole', at: 'group', hit: 'impact', hits: [17], origin: 'a black hole: a dark disc with a bright photon edge and a tilted disc of matter that orbits faster as it falls in', why: 'the wizard\'s finisher in the middle of the foes: it grows, pulls dust, sparks and the foes in, collapses to a point and bursts outward on all of them' }
   };
   // sheet-only element ramps (the engine's elements stay as they are): batik = soga brown + mori cream, shadow = indigo + lamp amber
   // round 5: meteor = molten red + gold, flash = steel blue + white-blue, gale = arrow wood + pale air, void = violet + pink
-  var RAMPS = { batik: { base: '#a8642f', core: '#f6e7c8' }, shadow: { base: '#5d4a92', core: '#ffc65e' }, meteor: { base: '#c64a2a', core: '#ffd27a' }, flash: { base: '#3f7fd6', core: '#e2f3ff' }, gale: { base: '#8a6a3a', core: '#e4f1d2' }, void: { base: '#5b2d8e', core: '#ff8fd8' } };
+  // 1.12: gold = warm gold + pale cream (level-up)
+  var RAMPS = { gold: { base: '#d9a23a', core: '#fff3c0' }, batik: { base: '#a8642f', core: '#f6e7c8' }, shadow: { base: '#5d4a92', core: '#ffc65e' }, meteor: { base: '#c64a2a', core: '#ffd27a' }, flash: { base: '#3f7fd6', core: '#e2f3ff' }, gale: { base: '#8a6a3a', core: '#e4f1d2' }, void: { base: '#5b2d8e', core: '#ff8fd8' } };
   var SHEETS = {
     'fire-burst': { src: 'explosions/small-explosion', element: 'fire', skill: 'fireball', hit: 'impact', hits: [1], ms: 1400, opts: { stone: 'dark' }, why: 'a fireball blast where it lands: flash, fire puffs and debris that fall back, smoke rising' },
     'fire-ring': { src: 'fire/fire-ring', element: 'fire', skill: null, hit: 'impact', ms: 1000, why: 'a ring of flame around the target, two hits from pixelfx act timing (the one effect here that has act data)' },
@@ -85,6 +89,7 @@
   var list = Object.keys(SHEETS);
   SE.VfxSheet = {
     FPS: FPS, DIR: DIR, SHEETS: SHEETS, RAMPS: RAMPS, list: list, DEMO: DEMO, ramp: ramp, events: events, load: load, info: info,
-    pixelfx: list.filter(function (id) { return SHEETS[id].lib === 'pixelfx'; }), own: list.filter(function (id) { return SHEETS[id].lib === 'spritelab'; })
+    pixelfx: list.filter(function (id) { return SHEETS[id].lib === 'pixelfx'; }), own: list.filter(function (id) { return SHEETS[id].lib === 'spritelab'; }),
+    spells: list.filter(function (id) { return !SHEETS[id].ui; })  // what --fx-sheets all exports
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
