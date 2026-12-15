@@ -872,7 +872,7 @@
   ];
   /* floor bosses (GDD v0.5 bagian 3), opt-in by id (--foes builtin,golem-penjaga): kept out of BUILTIN so --foes builtin, the
      battle and the bestiary stay as they were. Floor 1 Golem Penjaga = the temple golem drawn larger (64x64, the family scales
-     from its 48x48 plan), darker stone, gold carvings and eyes, a gilded roof; floor 2 Babi Hutan Raja is the built-in
+     from its 48x48 plan), darker stone, gold eyes (its carvings light up gold when it casts), a gilded roof; floor 2 Babi Hutan Raja is the built-in
      babi-hutan-raja as it is (64x40, gold crown), floor 3 the Naga Gua. */
   var BOSSES = [
     F({ id: 'golem-penjaga', name: 'Golem Penjaga', family: 'golem', size: '64x64', element: '#8a8478', colors: { body: '#77737f', moss: '#5f8f3a', glow: '#ffc84a' },
