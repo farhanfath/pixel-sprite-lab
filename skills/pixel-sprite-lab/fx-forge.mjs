@@ -773,6 +773,44 @@ function blackHole(rand, ramp) {
   };
 }
 
+// Level up (1.12, a UI effect, no hit), anchored on the hero's feet and drawn over the hero (32x48 frame, head ~40 px up).
+// A ring of gold light flashes at the feet and spreads; a soft column of light and thin streaks rise through the body; motes
+// stream up on a slight sway; then small four-point stars pop one after another above the head, twinkle and drift up. Mostly
+// glow (onSolid 0.35), so the hero shows through; the opaque pixels are thin streaks, motes and the stars' crosses.
+function levelUp(rand, ramp) {
+  const W = 72, H = 112, G = 92, CX = 36;
+  const C = (i) => ramp[i].map((v) => v / 255), gold = C(3), cream = C(5), white = [1, 1, 1];
+  const inb = (x, y) => x >= 2 && y >= 2 && x < W - 2 && y < H - 2;
+  const motes = [], streaks = [], stars = [];
+  for (let k = 0; k < 34; k++) motes.push({ x: CX + (rand() - 0.5) * 26, y: G - rand() * 10, vy: -(46 + rand() * 46), ph: rand() * 6.3, t0: 0.04 + rand() * 0.5, life: 0.45 + rand() * 0.4 });
+  for (let k = 0; k < 9; k++) streaks.push({ x: CX + (k - 4) * 2.6 + (rand() - 0.5) * 1.5, t0: 0.03 + rand() * 0.22, v: 150 + rand() * 70, len: 8 + rand() * 9 });
+  [[-9, 50, 0.34], [7, 58, 0.44], [-2, 66, 0.55], [12, 46, 0.62], [-13, 61, 0.7]].forEach((s) => stars.push({ x: CX + s[0], y: G - s[1], t0: s[2], life: 0.42 + rand() * 0.12 }));
+  return {
+    W, H, pivot: [CX, G],
+    step(dt, t) { for (const m of motes) if (t >= m.t0) { m.y += m.vy * dt; m.vy *= Math.exp(-0.9 * dt); } },
+    draw(F, t) {
+      // the ring at the feet: a bright ellipse that spreads and fades, glow under it
+      const rr = 4 + 20 * (1 - Math.exp(-7 * t)), rk = 1 - smooth(0.1, 0.42, t);
+      if (rk > 0) { for (let a = 0; a < TAU; a += 0.03) { F.px(CX + Math.cos(a) * rr, G + Math.sin(a) * rr * 0.3, rk > 0.6 ? 6 : 5, clamp(rk * 1.6)); F.px(CX + Math.cos(a) * (rr - 1.5), G + Math.sin(a) * (rr - 1.5) * 0.3, 3, clamp(rk * 1.3)); } F.glow(CX, G, rr + 6, cream, 0.9 * rk, (rr + 6) * 0.4); }
+      // the column of light through the body, then fading from the bottom up
+      const ck = smooth(0, 0.12, t) * (1 - smooth(0.45, 0.95, t));
+      if (ck > 0) { F.glow(CX, G - 26, 16, gold, 0.85 * ck, 34); F.glow(CX, G - 22, 7, white, 0.3 * ck, 26); }
+      // streaks: thin lines shooting up
+      for (const s of streaks) { const tt = t - s.t0; if (tt < 0 || tt > 0.5) continue; const y = G - 4 - s.v * tt, k = 1 - tt / 0.5; if (y - s.len < 4) continue; F.line(s.x, y, s.x, y - s.len * (0.5 + 0.5 * k), k > 0.5 ? 4 : 3, clamp(k * 1.5)); F.px(s.x, y - s.len * (0.5 + 0.5 * k), 6); }
+      // motes rising on a sway
+      for (const m of motes) { const tt = t - m.t0; if (tt < 0 || tt > m.life) continue; const x = m.x + Math.sin(m.ph + tt * 9) * 1.6, k = 1 - tt / m.life; if (!inb(x, m.y)) continue; F.px(x, m.y, k > 0.6 ? 6 : k > 0.3 ? 5 : 4, clamp(k * 2)); if (k > 0.6) F.px(x, m.y + 1, 4, clamp(k * 2)); if (k > 0.4) F.glow(x, m.y, 3.5, gold, 0.6 * k); }
+      // stars over the head: pop in, twinkle, drift up, fade
+      for (const s of stars) {
+        const tt = t - s.t0; if (tt < 0 || tt > s.life) continue;
+        const u = tt / s.life, sz = u < 0.2 ? smooth(0, 0.2, u) * 3 : 3 - u * 1.6 + (Math.floor(tt * 15) % 2 ? 0 : 0.6), y = s.y - tt * 14, a = clamp((1 - u) * 2.2);
+        const n = Math.max(1, Math.round(sz));
+        for (let d = 1; d <= n; d++) { const c = d === n ? 3 : 5; F.px(s.x + d, y, c, a); F.px(s.x - d, y, c, a); F.px(s.x, y + d, c, a); F.px(s.x, y - d, c, a); }
+        F.px(s.x, y, 6, a); F.glow(s.x, y, 4 + n, cream, 0.5 * a);
+      }
+    }
+  };
+}
+
 export const FORGE = {
   'fireball-blast': { make: fireballBlast, n: 21, seed: 11, onSolid: 0.25, q: 24 },
   'keris-batik': { make: kerisBatik, n: 12, seed: 3, onSolid: 0.3 },
@@ -780,7 +818,8 @@ export const FORGE = {
   'meteor-rain': { make: meteorRain, n: 21, seed: 21, onSolid: 0.25, q: 16 },
   'flash-cut': { make: flashCut, n: 14, seed: 13, onSolid: 0.3 },
   'arrow-rain': { make: arrowRain, n: 18, seed: 17, onSolid: 0.2 },
-  'black-hole': { make: blackHole, n: 28, seed: 19, onSolid: 0, q: 16 }
+  'black-hole': { make: blackHole, n: 28, seed: 19, onSolid: 0, q: 16 },
+  'level-up': { make: levelUp, n: 18, seed: 23, onSolid: 0.35, q: 16 }
 };
 
 /* -> { png, json, frames } for a registry entry with lib 'spritelab': RGBA frames from the effect, the last two fading
@@ -815,7 +854,7 @@ export function forgeSheet(id) {
     frames.push(f);
   });
   const png = Buffer.from(SE.Atlas.encodePNG(SW, rows * h, sheet, (b) => zlib.deflateSync(b, { level: 9 })));
-  const preset = SE.Skills.byId(R.skill), hits = new Set(R.hits);
+  const preset = R.skill ? SE.Skills.byId(R.skill) : { hitStop: 0, shake: { amp: 0, ms: 0 } }, hits = new Set(R.hits);  // a UI sheet: no hit
   const json = {
     frames: raw.map((_, i) => ({ frame: { x: (i % cols) * w, y: Math.floor(i / cols) * h, w, h }, duration: STEP, ...(hits.has(i) && { events: [{ type: R.hit, x: pv[0], y: pv[1] }] }) })),
     meta: {

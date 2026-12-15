@@ -2,7 +2,7 @@
 // Writes one PNG sheet per character per size, an environment atlas and manifest.json.
 // No dependencies: the engine is loaded through engine/node-load.cjs, PNGs are written by the engine's
 // own encoder with Node's built-in zlib.
-// Usage: node export-sheet.mjs [--chars characters.json] [--out dir] [--vfx fire,ice,...] [--class wizard] [--hitbox] [--skills file.json|builtin] [--fx-sheets all|id,id] [--foes file.json|builtin] [--env cave] [--map-foes builtin|id,id] [--godot]
+// Usage: node export-sheet.mjs [--chars characters.json] [--out dir] [--vfx fire,ice,...] [--class wizard] [--hitbox] [--skills file.json|builtin] [--fx-sheets all|id,id] [--foes file.json|builtin|id,id] [--env cave] [--map-foes builtin|id,id] [--godot] [--floors]
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -17,7 +17,7 @@ export const SIZES = { L: '32x48', S: '24x32' };
 
 export const DEFAULT_VFX = Object.keys(SE.Vfx.ELEMENTS);
 
-const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] [--vfx <list>] [--class <id>] [--hitbox] [--skills <file.json>] [--fx-sheets <list>] [--foes <file.json>] [--env <kits>] [--map-foes <list>] [--godot]
+const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] [--vfx <list>] [--class <id>] [--hitbox] [--skills <file.json>] [--fx-sheets <list>] [--foes <file.json>|<list>] [--env <kits>] [--map-foes <list>] [--godot] [--floors]
   --chars  JSON array of character definitions (same fields as presets.js). Default: the built-in presets.
   --out    output folder. Default: ./export in the current directory.
   --vfx    comma-separated effect colours: ${DEFAULT_VFX.join(', ')} or name=#hex (e.g. arcane=#9a6ae0); "none" skips (--godot still adds one for each skill element).
@@ -28,11 +28,14 @@ const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] 
   --skills skill presets ("pixel-sprite-skill" v1: one object or an array) to check and copy into manifest.skills;
            "builtin" copies the ${SE.Skills.BUILTIN.length} built-in presets. A preset that fails the check stops the export.
            Also writes each skill's and status's procedural sounds to sfx/*.wav (16-bit PCM mono, 44.1 kHz) and manifest.sfx.
-  --fx-sheets  sheet effects, opt-in: "all" or a comma list of ${SE.VfxSheet.list.join(', ')}.
+  --fx-sheets  sheet effects, opt-in: "all" (the spell effects: ${SE.VfxSheet.spells.join(', ')}) or a comma list of any of them
+           or ${SE.VfxSheet.list.filter((id) => SE.VfxSheet.SHEETS[id].ui).join(', ')} (a UI effect with no hit, only by name: 1.12).
            Our own: ${SE.VfxSheet.own.join(', ')}; the rest are rendered from pixelfx (MIT).
            Copies fx-sheets/<id>.png and <id>.json (the sheet JSON docs/godot/fx_sheet.gd reads, with meta.spriteLab.at) (and
            fx-sheets/NOTICE.md with any pixelfx sheet: keep it with them) and adds manifest.fxSheets.
   --foes   non-human foes ("pixel-sprite-foe" v1: one object or an array), opt-in; "builtin" = ${SE.Foes.list.join(', ')}.
+           Or a comma list of built-in ids and "builtin", which may name the floor bosses too (${SE.Foes.BOSSES.map((f) => f.id).join(', ')}; 1.12),
+           e.g. builtin,golem-penjaga. Floor bosses (GDD v0.5): ${SE.Foes.FLOOR_BOSSES.join(', ')} for floors 1, 2, 3.
            Each writes foes-<WxH>/<id>.png (facing right only) and manifest.foes; their skill presets go into manifest.skills.
   --env    extra environment kits for the dungeon map, opt-in: ${Object.keys(SE.Env.kits).join(', ')}. Each writes env-<kit>.png and
            manifest.envKits[kit] (items as in manifest.env, plus side and state). env.png itself never changes.
@@ -41,11 +44,14 @@ const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] 
   --godot  data for a Godot 4 game that loads this folder at runtime (res://assets/sprite_lab/, no .tres or import step), opt-in:
            env-cave-godot.png + manifest.env.cave (tiles and interactive objects by the game's names), status-icons.png +
            manifest.status.icons, manifest.godot, a collision box (footprint) on every map foe and "at" on every sheet effect.
+  --floors with --godot, opt-in (1.12): the 3-floor adventure (GDD v0.5): env.cave gets the stairs down (tile stairs_down and
+           stairs_down_glow, object stairs_down: still, glow) packed below the 1.11 atlas, so every 1.11 rect stays where it was,
+           every foe gets a collision box (footprint) for standing on the map, and manifest.godot.floors is true.
   Status overlays (${SE.Status.list.join(', ')}) are always written: status-32x48.png and status-24x32.png.`;
 
 // --fx-sheets: "all" or a comma list of registry ids -> [id]
 export function parseFxSheets(list) {
-  if (list === 'all') return SE.VfxSheet.list.slice();
+  if (list === 'all') return SE.VfxSheet.spells.slice();  // a UI sheet (level-up) only by name, so "all" exports what it did
   const ids = list.split(',').map((t) => t.trim()).filter(Boolean);
   for (const id of ids) if (!SE.VfxSheet.SHEETS[id]) throw new Error(`--fx-sheets: unknown sheet effect "${id}" (one of: ${SE.VfxSheet.list.join(', ')}, or all)`);
   if (!ids.length) throw new Error('--fx-sheets: no sheet effects named');
@@ -95,10 +101,17 @@ export function parseMapFoes(list) {
   });
 }
 
-// --foes: reads foe presets from a file ("builtin" = the built-in list) and checks each one; -> [preset]
+// --foes "builtin,golem-penjaga": a comma list of "builtin" and built-in foe or floor boss ids -> [preset], else null (a file name)
+export function foeIds(arg) {
+  const ids = arg.split(',').map((t) => t.trim()).filter(Boolean);
+  if (!ids.length || !ids.every((id) => id === 'builtin' || SE.Foes.byId(id))) return null;
+  return [...new Set(ids.flatMap((id) => (id === 'builtin' ? SE.Foes.list : [id])))].map(SE.Foes.byId);
+}
+// --foes: reads foe presets from a file ("builtin" = the built-in list, or a list foeIds reads) and checks each one; -> [preset]
 export function loadFoes(file) {
   let list = SE.Foes.BUILTIN;
-  if (file !== 'builtin') {
+  if (file !== 'builtin' && foeIds(file)) list = foeIds(file);
+  else if (file !== 'builtin') {
     let raw;
     try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new Error(`--foes: ${e.message}`); }
     list = Array.isArray(raw) ? raw : [raw];
@@ -183,18 +196,25 @@ function buildEnv(kit, list) {
 // --godot: the cave kit by the names the game uses (SE.EnvCave.TILES, OBJECTS), packed with its rock and objects in one atlas.
 // animations "<object>_<state>" are SpriteFrames-ready (frames { x, y, w, h, duration ms }, loop, hold); a door tile is named like its
 // animation. A still frame lasts 100 ms (a 0 would be a zero-length frame at 10 fps).
-function buildGodotCave() {
+// floors (--floors, 1.12): the stairs packed in their own strip below that atlas (every 1.11 rect stays where it was) and named.
+function buildGodotCave(floors) {
   const K = envKit('cave'), e = buildEnv('cave', K.list.concat(SE.EnvCave.extra));
+  if (floors) {
+    const s = buildEnv('cave', SE.EnvCave.added), img = new SE.Atlas.Image(e.img.w, e.img.h + s.img.h);
+    img.blit(e.img.data, e.img.w, e.img.h, 0, 0, 1); img.blit(s.img.data, s.img.w, s.img.h, 0, e.img.h, 1);
+    for (const [id, it] of Object.entries(s.items)) e.items[id] = { ...it, frames: it.frames.map((f) => ({ ...f, y: f.y + e.img.h })) };
+    e.img = img;
+  }
   const anim = (id) => {
     const it = K.items[id], n = it.frames || 1;
     return { loop: n > 1 && !it.hold, ...(it.hold && { hold: true }), frames: e.items[id].frames.map((f, i) => ({ x: f.x, y: f.y, w: f.w, h: f.h, duration: n > 1 ? (it.ms ? it.ms[i] : f.duration) : 100 })) };
   };
   const tiles = {}, objects = {}, animations = {};
-  for (const [name, id] of Object.entries(SE.EnvCave.TILES)) {
+  for (const [name, id] of Object.entries({ ...SE.EnvCave.TILES, ...(floors && SE.EnvCave.STAIRS) })) {
     const g = e.items[id], f = g.frames[0];
     tiles[name] = { item: id, x: f.x, y: f.y, w: f.w, h: f.h, anchor: g.anchor, footprint: g.footprint, ...(g.frames.length > 1 && { animation: name }) };
   }
-  for (const [obj, states] of Object.entries(SE.EnvCave.OBJECTS)) {
+  for (const [obj, states] of Object.entries({ ...SE.EnvCave.OBJECTS, ...(floors && SE.EnvCave.STAIRS_OBJECTS) })) {
     const o = objects[obj] = { frameW: 0, frameH: 0, anchor: null, states: {} };
     for (const [st, id] of Object.entries(states)) {
       const g = e.items[id];
@@ -204,6 +224,15 @@ function buildGodotCave() {
     }
   }
   return { img: e.img, block: { name: K.name, sheet: 'env-cave-godot.png', sheetW: e.img.w, sheetH: e.img.h, tile: SE.Env.TILE, tiles, objects, animations } };
+}
+// --floors: a battle foe's collision box where it stands on the map (a boss in its room, a guard), px from the frame top-left: as
+// wide as its idle frame 0 (opaque pixels, not the soft ground shadow), a third of that height, bottom on the anchor row
+export function foeFootprint(F, anchor) {
+  const r = SE.Foes.render(F, { pose: 'idle', frame: 0 });
+  let x0 = r.w, x1 = -1, y0 = r.h;
+  for (let i = 0; i < r.w * r.h; i++) if (r.data[i * 4 + 3] === 255) { const x = i % r.w, y = (i - x) / r.w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; }
+  const h = Math.round((anchor.y + 1 - y0) / 3);
+  return { x: x0, y: anchor.y + 1 - h, w: x1 - x0 + 1, h };
 }
 // --godot: the 7x7 HUD icons of the statuses in one row
 function buildStatusIcons() {
@@ -224,7 +253,8 @@ export function withClass(presets, cls) {
   return presets.map((p) => (p.class ? p : SE.Rpg.applyClass(p, cls)));
 }
 
-export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join(',')), opt = { hitbox: false }, skills = null, fxSheets = null, foes = null, envKits = null, mapFoes = null, godot = false) {
+export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join(',')), opt = { hitbox: false }, skills = null, fxSheets = null, foes = null, envKits = null, mapFoes = null, godot = false, floors = false) {
+  if (floors && !godot) throw new Error('--floors needs --godot (it adds to the Godot data)');
   const files = {}, raw = {};
   // a foe's skills travel with it: added to manifest.skills (and their sounds to manifest.sfx)
   // a --skills preset with the same id must be that skill unchanged: the foe was validated against its own
@@ -250,11 +280,17 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
   // minorVersion 11 adds, with --godot, data for a Godot game that builds its SpriteFrames at runtime (round B): env.cave (tiles and
   // objects by the game's names, env-cave-godot.png), status.icons (status-icons.png), godot, mapFoes[id].footprint and
   // fxSheets[id].at on every sheet. Written only with --godot; it wins over 10, 9 and 8 (a 1.11 reader knows them all).
+  // minorVersion 12 adds the ELYVANE wave-1 assets (GDD v0.5), each opt-in: with --godot --floors, env.cave's stairs down (tiles
+  // stairs_down, stairs_down_glow; object stairs_down) in a strip below the 1.11 atlas, foes[id].sizes[WxH].footprint and
+  // godot.floors; with --fx-sheets level-up, a UI sheet effect (skill null, no events, conventions.uiSheets); with --foes naming
+  // a floor boss (golem-penjaga), that foe. Written only when one of them is in the export; it wins over 11, 10, 9 and 8, so an
+  // export with none of them is the 1.11 (or older) one, byte for byte.
   // Every rect an older reader uses stays where it was; readers ignore fields they do not know.
   const phase2 = !!foes && foes.some((f) => f.poses.includes('phase2'));
   const mapped = !!(envKits || mapFoes);
+  const ui = !!fxSheets && fxSheets.some((id) => SE.VfxSheet.SHEETS[id].ui), boss = !!foes && foes.some((f) => SE.Foes.BOSSES.includes(f));
   const manifest = {
-    format: 'pixel-sprite-atlas', version: 1, minorVersion: godot ? 11 : mapped ? 10 : phase2 ? 9 : 8, generator: 'export-sheet.mjs',
+    format: 'pixel-sprite-atlas', version: 1, minorVersion: floors || ui || boss ? 12 : godot ? 11 : mapped ? 10 : phase2 ? 9 : 8, generator: 'export-sheet.mjs',
     conventions: {
       directions: SE.Poses.DIRS,
       poses: SE.Poses.list,
@@ -273,6 +309,8 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
       ...(envKits && { envKits: 'envKits[kit]: an opt-in environment atlas for the top-down 3/4 dungeon map, built like env (16 px grid, items with frames, anchor, footprint), plus side (up = the north wall whose face shows, down, left, right; corners up_left ...) and state (doors: open, closed, sealed; sealed loops its glow). Tiles have no outline and join edge to edge. Put an item with its top-left at (col * 16, (row + 1) * 16 - h): col = its leftmost tile, row = its bottom tile; anchor = bottom centre (y-sort); footprint = the w x h tiles that block walking, bottom row on row, from col; null = walkable' }),
       ...(mapFoes && { mapFoes: 'mapFoes[id]: map walk sprite of the battle foe manifest.foes[id] would describe (same creature, same frame size): sheet, frameW/frameH, anchor (feet), directions down, up, left, right, animations "idle_<dir>" and "walk_<dir>" (loop; walk = one hop per cycle, move it while it plays). The frames carry the battle sprite\'s soft ground shadow' }),
       ...(godot && { godot: 'godot: how the Godot importer reads this folder: root = res:// path of the folder, fps = SpriteFrames speed (a frame lasts duration / (1000 / fps) of a frame), textureFilter. env.cave: the cave kit by the game\'s names; tiles[name] = { item (kit id), x, y, w, h (frame 0 in sheet), anchor, footprint (tiles, as in envKits; null = walkable), animation (when it animates) }; objects[name] = { frameW, frameH, anchor (feet), states[state] = { animation, footprint } }; animations["<object>_<state>"] = { object, state, loop, hold, frames } on env.cave.sheet (a door tile has its animation\'s name). status.icons: 7x7 HUD icons. mapFoes[id].footprint: collision box { x, y, w, h } px from the frame top-left, on the feet. fxSheets[id].at: ground (on the target\'s feet), contact (on the contact point) or group (once on the middle of the targets\' feet)' }),
+      ...(floors && { floors: 'godot.floors (--floors): env.cave.tiles stairs_down (still) and stairs_down_glow (looping glow, animation of the same name) and env.cave.objects.stairs_down (states still, glow): 32x32, the boss room once its boss is beaten; walkable (footprint null), the game moves the party down a floor when it steps on it. foes[id].sizes[WxH].footprint: collision box { x, y, w, h } px from the frame top-left where the foe stands on the map (idle frame 0 width, a third of its height, bottom on the anchor row)' }),
+      ...(ui && { uiSheets: 'fxSheets[id] with skill null and no events (level-up): a UI effect, not a hit; level-up plays once with its anchor on the hero\'s foot anchor, drawn over the hero (light rising, small stars above the head, no text: the game writes "Level Up!" itself)' }),
       ...(skills && { sfx: 'sfx.sounds[name]: a WAV file; "<skill>_cast" plays as the wind-up starts, "<skill>_travel" as the projectile leaves, "<skill>_impact" on every hit, "status_<id>" when the status lands, ticks or costs a turn' })
     },
     teams: {},
@@ -309,7 +347,7 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
     }
   }
   if (godot) {
-    const c = buildGodotCave();
+    const c = buildGodotCave(floors);
     files['env-cave-godot.png'] = c.img;
     manifest.env.cave = c.block;
   }
@@ -340,7 +378,7 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
       const sh = SE.Foes.buildSheet(f, opt), rel = `foes-${f.size}/${f.id}.png`;
       files[rel] = sh.image;
       manifest.foes[f.id] = { name: f.name, family: f.family, element: f.element, ...(f.stats && { stats: f.stats }), skills: f.skills, poses: SE.Foes.ORDER.filter((p) => f.poses.includes(p)), directions: ['right'],
-        sizes: { [f.size]: { sheet: rel, sheetW: sh.image.w, sheetH: sh.image.h, frameW: sh.frameW, frameH: sh.frameH, anchor: sh.anchor, center: sh.center, top: sh.top, animations: sh.animations } } };
+        sizes: { [f.size]: { sheet: rel, sheetW: sh.image.w, sheetH: sh.image.h, frameW: sh.frameW, frameH: sh.frameH, anchor: sh.anchor, center: sh.center, top: sh.top, ...(floors && { footprint: foeFootprint(f, sh.anchor) }), animations: sh.animations } } };
     }
   }
   for (const kit of envKits || []) {
@@ -356,7 +394,7 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
       manifest.mapFoes[F.id] = { name: F.name, size: F.size, directions: SE.MapFoes.DIRS, sheet: rel, sheetW: sh.image.w, sheetH: sh.image.h, frameW: sh.frameW, frameH: sh.frameH, anchor: sh.anchor, ...(godot && { footprint: mapFootprint(sh) }), animations: sh.animations };
     }
   }
-  if (godot) manifest.godot = { root: 'res://assets/sprite_lab/', fps: 10, textureFilter: 'nearest' };
+  if (godot) manifest.godot = { root: 'res://assets/sprite_lab/', fps: 10, textureFilter: 'nearest', ...(floors && { floors: true }) };
   const sounds = {};
   if (skills) {
     manifest.skills = skills;
@@ -370,12 +408,13 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
 }
 
 function main(argv) {
-  let out = path.resolve('export'), chars = null, vfxArg = DEFAULT_VFX.join(','), hitbox = false, cls = null, skillsArg = null, fxArg = null, foesArg = null, envArg = null, mapArg = null, godot = false;
+  let out = path.resolve('export'), chars = null, vfxArg = DEFAULT_VFX.join(','), hitbox = false, cls = null, skillsArg = null, fxArg = null, foesArg = null, envArg = null, mapArg = null, godot = false, floors = false;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--help' || a === '-h') { console.log(USAGE); return 0; }
     if (a === '--hitbox') { hitbox = true; continue; }
     if (a === '--godot') { godot = true; continue; }
+    if (a === '--floors') { floors = true; continue; }
     if ((a === '--out' || a === '--chars' || a === '--vfx' || a === '--class' || a === '--skills' || a === '--fx-sheets' || a === '--foes' || a === '--env' || a === '--map-foes') && argv[i + 1] && !argv[i + 1].startsWith('--')) {
       if (a === '--env') envArg = argv[++i]; else if (a === '--map-foes') mapArg = argv[++i];
       else if (a === '--out') out = path.resolve(argv[++i]); else if (a === '--vfx') vfxArg = argv[++i]; else if (a === '--class') cls = argv[++i];
@@ -383,10 +422,10 @@ function main(argv) {
     } else { console.error(`Unknown or incomplete argument: ${a}\n${USAGE}`); return 2; }
   }
   let presets, vfx, skills = null, fxSheets = null, foes = null, envKits = null, mapFoes = null;
-  try { presets = withClass(chars ? loadChars(chars) : SE.PRESETS, cls); vfx = parseVfx(vfxArg); if (skillsArg) skills = loadSkills(skillsArg === 'builtin' ? 'builtin' : path.resolve(skillsArg)); if (fxArg) fxSheets = parseFxSheets(fxArg); if (foesArg) foes = loadFoes(foesArg === 'builtin' ? 'builtin' : path.resolve(foesArg)); if (envArg) envKits = parseEnvKits(envArg); if (mapArg) mapFoes = parseMapFoes(mapArg); }
+  try { presets = withClass(chars ? loadChars(chars) : SE.PRESETS, cls); vfx = parseVfx(vfxArg); if (skillsArg) skills = loadSkills(skillsArg === 'builtin' ? 'builtin' : path.resolve(skillsArg)); if (fxArg) fxSheets = parseFxSheets(fxArg); if (foesArg) foes = loadFoes(foesArg === 'builtin' || foeIds(foesArg) ? foesArg : path.resolve(foesArg)); if (envArg) envKits = parseEnvKits(envArg); if (mapArg) mapFoes = parseMapFoes(mapArg); }
   catch (e) { console.error(`Error: ${e.message}`); return 1; }
   let built;
-  try { built = buildAll(presets, vfx, { hitbox }, skills, fxSheets, foes, envKits, mapFoes, godot); } catch (e) { console.error(`Error: ${e.message}`); return 1; }  // --skills over a foe skill
+  try { built = buildAll(presets, vfx, { hitbox }, skills, fxSheets, foes, envKits, mapFoes, godot, floors); } catch (e) { console.error(`Error: ${e.message}`); return 1; }  // --skills over a foe skill
   const { manifest, files, sounds } = built;
   let n = 0, bytes = 0;
   for (const [rel, img] of Object.entries(files)) {
@@ -397,7 +436,7 @@ function main(argv) {
   let w = 0;
   for (const [rel, b] of Object.entries(sounds)) { const p = path.join(out, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, b); if (rel.endsWith('.wav')) w++; bytes += b.length; }
   fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 1));
-  console.log(`exported ${presets.length} characters, ${Object.keys(manifest.vfx || {}).length} VFX, ${SE.Status.list.length} statuses${foes ? `, ${foes.length} foes` : ''}${envKits ? `, env kits ${envKits.join(', ')}` : ''}${mapFoes ? `, ${mapFoes.length} map foes` : ''}${godot ? ', Godot data' : ''}${manifest.skills ? `, ${Object.keys(manifest.skills).length} skills` : ''}${fxSheets ? `, ${fxSheets.length} sheet effects${fxSheets.some((id) => SE.VfxSheet.SHEETS[id].lib === 'pixelfx') ? ' (pixelfx ones, MIT: see fx-sheets/NOTICE.md)' : ''}` : ''}: ${n + (fxSheets ? fxSheets.length : 0)} PNG${w ? ` + ${w} WAV` : ''} (${(bytes / 1024).toFixed(0)} KB) + manifest.json -> ${path.relative(process.cwd(), out) || out}`);
+  console.log(`exported ${presets.length} characters, ${Object.keys(manifest.vfx || {}).length} VFX, ${SE.Status.list.length} statuses${foes ? `, ${foes.length} foes` : ''}${envKits ? `, env kits ${envKits.join(', ')}` : ''}${mapFoes ? `, ${mapFoes.length} map foes` : ''}${godot ? `, Godot data${floors ? ' with the floors' : ''}` : ''}${manifest.skills ? `, ${Object.keys(manifest.skills).length} skills` : ''}${fxSheets ? `, ${fxSheets.length} sheet effects${fxSheets.some((id) => SE.VfxSheet.SHEETS[id].lib === 'pixelfx') ? ' (pixelfx ones, MIT: see fx-sheets/NOTICE.md)' : ''}` : ''}: ${n + (fxSheets ? fxSheets.length : 0)} PNG${w ? ` + ${w} WAV` : ''} (${(bytes / 1024).toFixed(0)} KB) + manifest.json -> ${path.relative(process.cwd(), out) || out}`);
   return 0;
 }
 

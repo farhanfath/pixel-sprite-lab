@@ -44,3 +44,11 @@ jobs:
           test -s env-cave-godot.png && test -s status-icons.png && test -s fx-sheets/black-hole.json && grep -q '"minorVersion": 11' manifest.json && grep -q '"wall_corner_inner_se"' manifest.json && grep -q '"at": "group"' fx-sheets/black-hole.json
           node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --fx-sheets black-hole --vfx none --out ../../../plain
           grep -q '"minorVersion": 8' ../../../plain/manifest.json && test ! -e ../../../plain/env-cave-godot.png
+      - name: skill CLI exports the ELYVANE wave 1 opt-ins (1.12)
+        run: |
+          cd "$RUNNER_TEMP"
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --foes builtin,golem-penjaga --fx-sheets level-up --vfx none --godot --floors --out w1
+          test -s w1/foes-64x64/golem-penjaga.png && test -s w1/fx-sheets/level-up.png && test -s w1/fx-sheets/level-up.json && grep -q '"minorVersion": 12' w1/manifest.json && grep -q '"stairs_down_glow"' w1/manifest.json && grep -q '"floors": true' w1/manifest.json
+          ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --floors --vfx none --out bad
+          test ! -e bad
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --fx-sheets all --vfx none --out all && test ! -e all/fx-sheets/level-up.png && grep -q '"minorVersion": 8' all/manifest.json

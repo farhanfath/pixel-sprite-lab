@@ -345,6 +345,9 @@
   };
   function golem(cv, M, F, q, ev) {
     var k = M.W / 48, kh = M.H / 48, s0 = Math.min(k, kh), P = F.parts || {};
+    // crown gold (a floor boss): the candi roof and its finial gilded; defined only then, so a plain golem's palette stays
+    var roof = P.crown === 'gold' ? 'gold' : 'body';
+    if (roof === 'gold') cv.def('gold', '#e8c25a');
     function X(x) { return M.cx + (x - 24) * k; }
     function Y(y) { return M.footY - (45 - y) * kh; }
     function pts(list, dx, dy) { return list.map(function (p) { return [X(p[0] + (dx || 0)), Y(p[1] + (dy || 0))]; }); }
@@ -414,8 +417,8 @@
     var rf = cv.mask().rect(X(18.5 + hx), Y(7.2 + hy), Math.round(11 * k), Math.max(2, Math.round(2 * kh)))
       .rect(X(20.5 + hx), Y(5.4 + hy), Math.round(7 * k), Math.max(2, Math.round(2 * kh)))
       .ell(X(24 + hx), Y(4.6 + hy), 1.4 * k, 1.4 * kh);
-    cv.commit(rf, 'body', { hi: 'top', sh: 'br', deep: true });
-    for (var bx2 = 20; bx2 <= 28; bx2 += 2) cv.shade(X(bx2 + hx), Y(8.3 + hy), -1, 'body');
+    cv.commit(rf, roof, { hi: 'top', sh: 'br', deep: true });
+    for (var bx2 = 20; bx2 <= 28; bx2 += 2) cv.shade(X(bx2 + hx), Y(8.3 + hy), -1, roof);
     // brow and eyes: two slits that glow (dim when hurt, dark when it falls)
     for (var x2 = 20.5; x2 <= 27.5; x2++) cv.dot(X(x2 + hx), Y(11 + hy), 'body', 1, true);
     var ek = q.eyes || 'open', el2 = ek === 'off' ? ['body', 1] : ek === 'dim' ? ['glow', 2] : ['glow', glow > 0.5 ? 4 : 3];
@@ -439,9 +442,11 @@
     });
     if ((F.parts || {}).moss !== 'none') [[10, 39.2], [33, 40.8]].forEach(function (m) { cv.commit(cv.mask().ell(X(m[0]), Y(m[1]), 2 * k, 1 * kh), 'moss', { hi: 'top', sh: 'b', over: true, cast: false }); });
     var hx = late ? 26 : 25, hy = late ? 26.5 : 21;
-    var hd = cv.mask().rrect(X(hx - 4.5), Y(hy), Math.round(9 * k), Math.round(6.5 * kh), 1).rect(X(hx - 5.5), Y(hy - 2), Math.round(11 * k), Math.max(2, Math.round(2 * kh)))
+    var hd = cv.mask().rrect(X(hx - 4.5), Y(hy), Math.round(9 * k), Math.round(6.5 * kh), 1), rf = cv.mask().rect(X(hx - 5.5), Y(hy - 2), Math.round(11 * k), Math.max(2, Math.round(2 * kh)))
       .rect(X(hx - 3.5), Y(hy - 4), Math.round(7 * k), Math.max(2, Math.round(2 * kh)));
-    cv.commit(hd, 'body', { hi: 'tl', sh: 'br', deep: true });
+    // the fallen head keeps its gilded roof (crown gold); a plain golem commits head and roof as one stone, as before
+    if ((F.parts || {}).crown === 'gold') { cv.def('gold', '#e8c25a'); cv.commit(hd, 'body', { hi: 'tl', sh: 'br', deep: true }); cv.commit(rf, 'gold', { hi: 'tl', sh: 'br', deep: true }); }
+    else cv.commit(hd.or(rf), 'body', { hi: 'tl', sh: 'br', deep: true });
     for (var x = hx - 3.5; x <= hx + 3.5; x++) cv.dot(X(x), Y(hy + 2), 'body', 1, true);
     [[hx - 2.5, hy + 3.2], [hx + 1.5, hy + 3.2]].forEach(function (e) { cv.dot(X(e[0]), Y(e[1]), 'body', 1, true); cv.dot(X(e[0] + 1), Y(e[1]), 'body', 1, true); });
     return 0;
@@ -630,7 +635,7 @@
       min: [28, 28], poses: FLY, air: { idle: [0, 1, 2, 3], attack: [0, 1, 2, 3], hurt: [0, 1, 2], ko: [0, 1] }, draw: flyer
     },
     golem: {
-      name: 'Golem', colors: ['body', 'moss', 'glow'], parts: { relief: ['kawung', 'plain'], moss: ['none', 'patch'] },
+      name: 'Golem', colors: ['body', 'moss', 'glow'], parts: { relief: ['kawung', 'plain'], moss: ['none', 'patch'], crown: ['none', 'gold'] },
       min: [40, 40], poses: GOLEM, air: {}, draw: golem
     },
     serpent: {
@@ -842,7 +847,7 @@
     S({ id: 'napas-api', name: 'Napas Api', element: '#e8662a', target: 'enemy', area: { stagger: 120 }, pose: 'cast', trigger: 'release', effect: { id: 'explosion', at: 'target', delay: 120, frames: [60, 80, 90, 110, 130, 150] },
       hitStop: 60, shake: { amp: 2, ms: 260 }, damage: { kind: 'damage', power: 12, crit: 0.05 }, status: { id: 'burn', chance: 0.5, turns: 3 }, react: 'hit' }, CAST)
   ];
-  function byId(id) { return BUILTIN.filter(function (f) { return f.id === id; })[0] || null; }
+  function byId(id) { return BUILTIN.concat(BOSSES).filter(function (f) { return f.id === id; })[0] || null; }
   function skillById(id) { return SKILLS.filter(function (s) { return s.id === id; })[0] || (SE.Skills && SE.Skills.byId(id)) || null; }
 
   /* ---------- the four slice foes (GDD v0.2 section 5; stats as given, power lives in the skill) ---------- */
@@ -865,6 +870,15 @@
     F({ id: 'naga-gua', name: 'Naga Gua', family: 'serpent', size: '96x80', element: '#c64a2a', colors: { body: '#34508a', belly: '#e2cf8e', accent: '#e0b448', fin: '#b8402e', fang: '#f4ecd6', gem: '#d83a3a', eye: '#ffd25a' },
       stats: { hp: 400, spd: 10 }, poses: ['idle', 'attack', 'cast', 'hurt', 'ko', 'phase2'], skills: ['gigitan-naga', 'napas-api'] })
   ];
+  /* floor bosses (GDD v0.5 bagian 3), opt-in by id (--foes builtin,golem-penjaga): kept out of BUILTIN so --foes builtin, the
+     battle and the bestiary stay as they were. Floor 1 Golem Penjaga = the temple golem drawn larger (64x64, the family scales
+     from its 48x48 plan), darker stone, gold carvings and eyes, a gilded roof; floor 2 Babi Hutan Raja is the built-in
+     babi-hutan-raja as it is (64x40, gold crown), floor 3 the Naga Gua. */
+  var BOSSES = [
+    F({ id: 'golem-penjaga', name: 'Golem Penjaga', family: 'golem', size: '64x64', element: '#8a8478', colors: { body: '#77737f', moss: '#5f8f3a', glow: '#ffc84a' },
+      parts: { relief: 'kawung', moss: 'patch', crown: 'gold' }, stats: { hp: 200, spd: 6 }, poses: ['idle', 'attack', 'cast', 'hurt', 'ko'], skills: ['hantam', 'kulit-batu'] })
+  ];
+  var FLOOR_BOSSES = ['golem-penjaga', 'babi-hutan-raja', 'naga-gua'];
   // phase 2 of a boss (GDD v0.2): at half its HP or less it plays "phase2", then its "_p2" poses, at this speed; the two
   // Lendir it summons are the game's to add (the RPG Kit shows them as their own line-up). Not a preset field.
   var PHASE2 = { 'naga-gua': { at: 0.5, spd: 13, summon: ['lendir-lumut', 'lendir-lumut'] } };
@@ -937,7 +951,7 @@
   }
 
   SE.Foes = {
-    FORMAT: FORMAT, VERSION: VERSION, ORDER: ORDER, NEED: NEED, POSES: POSES, FAMILIES: FAMILIES, BUILTIN: BUILTIN, SKILLS: SKILLS,
+    FORMAT: FORMAT, VERSION: VERSION, ORDER: ORDER, NEED: NEED, POSES: POSES, FAMILIES: FAMILIES, BUILTIN: BUILTIN, BOSSES: BOSSES, FLOOR_BOSSES: FLOOR_BOSSES, SKILLS: SKILLS,
     list: BUILTIN.map(function (f) { return f.id; }),
     byId: byId, marks: marks, rows: rows, PHASE2: PHASE2, phase2Due: phase2Due, enterPhase2: enterPhase2, place: place, BOSS_GAP: BOSS_GAP, strikeX: strikeX, poseBox: poseBox, heroBody: heroBody, trail: trail, SPOTS: SPOTS, ROSTERS: ROSTERS, units: units,
     skillById: skillById, validate: validate, render: render, buildSheet: buildSheet, dims: dims

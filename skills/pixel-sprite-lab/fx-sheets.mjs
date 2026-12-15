@@ -93,9 +93,10 @@ export function checkSheet(s, notice) {
     if (f.duration !== step) err(`frame ${i}: duration ${f.duration}, ${SE.VfxSheet.FPS} fps is ${step} ms`);
     for (const e of f.events || []) if (!['impact', 'tick'].includes(e.type) || !(e.x >= 0 && e.x < fw && e.y >= 0 && e.y < fh)) err(`frame ${i}: event ${JSON.stringify(e)} is not an impact/tick inside the frame`);
   });
-  // events: at least one impact or tick (the turn's hits come from them)
+  // events: at least one impact or tick (the turn's hits come from them); a UI sheet (ui, 1.12: level-up) hits nothing, so none
   const evs = fr.flatMap((f, i) => (f.events || []).map((e) => [i, e.type]));
-  if (!evs.length) err('no impact or tick event');
+  if (reg.ui) { if (evs.length || reg.skill !== null || reg.hit !== null) err('a UI sheet has no skill, no hit and no events'); }
+  else if (!evs.length) err('no impact or tick event');
   if (evs.some((e) => e[1] !== reg.hit)) err(`events should all be "${reg.hit}" (registry)`);
   // pixels: none outside a frame cell, none on a frame's edge (a clipped effect), no debug marker colours, the last frame empty,
   // coloured pixels near the element's hue

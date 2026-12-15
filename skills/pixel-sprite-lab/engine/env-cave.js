@@ -285,6 +285,47 @@
   prop('cave_chest_relic_open', { w: 16, h: 16, state: 'open', frames: 3, ms: [100, 100, 200], hold: true, name: 'Peti relik (membuka)', footprint: BLOCK1, draw: function (cv, f) { chest(cv, f ? 2 : 1, true); if (f === 1) { cv.dot(8, 4, 'seal', 4); cv.dot(6, 3, 'seal', 3); } } });
   prop('cave_campfire_lit', { w: 16, h: 24, state: 'lit', frames: 4, ms: [120, 100, 140, 110], loop: true, name: 'Api unggun (menyala)', footprint: BLOCK1, draw: function (cv, f) { campfire(cv, f); } });
 
+  /* ---------- tangga turun (1.12, --godot --floors): ruang boss yang sudah kalah menjadi tangga (GDD v0.5 bagian 3) ----------
+     2x2 tile datar tanpa garis luar seperti lantai: bibir batu candi di barat, utara dan timur, lima anak tangga turun ke utara
+     (makin jauh makin gelap) sampai gelap di kaki dinding dalam, sisi selatan rata dengan lantai (tempat masuk). Bisa diinjak
+     (footprint null): game memicu pindah lantai saat party masuk. glow: debu emas naik dari bawah dan kawung di bibir utara
+     berdenyut (4 frame berulang), untuk saat tangga baru terbuka. Di luar list kit dan di luar extra, jadi env-cave.png dan
+     atlas 1.11 tidak berubah; --floors menaruhnya di bawah atlas itu. */
+  var STEP = [[24, 31, 3], [19, 23, 3], [15, 18, 2], [12, 14, 2], [9, 11, 1]];  // [y0, y1, lv tapak] dari selatan ke utara
+  function stairs(cv, f, glow) {
+    fill(cv, 0, 0, 32, 32, 'floor', 3);
+    // anak tangga turun ke utara: tepi utara tiap tapak = bibir yang menangkap cahaya, ujung selatan tapak berikutnya (lebih
+    // rendah) di bawah bibir itu gelap; tapak pertama rata dengan lantai
+    STEP.forEach(function (s, k) {
+      fill(cv, 3, s[0], 26, s[1] - s[0] + 1, 'floor', s[2]);
+      cv.hdots(3, 28, s[0], 'floor', Math.min(4, s[2] + 1));
+      if (k) cv.hdots(3, 28, s[1], k > 2 ? 'void' : 'floor', k > 2 ? 2 : 1);
+      [[6 + k * 5, s[0] + 2], [19 + k * 3, s[0] + 2]].forEach(function (p) { if (p[1] < s[1]) cv.dot(p[0] % 26 + 3, p[1], 'floor', Math.max(1, s[2] - 1)); });
+    });
+    // dinding dalam utara (wajahnya terlihat) dan gelap di kakinya
+    fill(cv, 3, 4, 26, 4, 'rock', 2); cv.hdots(3, 28, 4, 'rock', 3); cv.hdots(3, 28, 7, 'rock', 1);
+    fill(cv, 3, 8, 26, 1, 'void', 1);
+    [9, 17, 24].forEach(function (x) { cv.vdots(x, 4, 7, 'rock', 1); });
+    // sisi dalam: barat gelap (membelakangi cahaya kiri-atas), timur terang
+    cv.vdots(3, 8, 31, 'rock', 1); cv.vdots(4, 9, 23, 'void', 2); cv.vdots(28, 8, 31, 'rock', 3);
+    // bibir batu candi di barat, utara, timur: permukaan atas gelap, tepi ke lubang terang, sambungan blok
+    top(cv, 0, 0, 3, 32); top(cv, 29, 0, 3, 32); top(cv, 3, 0, 26, 4);
+    lip(cv, line(3, 3, 28, 3), true); lip(cv, line(2, 4, 2, 31), true); lip(cv, line(29, 4, 29, 31), false);
+    [10, 20].forEach(function (y) { cv.hdots(0, 1, y, 'rtop', 1); cv.hdots(30, 31, y, 'rtop', 1); });
+    [11, 21].forEach(function (x) { cv.vdots(x, 0, 2, 'rtop', 1); });
+    // lumut di bibir dan di kaki tangga atas
+    [[1, 6, 'moss2', 3], [1, 7, 'moss', 3], [0, 8, 'moss', 2], [30, 25, 'moss', 3], [31, 26, 'moss', 2], [25, 1, 'moss2', 4], [26, 2, 'moss', 3], [5, 29, 'moss', 2], [26, 30, 'moss', 2]].forEach(function (m) { cv.dot(m[0], m[1], m[2], m[3]); });
+    kawung(cv, 15, 2, 'rtop', 4);
+    if (!glow) return;
+    // menyala: kawung di bibir berdenyut emas, debu emas naik dari gelap, cahaya di tapak bawah
+    var p = PULSE[f % 4];
+    kawung(cv, 15, 2, 'gold', p);
+    cv.hdots(3 + (f % 2), 28, 8, 'gold', 2);
+    [[7, 10], [13, 13], [20, 11], [25, 14], [10, 17], [17, 19], [23, 22], [6, 21]].forEach(function (q, i) {
+      var y = q[1] - ((f + i) % 4) * 2; if (y > 8) cv.dot(q[0], y, 'gold', (i + f) % 4 === 0 ? 4 : 3);
+    });
+  }
+
   /* Nama untuk game (Godot, --godot): tile -> item kit; objek -> state -> item (frame dan durasinya). */
   var TILES = { floor_a: 'cave_floor_a', floor_b: 'cave_floor_b', rock: 'cave_rock' };
   var COMPASS = { n: 'up', s: 'down', w: 'left', e: 'right' }, CORNER = { nw: 'up_left', ne: 'up_right', sw: 'down_left', se: 'down_right' };
@@ -298,6 +339,11 @@
   OBJECTS.chest = { closed: 'cave_chest_closed', open: 'cave_chest_open' };
   OBJECTS.chest_relic = { closed: 'cave_chest_relic_closed', open: 'cave_chest_relic_open' };
   OBJECTS.campfire = { lit: 'cave_campfire_lit' };
+  // 1.12 (--floors): tangga turun, diam dan menyala; nama tile = nama animasinya seperti pintu
+  var PROP_IDS = Object.keys(ITEMS).filter(function (k) { return TILE_IDS.indexOf(k) < 0; });
+  add('cave_stairs_down', { w: 32, h: 32, state: 'still', name: 'Tangga turun', footprint: null, draw: function (cv) { stairs(cv, 0, false); } });
+  add('cave_stairs_down_glow', { w: 32, h: 32, state: 'glow', frames: 4, ms: [160, 120, 160, 120], name: 'Tangga turun (menyala)', footprint: null, draw: function (cv, f) { stairs(cv, f, true); } });
+  var STAIRS = { stairs_down: 'cave_stairs_down', stairs_down_glow: 'cave_stairs_down_glow' }, STAIRS_OBJECTS = { stairs_down: { still: 'cave_stairs_down', glow: 'cave_stairs_down_glow' } };
 
   /* Ruangan contoh 12x8 tile untuk galeri dan bukti: dinding, empat sudut dalam, sebongkah batu 2x3 (empat sudut luar),
      empat pintu (utara tersegel, timur tersegel, barat terbuka, selatan tertutup) -> [{ id, col, row }] (row = baris anchor) */
@@ -320,5 +366,7 @@
   function place(id, col, row) { var it = ITEMS[id]; return { x: col * 16, y: (row + 1) * 16 - it.h }; }
 
   SE.Env.addKit('cave', { name: 'Gua Lumut', mats: mats, items: ITEMS, list: TILE_IDS });
-  SE.EnvCave = { sampleRoom: sampleRoom, place: place, FLOOR: FLOOR, TILES: TILES, OBJECTS: OBJECTS, extra: Object.keys(ITEMS).filter(function (k) { return TILE_IDS.indexOf(k) < 0; }) };
+  SE.EnvCave = { sampleRoom: sampleRoom, place: place, FLOOR: FLOOR, TILES: TILES, OBJECTS: OBJECTS, extra: PROP_IDS,
+    // 1.12 (--floors): items packed below the 1.11 atlas, and their names
+    added: Object.keys(ITEMS).filter(function (k) { return TILE_IDS.indexOf(k) < 0 && PROP_IDS.indexOf(k) < 0; }), STAIRS: STAIRS, STAIRS_OBJECTS: STAIRS_OBJECTS };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
