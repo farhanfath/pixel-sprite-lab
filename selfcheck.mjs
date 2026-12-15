@@ -47,7 +47,7 @@
 // comes from the engine palette, and no debug marker colour (magenta/cyan event dots, red marks) reaches a sheet.
 // ELYVANE wave 1 (1.12): the stairs down pass the kit rules and go down (treads darker going north), the glow pulses gold; Golem
 // Penjaga passes the foe rules and reads as a boss (clearly bigger than the golem, gold in every frame) while --foes builtin and the
-// seven pinned sheets stay; level-up is a UI sheet (no hit, not in "all", drawn again byte for byte); --floors only adds (the 1.11
+// seven pinned sheets stay (its sheet and every stairs frame are pinned too; from a file it is the same 1.12 export as by id); level-up is a UI sheet (no hit, not in "all", drawn again byte for byte); --floors only adds (the 1.11
 // sample plus its keys, the 1.11 atlas the top of the new one byte for byte); the 1.12 sample is exact, and each 1.12 rule (stairs
 // names and items, walkable stairs, the glow loop, foe boxes on the feet and from the idle pixels, 1.12 only with its reasons) is
 // shown to catch a sample broken its own way.
@@ -842,6 +842,7 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
   // the agreed names and their meaning (side, state, size), not against the engine's own name table, so a wrong mapping is caught
   need(man.minorVersion !== 11 || 'godot' in man, '1.11 without godot');
   need(man.minorVersion !== 12 || !!(man.godot && man.godot.floors) || Object.keys(man.fxSheets || {}).some((id) => SE.VfxSheet.SHEETS[id] && SE.VfxSheet.SHEETS[id].ui) || Object.keys(man.foes || {}).some((id) => SE.Foes.BOSSES.some((b) => b.id === id)), '1.12 without --floors, a UI sheet or a floor boss');
+  need(man.conventions.floors === undefined ? !(obj(man.godot) && man.godot.floors) : typeof man.conventions.floors === 'string' && obj(man.godot) && man.godot.floors === true, 'conventions.floors with godot.floors, and only then');
   if ('godot' in man) {
     const G = man.godot;
     need(obj(G) && G.root === 'res://assets/sprite_lab/' && G.fps === 10 && G.textureFilter === 'nearest' && man.minorVersion >= 11 && (G.floors === undefined || (G.floors === true && man.minorVersion >= 12)), 'godot: root, fps, textureFilter or version');
@@ -1729,7 +1730,8 @@ function caveErrors(r) {
   // poses cannot leak into them
   const PIN = {
     'lendir-lumut': 'cac651aab9f83690', 'jamur-racun': '111c181453c07cbc', 'babi-hutan': '0555374eaff126f6', 'babi-hutan-raja': 'ef32594ef4cf2682',
-    'kelelawar-gua': 'c4a03171c92ed6c9', 'golem-batu-candi': '6636d2754178ae9b', 'naga-gua': 'bbabc06541e03d0c' };
+    'kelelawar-gua': 'c4a03171c92ed6c9', 'golem-batu-candi': '6636d2754178ae9b', 'naga-gua': 'bbabc06541e03d0c',
+    'golem-penjaga': '6a282d3cfb153774' };  // the floor-1 boss (wave 1, 1.12), pinned the same way
   for (const [id, want] of Object.entries(PIN)) {
     const sh = SE.Foes.buildSheet(SE.Foes.byId(id)), got = crypto.createHash('sha256').update(Buffer.from(sh.image.data)).digest('hex').slice(0, 16);
     need(got === want, `battle foe sheet ${id}: pixels changed (${got}, pinned ${want})`);
@@ -2091,6 +2093,9 @@ function own0(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); 
     need(sigs.size === n, `cave ${id}: frames not all different`);
   }
   need(goldPx(R('cave_stairs_down')) === 0 && K.items.cave_stairs_down_glow.frames === 4 && K.items.cave_stairs_down_glow.ms.length === 4 && K.items.cave_stairs_down_glow.ms.every((v) => v > 0), 'stairs: the still one has no glow, the glow one 4 timed frames');
+  // the stairs pixels, every frame in order, pinned like the foe sheets (the rules above do not see a reordered glow)
+  { const h = crypto.createHash('sha256'); for (const [id, n] of [['cave_stairs_down', 1], ['cave_stairs_down_glow', 4]]) for (let f = 0; f < n; f++) h.update(Buffer.from(R(id, f).data));
+    const got = h.digest('hex').slice(0, 16); need(got === '09f3b3916f639274', `stairs: pixels changed (${got}, pinned 09f3b3916f639274; every frame in order)`); }
   let w1Mutations = 0;
   {
     const r = R('cave_stairs_down'), c = { ...r, data: Uint8ClampedArray.from(r.data) };
@@ -2131,6 +2136,11 @@ function own0(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); 
   // 1.12 only when asked: each new asset alone writes 12, an export without them stays what it was
   need(buildAll([], [], undefined, null, parseFxSheets('level-up')).manifest.minorVersion === 12 && buildAll([], [], undefined, null, null, loadFoes('golem-penjaga')).manifest.minorVersion === 12
     && buildAll([], [], undefined, null, null, loadFoes('builtin')).manifest.minorVersion === 9 && buildAll([], [], undefined, null, parseFxSheets('all')).manifest.minorVersion === 8, '1.12 with level-up or a floor boss, the old version without');
+  // a floor boss from a file is the same foe as by id, so the same 1.12 manifest (the version goes by id, not by object)
+  { const bd = fs.mkdtempSync(path.join(os.tmpdir(), 'psl-boss-')), bf2 = path.join(bd, 'boss.json'); fs.writeFileSync(bf2, JSON.stringify([GP]));
+    const byFile = buildAll([], [], undefined, null, null, loadFoes(bf2)).manifest, byId = buildAll([], [], undefined, null, null, loadFoes('golem-penjaga')).manifest;
+    fs.rmSync(bd, { recursive: true, force: true });
+    need(byFile.minorVersion === 12 && JSON.stringify(byFile) === JSON.stringify(byId), `--foes file.json with golem-penjaga: not the manifest --foes golem-penjaga writes (minorVersion ${byFile.minorVersion})`); }
   threw = 0; try { buildAll([], [], undefined, null, null, null, null, null, false, true); } catch (e) { threw = /--floors needs --godot/.test(e.message) ? 1 : 2; }
   const fOut = path.join(os.tmpdir(), `psl-floors-${process.pid}`), fcli = spawnSync(process.execPath, [path.join(HERE, 'skills/pixel-sprite-lab/export-sheet.mjs'), '--floors', '--vfx', 'none', '--out', fOut], { cwd: os.tmpdir(), encoding: 'utf8' });
   need(threw === 1 && fcli.status === 1 && /--floors needs --godot/.test(fcli.stderr) && !fs.existsSync(fOut), `--floors without --godot: refused (exit 1), nothing written (exit ${fcli.status})`);
@@ -2178,6 +2188,7 @@ function own0(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); 
     ['stairs object missing', (x) => { delete C12(x).objects.stairs_down; }, /objects should be exactly/],
     ['floors in a 1.11', (x) => { x.minorVersion = 11; }, /godot: root, fps, textureFilter or version/],
     ['floors flag dropped', (x) => { delete x.godot.floors; }, /agreed names/],
+    ['conventions.floors dropped', (x) => { delete x.conventions.floors; }, /conventions\.floors/],
     ['level-up with a hit', (x) => { x.fxSheets['level-up'].frames[4].events = [{ type: 'impact', x: 2, y: 2 }]; }, /level-up: a UI sheet/],
     ['level-up with a skill', (x) => { x.fxSheets['level-up'].skill = 'heal'; }, /level-up: a UI sheet/],
     ['boss box off the feet', (x) => { x.foes['golem-penjaga'].sizes['64x64'].footprint.y -= 1; }, /golem-penjaga: footprint/],
