@@ -22,7 +22,8 @@ const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] 
   --out    output folder. Default: ./export in the current directory.
   --vfx    comma-separated effect colours: ${DEFAULT_VFX.join(', ')} or name=#hex (e.g. arcane=#9a6ae0); "none" skips (--godot still adds one for each skill element).
            Default: ${DEFAULT_VFX.join(',')}. Each writes vfx-32x48/<name>.png and vfx-24x32/<name>.png (${SE.Vfx.list.join(', ')}).
-  --class  RPG class for every character that has no "class" of its own: ${SE.Rpg.classList.join(', ')}.
+  --class  RPG class for every character that has no "class" of its own: ${SE.Rpg.classList.join(', ')}, or an advanced class:
+           ${SE.Rpg.advancedList.map((c) => `${c} (${SE.Rpg.classes[c].base})`).join(', ')} (manifest 1.13, see examples/advanced.json).
            A class only adds layers (weapon, clothes, hat); it does not change the character underneath.
   --hitbox add a hitbox { x, y, w, h } to every frame in the manifest (off by default: it makes the manifest about 1.6x larger).
   --skills skill presets ("pixel-sprite-skill" v1: one object or an array) to check and copy into manifest.skills;
@@ -141,6 +142,9 @@ export function parseVfx(list) {
 
 function png(img) { return Buffer.from(SE.Atlas.encodePNG(img.w, img.h, img.data, (b) => zlib.deflateSync(b, { level: 9 }))); }
 
+// own keys only: "constructor" or "__proto__" are not styles, classes or weapons even though every object answers to them
+const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+
 // Reads a --chars file: fills id/accent/team defaults and renders one frame of each so bad input fails early with its name.
 export function loadChars(file) {
   const list = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -155,10 +159,12 @@ export function loadChars(file) {
     if (!p.id) throw new Error(`${label}: cannot make a file name from id/name`);
     if (ids.has(p.id)) throw new Error(`${label}: duplicate id "${p.id}"`);
     ids.add(p.id);
-    if (!SE.Hair.styles[p.hair.style]) throw new Error(`${label}: unknown hair.style "${p.hair.style}" (one of: ${SE.Hair.list.join(', ')})`);
-    if (!SE.Outfit.shoes[p.shoes.style]) throw new Error(`${label}: unknown shoes.style "${p.shoes.style}" (one of: ${Object.keys(SE.Outfit.shoes).join(', ')})`);
-    if (p.class !== undefined && !SE.Rpg.classes[p.class]) throw new Error(`${label}: unknown class "${p.class}" (one of: ${SE.Rpg.classList.join(', ')})`);
-    if (p.weapon !== undefined && !SE.Rpg.weapons[p.weapon]) throw new Error(`${label}: unknown weapon "${p.weapon}" (one of: ${SE.Rpg.weaponList.join(', ')})`);
+    if (!own(SE.Hair.styles, p.hair.style)) throw new Error(`${label}: unknown hair.style "${p.hair.style}" (one of: ${SE.Hair.list.join(', ')})`);
+    if (!own(SE.Outfit.shoes, p.shoes.style)) throw new Error(`${label}: unknown shoes.style "${p.shoes.style}" (one of: ${Object.keys(SE.Outfit.shoes).join(', ')})`);
+    if (p.class !== undefined && !own(SE.Rpg.classes, p.class)) throw new Error(`${label}: unknown class "${p.class}" (one of: ${Object.keys(SE.Rpg.classes).join(', ')})`);
+    if (p.weapon !== undefined && !own(SE.Rpg.weapons, p.weapon)) throw new Error(`${label}: unknown weapon "${p.weapon}" (one of: ${SE.Rpg.weaponList.join(', ')})`);
+    // "gear" skips the class (character.js), so an advanced class would lose its one head piece: refuse instead
+    if (p.gear !== undefined && p.class !== undefined && SE.Rpg.classes[p.class].base) throw new Error(`${label}: "gear" cannot be combined with the advanced class "${p.class}" (it brings its own gear and head piece); remove "gear"`);
     try { SE.renderCharacter(p, { size: 'L', pose: 'idle', dir: 'down', frame: 0 }); }
     catch (e) { throw new Error(`${label}: ${e.message}`); }
     return p;
@@ -249,7 +255,7 @@ export function mapFootprint(sh) {
 // --class <id>: a copy of each character with the class applied, unless it already has one (the base stays untouched)
 export function withClass(presets, cls) {
   if (!cls) return presets;
-  if (!SE.Rpg.classes[cls]) throw new Error(`--class: unknown class "${cls}" (one of: ${SE.Rpg.classList.join(', ')})`);
+  if (!own(SE.Rpg.classes, cls)) throw new Error(`--class: unknown class "${cls}" (one of: ${Object.keys(SE.Rpg.classes).join(', ')})`);
   return presets.map((p) => (p.class ? p : SE.Rpg.applyClass(p, cls)));
 }
 
@@ -285,12 +291,16 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
   // godot.floors; with --fx-sheets level-up, a UI sheet effect (skill null, no events, conventions.uiSheets); with --foes naming
   // a floor boss (golem-penjaga), that foe. Written only when one of them is in the export; it wins over 11, 10, 9 and 8, so an
   // export with none of them is the 1.11 (or older) one, byte for byte.
+  // minorVersion 13 adds advanced classes (engine/rpg-advanced.js): characters[id].baseClass = the base class an advanced class
+  // grows from (paladin -> warrior). Written only when a character has one; it wins over 12 and below (a 1.13 reader knows them
+  // all), so an export without an advanced class stays what it was, byte for byte.
   // Every rect an older reader uses stays where it was; readers ignore fields they do not know.
   const phase2 = !!foes && foes.some((f) => f.poses.includes('phase2'));
   const mapped = !!(envKits || mapFoes);
   const ui = !!fxSheets && fxSheets.some((id) => SE.VfxSheet.SHEETS[id].ui), boss = !!foes && foes.some((f) => SE.Foes.BOSSES.some((b) => b.id === f.id));
+  const advanced = presets.some((p) => p.class && SE.Rpg.classes[p.class] && SE.Rpg.classes[p.class].base);
   const manifest = {
-    format: 'pixel-sprite-atlas', version: 1, minorVersion: floors || ui || boss ? 12 : godot ? 11 : mapped ? 10 : phase2 ? 9 : 8, generator: 'export-sheet.mjs',
+    format: 'pixel-sprite-atlas', version: 1, minorVersion: advanced ? 13 : floors || ui || boss ? 12 : godot ? 11 : mapped ? 10 : phase2 ? 9 : 8, generator: 'export-sheet.mjs',
     conventions: {
       directions: SE.Poses.DIRS,
       poses: SE.Poses.list,
@@ -308,6 +318,7 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
       ...(foes && { foes: 'foes[id]: a non-human foe ("pixel-sprite-foe" v1): family, element, stats { hp, spd } (power is in its skills), skills = ids in manifest.skills, poses. Drawn facing right only (directions ["right"]), one size: sizes["WxH"] with its own sheet, row = pose (idle, attack, cast, hurt, ko: the ones it has), column = frame, animations "<pose>_right" with the character events (attack "hit", cast "release" on frame 2) and ko hold. anchor = bottom centre of the feet, put it on the characters\' floor line; center = where an effect at the target lands; top = the top of the body, draw damage numbers and the status icon above it' + (phase2 ? '. A boss (poses lists "phase2") has after those rows the same poses in phase 2 ("<pose>_p2_right", phase: 2) and last the one-shot "phase2_right" (held): play phase2 once when it enters phase 2, then use the _p2 animations' : '') }),
       ...(envKits && { envKits: 'envKits[kit]: an opt-in environment atlas for the top-down 3/4 dungeon map, built like env (16 px grid, items with frames, anchor, footprint), plus side (up = the north wall whose face shows, down, left, right; corners up_left ...) and state (doors: open, closed, sealed; sealed loops its glow). Tiles have no outline and join edge to edge. Put an item with its top-left at (col * 16, (row + 1) * 16 - h): col = its leftmost tile, row = its bottom tile; anchor = bottom centre (y-sort); footprint = the w x h tiles that block walking, bottom row on row, from col; null = walkable' }),
       ...(mapFoes && { mapFoes: 'mapFoes[id]: map walk sprite of the battle foe manifest.foes[id] would describe (same creature, same frame size): sheet, frameW/frameH, anchor (feet), directions down, up, left, right, animations "idle_<dir>" and "walk_<dir>" (loop; walk = one hop per cycle, move it while it plays). The frames carry the battle sprite\'s soft ground shadow' }),
+      ...(advanced && { baseClass: 'characters[id].baseClass: set when class is an advanced class (same poses as its base class warrior, wizard or archer, plus one head piece; weapon and its events as for any character: the class weapon unless the character sets weapon); a reader that only knows the base classes treats the character as its baseClass' }),
       ...(godot && { godot: 'godot: how the Godot importer reads this folder: root = res:// path of the folder, fps = SpriteFrames speed (a frame lasts duration / (1000 / fps) of a frame), textureFilter. env.cave: the cave kit by the game\'s names; tiles[name] = { item (kit id), x, y, w, h (frame 0 in sheet), anchor, footprint (tiles, as in envKits; null = walkable), animation (when it animates) }; objects[name] = { frameW, frameH, anchor (feet), states[state] = { animation, footprint } }; animations["<object>_<state>"] = { object, state, loop, hold, frames } on env.cave.sheet (a door tile has its animation\'s name). status.icons: 7x7 HUD icons. mapFoes[id].footprint: collision box { x, y, w, h } px from the frame top-left, on the feet. fxSheets[id].at: ground (on the target\'s feet), contact (on the contact point) or group (once on the middle of the targets\' feet)' }),
       ...(floors && { floors: 'godot.floors (--floors): env.cave.tiles stairs_down (still) and stairs_down_glow (looping glow, animation of the same name) and env.cave.objects.stairs_down (states still, glow): 32x32, the boss room once its boss is beaten; walkable (footprint null), the game moves the party down a floor when it steps on it. foes[id].sizes[WxH].footprint: collision box { x, y, w, h } px from the frame top-left where the foe stands on the map (idle frame 0 width, a third of its height, bottom on the anchor row)' }),
       ...(ui && { uiSheets: 'fxSheets[id] with skill null and no events (level-up): a UI effect, not a hit; level-up plays once with its anchor on the hero\'s foot anchor, drawn over the hero (light rising, small stars above the head, no text: the game writes "Level Up!" itself)' }),
@@ -320,7 +331,7 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
   presets.forEach((p0) => {
     const p = p0.class && !p0.gear ? SE.Rpg.applyClass(p0, p0.class) : p0;  // "class" in a --chars file: weapon and gear
     if (!manifest.teams[p.team]) manifest.teams[p.team] = { name: p.teamName, accent: p.accent };
-    const ch = { name: p.name, team: p.team, teamName: p.teamName, accent: p.accent, ...(p.class && { class: p.class }), ...(p.weapon && { weapon: p.weapon }), sizes: {} };
+    const ch = { name: p.name, team: p.team, teamName: p.teamName, accent: p.accent, ...(p.class && { class: p.class }), ...(p.class && SE.Rpg.classes[p.class].base && { baseClass: SE.Rpg.classes[p.class].base }), ...(p.weapon && { weapon: p.weapon }), sizes: {} };
     for (const [k, label] of Object.entries(SIZES)) {
       const sh = SE.Atlas.buildCharacterSheet(p, k, opt);
       const rel = `chars-${label}/${p.id}.png`;

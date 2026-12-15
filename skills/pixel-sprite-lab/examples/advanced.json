@@ -1,0 +1,254 @@
+[
+  {
+    "name": "Farhan Paladin",
+    "id": "farhan-paladin",
+    "team": "farhan",
+    "teamName": "Farhan",
+    "accent": "#e8c25a",
+    "skin": "sawo",
+    "eye": "hitam",
+    "hair": {
+      "style": "quiff",
+      "color": "hitam"
+    },
+    "top": {
+      "style": "flannel",
+      "color": "#efe8d6",
+      "color2": "#3a5aa6",
+      "shirt": "#ffffff",
+      "open": true,
+      "sleeve": {
+        "cover": 0.55,
+        "roll": true
+      }
+    },
+    "bottom": {
+      "style": "jeans",
+      "color": "#2c4684"
+    },
+    "shoes": {
+      "style": "sneakers",
+      "color": "#8a6a3e"
+    },
+    "acc": [
+      "watch",
+      "sling"
+    ],
+    "colors": {
+      "bag": "#8a6a3e"
+    },
+    "prop": "tablet",
+    "smile": true,
+    "class": "paladin"
+  },
+  {
+    "name": "Farhan Berserker",
+    "id": "farhan-berserker",
+    "team": "farhan",
+    "teamName": "Farhan",
+    "accent": "#c0302a",
+    "skin": "sawo",
+    "eye": "hitam",
+    "hair": {
+      "style": "quiff",
+      "color": "hitam"
+    },
+    "top": {
+      "style": "flannel",
+      "color": "#7e1a20",
+      "color2": "#141217",
+      "shirt": "#2a2428",
+      "open": true,
+      "sleeve": {
+        "cover": 0.55,
+        "roll": true
+      }
+    },
+    "bottom": {
+      "style": "jeans",
+      "color": "#26202a"
+    },
+    "shoes": {
+      "style": "sneakers",
+      "color": "#3a2620"
+    },
+    "acc": [
+      "watch",
+      "sling"
+    ],
+    "colors": {
+      "bag": "#3a3036"
+    },
+    "prop": "tablet",
+    "smile": true,
+    "class": "berserker"
+  },
+  {
+    "name": "Farhan Archmage",
+    "id": "farhan-archmage",
+    "team": "farhan",
+    "teamName": "Farhan",
+    "accent": "#ffd84a",
+    "skin": "sawo",
+    "eye": "hitam",
+    "hair": {
+      "style": "quiff",
+      "color": "hitam"
+    },
+    "top": {
+      "style": "flannel",
+      "color": "#e8c25a",
+      "color2": "#1b2f4f",
+      "shirt": "#dfe6f2",
+      "open": true,
+      "sleeve": {
+        "cover": 0.55,
+        "roll": true
+      }
+    },
+    "bottom": {
+      "style": "jeans",
+      "color": "#1c2440"
+    },
+    "shoes": {
+      "style": "sneakers",
+      "color": "#eeeae2"
+    },
+    "acc": [
+      "watch",
+      "sling"
+    ],
+    "colors": {
+      "bag": "#5a5866"
+    },
+    "prop": "tablet",
+    "smile": true,
+    "class": "archmage"
+  },
+  {
+    "name": "Farhan Priest",
+    "id": "farhan-priest",
+    "team": "farhan",
+    "teamName": "Farhan",
+    "accent": "#e8c25a",
+    "skin": "sawo",
+    "eye": "hitam",
+    "hair": {
+      "style": "quiff",
+      "color": "hitam"
+    },
+    "top": {
+      "style": "flannel",
+      "color": "#d9b45a",
+      "color2": "#f5f1e6",
+      "shirt": "#ffffff",
+      "open": true,
+      "sleeve": {
+        "cover": 0.55,
+        "roll": true
+      }
+    },
+    "bottom": {
+      "style": "jeans",
+      "color": "#6b5a48"
+    },
+    "shoes": {
+      "style": "sneakers",
+      "color": "#8a6a3e"
+    },
+    "acc": [
+      "watch",
+      "sling"
+    ],
+    "colors": {
+      "bag": "#8a6a3e"
+    },
+    "prop": "tablet",
+    "smile": true,
+    "class": "priest"
+  },
+  {
+    "name": "Farhan Hunter",
+    "id": "farhan-hunter",
+    "team": "farhan",
+    "teamName": "Farhan",
+    "accent": "#7fae4a",
+    "skin": "sawo",
+    "eye": "hitam",
+    "hair": {
+      "style": "quiff",
+      "color": "hitam"
+    },
+    "top": {
+      "style": "flannel",
+      "color": "#3f6b3a",
+      "color2": "#1d2b1b",
+      "shirt": "#d8d0b8",
+      "open": true,
+      "sleeve": {
+        "cover": 0.55,
+        "roll": true
+      }
+    },
+    "bottom": {
+      "style": "jeans",
+      "color": "#4a3a28"
+    },
+    "shoes": {
+      "style": "sneakers",
+      "color": "#5a3e26"
+    },
+    "acc": [
+      "watch",
+      "sling"
+    ],
+    "colors": {
+      "bag": "#5a4a30"
+    },
+    "prop": "tablet",
+    "smile": true,
+    "class": "hunter"
+  },
+  {
+    "name": "Farhan Thief",
+    "id": "farhan-thief",
+    "team": "farhan",
+    "teamName": "Farhan",
+    "accent": "#e6c86e",
+    "skin": "sawo",
+    "eye": "hitam",
+    "hair": {
+      "style": "quiff",
+      "color": "hitam"
+    },
+    "top": {
+      "style": "flannel",
+      "color": "#4a2f63",
+      "color2": "#17121d",
+      "shirt": "#2b2433",
+      "open": true,
+      "sleeve": {
+        "cover": 0.55,
+        "roll": true
+      }
+    },
+    "bottom": {
+      "style": "jeans",
+      "color": "#221c29"
+    },
+    "shoes": {
+      "style": "sneakers",
+      "color": "#2a2230"
+    },
+    "acc": [
+      "watch",
+      "sling"
+    ],
+    "colors": {
+      "bag": "#efe0b0"
+    },
+    "prop": "tablet",
+    "smile": true,
+    "class": "thief"
+  }
+]

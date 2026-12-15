@@ -228,13 +228,14 @@
 
   // Salinan preset dengan kelas terpasang. Preset asli tidak diubah; warna yang sudah diset preset menang.
   function applyClass(P, id) {
-    var C = CLASSES[id];
+    var C = Object.prototype.hasOwnProperty.call(CLASSES, id) ? CLASSES[id] : null;  // not "constructor" & co
     if (!C) throw new Error('unknown class: ' + id + ' (one of: ' + Object.keys(CLASSES).join(', ') + ')');
     var Q = JSON.parse(JSON.stringify(P));
     Q.class = id;
     Q.weapon = P.weapon || C.weapon;
     Q.gear = C.gear.slice();
-    Q.acc = (P.acc || []).filter(function (a) { return C.replace.indexOf(a) < 0; });
+    // C.acc: the one accessory of an advanced class (rpg-advanced.js); base classes have none
+    Q.acc = (P.acc || []).filter(function (a) { return C.replace.indexOf(a) < 0 && a !== C.acc; }).concat(C.acc ? [C.acc] : []);
     Q.colors = Object.assign({}, C.colors, P.colors || {});
     return Q;
   }
