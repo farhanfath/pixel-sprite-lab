@@ -230,3 +230,12 @@ There is no TileSet `.tres` and no autotile, on purpose: the game picks tiles by
 - **Status icons**: `status.icons` = 7×7 icons in `status-icons.png`, `icons[status] = { x, y, w, h }`.
 
 Not covered: skill `Animation` resources (built at run time from the preset, section 3) and a port of the battle rules.
+
+## 5a. `--floors`, level-up and floor bosses (ELYVANE wave 1, manifest 1.12)
+
+Each is opt-in; a manifest holding any of them is 1.12, one holding none is exactly what 1.11 (or older) wrote.
+
+- **Stairs down** (`--godot --floors`; `manifest.godot.floors == true`): `env.cave.tiles` gains `stairs_down` and `stairs_down_glow`, `env.cave.objects` gains `stairs_down` with states `still` and `glow` (animations `stairs_down_still`, one 100 ms frame, and `stairs_down_glow`, 4 looping frames). 32×32, anchor bottom centre, `footprint: null` (walkable). When a floor's boss is beaten, put an `AnimatedSprite2D` with the `env.cave` `SpriteFrames` on the boss room's 2×2 stair cells (placement as in section 4a), play `stairs_down_glow` when it opens and `stairs_down_still` when the party comes back, and add an `Area2D` over its 2×2 cells that moves the party down a floor. The stairs sit in a strip below the 1.11 atlas: `env.cave.sheetH` grows by 32, every 1.11 region is unchanged.
+- **Foe boxes** (`--godot --floors`): `foes[id].sizes[WxH].footprint` = `{ x, y, w, h }` px from the frame's top-left, on the feet: `Rect2(position - anchor + Vector2(x, y), Vector2(w, h))` for a foe standing on the map (the floor boss in its room, a guard) drawn with its battle `idle_right`.
+- **Level up** (`--fx-sheets level-up`): `fxSheets["level-up"]` with `skill: null` and no frame events; `FxSheet.load_sheet("res://assets/sprite_lab/fx-sheets/level-up.json")` returns it with `events: []` and `at: "ground"`. Play it once on the hero's feet, over the hero (`z_index` above the body sprite), when the level rises; write "Level Up!" with a `Label` yourself, the sheet has no text.
+- **Floor bosses** (`--foes builtin,golem-penjaga`): floor 1 `golem-penjaga` (64×64), floor 2 `babi-hutan-raja` (64×40), floor 3 `naga-gua` (96×80, phase 2). Each is a normal `foes[id]` entry (`idle_right` ... `ko_right`), so the game's floor table maps a floor to an id in one line.
