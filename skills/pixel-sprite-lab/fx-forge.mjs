@@ -1,7 +1,7 @@
 // Pixel Sprite Lab: fx-forge.mjs (Node only)
 // Our own sheet effects (engine/vfx-sheet.js entries with lib 'spritelab'): drawn here, frame by frame, and written in the
 // same sheet layout as the pixelfx renders, so the RPG Kit, the exporter (--fx-sheets) and docs/godot/fx_sheet.gd read
-// both alike. Everything is written for Sprite Lab; no third-party code. Techniques (general ones, credited in the README):
+// both alike. Everything is written for Sprite Lab; no third-party code. Techniques (general ones, credited in docs/reference.md):
 //  - two layers per frame: a colour layer of opaque pixels, each one step of the element's effect ramp (crisp pixel art,
 //    ordered 4x4 Bayer dithering for fades), and an additive light layer for glow. Composited to straight alpha: over a
 //    colour pixel the light brightens it, on its own the light becomes a translucent pixel of its colour.

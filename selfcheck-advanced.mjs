@@ -106,7 +106,7 @@ export function checkAdvanced(T) {
   }
   // Archmage vs Mage, measured on every character (44) in 4 directions: the opaque silhouette is the same (XOR 0 over the whole
   // frame: the concept hat is the Mage's hat, same robe and staff), so no XOR threshold is possible and this pins XOR 0 (a changed
-  // silhouette must update this and the README). What tells them apart is colour: 231+ px of the frame change colour at 32x48
+  // silhouette must update this and docs/reference.md). What tells them apart is colour: 231+ px of the frame change colour at 32x48
   // (24x32: 106+), blue robe and hat for purple, gold gem for cyan; the rule asks 220 (24x32: 100)
   function ruleSilhouette(P, size) {
     const M = SE.METRICS[size];

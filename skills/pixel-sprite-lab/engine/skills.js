@@ -4,7 +4,7 @@
  *   windup   = caster pose frames before the trigger frame (cast: "release", attack: "hit" or, with a bow, "release")
  *   impact   = from the trigger frame: caster frames, projectile flight, the effect and its damage frames
  *   recovery = the remaining caster frames, then `rest` ms of idle before the next actor moves
- * Format "pixel-sprite-skill" version 1 (see README "Skill presets"). Validate with Skills.validate(obj) -> [errors];
+ * Format "pixel-sprite-skill" version 1 (see docs/reference.md "Skill presets"). Validate with Skills.validate(obj) -> [errors];
  * Skills.timeline(preset, {travel, dir}) turns a preset into absolute times (ms) for players and engines (Godot mapping:
  * docs/godot-mapping.md). BUILTIN holds the built-in presets; examples/skills.json is the same list as a file (npm test
  * checks they match, and that each agrees with SE.Rpg.skills and the effect/pose registries). The optional `sfx`

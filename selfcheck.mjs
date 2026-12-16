@@ -1516,7 +1516,7 @@ function foeErrors(F, R) {
   bad(J, (c) => { c.size = '32x28'; }, /^size: 32x28: the cast pose \(frame 3\) draws pixels on or past the frame edge/, 'mushroom too low for its spores');
   bad(J, (c) => { c.size = '32x29'; }, /^size: 32x29: the ko pose \(frame 3\) draws pixels on or past the frame edge/, 'mushroom too low for its ko');
   bad(L, (c) => { c.size = '31x24'; }, /^size: 31x24: the attack pose \(frame 0\) draws pixels on or past the frame edge/, 'slime too narrow for its attack');
-  // larger is not always safer (the README examples): fit depends on width and height together and on the poses listed
+  // larger is not always safer (the docs/reference.md examples): fit depends on width and height together and on the poses listed
   bad(L, (c) => { c.size = '35x96'; }, /^size: 35x96: the hurt pose \(frame 0\) draws pixels on or past the frame edge/, 'tall odd-width slime');
   bad(B, (c) => { c.size = '60x28'; c.poses.push('cast'); }, /^size: 60x28: the cast pose \(frame 2\) draws pixels on or past/, 'wide low quadruped with a cast');
   // and what it accepts really fits: every size around those limits is either refused or passes the frame rules; the boss's
@@ -2019,7 +2019,7 @@ function own0(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); 
   const strip = (m) => { const x = JSON.parse(JSON.stringify(m)); delete x.godot; delete x.env.cave; delete x.status.icons; delete x.conventions.godot; x.minorVersion = 10; for (const f of Object.values(x.mapFoes)) delete f.footprint; for (const [id, f] of Object.entries(x.fxSheets)) if (f.at !== 'group') delete f.at; return JSON.stringify(x); };
   need(strip(g.manifest) === JSON.stringify(ng.manifest), '--godot changed something outside its own keys');
   need(Object.keys(g.files).filter((k) => !ng.files[k]).sort().join() === 'env-cave-godot.png,status-icons.png' && Object.keys(ng.files).every((k) => g.files[k] && Buffer.compare(Buffer.from(g.files[k].data), Buffer.from(ng.files[k].data)) === 0), '--godot: files other than env-cave-godot.png and status-icons.png added or changed');
-  // the agreed format, written down: tiles and objects by name (also what README and SKILL.md list)
+  // the agreed format, written down: tiles and objects by name (also what docs/reference.md and SKILL.md list)
   need(GODOT_TILES.every((t) => own0(v111.env.cave.tiles, t)) && GODOT_OBJECTS.every((o) => own0(v111.env.cave.objects, o)), 'env.cave: an agreed tile or object name missing');
   // validateManifest on a broken 1.11 file: each break is reported (never a crash), the unbroken file passes
   const vE = (man) => { capture = []; try { validateManifest(man, size, 'mutant', 1, false); } catch (e) { capture.push('CRASH ' + e.message); } const E = capture; capture = null; return E; };
