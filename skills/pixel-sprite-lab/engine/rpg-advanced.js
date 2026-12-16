@@ -1,6 +1,6 @@
 /* Sprite Lab — rpg-advanced.js
  * Kelas lanjutan ELYVANE: tiap kelas = kelas dasar (senjata + gear yang sama, gear bisa dikurangi) + warna gear + TEPAT SATU
- * aksesori kepala baru. Paladin, Berserker (dasar warrior), Archmage, Priest (dasar wizard), Hunter, Thief (dasar archer).
+ * tutup kepala: aksesori kepala baru, atau (Archmage, konsep stage 13) topi penyihir dasar berwarna biru. Paladin, Berserker (dasar warrior), Archmage, Priest (dasar wizard), Hunter, Thief (dasar archer).
  * Dimuat sesudah rpg.js. Kelas masuk SE.Rpg.classes (applyClass, "class" di preset, --class), tapi TIDAK ke SE.Rpg.classList,
  * dan aksesori masuk SE.Acc.items tapi TIDAK ke SE.Acc.list: halaman, pemilih dan kelas dasar tidak berubah.
  * Koordinat aksesori ditulis dalam piksel logis ukuran L (kepala y 6..20); ukuran S diskalakan dari kepala (Y, u).
@@ -103,43 +103,20 @@
         cv.hdots(V.front ? hx : hx - 2, V.front ? hx + M.head.w : hx + M.head.w - 6 * u, y0, 'gold', 4, true);
         if (V.side) cv.commit(cv.mask().poly([[hx + M.head.w - 2 * u, y0], [hx + M.head.w + 3 * u, y0 + 3 * u], [hx + M.head.w + 1.6 * u, y0 + 4.4 * u], [hx + M.head.w - 2 * u, y0 + 2 * u]]), 'scarf', { hi: 'tl', sh: 'br' });
       }
-    },
-    // Archmage: kuluk (tutup kepala bangsawan Jawa) biru berpuncak lancip, pita dahi, finial dan bulan sabit emas.
-    // Siluet lancip tanpa pinggiran, beda dari topi Mage yang berpinggiran lebar dan ujungnya terkulai
-    kuluk: {
-      name: 'Kuluk', layer: 'head',
-      draw: function (cv, M, V) {
-        // badan tegak (pita emas di dahi) + atap runcing ke finial emas. Puncak isi di baris 2 (garis tepi baris 1), setinggi jambul
-        // tanpa topi: frame tidak memberi ruang lebih tinggi. Tanpa pinggiran di luar kepala (beda dari topi Mage)
-        var u = U(M), Y = Yof(M), c = cxOf(M, V), big = M.big, w = V.side ? 0.94 : 1;
-        var apex = big ? 2.2 : 3.4, roofY = 5.8, bodyY = 5.6, half = (big ? 6.6 : 6.4) * w, halfTop = (big ? 6.2 : 6) * w;
-        var body = cv.mask().poly(pts(M, c, [[-half, 10.4], [-halfTop, bodyY], [halfTop, bodyY], [half, 10.4]]));
-        var roof = cv.mask().poly(pts(M, c, [[-halfTop, roofY], [-0.6 * w, apex], [0.6 * w, apex], [halfTop, roofY]]));
-        clearHairAbove(cv, cv.mask().or(body).or(roof), Y(10.4));
-        cv.commit(body, 'robe', { hi: 'tl', sh: 'br' });
-        cv.commit(roof, 'robe', { hi: 'tl', sh: 'br' });
-        cv.commit(cv.mask().rect(c - (half + 0.6 * w) * u, Y(10.4 - (big ? 1.8 : 1.4)), 2 * (half + 0.6 * w) * u, big ? 1.8 : 1.3), 'gold', { hi: 'top', sh: 'b' });
-        cv.hdots(Math.round(c - halfTop * u), Math.round(c + halfTop * u) - 1, Math.round(Y(roofY) - 0.5), 'gold', 3, true);
-        cv.dot(Math.round(c - 0.5), Math.round(Y(apex) + 0.2), 'gold', 4, true);  // finial
-        if (!V.back) {
-          // bulan sabit emas di depan (L: C 3x3 di antara atap dan pita); di 24x32 cukup satu kilau
-          var ex = Math.round(V.side ? M.head.x + (big ? 5.5 : 4) * u : c - 0.5), ey = Math.round(Y(big ? 7 : 7.4));
-          if (big) [[1, 0], [2, 0], [0, 1], [1, 1], [1, 2], [2, 2]].forEach(function (p, i) { cv.dot(ex - 1 + p[0], ey - 1 + p[1], 'gold', i === 2 || i === 3 ? 4 : 3, true); });
-          else cv.dot(ex, ey, 'gold', 4, true);
-        }
-      }
     }
   };
   for (var a in ACC) SE.Acc.items[a] = ACC[a];
 
-  // HEAD: semua tutup kepala aksesori (lama + keenam baru). Tiap kelas lanjutan melepas semuanya dari preset lalu memasang
+  // HEAD: semua tutup kepala aksesori (lama + kelima baru). Tiap kelas lanjutan melepas semuanya dari preset lalu memasang
   // satu miliknya, jadi tepat satu tutup kepala, juga bila preset menulis "acc": ["cap"] atau ["ikat"] (applyClass)
   var HEAD = ['cap', 'beanie', 'headset'].concat(Object.keys(ACC));
-  // base = kelas dasar; gear = gear dasar (boleh dikurangi, mis. tanpa topi penyihir); acc = satu-satunya aksesori tambahan
+  // base = kelas dasar; gear = gear dasar (boleh dikurangi, mis. tanpa topi penyihir); acc = satu-satunya aksesori tambahan.
+  // Archmage (keputusan Farhan, konsep stage 13): tanpa aksesori, tutup kepalanya topi penyihir dasar (lancip, pinggiran lebar,
+  // pita emas) dalam biru; siluetnya sama dengan Mage, bedanya warna (jubah/topi biru, permata emas) dan skill thunder
   var ADV = {
     paladin: { name: 'Paladin', base: 'warrior', weapon: 'sword', gear: ['armor', 'pauldrons'], acc: 'jamang', replace: HEAD, colors: { armor: '#e3cf8c' }, skill: 'slash' },
     berserker: { name: 'Berserker', base: 'warrior', weapon: 'sword', gear: ['armor', 'pauldrons'], acc: 'ikat', replace: HEAD, colors: { armor: '#4c4852', hat: '#cf3229' }, skill: 'slash' },
-    archmage: { name: 'Archmage', base: 'wizard', weapon: 'staff', gear: ['robe'], acc: 'kuluk', replace: HEAD, colors: { robe: '#2a78b8', gem: '#ffe25a' }, skill: 'thunder' },
+    archmage: { name: 'Archmage', base: 'wizard', weapon: 'staff', gear: ['robe', 'wizardHat'], replace: HEAD, colors: { robe: '#2a78b8', gem: '#ffe25a' }, skill: 'thunder' },
     priest: { name: 'Priest', base: 'wizard', weapon: 'staff', gear: ['robe'], acc: 'udeng', replace: HEAD, colors: { robe: '#ece5d3', gem: '#8fe07a', hat: '#f7f3ea' }, skill: 'heal' },
     hunter: { name: 'Hunter', base: 'archer', weapon: 'bow', gear: ['quiver', 'bracer'], acc: 'caping', replace: ['backpack'].concat(HEAD), colors: { leather: '#5a3a20', hat: '#d2ad62' }, skill: 'arrow' },
     thief: { name: 'Thief', base: 'archer', weapon: 'bow', gear: ['quiver', 'bracer'], acc: 'cadar', replace: ['backpack'].concat(HEAD), colors: { leather: '#b8924e', scarf: '#9a6ae0' }, skill: 'arrow' }
