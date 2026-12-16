@@ -1,0 +1,181 @@
+{
+ "frames": [
+  {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 57,
+    "h": 107
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 57,
+    "y": 0,
+    "w": 57,
+    "h": 107
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "impact",
+     "x": 40,
+     "y": 52
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 114,
+    "y": 0,
+    "w": 57,
+    "h": 107
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 171,
+    "y": 0,
+    "w": 57,
+    "h": 107
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 228,
+    "y": 0,
+    "w": 57,
+    "h": 107
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 107,
+    "w": 57,
+    "h": 107
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 57,
+    "y": 107,
+    "w": 57,
+    "h": 107
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 114,
+    "y": 107,
+    "w": 57,
+    "h": 107
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 171,
+    "y": 107,
+    "w": 57,
+    "h": 107
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 228,
+    "y": 107,
+    "w": 57,
+    "h": 107
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 214,
+    "w": 57,
+    "h": 107
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 57,
+    "y": 214,
+    "w": 57,
+    "h": 107
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "tusukan-bayangan.png",
+  "size": {
+   "w": 285,
+   "h": 321
+  },
+  "frameTags": [
+   {
+    "name": "tusukan-bayangan",
+    "from": 0,
+    "to": 11,
+    "direction": "forward"
+   }
+  ],
+  "sheet": {
+   "fps": 15,
+   "loop": false,
+   "frames": 12,
+   "frameSize": [
+    57,
+    107
+   ],
+   "pivot": [
+    40,
+    52
+   ],
+   "columns": 5
+  },
+  "spriteLab": {
+   "format": "pixel-sprite-vfx-sheet",
+   "version": 1,
+   "element": "purple",
+   "skill": "keris",
+   "ramp": [
+    "#341c49",
+    "#512872",
+    "#6a3294",
+    "#8a3fc0",
+    "#b585d1",
+    "#ecc8ff",
+    "#ffffff"
+   ],
+   "hitStop": 80,
+   "shake": {
+    "amp": 2,
+    "ms": 160
+   },
+   "source": {
+    "lib": "pixel-sprite-lab",
+    "generator": "skills/pixel-sprite-lab/fx-forge.mjs",
+    "effect": "tusukan-bayangan",
+    "seed": 3,
+    "license": "MIT"
+   },
+   "variant": {
+    "of": "keris-batik",
+    "name": "Tusukan Bayangan",
+    "class": "thief"
+   },
+   "sha1": "d22e274fbc74331115438962862f282c9989bcfc"
+  }
+ }
+}

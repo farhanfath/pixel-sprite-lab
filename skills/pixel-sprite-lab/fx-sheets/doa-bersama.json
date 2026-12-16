@@ -1,0 +1,161 @@
+{
+ "frames": [
+  {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 26,
+    "h": 46
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 26,
+    "y": 0,
+    "w": 26,
+    "h": 46
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 52,
+    "y": 0,
+    "w": 26,
+    "h": 46
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "tick",
+     "x": 13,
+     "y": 41
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 78,
+    "y": 0,
+    "w": 26,
+    "h": 46
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "tick",
+     "x": 13,
+     "y": 41
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 46,
+    "w": 26,
+    "h": 46
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 26,
+    "y": 46,
+    "w": 26,
+    "h": 46
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 52,
+    "y": 46,
+    "w": 26,
+    "h": 46
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 78,
+    "y": 46,
+    "w": 26,
+    "h": 46
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 92,
+    "w": 26,
+    "h": 46
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "doa-bersama.png",
+  "size": {
+   "w": 104,
+   "h": 138
+  },
+  "frameTags": [
+   {
+    "name": "doa-bersama",
+    "from": 0,
+    "to": 8,
+    "direction": "forward"
+   }
+  ],
+  "sheet": {
+   "fps": 15,
+   "loop": false,
+   "frames": 9,
+   "frameSize": [
+    26,
+    46
+   ],
+   "pivot": [
+    13,
+    41
+   ],
+   "columns": 4
+  },
+  "spriteLab": {
+   "format": "pixel-sprite-vfx-sheet",
+   "version": 1,
+   "element": "light",
+   "skill": "heal",
+   "ramp": [
+    "#32393e",
+    "#4c6d56",
+    "#62976b",
+    "#7fcf86",
+    "#aee0ad",
+    "#f4ffe6",
+    "#ffffff"
+   ],
+   "hitStop": 0,
+   "shake": {
+    "amp": 0,
+    "ms": 0
+   },
+   "source": {
+    "lib": "pixel-sprite-lab",
+    "generator": "skills/pixel-sprite-lab/fx-forge.mjs",
+    "effect": "doa-bersama",
+    "seed": 0,
+    "license": "MIT"
+   },
+   "variant": {
+    "of": "heal",
+    "name": "Doa Bersama",
+    "class": "priest"
+   },
+   "sha1": "6e0c913b178e510bd7fd5b2a114d27aabeb4d307"
+  }
+ }
+}

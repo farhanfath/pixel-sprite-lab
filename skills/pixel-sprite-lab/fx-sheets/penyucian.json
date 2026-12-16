@@ -1,0 +1,161 @@
+{
+ "frames": [
+  {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 26,
+    "h": 46
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 26,
+    "y": 0,
+    "w": 26,
+    "h": 46
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 52,
+    "y": 0,
+    "w": 26,
+    "h": 46
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "tick",
+     "x": 13,
+     "y": 41
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 78,
+    "y": 0,
+    "w": 26,
+    "h": 46
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "tick",
+     "x": 13,
+     "y": 41
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 46,
+    "w": 26,
+    "h": 46
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 26,
+    "y": 46,
+    "w": 26,
+    "h": 46
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 52,
+    "y": 46,
+    "w": 26,
+    "h": 46
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 78,
+    "y": 46,
+    "w": 26,
+    "h": 46
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 92,
+    "w": 26,
+    "h": 46
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "penyucian.png",
+  "size": {
+   "w": 104,
+   "h": 138
+  },
+  "frameTags": [
+   {
+    "name": "penyucian",
+    "from": 0,
+    "to": 8,
+    "direction": "forward"
+   }
+  ],
+  "sheet": {
+   "fps": 15,
+   "loop": false,
+   "frames": 9,
+   "frameSize": [
+    26,
+    46
+   ],
+   "pivot": [
+    13,
+    41
+   ],
+   "columns": 4
+  },
+  "spriteLab": {
+   "format": "pixel-sprite-vfx-sheet",
+   "version": 1,
+   "element": "white",
+   "skill": "heal",
+   "ramp": [
+    "#3e374d",
+    "#68677a",
+    "#8b8ea1",
+    "#b9c2d2",
+    "#d3d7dd",
+    "#ffffff",
+    "#ffffff"
+   ],
+   "hitStop": 0,
+   "shake": {
+    "amp": 0,
+    "ms": 0
+   },
+   "source": {
+    "lib": "pixel-sprite-lab",
+    "generator": "skills/pixel-sprite-lab/fx-forge.mjs",
+    "effect": "penyucian",
+    "seed": 0,
+    "license": "MIT"
+   },
+   "variant": {
+    "of": "heal",
+    "name": "Penyucian",
+    "class": "priest"
+   },
+   "sha1": "6f197b68576cc8d61a9dd439ef3130b0d270a19e"
+  }
+ }
+}

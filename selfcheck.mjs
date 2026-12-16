@@ -58,12 +58,13 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
-import { buildAll, loadChars, loadSkills, loadFoes, foeIds, parseVfx, parseFxSheets, parseEnvKits, parseMapFoes, withClass, SIZES, DEFAULT_VFX } from './skills/pixel-sprite-lab/export-sheet.mjs';
+import { buildAll, loadChars, loadSkills, loadFoes, foeIds, parseVfx, parseFxSheets, parseEnvKits, parseMapFoes, parseIcons, withClass, SIZES, DEFAULT_VFX } from './skills/pixel-sprite-lab/export-sheet.mjs';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { readSheet, checkSheet, sha1, DIR as FX_DIR } from './skills/pixel-sprite-lab/fx-sheets.mjs';
 import { forgeSheet } from './skills/pixel-sprite-lab/fx-forge.mjs';
 import { checkAdvanced } from './selfcheck-advanced.mjs';
+import { checkElyvane } from './selfcheck-elyvane.mjs';
 
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -694,7 +695,7 @@ for (const id of SE.Env.list) {
 // hitbox: true = every frame must have one (--hitbox), false = none may (default export), undefined = either (1.0 fixture)
 function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbox) {
   const need = (c, m) => { checks++; if (!c) fail(`${label}: ${m}`); };
-  need(man.format === 'pixel-sprite-atlas' && man.version === 1 && [undefined, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].includes(man.minorVersion), 'format/version');
+  need(man.format === 'pixel-sprite-atlas' && man.version === 1 && [undefined, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15].includes(man.minorVersion), 'format/version');
   const poses = man.conventions.poses;
   need(poses.every((p) => SE.Poses.POSES[p]), 'unknown pose in conventions');
   need(Object.keys(man.characters).length === nChars, 'character count');
@@ -850,6 +851,13 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
   need(man.minorVersion !== 12 || !!(man.godot && man.godot.floors) || Object.keys(man.fxSheets || {}).some((id) => SE.VfxSheet.SHEETS[id] && SE.VfxSheet.SHEETS[id].ui) || Object.keys(man.foes || {}).some((id) => SE.Foes.BOSSES.some((b) => b.id === id)), '1.12 without --floors, a UI sheet or a floor boss');
   need(man.conventions.floors === undefined ? !(obj(man.godot) && man.godot.floors) : typeof man.conventions.floors === 'string' && obj(man.godot) && man.godot.floors === true, 'conventions.floors with godot.floors, and only then');
   need(man.minorVersion !== 13 || Object.values(man.characters).some((c) => c.baseClass), '1.13 without an advanced class');
+  // 1.15 (--icons): 16x16 icons by group, one row per group sheet; 1.15 exactly when there are icons
+  need((man.minorVersion === 15) === ('icons' in man), `minorVersion ${man.minorVersion} with${'icons' in man ? '' : 'out'} icons (1.15 exactly when --icons)`);
+  for (const [g, b] of Object.entries(man.icons || {})) {
+    const dim = pngSize(b.sheet), ids = SE.Icons.GROUPS[g] ? SE.Icons.list(g) : null;
+    need(!!ids && Object.keys(b.icons).join() === ids.join() && b.sheet === `icons-${g}.png` && dim && dim.w === b.sheetW && dim.h === b.sheetH && b.frameW === 16 && b.frameH === 16, `icons ${g}: unknown group, ids, sheet or size`);
+    for (const [id, r] of Object.entries(b.icons)) need(r.w === 16 && r.h === 16 && r.y === 0 && r.x === (ids || []).indexOf(id) * 16 && r.x + r.w <= b.sheetW, `icons ${g}.${id}: rect ${JSON.stringify(r)}`);
+  }
   if ('godot' in man) {
     const G = man.godot;
     need(obj(G) && G.root === 'res://assets/sprite_lab/' && G.fps === 10 && G.textureFilter === 'nearest' && man.minorVersion >= 11 && (G.floors === undefined || (G.floors === true && man.minorVersion >= 12)), 'godot: root, fps, textureFilter or version');
@@ -2221,6 +2229,9 @@ function own0(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); 
 const ADVANCED = checkAdvanced({ SE, HERE, need: (c, m) => { checks++; if (!c) fail(m); }, offPalette, buildAll, loadChars, withClass, parseVfx, SIZES,
   vErrors: (man, size, n) => { capture = []; try { validateManifest(man, size, 'mutant', n, false); } catch (e) { capture.push('CRASH ' + e.message); } const E = capture; capture = null; return E; } });
 
+const ELYVANE = checkElyvane({ SE, HERE, need: (c, m) => { checks++; if (!c) fail(m); }, buildAll, parseVfx, parseFxSheets, parseIcons,
+  vErrors: (man, size, n) => { capture = []; try { validateManifest(man, size, 'mutant', n, false); } catch (e) { capture.push('CRASH ' + e.message); } const E = capture; capture = null; return E; } });
+
 const outDir = path.join(HERE, 'export'), mf = path.join(outDir, 'manifest.json');
 let disk = 'not present (run export-sheet.mjs)';
 if (fs.existsSync(mf)) {
@@ -2249,7 +2260,8 @@ console.log(`  foes: ${SE.Foes.BUILTIN.length} built-in (${Object.keys(SE.Foes.F
 console.log(`  environment: ${SE.Env.list.length} items, ${envFrames} frames; cave kit (opt-in): ${SE.Env.kits.cave.list.length} items, ${caveFrames} frames checked against the kit rules, ${caveMutations} render and ${manifestMutations} manifest mutations each caught; map walk: ${mapFrames} Lendir frames`);
 console.log(`  godot (1.11, --godot): cave rock and objects ${SE.EnvCave.extra.length} items, ${propFrames} frames checked against the prop rules, ${propMutations} render mutations each caught; ${GODOT_TILES.length} tiles and ${GODOT_OBJECTS.length} objects by the game's names (pixels tied to their items), sheet JSON copies, fx_sheet.gd and the 1.11 manifest: ${godotMutations} mutations each caught`);
 console.log(`  advanced classes (1.13): ${SE.Rpg.advancedList.length} classes (${SE.Rpg.advancedList.join(', ')}) = ${ADVANCED.frames} frames checked (every pose on 5 characters and examples/advanced.json, idle on every preset); exactly one head piece each (preset head pieces replaced), drawn on the head in every direction and size, face kept, only its own head piece drawing, nothing on the top row, Archmage in the stage 13 concept hat (pointed, wide brim, tall peak), the Mage's silhouette (XOR 0) in another colour (220/100+ px) on every character, Thief accents and key colours; 1.13 export (own weapon ok, gear refused, prototype names unknown) and sample; ${ADVANCED.mutations} mutations each caught`);
-console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.0'))}, 1.1 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.1.json') || f.includes('1.1 rect'))}, 1.2 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.2') || f.includes('1.2 rect'))}, 1.3 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.3') || f.includes('1.3 rect'))}, 1.4 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.4') || f.includes('1.4 rect'))}, 1.5 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.5'))}, 1.6 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.6'))}, 1.7 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.7'))}, 1.8 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.8'))}, 1.9 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.9'))}, 1.11 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.11'))}, 1.12 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.12'))}, 1.13 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.13'))}, --hitbox valid=${!fails.some((f) => f.startsWith('manifest --hitbox'))} (default is ${(hitboxRatio * 100).toFixed(0)}% of its size), disk ${disk}`);
+console.log(`  ELYVANE wave 2 (GDD v0.5 6c): ${ELYVANE.variants} variant sheets (${ELYVANE.frames} frames) + Panah Api / Panah Es (the fire / ice arrows) = the GDD's 15, each its base's frames in the GDD's colour, named only; Lindungi icon (--icons, 1.15); ${ELYVANE.mutations} mutations each caught`);
+console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.0'))}, 1.1 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.1.json') || f.includes('1.1 rect'))}, 1.2 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.2') || f.includes('1.2 rect'))}, 1.3 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.3') || f.includes('1.3 rect'))}, 1.4 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.4') || f.includes('1.4 rect'))}, 1.5 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.5'))}, 1.6 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.6'))}, 1.7 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.7'))}, 1.8 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.8'))}, 1.9 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.9'))}, 1.11 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.11'))}, 1.12 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.12'))}, 1.13 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.13'))}, 1.15 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.15'))}, --hitbox valid=${!fails.some((f) => f.startsWith('manifest --hitbox'))} (default is ${(hitboxRatio * 100).toFixed(0)}% of its size), disk ${disk}`);
 console.log(`  checks: ${checks}, failed: ${fails.length}, time ${ms} ms`);
 console.log(fails.length ? 'RESULT: FAIL' : 'RESULT: PASS');
 process.exit(fails.length ? 1 : 0);

@@ -1,0 +1,118 @@
+{
+ "frames": [
+  {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 11,
+    "h": 21
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "impact",
+     "x": 7,
+     "y": 11
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 11,
+    "y": 0,
+    "w": 11,
+    "h": 21
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 22,
+    "y": 0,
+    "w": 11,
+    "h": 21
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 33,
+    "y": 0,
+    "w": 11,
+    "h": 21
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 21,
+    "w": 11,
+    "h": 21
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "tebasan-suci.png",
+  "size": {
+   "w": 44,
+   "h": 42
+  },
+  "frameTags": [
+   {
+    "name": "tebasan-suci",
+    "from": 0,
+    "to": 4,
+    "direction": "forward"
+   }
+  ],
+  "sheet": {
+   "fps": 15,
+   "loop": false,
+   "frames": 5,
+   "frameSize": [
+    11,
+    21
+   ],
+   "pivot": [
+    7,
+    11
+   ],
+   "columns": 4
+  },
+  "spriteLab": {
+   "format": "pixel-sprite-vfx-sheet",
+   "version": 1,
+   "element": "gold",
+   "skill": "slash",
+   "ramp": [
+    "#44302e",
+    "#775731",
+    "#a27836",
+    "#d9a23a",
+    "#e7c37d",
+    "#fff3c0",
+    "#ffffff"
+   ],
+   "hitStop": 60,
+   "shake": {
+    "amp": 1,
+    "ms": 120
+   },
+   "source": {
+    "lib": "pixel-sprite-lab",
+    "generator": "skills/pixel-sprite-lab/fx-forge.mjs",
+    "effect": "tebasan-suci",
+    "seed": 0,
+    "license": "MIT"
+   },
+   "variant": {
+    "of": "slash",
+    "name": "Tebasan Suci",
+    "class": "paladin"
+   },
+   "sha1": "401acc82f94ebf071d219282ecfda0137ad93b89"
+  }
+ }
+}

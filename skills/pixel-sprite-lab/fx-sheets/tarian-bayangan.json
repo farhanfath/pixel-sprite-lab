@@ -1,0 +1,235 @@
+{
+ "frames": [
+  {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 57,
+    "y": 0,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 114,
+    "y": 0,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 171,
+    "y": 0,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 228,
+    "y": 0,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 285,
+    "y": 0,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 342,
+    "y": 0,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 118,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 57,
+    "y": 118,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 114,
+    "y": 118,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "impact",
+     "x": 30,
+     "y": 113
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 171,
+    "y": 118,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 228,
+    "y": 118,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 285,
+    "y": 118,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 342,
+    "y": 118,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 236,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 57,
+    "y": 236,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 114,
+    "y": 236,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 171,
+    "y": 236,
+    "w": 57,
+    "h": 118
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "tarian-bayangan.png",
+  "size": {
+   "w": 399,
+   "h": 354
+  },
+  "frameTags": [
+   {
+    "name": "tarian-bayangan",
+    "from": 0,
+    "to": 17,
+    "direction": "forward"
+   }
+  ],
+  "sheet": {
+   "fps": 15,
+   "loop": false,
+   "frames": 18,
+   "frameSize": [
+    57,
+    118
+   ],
+   "pivot": [
+    30,
+    113
+   ],
+   "columns": 7
+  },
+  "spriteLab": {
+   "format": "pixel-sprite-vfx-sheet",
+   "version": 1,
+   "element": "purple",
+   "skill": "wayang",
+   "ramp": [
+    "#341c49",
+    "#512872",
+    "#6a3294",
+    "#8a3fc0",
+    "#b585d1",
+    "#ecc8ff",
+    "#ffffff"
+   ],
+   "hitStop": 100,
+   "shake": {
+    "amp": 2,
+    "ms": 240
+   },
+   "source": {
+    "lib": "pixel-sprite-lab",
+    "generator": "skills/pixel-sprite-lab/fx-forge.mjs",
+    "effect": "tarian-bayangan",
+    "seed": 5,
+    "license": "MIT"
+   },
+   "variant": {
+    "of": "wayang-gunungan",
+    "name": "Tarian Bayangan",
+    "class": "thief"
+   },
+   "sha1": "4c733ee83876a90c5b8065fad95525f5f7fd84db"
+  }
+ }
+}
