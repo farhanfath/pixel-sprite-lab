@@ -161,7 +161,7 @@ cd pixel-sprite-lab
 node skills/pixel-sprite-lab/export-sheet.mjs --chars skills/pixel-sprite-lab/examples/characters.json --out out</code></pre>
         <button type="button" class="copy" data-copy="cmdCli" aria-label="Copy CLI commands">Copy</button>
       </div>
-      <p>Writes one sheet per character per size (<code>out/chars-32x48/robin.png</code>, <code>out/chars-24x32/robin.png</code>, …), the environment atlas <code>out/env.png</code> and <code>out/manifest.json</code>. Every field and style name is in the <a href="https://github.com/farhanfath/pixel-sprite-lab#readme">README</a>.</p>
+      <p>Writes one sheet per character per size (<code>out/chars-32x48/robin.png</code>, <code>out/chars-24x32/robin.png</code>, …), the environment atlas <code>out/env.png</code> and <code>out/manifest.json</code>. Every field and style name is in the <a href="https://github.com/farhanfath/pixel-sprite-lab/blob/main/docs/reference.md#character-definition---chars">reference</a>.</p>
     </div>
     <p class="copy-status" id="copyStatus" role="status" aria-live="polite"></p>
   </section>
@@ -193,7 +193,7 @@ node skills/pixel-sprite-lab/export-sheet.mjs --chars skills/pixel-sprite-lab/ex
 
   <section id="format" class="card prose">
     <h2>Export format</h2>
-    <p><code>node skills/pixel-sprite-lab/export-sheet.mjs</code> (no dependencies; PNGs are written by the engine's own encoder with Node's zlib) writes PNG sheets and <code>manifest.json</code> to <code>export/</code>. See <code>README.md</code> for every field.</p>
+    <p><code>node skills/pixel-sprite-lab/export-sheet.mjs</code> (no dependencies; PNGs are written by the engine's own encoder with Node's zlib) writes PNG sheets and <code>manifest.json</code> to <code>export/</code>. See <code>docs/reference.md</code> for every field.</p>
     <ul>
       <li>One PNG per character per size: <code>export/chars-32x48/&lt;id&gt;.png</code> and <code>export/chars-24x32/&lt;id&gt;.png</code>.</li>
       <li>Columns = frames, rows = pose × direction in a fixed order (poses order, then down, up, left, right). Cell size = frame size.</li>
