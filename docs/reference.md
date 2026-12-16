@@ -313,6 +313,8 @@ Placement: draw an item with its top-left at `(col * 16, (row + 1) * 16 - h)`, w
 
 `--map-foes builtin` (or a comma list of foe ids) writes `map-foes/<id>.png` and `manifest.mapFoes`, the walk on the map of a roaming foe (`engine/foes-map.js`). So far only `lendir-lumut` has one (Jamur Racun and Kelelawar Gua come later; GDD 4a). It is the battle slime itself, drawn by the same code at the same 32×24 frame: two tiles wide beside a 32×48 leader, so the player knows what they will fight (the GDD rules out separate 16–24 px map sprites). Directions `down` (face), `up` (back, moss only), `left`, `right` (the face turns, the light stays top left); animations `idle_<dir>` (2 frames, 320 ms) and `walk_<dir>` (one hop per cycle: squash, take off, top 4 px up, land; 110, 90, 120, 140 ms), all looping. The battle sheets do not change.
 
+`--body` (only with `--godot --map-foes`, else exit 1 and nothing written; manifest 1.14) adds `manifest.mapFoes[id].body`, the box whose touch starts a fight (GDD v0.5 section 11; `footprint` stays the box that is hit, stops at walls and keeps foes apart): `{ x, y, w, h }` px from the frame's top-left with the same anchor, the bounding box of the visible pixels (alpha > 0) of all the idle frames, the four directions together. Lendir Lumut 32×24: `{ x: 4, y: 6, w: 24, h: 18 }` (anchor 16, 22; the bottom row is the soft shadow). Without `--body` nothing changes.
+
 The leaders' swing on the map (GDD 4b) is the existing `attack_<dir>` of the 32×48 character sheets, in all four directions for every class; `npm test` checks it for the warrior, wizard and archer of `examples/rpg.json`.
 
 ### Godot export (`--godot`, round B; `--floors`, 1.12)
