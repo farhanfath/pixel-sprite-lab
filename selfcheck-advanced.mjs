@@ -65,9 +65,40 @@ export function checkAdvanced(T) {
     const face = (r) => { let o = ''; for (let y = M.eyeY; y <= y1; y++) o += Buffer.from(r.data.subarray((y * M.W + x0) * 4, (y * M.W + x1) * 4)).toString('hex'); return o; };
     return face(idle(SE.Rpg.applyClass(P, C.base), size, 'down')) === face(idle(SE.Rpg.applyClass(P, id), size, 'down')) ? '' : 'the class changes the face';
   }
+  // only the class's own head piece draws pixels: the render equals the render with every other head piece's draw stubbed out
+  // (a layer that also calls another piece's draw, like a jamang drawing the ikat too, is caught here, not only in the acc list)
+  function ruleOwnHead(P, id, size) {
+    const C = SE.Rpg.classes[id], Q = SE.Rpg.applyClass(P, id);
+    const others = SE.Rpg.headwear.filter((h) => h !== C.acc).map((h) => SE.Acc.items[h] || SE.Rpg.gear[h]).filter(Boolean);
+    for (const dir of DIRS) {
+      const a = idle(Q, size, dir), keep = others.map((o) => o.draw);
+      let b; try { others.forEach((o) => { o.draw = function () {}; }); b = idle(Q, size, dir); } finally { others.forEach((o, i) => { o.draw = keep[i]; }); }
+      let n = 0; for (let i = 0; i < a.data.length; i++) if (a.data[i] !== b.data[i]) n++;
+      if (n) return `${dir}: another head piece draws on the ${id} (${n} channel values differ)`;
+    }
+    return '';
+  }
+  // the kuluk is pointed (S1, the coordinator's call): its top row at most half as wide as its widest row, and that width reached
+  // only 3+ rows lower (24x32: 2+); measured on the S1 kuluk: top 2 px on 17 (24x32: 2-3 on 13), 4 rows (24x32: 2-3)
+  function ruleKulukShape(P, size) {
+    const M = SE.METRICS[size], Q = SE.Rpg.applyClass(P, 'archmage'), N = { ...Q, acc: Q.acc.filter((a) => a !== 'kuluk') };
+    for (const dir of DIRS) {
+      const b = idle(Q, size, dir), n = idle(N, size, dir), w = [];
+      for (let y = 0; y < M.eyeY; y++) {
+        let x0 = M.W, x1 = -1;
+        for (let x = 0; x < M.W; x++) { const k = (y * M.W + x) * 4; if (b.data[k + 3] === 255 && (n.data[k + 3] !== 255 || b.data[k] !== n.data[k] || b.data[k + 1] !== n.data[k + 1] || b.data[k + 2] !== n.data[k + 2])) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); } }
+        w.push(x1 < 0 ? 0 : x1 - x0 + 1);
+      }
+      const top = w.findIndex((v) => v > 0), base = Math.max(...w), rise = w.findIndex((v) => v >= base * 0.75) - top;
+      if (top < 0 || w[top] * 2 > base) return `${dir}: kuluk top row ${w[top]} px on a base of ${base} px: not pointed`;
+      if (rise < (M.big ? 3 : 2)) return `${dir}: kuluk reaches its width ${rise} rows below the top: no roof`;
+    }
+    return '';
+  }
   // Archmage (Farhan's call): a different head silhouette from the Mage, not only another colour: no brim (nothing the kuluk adds
-  // outside the head's columns, where the Mage's wide brim is) and an opaque-mask XOR above the eyes of 30+ px (24x32: 13+).
-  // The pointed kuluk ends at the bare quiff's height (the frame has no room above it), so 30/13, not more (coordinator's call)
+  // outside the head's columns, where the Mage's wide brim is) and an opaque-mask XOR above the eyes of 30+ px (24x32: 13+) on
+  // every character. Curly hair bulges out at the sides like a brim: measured 28 px at 32x48 (theo, lena, basil, Sam Lee; every
+  // other style 31+), so curly hair has 28 there. The pointed kuluk ends at the bare quiff's height (no room above it)
   function ruleSilhouette(P, size) {
     const M = SE.METRICS[size], Q = SE.Rpg.applyClass(P, 'archmage'), N = { ...Q, acc: Q.acc.filter((a) => a !== 'kuluk') };
     for (const dir of DIRS) {
@@ -79,7 +110,8 @@ export function checkAdvanced(T) {
         if ((i < M.head.x - 1 || i > M.head.x + M.head.w) && b.data[k + 3] === 255 && n.data[k + 3] !== 255) brim++;  // new opaque px only (hair re-outlined is not a brim)
       }
       if (brim) return `${dir}: the Archmage's head piece has ${brim} px outside the head (a brim, like the Mage's)`;
-      if (x < (M.big ? 30 : 13)) return `${dir}: Archmage head silhouette differs from the Mage's by ${x} px only`;
+      const min = M.big ? (P.hair && P.hair.style === 'curly' ? 28 : 30) : 13;
+      if (x < min) return `${dir}: Archmage head silhouette differs from the Mage's by ${x} px only (needs ${min})`;
     }
     return '';
   }
@@ -161,6 +193,7 @@ export function checkAdvanced(T) {
         if (!full) continue;
         let e2 = ruleDrawn(P, id, size); need(!e2, `${P.id}+${id}/${SIZES[size]}: ${e2}`);
         e2 = ruleFace(P, id, size); need(!e2, `${P.id}+${id}/${SIZES[size]}: ${e2}`);
+        e2 = ruleOwnHead(P, id, size); need(!e2, `${P.id}+${id}/${SIZES[size]}: ${e2}`);
       }
     }
     need(JSON.stringify(P) === before, `${P.id}: an advanced class modified the base preset`);
@@ -172,8 +205,11 @@ export function checkAdvanced(T) {
     need(!r.oob && !r.edge && !row0(r), `${tag}: pixels outside the frame, on its edge or on its top row`);
     offPalette(tag, r.data, r.w, r.palette);
   });
+  const SIL = [...SE.PRESETS, farhan, ...ex('characters.json'), ...rpgEx, ...advEx];
   for (const size of Object.keys(SIZES)) {
-    for (const P of [farhan, SE.presetById('maya'), SE.presetById('sora')]) { const e = ruleSilhouette(P, size); need(!e, `${P.id}/${SIZES[size]}: ${e}`); }
+    // the silhouette on every character (presets and every example), the pointed shape on the five test characters
+    for (const P of SIL) { const e = ruleSilhouette(P, size); need(!e, `${P.id || P.name}/${SIZES[size]}: ${e}`); }
+    for (const P of BASES) { const e = ruleKulukShape(P, size); need(!e, `${P.id}/${SIZES[size]}: ${e}`); }
     const e = ruleThief(advEx.find((p) => p.class === 'thief'), size); need(!e, `farhan-thief/${SIZES[size]}: ${e}`);
     const e4 = ruleThiefKeys(advEx.find((p) => p.class === 'thief'), size); need(!e4, `farhan-thief/${SIZES[size]}: ${e4}`);
   }
@@ -182,10 +218,11 @@ export function checkAdvanced(T) {
   const swap = (o, k, v, fn) => { const old = o[k]; o[k] = v; try { return fn(); } finally { o[k] = old; } };
   const thiefEx = advEx.find((p) => p.class === 'thief');
   // the 0ece3da kuluk's box (fill from row 0.6 at 32x48, so its outline sat on row 0), kept so the top-row rule is shown catching it
-  const OLD_KULUK = function (cv, M, V) {
-    const u = M.big ? 1 : 0.72, Y = (y) => M.head.y + (y - 6) * u, c = V.side ? M.cx + 0.8 * u : M.cx, half = V.side ? 6.2 : 6.6, top = M.big ? 0.6 : 3.5;
+  const BOX_KULUK = (topL, topS) => function (cv, M, V) {
+    const u = M.big ? 1 : 0.72, Y = (y) => M.head.y + (y - 6) * u, c = V.side ? M.cx + 0.8 * u : M.cx, half = V.side ? 6.2 : 6.6, top = M.big ? topL : topS;
     cv.commit(cv.mask().poly([[-half, 10], [-half - 0.8, top + 1], [-half + 0.4, top], [half - 0.4, top], [half + 0.8, top + 1], [half, 10]].map(([x, y]) => [c + x * u, Y(y)])), 'robe', { hi: 'tl', sh: 'br' });
   };
+  const OLD_KULUK = BOX_KULUK(0.6, 3.5);
   for (const [what, run] of [
     ['caping not drawn at 24x32', () => { const d = SE.Acc.items.caping.draw; return swap(SE.Acc.items.caping, 'draw', function (cv, M, V) { if (M.big) d(cv, M, V); }, () => ruleDrawn(farhan, 'hunter', 'S')); }],
     ['ikat drawn on the chest', () => { const d = SE.Acc.items.ikat.draw; return swap(SE.Acc.items.ikat, 'draw', function (cv, M, V) { d(cv, M, V); cv.commit(cv.mask().rect(M.torso.x, M.torso.y + 2, 4, 2), 'hat'); }, () => ruleDrawn(farhan, 'berserker', 'L')); }],
@@ -193,6 +230,9 @@ export function checkAdvanced(T) {
     ['cadar up to the eyes', () => { const d = SE.Acc.items.cadar.draw; return swap(SE.Acc.items.cadar, 'draw', function (cv, M, V) { d(cv, M, V); cv.hdots(M.head.x, M.head.x + M.head.w, M.eyeY + 1, 'scarf', 3, true); }, () => ruleFace(farhan, 'thief', 'S')); }],
     ['Archmage wears the Mage hat', () => swap(SE.Acc.items.kuluk, 'draw', SE.Rpg.gear.wizardHat.draw, () => ruleSilhouette(farhan, 'L'))],
     ['Archmage in the 0ece3da box kuluk (outline on row 0)', () => swap(SE.Acc.items.kuluk, 'draw', OLD_KULUK, () => { for (const dir of DIRS) if (row0(idle(SE.Rpg.applyClass(farhan, 'archmage'), 'L', dir))) return dir + ': top row'; return ''; })],
+    ['kuluk flattened to a pillbox (m13)', () => swap(SE.Acc.items.kuluk, 'draw', BOX_KULUK(5.6, 5.6), () => ruleKulukShape(farhan, 'L') || ruleKulukShape(farhan, 'S'))],
+    ['jamang also draws the ikat (m02)', () => { const d = SE.Acc.items.jamang.draw; return swap(SE.Acc.items.jamang, 'draw', function (cv, M, V) { d(cv, M, V); SE.Acc.items.ikat.draw(cv, M, V); }, () => ruleOwnHead(farhan, 'paladin', 'S')); }],
+    ['priest draws the wizard hat under the udeng', () => { const d = SE.Acc.items.udeng.draw; return swap(SE.Acc.items.udeng, 'draw', function (cv, M, V) { SE.Rpg.gear.wizardHat.draw(cv, M, V); d(cv, M, V); }, () => ruleOwnHead(SE.presetById('maya'), 'priest', 'L')); }],
     ['Archmage kuluk with a wide brim', () => { const d = SE.Acc.items.kuluk.draw; return swap(SE.Acc.items.kuluk, 'draw', function (cv, M, V) { d(cv, M, V); cv.commit(cv.mask().ell(M.cx, M.head.y + 4, M.big ? 10.4 : 7.6, 1.2), 'robe'); }, () => ruleSilhouette(farhan, 'S')); }],
     ['Thief in the concept colours', () => swap(SE.Rpg.classes, 'thief', { ...SE.Rpg.classes.thief, colors: { leather: '#2f2536', scarf: '#8a5ab8' } }, () => ruleThief({ ...thiefEx, colors: { ...thiefEx.colors, bag: '#2f2536' } }, 'L'))],
     ['Thief all bright', () => ruleThief({ ...thiefEx, top: { ...thiefEx.top, color: '#efe0b0', color2: '#d9c28a', shirt: '#ffffff' }, bottom: { ...thiefEx.bottom, color: '#c8b07a' } }, 'L')],
@@ -245,6 +285,10 @@ export function checkAdvanced(T) {
     need(load({ ...rpgEx[0], gear: ['robe'] }) === '', '--chars: gear on a base class should still load');
     for (const [k, v] of [['class', 'constructor'], ['class', '__proto__'], ['weapon', 'toString'], ['hair', { ...advEx[0].hair, style: 'constructor' }], ['shoes', { ...advEx[0].shoes, style: '__proto__' }]]) {
       const e = load({ ...advEx[0], [k]: v }); need(/unknown/.test(e) && !e.startsWith('TypeError'), `--chars ${k} ${JSON.stringify(v)}: should be refused as unknown (${e || 'loaded'})`);
+    }
+    // with "gear" the class is never applied, so only loadChars' own check stands between "constructor" and the manifest
+    for (const cls of ['constructor', '__proto__', 'toString']) {
+      const e = load({ ...rpgEx[0], class: cls, gear: ['robe'] }); need(/unknown class/.test(e), `--chars class ${cls} with gear: should be refused as unknown (${e || 'loaded'})`);
     }
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   for (const [what, fn] of [['--class constructor', () => withClass(SE.PRESETS.slice(0, 1), 'constructor')], ['applyClass toString', () => SE.Rpg.applyClass(farhan, 'toString')]]) {
