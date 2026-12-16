@@ -91,7 +91,8 @@ export function checkBody(T) {
     ['1.13 file with a body (no conventions.body)', (x) => { x.minorVersion = 13; delete x.conventions.body; }, /lendir-lumut: body .*none without/],
     ['conventions.body without godot', (x) => { delete x.godot; }, /conventions\.body only in a 1\.14/]]) {
     mutations++;
-    const x = JSON.parse(JSON.stringify(fx)); fn(x);
+    const x = JSON.parse(JSON.stringify(fx));
+    try { fn(x); } catch (e) { need(false, `body manifest mutation ${what}: the 1.14 sample has no Lendir body to break (${e.message})`); continue; }
     const E = vErrors(x, pixels(g), 0);
     need(E.length > 0 && !E.some((e) => e.startsWith('CRASH')) && E.some((e) => re.test(e)), `body manifest mutation not caught: ${what} (${E.slice(0, 3).join('; ') || 'no error'})`);
   }
