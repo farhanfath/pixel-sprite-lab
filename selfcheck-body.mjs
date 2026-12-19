@@ -1,12 +1,12 @@
 // Pixel Sprite Lab: selfcheck-body.mjs, called by selfcheck.mjs (npm test).
 // Map foe bodies (manifest 1.14, --godot --map-foes --body; GDD v0.5 section 11): mapFoes[id].body is the box whose touch starts a
-// fight, { x, y, w, h } px from the frame top-left with the footprint's anchor: the bounding box of the visible pixels (alpha > 0)
-// of all the idle frames, the four directions together. Checks: Lendir Lumut's box pinned; the box measured again from the foe's
+// fight, { x, y, w, h } px from the frame top-left with the footprint's anchor: the bounding box of the opaque pixels (alpha 255,
+// not the soft ground shadow) of all the idle frames, the four directions together. Checks: Lendir Lumut's box pinned; the box measured again from the foe's
 // renders (not the sheet) for every map foe and for a bigger test slime (so it is measured, not a number); opt-in (--body alone,
 // with --godot only or with --map-foes only is refused, nothing written; without it the export is what it was); --body only adds
 // (the 1.11 sample with --body is that sample plus body and conventions.body); 1.14 wins over 13 and 12; the 1.14 sample is exact;
-// each manifest rule is shown to fail on a mutated sample (negative, outside the frame, 0 wide or high, missing a visible pixel,
-// wider than the pixels, not whole px, missing, in a 1.13 file, without conventions.body).
+// each manifest rule is shown to fail on a mutated sample (negative, outside the frame, 0 wide or high, missing an opaque pixel,
+// the shadow counted, wider than the pixels, not whole px, missing, in a 1.13 file, without conventions.body).
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -23,7 +23,7 @@ export function checkBody(T) {
     let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
     for (const d of SE.MapFoes.DIRS) SE.MapFoes.POSES.idle.frames.forEach((_, f) => {
       const r = SE.Foes.render(F, { pose: `map_idle_${d}`, frame: f });
-      for (let i = 0; i < r.w * r.h; i++) if (r.data[i * 4 + 3] > 0) { const x = i % r.w, y = (i - x) / r.w; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+      for (let i = 0; i < r.w * r.h; i++) if (r.data[i * 4 + 3] === 255) { const x = i % r.w, y = (i - x) / r.w; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
     });
     return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
   };
@@ -37,7 +37,7 @@ export function checkBody(T) {
   need(m.minorVersion === 14 && typeof m.conventions.body === 'string' && Object.keys(m.mapFoes).join() === SE.MapFoes.list.join(), '--body: 1.14 with conventions.body and every map foe');
   // Lendir Lumut (32x24, anchor 16,22, footprint 4,7 24x16): the box measured on main 9e87843's sprite, pinned
   const L = m.mapFoes['lendir-lumut'];
-  need(same(L.anchor, { x: 16, y: 22 }) && same(L.footprint, { x: 4, y: 7, w: 24, h: 16 }) && same(L.body, { x: 4, y: 6, w: 24, h: 18 }), `lendir-lumut: body ${JSON.stringify(L.body)}, expected {"x":4,"y":6,"w":24,"h":18} (anchor and footprint as in 1.11)`);
+  need(same(L.anchor, { x: 16, y: 22 }) && same(L.footprint, { x: 4, y: 7, w: 24, h: 16 }) && same(L.body, { x: 4, y: 6, w: 24, h: 17 }), `lendir-lumut: body ${JSON.stringify(L.body)}, expected {"x":4,"y":6,"w":24,"h":17} (anchor and footprint as in 1.11)`);
   for (const [id, f] of Object.entries(m.mapFoes)) need(same(f.body, rendered(SE.Foes.byId(id))), `${id}: body ${JSON.stringify(f.body)} is not the box of its rendered idle frames ${JSON.stringify(rendered(SE.Foes.byId(id)))}`);
   // a bigger slime (48x32, no moss tuft), built in memory only (not a built-in foe, so no manifest validation): its own box, not Lendir's numbers
   const Lf = SE.Foes.byId('lendir-lumut'), big = { ...Lf, id: 'lendir-besar', name: 'Lendir Besar', size: '48x32', parts: { ...Lf.parts, tuft: 'none' } };
@@ -79,10 +79,11 @@ export function checkBody(T) {
     ['0 wide', (x) => { B(x).w = 0; }, /lendir-lumut: body .*at least 1x1/],
     ['0 high', (x) => { B(x).h = 0; }, /lendir-lumut: body .*at least 1x1/],
     ['not whole px', (x) => { B(x).x = 4.5; }, /lendir-lumut: body .*whole px/],
-    ['missing a visible column', (x) => { B(x).w -= 1; }, /lendir-lumut: body .*not the box of the visible idle pixels/],
-    ['missing the shadow row', (x) => { B(x).h -= 1; }, /lendir-lumut: body .*not the box of the visible idle pixels/],
-    ['wider than the pixels', (x) => { B(x).x -= 1; B(x).w += 2; }, /lendir-lumut: body .*not the box of the visible idle pixels/],
-    ['the footprint instead', (x) => { x.mapFoes['lendir-lumut'].body = { ...x.mapFoes['lendir-lumut'].footprint }; }, /lendir-lumut: body .*not the box of the visible idle pixels/],
+    ['missing an opaque column', (x) => { B(x).w -= 1; }, /lendir-lumut: body .*not the box of the opaque idle pixels/],
+    ['missing the bottom opaque row', (x) => { B(x).h -= 1; }, /lendir-lumut: body .*not the box of the opaque idle pixels/],
+    ['the soft shadow counted (one row more)', (x) => { B(x).h += 1; }, /lendir-lumut: body .*not the box of the opaque idle pixels/],
+    ['wider than the pixels', (x) => { B(x).x -= 1; B(x).w += 2; }, /lendir-lumut: body .*not the box of the opaque idle pixels/],
+    ['the footprint instead', (x) => { x.mapFoes['lendir-lumut'].body = { ...x.mapFoes['lendir-lumut'].footprint }; }, /lendir-lumut: body .*not the box of the opaque idle pixels/],
     ['body missing', (x) => { delete x.mapFoes['lendir-lumut'].body; }, /lendir-lumut: body undefined/],
     ['body null', (x) => { x.mapFoes['lendir-lumut'].body = null; }, /lendir-lumut: body null/],
     ['in a 1.13 file', (x) => { x.minorVersion = 13; }, /conventions\.body only in a 1\.14/],
