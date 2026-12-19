@@ -41,7 +41,7 @@
   "status": "status.sizes[size].animations[\"<status>_<dir>\"]: a looping overlay the size of a character frame with the same foot anchor; draw it over the character, facing the same way, while the status lasts. status.effects[id]: tick = share of max HP lost each turn, skip = the turn is lost, atk = damage multiplier",
   "mapFoes": "mapFoes[id]: map walk sprite of the battle foe manifest.foes[id] would describe (same creature, same frame size): sheet, frameW/frameH, anchor (feet), directions down, up, left, right, animations \"idle_<dir>\" and \"walk_<dir>\" (loop; walk = one hop per cycle, move it while it plays). The frames carry the battle sprite's soft ground shadow",
   "godot": "godot: how the Godot importer reads this folder: root = res:// path of the folder, fps = SpriteFrames speed (a frame lasts duration / (1000 / fps) of a frame), textureFilter. env.cave: the cave kit by the game's names; tiles[name] = { item (kit id), x, y, w, h (frame 0 in sheet), anchor, footprint (tiles, as in envKits; null = walkable), animation (when it animates) }; objects[name] = { frameW, frameH, anchor (feet), states[state] = { animation, footprint } }; animations[\"<object>_<state>\"] = { object, state, loop, hold, frames } on env.cave.sheet (a door tile has its animation's name). status.icons: 7x7 HUD icons. mapFoes[id].footprint: collision box { x, y, w, h } px from the frame top-left, on the feet. fxSheets[id].at: ground (on the target's feet), contact (on the contact point) or group (once on the middle of the targets' feet)",
-  "body": "mapFoes[id].body (--body): the box whose touch starts a fight (the foe moves first), { x, y, w, h } px from the frame top-left like footprint, same anchor: the bounding box of the visible pixels (alpha > 0) of all its idle frames, the four directions together. footprint stays the box that is hit, stops at walls and keeps foes apart"
+  "body": "mapFoes[id].body (--body): the box whose touch starts a fight (the foe moves first), { x, y, w, h } px from the frame top-left like footprint, same anchor: the bounding box of the opaque pixels (alpha 255, the soft ground shadow does not count) of all its idle frames, the four directions together, not shrunk. footprint stays the box that is hit, stops at walls and keeps foes apart"
  },
  "teams": {},
  "characters": {},
@@ -3171,7 +3171,7 @@
     "x": 4,
     "y": 6,
     "w": 24,
-    "h": 18
+    "h": 17
    },
    "animations": {
     "idle_down": {

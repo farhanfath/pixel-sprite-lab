@@ -49,8 +49,8 @@ const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] 
            stairs_down_glow, object stairs_down: still, glow) packed below the 1.11 atlas, so every 1.11 rect stays where it was,
            every foe gets a collision box (footprint) for standing on the map, and manifest.godot.floors is true.
   --body   with --godot and --map-foes, opt-in (1.14): every map foe gets body, the box whose touch starts a fight (GDD v0.5
-           section 11): { x, y, w, h } px from the frame top-left, the bounding box of the visible pixels (alpha > 0) of all its
-           idle frames in the four directions (footprint stays the hit, wall and spacing box).
+           section 11): { x, y, w, h } px from the frame top-left, the bounding box of the opaque pixels (alpha 255, so not the
+           soft ground shadow) of all its idle frames in the four directions, not shrunk (footprint stays the hit, wall and spacing box).
   Status overlays (${SE.Status.list.join(', ')}) are always written: status-32x48.png and status-24x32.png.`;
 
 // --fx-sheets: "all" or a comma list of registry ids -> [id]
@@ -254,12 +254,12 @@ export function mapFootprint(sh) {
   const w = Math.round(sh.frameW * 3 / 8) * 2, h = Math.round(sh.frameH * 2 / 3);
   return { x: sh.anchor.x - w / 2, y: sh.anchor.y + 1 - h, w, h };
 }
-// --body: a map foe's touch box, the bounding box of every visible pixel (alpha > 0) of its idle frames as exported, all four
-// directions together (one box whichever way it faces; each edge is a visible pixel of some idle frame)
+// --body: a map foe's touch box, the bounding box of every opaque pixel (alpha 255: the soft ground shadow does not count) of its
+// idle frames as exported, all four directions together (one box whichever way it faces); the game shrinks it if it wants
 export function mapBody(sh) {
   let x0 = sh.frameW, y0 = sh.frameH, x1 = -1, y1 = -1;
   for (const d of SE.MapFoes.DIRS) for (const f of sh.animations[`idle_${d}`].frames) {
-    for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) if (sh.image.data[((f.y + y) * sh.image.w + f.x + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) if (sh.image.data[((f.y + y) * sh.image.w + f.x + x) * 4 + 3] === 255) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   }
   return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
 }
@@ -307,7 +307,7 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
   // minorVersion 13 adds advanced classes (engine/rpg-advanced.js): characters[id].baseClass = the base class an advanced class
   // grows from (paladin -> warrior). Written only when a character has one; it wins over 12 and below (a 1.13 reader knows them
   // all), so an export without an advanced class stays what it was, byte for byte.
-  // minorVersion 14 adds, with --godot --map-foes --body, mapFoes[id].body (GDD v0.5 section 11: the touch box, the visible pixels
+  // minorVersion 14 adds, with --godot --map-foes --body, mapFoes[id].body (GDD v0.5 section 11: the touch box, the opaque pixels
   // of the idle frames). Written only with --body; it wins over 13 and below, so an export without it stays what it was, byte for byte.
   // Every rect an older reader uses stays where it was; readers ignore fields they do not know.
   const phase2 = !!foes && foes.some((f) => f.poses.includes('phase2'));
@@ -336,7 +336,7 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
       ...(advanced && { baseClass: 'characters[id].baseClass: set when class is an advanced class (same poses as its base class warrior, wizard or archer, plus one head piece; weapon and its events as for any character: the class weapon unless the character sets weapon); a reader that only knows the base classes treats the character as its baseClass' }),
       ...(godot && { godot: 'godot: how the Godot importer reads this folder: root = res:// path of the folder, fps = SpriteFrames speed (a frame lasts duration / (1000 / fps) of a frame), textureFilter. env.cave: the cave kit by the game\'s names; tiles[name] = { item (kit id), x, y, w, h (frame 0 in sheet), anchor, footprint (tiles, as in envKits; null = walkable), animation (when it animates) }; objects[name] = { frameW, frameH, anchor (feet), states[state] = { animation, footprint } }; animations["<object>_<state>"] = { object, state, loop, hold, frames } on env.cave.sheet (a door tile has its animation\'s name). status.icons: 7x7 HUD icons. mapFoes[id].footprint: collision box { x, y, w, h } px from the frame top-left, on the feet. fxSheets[id].at: ground (on the target\'s feet), contact (on the contact point) or group (once on the middle of the targets\' feet)' }),
       ...(floors && { floors: 'godot.floors (--floors): env.cave.tiles stairs_down (still) and stairs_down_glow (looping glow, animation of the same name) and env.cave.objects.stairs_down (states still, glow): 32x32, the boss room once its boss is beaten; walkable (footprint null), the game moves the party down a floor when it steps on it. foes[id].sizes[WxH].footprint: collision box { x, y, w, h } px from the frame top-left where the foe stands on the map (idle frame 0 width, a third of its height, bottom on the anchor row)' }),
-      ...(body && { body: 'mapFoes[id].body (--body): the box whose touch starts a fight (the foe moves first), { x, y, w, h } px from the frame top-left like footprint, same anchor: the bounding box of the visible pixels (alpha > 0) of all its idle frames, the four directions together. footprint stays the box that is hit, stops at walls and keeps foes apart' }),
+      ...(body && { body: 'mapFoes[id].body (--body): the box whose touch starts a fight (the foe moves first), { x, y, w, h } px from the frame top-left like footprint, same anchor: the bounding box of the opaque pixels (alpha 255, the soft ground shadow does not count) of all its idle frames, the four directions together, not shrunk. footprint stays the box that is hit, stops at walls and keeps foes apart' }),
       ...(ui && { uiSheets: 'fxSheets[id] with skill null and no events (level-up): a UI effect, not a hit; level-up plays once with its anchor on the hero\'s foot anchor, drawn over the hero (light rising, small stars above the head, no text: the game writes "Level Up!" itself)' }),
       ...(skills && { sfx: 'sfx.sounds[name]: a WAV file; "<skill>_cast" plays as the wind-up starts, "<skill>_travel" as the projectile leaves, "<skill>_impact" on every hit, "status_<id>" when the status lands, ticks or costs a turn' })
     },

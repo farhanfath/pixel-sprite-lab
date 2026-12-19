@@ -44,7 +44,7 @@
 // directions is in the 32x48 sheets, not empty, and each the right direction; --env and --map-foes write 1.10 only when asked and
 // refuse prototype names; the 1.10 sample is exact and validateManifest reports every broken 1.10 field it is given (no crash).
 // Advanced classes (1.13): selfcheck-advanced.mjs (Paladin, Berserker, Archmage, Priest, Hunter, Thief; see its header).
-// Map foe bodies (1.14, --body): selfcheck-body.mjs (the touch box = the visible idle pixels; see its header).
+// Map foe bodies (1.14, --body): selfcheck-body.mjs (the touch box = the opaque idle pixels; see its header).
 // Palette: every pixel of every frame (presets, examples, all classes on every preset, VFX, status overlays) and of the exported sheets
 // comes from the engine palette, and no debug marker colour (magenta/cyan event dots, red marks) reaches a sheet.
 // ELYVANE wave 1 (1.12): the stairs down pass the kit rules and go down (treads darker going north), the glow pulses gold; Golem
@@ -915,13 +915,13 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
     const B = f.body, I = Number.isInteger;
     need(BODY ? obj(B) && I(B.x) && I(B.y) && I(B.w) && I(B.h) && B.x >= 0 && B.y >= 0 && B.w >= 1 && B.h >= 1 && B.x + B.w <= f.frameW && B.y + B.h <= f.frameH : B === undefined,
       `mapFoes ${id}: body ${JSON.stringify(B)} (with --body whole px, at least 1x1, inside the frame; none without)`);
-    // with the sheet's pixels at hand (pngSize gives { w, h, data }): exactly the box of the visible pixels of the idle frames
+    // with the sheet's pixels at hand (pngSize gives { w, h, data }): exactly the box of the opaque pixels of the idle frames
     const img = obj(B) && typeof f.sheet === 'string' && pngSize(f.sheet), A = obj(f.animations) ? f.animations : {};
     const idle = SE.MapFoes.DIRS.flatMap((d) => (own(A, `idle_${d}`) && Array.isArray(A[`idle_${d}`].frames) ? A[`idle_${d}`].frames : []));
     if (img && img.data && idle.length === SE.MapFoes.DIRS.length * SE.MapFoes.POSES.idle.frames.length && idle.every((r) => obj(r) && r.x >= 0 && r.y >= 0 && r.x + r.w <= img.w && r.y + r.h <= img.h)) {
       let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
-      for (const r of idle) for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) if (img.data[((r.y + y) * img.w + r.x + x) * 4 + 3] > 0) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
-      need(same(B, { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }), `mapFoes ${id}: body ${JSON.stringify(B)} is not the box of the visible idle pixels (x ${x0}..${x1}, y ${y0}..${y1})`);
+      for (const r of idle) for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) if (img.data[((r.y + y) * img.w + r.x + x) * 4 + 3] === 255) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+      need(same(B, { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }), `mapFoes ${id}: body ${JSON.stringify(B)} is not the box of the opaque idle pixels (x ${x0}..${x1}, y ${y0}..${y1})`);
     }
   }
   for (const [id, x] of Object.entries(man.fxSheets || {})) if (SE.VfxSheet.SHEETS[id]) {
@@ -2269,7 +2269,7 @@ console.log(`  foes: ${SE.Foes.BUILTIN.length} built-in (${Object.keys(SE.Foes.F
 console.log(`  environment: ${SE.Env.list.length} items, ${envFrames} frames; cave kit (opt-in): ${SE.Env.kits.cave.list.length} items, ${caveFrames} frames checked against the kit rules, ${caveMutations} render and ${manifestMutations} manifest mutations each caught; map walk: ${mapFrames} Lendir frames`);
 console.log(`  godot (1.11, --godot): cave rock and objects ${SE.EnvCave.extra.length} items, ${propFrames} frames checked against the prop rules, ${propMutations} render mutations each caught; ${GODOT_TILES.length} tiles and ${GODOT_OBJECTS.length} objects by the game's names (pixels tied to their items), sheet JSON copies, fx_sheet.gd and the 1.11 manifest: ${godotMutations} mutations each caught`);
 console.log(`  advanced classes (1.13): ${SE.Rpg.advancedList.length} classes (${SE.Rpg.advancedList.join(', ')}) = ${ADVANCED.frames} frames checked (every pose on 5 characters and examples/advanced.json, idle on every preset); exactly one head piece each (preset head pieces replaced), drawn on the head in every direction and size, face kept, only its own head piece drawing, nothing on the top row, Archmage in the stage 13 concept hat (pointed, wide brim, tall peak), the Mage's silhouette (XOR 0) in another colour (220/100+ px) on every character, Thief accents and key colours; 1.13 export (own weapon ok, gear refused, prototype names unknown) and sample; ${ADVANCED.mutations} mutations each caught`);
-console.log(`  map foe bodies (1.14, --body): ${BODYCHECK.foes} map foes and a bigger test slime checked against their visible idle pixels; ${BODYCHECK.mutations} mutations each caught; opt-in (1.11 and older exports unchanged)`);
+console.log(`  map foe bodies (1.14, --body): ${BODYCHECK.foes} map foes and a bigger test slime checked against their opaque idle pixels; ${BODYCHECK.mutations} mutations each caught; opt-in (1.11 and older exports unchanged)`);
 console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.0'))}, 1.1 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.1.json') || f.includes('1.1 rect'))}, 1.2 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.2') || f.includes('1.2 rect'))}, 1.3 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.3') || f.includes('1.3 rect'))}, 1.4 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.4') || f.includes('1.4 rect'))}, 1.5 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.5'))}, 1.6 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.6'))}, 1.7 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.7'))}, 1.8 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.8'))}, 1.9 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.9'))}, 1.11 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.11'))}, 1.12 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.12'))}, 1.13 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.13'))}, --hitbox valid=${!fails.some((f) => f.startsWith('manifest --hitbox'))} (default is ${(hitboxRatio * 100).toFixed(0)}% of its size), disk ${disk}`);
 console.log(`  checks: ${checks}, failed: ${fails.length}, time ${ms} ms`);
 console.log(fails.length ? 'RESULT: FAIL' : 'RESULT: PASS');
