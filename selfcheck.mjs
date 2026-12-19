@@ -632,6 +632,14 @@ let battleTurns = 0;
   threw = 0; try { SE.Battle.act(SE.Battle.create({ ...opt(), seed: 5 }), 'p0', 'meteor', 'p1'); } catch (e) { threw = 1; } need(threw, 'battle: an area skill aimed at an ally should throw');
   const fc = SE.Battle.act(SE.Battle.create({ ...opt(), seed: 5 }), 'p2', 'arrowrain');
   need(fc.all.length === 3 && fc.all.every((x) => x.parts.length === 3 && x.parts.reduce((a, c) => a + c, 0) === x.amount), 'battle: arrow rain should split each foe\'s damage over its 3 strikes');
+  // ELYVANE ults (wave 2): cahaya strikes every living foe once (its pillar's one impact), kebangkitan heals every living ally
+  // in two ticks (its ray's frames 10 and 11); a KO ally is skipped (reviving it is the game's logic)
+  const ely = () => { const t = opt(); SE.Skills.ELYVANE.forEach((s) => { t.skills[s.id] = s; }); t.party[0].skills = ['cahaya']; t.party[1].skills = ['kebangkitan']; return t; };
+  const ca = SE.Battle.act(SE.Battle.create({ ...ely(), seed: 5 }), 'p0', 'cahaya');
+  need(ca.all.map((x) => x.target).join() === 'e0,e1,e2' && ca.all.every((x) => x.amount > 0 && x.parts.length === 1), `battle: cahaya should strike e0, e1, e2 once each (${ca.all.map((x) => x.target)})`);
+  const kc = SE.Battle.create({ ...ely(), seed: 5 }); kc.units.forEach((x) => { if (x.side === 'party') x.hp = 40; }); kc.units.find((x) => x.key === 'p2').hp = 0;
+  const kb = SE.Battle.act(kc, 'p1', 'kebangkitan');
+  need(kb.all.map((x) => x.target).join() === 'p0,p1' && kb.all.every((x) => x.parts.length === 2 && x.parts[0] + x.parts[1] === x.amount) && kc.units.find((x) => x.key === 'p2').hp === 0, `battle: kebangkitan should heal p0 and p1 in two ticks and skip the KO p2 (${kb.all.map((x) => x.target)})`);
 }
 
 // the RPG Kit page (rpg.js) and the landing teaser (lab.js) carry a copy of the mascot from examples/farhan.json: keep them equal
@@ -1168,6 +1176,14 @@ let fxSheetPx = 0, fxMutations = 0, fxOwnFrames = 0;
     checks++; if (SE.Skills.validate(S).length || SE.Skills.BUILTIN.some((b) => b.id === S.id)) fail(`opt-in skill ${S.id}: invalid or also built-in`);
     checks++; if (!SE.VfxSheet.DEMO[S.id] || SE.VfxSheet.SHEETS[SE.VfxSheet.DEMO[S.id]].skill !== S.id) fail(`opt-in skill ${S.id}: no sheet effect for it`);
   }
+  // ELYVANE wave 2: the ults cahaya and kebangkitan, equal to examples/skills-elyvane.json, each with its own named-only sheet
+  const ely = JSON.parse(fs.readFileSync(path.join(HERE, 'skills/pixel-sprite-lab/examples/skills-elyvane.json'), 'utf8'));
+  checks++; if (JSON.stringify(ely) !== JSON.stringify(SE.Skills.ELYVANE) || ely.map((S) => S.id).join() !== 'cahaya,kebangkitan') fail('examples/skills-elyvane.json differs from SE.Skills.ELYVANE');
+  for (const S of SE.Skills.ELYVANE) {
+    const R = SE.VfxSheet.SHEETS[SE.VfxSheet.DEMO[S.id]];
+    checks++; if (SE.Skills.validate(S).length || SE.Skills.BUILTIN.concat(SE.Skills.OPTIN).some((b) => b.id === S.id)) fail(`ELYVANE skill ${S.id}: invalid or also built-in / opt-in`);
+    checks++; if (!R || R.skill !== S.id || !R.named || SE.VfxSheet.spells.includes(SE.VfxSheet.DEMO[S.id])) fail(`ELYVANE skill ${S.id}: needs its own named-only sheet effect`);
+  }
   for (const id of SE.VfxSheet.own) { const R = SE.VfxSheet.SHEETS[id]; checks++; if (!(R.ui ? R.skill === null : SE.Skills.byId(R.skill)) || !(R.vs ? SE.VfxSheet.SHEETS[R.vs] && SE.VfxSheet.SHEETS[R.vs].lib === 'pixelfx' : R.origin)) fail(`${id}: needs its skill preset and a pixelfx sheet to compare (vs) or an origin`); }
 }
 // foes (round A1): the frame rules as one checker, run on every built-in foe x pose x frame, then on renders broken one way each
@@ -1479,6 +1495,17 @@ function foeErrors(F, R) {
   // foe skills join a roster battle as "foe:<id>": a saved skill with a foe skill's id ("My Hantam" saved as hantam) is not
   // replaced in a roster battle, and without a roster the party menu hides nothing (as on main)
   need(rs.includes("m['foe:' + id] = FOE_SKILL[id]") && rs.includes("filter(function (id) { return id.indexOf('foe:') !== 0; })") && !/m\[id\] = FOE_SKILL\[id\]|!FOE_SKILL\[id\]/.test(rs) && SE.Foes.SKILLS.every((S) => SE.Skills.validate({ ...S, id: 'foe:' + S.id }).some((e) => e.startsWith('id:'))), 'rpg-skills.js: foe skills must sit under "foe:<id>" keys, apart from saved skills, and only those keys leave the party menu');
+  // an area skill on allies plays and heals on every ally also when its caster is the first of them (the page's own Action)
+  {
+    const { H } = require('./scripts/battle-node.cjs').load(''), L = H.battle; H.newBattle(5);
+    const { B, run } = H.fight(), p0 = B.units.find((x) => x.key === 'p0'); let act = null;
+    SE.Skills.ELYVANE.forEach((S) => { B.skills[S.id] = S; }); p0.skills = ['kebangkitan']; p0.hp = p0.shown = 30;
+    for (let t = 0; t < 60000 && !act; t += 50) { L.at = t; L.redraw(); p0.hp = run.act && run.act.unit === p0 ? p0.hp : 30; if (run.act && run.act.unit === p0) act = run.act; }
+    need(!!act && act.S.id === 'kebangkitan' && act.tg.length >= 2 && act.fxAts.length === act.tg.length && act.tg.every((T) => T.hitAt.length === 2), `rpg-skills.js: kebangkitan cast by the first ally should play on every ally (${act ? `${act.S.id}: ${act.fxAts.length} effects on ${act.tg.length} targets` : 'never cast'})`);
+  }
+  // ELYVANE wave 2: with "Sheet effects" on, the battle offers the ults with the opt-ins (warriors cahaya, wizards kebangkitan)
+  { const oc = /var OPT_CLASS = (\{.*\});/.exec(rs), cls = oc && JSON.parse(oc[1].replace(/'/g, '"').replace(/(\w+):/g, '"$1":'));
+    need(rs.includes('var OPT = SE.Skills.OPTIN.concat(SE.Skills.ELYVANE);') && /OPT\.every\(/.test(rs) && /if \(on\) OPT\.forEach\(/.test(rs) && !!cls && cls.warrior.includes('cahaya') && cls.wizard.includes('kebangkitan'), 'rpg-skills.js: the battle does not offer cahaya / kebangkitan with "Sheet effects" on'); }
   need(/if \(r\.heal && !S\.damage\.power\)/.test(rs) && !SE.Skills.BUILTIN.concat(SE.Skills.OPTIN).some((s) => s.damage.kind === 'heal' && !s.damage.power), 'rpg-skills.js: a buff-only heal (power 0) should show its status, and no built-in skill may take that path');
   need(/function numY\(V\) \{ if \(!V\.foe\) return V\.y - 52;/.test(rs) && /if \(!V\.foe\) return \{ x: V\.x, y: V\.y - 22 \};/.test(rs) && /: 22;/.test(rs) && /<option value="">Heroes<\/option>/.test(fs.readFileSync(path.join(HERE, 'rpg.html'), 'utf8')), 'rpg-skills.js: the default battle path changed (numbers, effect point, melee gap or the Heroes default)');
   // preset mistakes are refused, naming the field
@@ -2260,7 +2287,7 @@ console.log(`  foes: ${SE.Foes.BUILTIN.length} built-in (${Object.keys(SE.Foes.F
 console.log(`  environment: ${SE.Env.list.length} items, ${envFrames} frames; cave kit (opt-in): ${SE.Env.kits.cave.list.length} items, ${caveFrames} frames checked against the kit rules, ${caveMutations} render and ${manifestMutations} manifest mutations each caught; map walk: ${mapFrames} Lendir frames`);
 console.log(`  godot (1.11, --godot): cave rock and objects ${SE.EnvCave.extra.length} items, ${propFrames} frames checked against the prop rules, ${propMutations} render mutations each caught; ${GODOT_TILES.length} tiles and ${GODOT_OBJECTS.length} objects by the game's names (pixels tied to their items), sheet JSON copies, fx_sheet.gd and the 1.11 manifest: ${godotMutations} mutations each caught`);
 console.log(`  advanced classes (1.13): ${SE.Rpg.advancedList.length} classes (${SE.Rpg.advancedList.join(', ')}) = ${ADVANCED.frames} frames checked (every pose on 5 characters and examples/advanced.json, idle on every preset); exactly one head piece each (preset head pieces replaced), drawn on the head in every direction and size, face kept, only its own head piece drawing, nothing on the top row, Archmage in the stage 13 concept hat (pointed, wide brim, tall peak), the Mage's silhouette (XOR 0) in another colour (220/100+ px) on every character, Thief accents and key colours; 1.13 export (own weapon ok, gear refused, prototype names unknown) and sample; ${ADVANCED.mutations} mutations each caught`);
-console.log(`  ELYVANE wave 2 (GDD v0.5 6c): ${ELYVANE.variants} variant sheets (${ELYVANE.frames} frames) + Panah Api / Panah Es (the fire / ice arrows) = the GDD's 15, each its base's frames in the GDD's colour, named only; Lindungi icon (--icons, 1.15); ${ELYVANE.mutations} mutations each caught`);
+console.log(`  ELYVANE wave 2 (GDD v0.5 6c): ${ELYVANE.variants} variant sheets (${ELYVANE.frames} frames) + Panah Api / Panah Es (the fire / ice arrows) = the GDD's 15, each its base's frames in the GDD's colour, named only; Lindungi icon (--icons, 1.15); ${ELYVANE.effects} new effects (pilar-cahaya rises from the ground, sinar-turun comes down from above) for the cahaya / kebangkitan presets; ${ELYVANE.mutations} mutations each caught`);
 console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.0'))}, 1.1 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.1.json') || f.includes('1.1 rect'))}, 1.2 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.2') || f.includes('1.2 rect'))}, 1.3 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.3') || f.includes('1.3 rect'))}, 1.4 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.4') || f.includes('1.4 rect'))}, 1.5 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.5'))}, 1.6 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.6'))}, 1.7 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.7'))}, 1.8 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.8'))}, 1.9 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.9'))}, 1.11 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.11'))}, 1.12 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.12'))}, 1.13 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.13'))}, 1.15 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.15'))}, --hitbox valid=${!fails.some((f) => f.startsWith('manifest --hitbox'))} (default is ${(hitboxRatio * 100).toFixed(0)}% of its size), disk ${disk}`);
 console.log(`  checks: ${checks}, failed: ${fails.length}, time ${ms} ms`);
 console.log(fails.length ? 'RESULT: FAIL' : 'RESULT: PASS');

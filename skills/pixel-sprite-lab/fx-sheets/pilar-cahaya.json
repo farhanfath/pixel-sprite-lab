@@ -1,0 +1,284 @@
+{
+ "frames": [
+  {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 73,
+    "h": 143
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 73,
+    "y": 0,
+    "w": 73,
+    "h": 143
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 146,
+    "y": 0,
+    "w": 73,
+    "h": 143
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 219,
+    "y": 0,
+    "w": 73,
+    "h": 143
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 292,
+    "y": 0,
+    "w": 73,
+    "h": 143
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 365,
+    "y": 0,
+    "w": 73,
+    "h": 143
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 438,
+    "y": 0,
+    "w": 73,
+    "h": 143
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 143,
+    "w": 73,
+    "h": 143
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 73,
+    "y": 143,
+    "w": 73,
+    "h": 143
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "impact",
+     "x": 37,
+     "y": 131
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 146,
+    "y": 143,
+    "w": 73,
+    "h": 143
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 219,
+    "y": 143,
+    "w": 73,
+    "h": 143
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 292,
+    "y": 143,
+    "w": 73,
+    "h": 143
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 365,
+    "y": 143,
+    "w": 73,
+    "h": 143
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 438,
+    "y": 143,
+    "w": 73,
+    "h": 143
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 286,
+    "w": 73,
+    "h": 143
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 73,
+    "y": 286,
+    "w": 73,
+    "h": 143
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 146,
+    "y": 286,
+    "w": 73,
+    "h": 143
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 219,
+    "y": 286,
+    "w": 73,
+    "h": 143
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 292,
+    "y": 286,
+    "w": 73,
+    "h": 143
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 365,
+    "y": 286,
+    "w": 73,
+    "h": 143
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 438,
+    "y": 286,
+    "w": 73,
+    "h": 143
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 429,
+    "w": 73,
+    "h": 143
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 73,
+    "y": 429,
+    "w": 73,
+    "h": 143
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 146,
+    "y": 429,
+    "w": 73,
+    "h": 143
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "pilar-cahaya.png",
+  "size": {
+   "w": 511,
+   "h": 572
+  },
+  "frameTags": [
+   {
+    "name": "pilar-cahaya",
+    "from": 0,
+    "to": 23,
+    "direction": "forward"
+   }
+  ],
+  "sheet": {
+   "fps": 15,
+   "loop": false,
+   "frames": 24,
+   "frameSize": [
+    73,
+    143
+   ],
+   "pivot": [
+    37,
+    131
+   ],
+   "columns": 7
+  },
+  "spriteLab": {
+   "format": "pixel-sprite-vfx-sheet",
+   "version": 1,
+   "element": "gold",
+   "skill": "cahaya",
+   "ramp": [
+    "#44302e",
+    "#775731",
+    "#a27836",
+    "#d9a23a",
+    "#e7c37d",
+    "#fff3c0",
+    "#ffffff"
+   ],
+   "hitStop": 70,
+   "shake": {
+    "amp": 2,
+    "ms": 200
+   },
+   "source": {
+    "lib": "pixel-sprite-lab",
+    "generator": "skills/pixel-sprite-lab/fx-forge.mjs",
+    "effect": "pilar-cahaya",
+    "seed": 29,
+    "license": "MIT"
+   },
+   "sha1": "a4062503c62e93606f18bf067822d93f9736497f"
+  }
+ }
+}

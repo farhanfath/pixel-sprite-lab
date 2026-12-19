@@ -98,7 +98,8 @@
   function Action(S, caster, target, res, top, others) {
     var dir = caster.dir, sign = dir === 'right' ? 1 : -1, tgs = Array.isArray(target) ? target : [target], self = S.target === 'self' || tgs[0] === caster;
     var melee = S.trigger === 'hit' && !S.projectile && !self && !S.moves;
-    this.S = S; this.caster = caster; this.target = self ? caster : tgs[0]; this.tgts = self ? [caster] : tgs; this.res = res || {}; this.sign = sign;
+    // tgts stays whole when the caster is the first of an area skill's allies: it plays on every one of them
+    this.S = S; this.caster = caster; this.target = self ? caster : tgs[0]; this.tgts = S.target === 'self' ? [caster] : tgs; this.res = res || {}; this.sign = sign;
     this.p = caster.foe ? null : castPreset(caster.p, S);
     // melee: stop in front of the target; a foe is as wide as its frame, so a foe on either side keeps both bodies apart
     var gap = caster.foe || this.target.foe ? reach(caster) + reach(this.target) + 6 : 22;
@@ -619,14 +620,15 @@
     renderHud();
   }
   function battleSkillsChanged() { optIn(); renderMenu(); }
-  // the opt-in presets of the original sheet effects (SE.Skills.OPTIN): with "Sheet effects" on and their sheets loaded,
-  // warriors also know keris and wizards wayang; off, the battle has exactly its usual skills
-  var OPT_CLASS = { warrior: ['keris', 'flashcut'], wizard: ['wayang', 'meteor', 'blackhole'], archer: ['arrowrain'] };
+  // the opt-in presets of the original sheet effects (SE.Skills.OPTIN, and the ELYVANE ults cahaya and kebangkitan): with
+  // "Sheet effects" on and their sheets loaded, warriors also know keris and wizards wayang; off, the battle has exactly its usual skills
+  var OPT_CLASS = { warrior: ['keris', 'flashcut', 'cahaya'], wizard: ['wayang', 'meteor', 'blackhole', 'kebangkitan'], archer: ['arrowrain'] };
+  var OPT = SE.Skills.OPTIN.concat(SE.Skills.ELYVANE);
   function optIn() {
     if (!B) return;
-    var on = bt.sheets.checked && SE.Skills.OPTIN.every(function (S) { return K.Sheet.get(SE.VfxSheet.DEMO[S.id]); });
+    var on = bt.sheets.checked && OPT.every(function (S) { return K.Sheet.get(SE.VfxSheet.DEMO[S.id]); });
     B.skills = battleSkills();
-    if (on) SE.Skills.OPTIN.forEach(function (S) { B.skills[S.id] = S; });
+    if (on) OPT.forEach(function (S) { B.skills[S.id] = S; });
     B.units.forEach(function (u) {
       (u.p && OPT_CLASS[u.p.class] || []).forEach(function (id) {
         var i = u.skills.indexOf(id);
