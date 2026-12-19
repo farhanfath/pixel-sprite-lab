@@ -824,19 +824,43 @@ export const FORGE = {
 
 /* -> { png, json, frames } for a registry entry with lib 'spritelab': RGBA frames from the effect, the last two fading
    (the last one empty), cropped to the pixels used (+1 px), packed in a grid like the pixelfx renders. */
+// a variant (VfxSheet registry, R.of) of an engine effect (engine/vfx.js): its frames drawn in the element's colours, facing
+// right, each held round(ms / 67) sheet frames (at least 1), padded 1 px, then one empty frame (a one-shot ends empty).
+// Its strikes are the first sheet frame of each engine frame with an event. -> { W, H, pivot, raw, hits }
+function engineFrames(id, R) {
+  const E = SE.Vfx.EFFECTS[R.of], el = SE.VfxSheet.RAMPS[R.element] || R.element, raw = [], hits = [];
+  let W = 0, H = 0, pivot = null;
+  E.frames.forEach((ms, f) => {
+    const r = SE.Vfx.render(R.of, { element: el, size: R.size, dir: 'right', frame: f });
+    if (pivot && (pivot[0] !== r.anchor.x + 1 || pivot[1] !== r.anchor.y + 1)) throw new Error(`${id}: ${R.of} moves its anchor`);
+    W = r.w + 2; H = r.h + 2; pivot = [r.anchor.x + 1, r.anchor.y + 1];
+    const d = new Uint8Array(W * H * 4);
+    for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w * 4; x++) d[((y + 1) * W + 1) * 4 + x] = r.data[y * r.w * 4 + x];
+    if (r.events.length) hits.push(raw.length);
+    for (let k = Math.max(1, Math.round(ms / STEP)); k > 0; k--) raw.push(d);
+  });
+  raw.push(new Uint8Array(W * H * 4));
+  return { W, H, pivot, raw, hits: hits.length ? hits : [0] };  // no event (slash): it strikes on its first frame
+}
+
 export function forgeSheet(id) {
-  const R = SE.VfxSheet.SHEETS[id], D = FORGE[id];
-  if (!R || R.lib !== 'spritelab' || !D) throw new Error(`${id}: not an original sheet effect`);
-  const hexRamp = SE.VfxSheet.ramp(R.element), ramp = hexRamp.map(hex), rand = rng(D.seed), fx = D.make(rand, ramp);
-  const { W, H, pivot } = fx, n = D.n, raw = [];
-  let step = 0;
-  for (let i = 0; i < n; i++) {
-    const t = i / FPS;
-    for (; step < i * SUB; step++) fx.step(DT, step * DT);
-    const F = new Frame(W, H, ramp, i === n - 1 ? 0 : i === n - 2 ? 0.5 : 1);
-    fx.draw(F, t, i);
-    if (F.clip) throw new Error(`${id}: frame ${i} draws outside its ${W}x${H} canvas (at ${F.clip})`);
-    raw.push(F.composite(D.onSolid, D.q));
+  const R = SE.VfxSheet.SHEETS[id], D = FORGE[id] || (R && FORGE[R.of]), engine = R && R.variant && SE.Vfx.EFFECTS[R.of];
+  if (!R || R.lib !== 'spritelab' || !(D || engine)) throw new Error(`${id}: not an original sheet effect`);
+  const hexRamp = SE.VfxSheet.ramp(R.element), ramp = hexRamp.map(hex);
+  let W, H, pivot, n, raw = [], hits = new Set(R.hits), seed = 0;
+  if (engine) { const e = engineFrames(id, R); ({ W, H, pivot, raw } = e); n = raw.length; hits = new Set(e.hits); }
+  else {
+    // a variant of one of ours (R.of) is drawn by that effect, with its seed, in the variant's ramp
+    const fx = D.make(rng(D.seed), ramp); ({ W, H, pivot } = fx); n = D.n; seed = D.seed;
+    let step = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / FPS;
+      for (; step < i * SUB; step++) fx.step(DT, step * DT);
+      const F = new Frame(W, H, ramp, i === n - 1 ? 0 : i === n - 2 ? 0.5 : 1);
+      fx.draw(F, t, i);
+      if (F.clip) throw new Error(`${id}: frame ${i} draws outside its ${W}x${H} canvas (at ${F.clip})`);
+      raw.push(F.composite(D.onSolid, D.q));
+    }
   }
   // crop to the pixels any frame uses, 1 px clear on every side, the pivot inside
   let x0 = pivot[0], y0 = pivot[1], x1 = x0, y1 = y0;
@@ -854,7 +878,7 @@ export function forgeSheet(id) {
     frames.push(f);
   });
   const png = Buffer.from(SE.Atlas.encodePNG(SW, rows * h, sheet, (b) => zlib.deflateSync(b, { level: 9 })));
-  const preset = R.skill ? SE.Skills.byId(R.skill) : { hitStop: 0, shake: { amp: 0, ms: 0 } }, hits = new Set(R.hits);  // a UI sheet: no hit
+  const preset = R.skill ? SE.Skills.byId(R.skill) : { hitStop: 0, shake: { amp: 0, ms: 0 } };  // a UI sheet: no hit
   const json = {
     frames: raw.map((_, i) => ({ frame: { x: (i % cols) * w, y: Math.floor(i / cols) * h, w, h }, duration: STEP, ...(hits.has(i) && { events: [{ type: R.hit, x: pv[0], y: pv[1] }] }) })),
     meta: {
@@ -862,7 +886,8 @@ export function forgeSheet(id) {
       sheet: { fps: FPS, loop: false, frames: n, frameSize: [w, h], pivot: pv, columns: cols },
       spriteLab: {
         format: 'pixel-sprite-vfx-sheet', version: 1, element: R.element, skill: R.skill, ramp: hexRamp, hitStop: preset.hitStop, shake: { ...preset.shake },
-        source: { lib: 'pixel-sprite-lab', generator: 'skills/pixel-sprite-lab/fx-forge.mjs', effect: id, seed: D.seed, license: 'MIT' },
+        source: { lib: 'pixel-sprite-lab', generator: 'skills/pixel-sprite-lab/fx-forge.mjs', effect: id, seed, license: 'MIT' },
+        ...(R.variant && { variant: { of: R.of, ...(R.size === 'S' && { size: 'S' }), name: R.variant.name, class: R.variant.class } }),
         sha1: sha1(png)
       }
     }

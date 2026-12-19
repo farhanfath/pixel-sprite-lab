@@ -1,0 +1,220 @@
+{
+ "frames": [
+  {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 65,
+    "h": 57
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 65,
+    "y": 0,
+    "w": 65,
+    "h": 57
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "impact",
+     "x": 31,
+     "y": 49
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 130,
+    "y": 0,
+    "w": 65,
+    "h": 57
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 195,
+    "y": 0,
+    "w": 65,
+    "h": 57
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "impact",
+     "x": 31,
+     "y": 49
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 57,
+    "w": 65,
+    "h": 57
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 65,
+    "y": 57,
+    "w": 65,
+    "h": 57
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "impact",
+     "x": 31,
+     "y": 49
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 130,
+    "y": 57,
+    "w": 65,
+    "h": 57
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 195,
+    "y": 57,
+    "w": 65,
+    "h": 57
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "impact",
+     "x": 31,
+     "y": 49
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 114,
+    "w": 65,
+    "h": 57
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 65,
+    "y": 114,
+    "w": 65,
+    "h": 57
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 130,
+    "y": 114,
+    "w": 65,
+    "h": 57
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 195,
+    "y": 114,
+    "w": 65,
+    "h": 57
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 171,
+    "w": 65,
+    "h": 57
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 65,
+    "y": 171,
+    "w": 65,
+    "h": 57
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "badai-pedang.png",
+  "size": {
+   "w": 260,
+   "h": 228
+  },
+  "frameTags": [
+   {
+    "name": "badai-pedang",
+    "from": 0,
+    "to": 13,
+    "direction": "forward"
+   }
+  ],
+  "sheet": {
+   "fps": 15,
+   "loop": false,
+   "frames": 14,
+   "frameSize": [
+    65,
+    57
+   ],
+   "pivot": [
+    31,
+    49
+   ],
+   "columns": 4
+  },
+  "spriteLab": {
+   "format": "pixel-sprite-vfx-sheet",
+   "version": 1,
+   "element": "blood",
+   "skill": "flashcut",
+   "ramp": [
+    "#3e172c",
+    "#671c2b",
+    "#8b202d",
+    "#b8262e",
+    "#d27575",
+    "#ffb09a",
+    "#ffffff"
+   ],
+   "hitStop": 50,
+   "shake": {
+    "amp": 1,
+    "ms": 100
+   },
+   "source": {
+    "lib": "pixel-sprite-lab",
+    "generator": "skills/pixel-sprite-lab/fx-forge.mjs",
+    "effect": "badai-pedang",
+    "seed": 13,
+    "license": "MIT"
+   },
+   "variant": {
+    "of": "flash-cut",
+    "name": "Badai Pedang",
+    "class": "berserker"
+   },
+   "sha1": "50ca393fdbcb828d0dd412d1a688d43f231338ad"
+  }
+ }
+}

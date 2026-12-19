@@ -52,3 +52,10 @@ jobs:
           ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --floors --vfx none --out bad
           test ! -e bad
           node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --fx-sheets all --vfx none --out all && test ! -e all/fx-sheets/level-up.png && grep -q '"minorVersion": 8' all/manifest.json
+      - name: skill CLI exports the ELYVANE wave 2 opt-ins (variants by name, --icons 1.15)
+        run: |
+          cd "$RUNNER_TEMP"
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --fx-sheets tebasan-suci,badai-pedang,curi --icons all --vfx none --godot --out w2
+          test -s w2/fx-sheets/badai-pedang.png && test -s w2/icons-skill.png && grep -q '"minorVersion": 15' w2/manifest.json && grep -q '"lindungi"' w2/manifest.json && grep -q '"at": "contact"' w2/fx-sheets/curi.json
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --fx-sheets tebasan-suci --vfx none --out w2plain && grep -q '"minorVersion": 8' w2plain/manifest.json && test ! -e w2plain/icons-skill.png
+          ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --icons constructor --out bad

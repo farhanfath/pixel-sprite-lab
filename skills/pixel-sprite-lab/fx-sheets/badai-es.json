@@ -1,0 +1,163 @@
+{
+ "frames": [
+  {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 31,
+    "h": 26
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 31,
+    "y": 0,
+    "w": 31,
+    "h": 26
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 62,
+    "y": 0,
+    "w": 31,
+    "h": 26
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "impact",
+     "x": 16,
+     "y": 22
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 26,
+    "w": 31,
+    "h": 26
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 31,
+    "y": 26,
+    "w": 31,
+    "h": 26
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 62,
+    "y": 26,
+    "w": 31,
+    "h": 26
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 52,
+    "w": 31,
+    "h": 26
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 31,
+    "y": 52,
+    "w": 31,
+    "h": 26
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 62,
+    "y": 52,
+    "w": 31,
+    "h": 26
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 78,
+    "w": 31,
+    "h": 26
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "badai-es.png",
+  "size": {
+   "w": 93,
+   "h": 104
+  },
+  "frameTags": [
+   {
+    "name": "badai-es",
+    "from": 0,
+    "to": 9,
+    "direction": "forward"
+   }
+  ],
+  "sheet": {
+   "fps": 15,
+   "loop": false,
+   "frames": 10,
+   "frameSize": [
+    31,
+    26
+   ],
+   "pivot": [
+    16,
+    22
+   ],
+   "columns": 3
+  },
+  "spriteLab": {
+   "format": "pixel-sprite-vfx-sheet",
+   "version": 1,
+   "element": "ice",
+   "skill": "icespike",
+   "ramp": [
+    "#282e4e",
+    "#35537c",
+    "#4172a3",
+    "#4f9ad6",
+    "#90bedf",
+    "#e4f7ff",
+    "#ffffff"
+   ],
+   "hitStop": 90,
+   "shake": {
+    "amp": 1,
+    "ms": 160
+   },
+   "source": {
+    "lib": "pixel-sprite-lab",
+    "generator": "skills/pixel-sprite-lab/fx-forge.mjs",
+    "effect": "badai-es",
+    "seed": 0,
+    "license": "MIT"
+   },
+   "variant": {
+    "of": "icespike",
+    "name": "Badai Es",
+    "class": "archmage"
+   },
+   "sha1": "ebf945305e99e69778bf7e04122ae0e86b411112"
+  }
+ }
+}

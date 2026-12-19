@@ -1,0 +1,136 @@
+{
+ "frames": [
+  {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 24,
+    "y": 0,
+    "w": 24,
+    "h": 63
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "impact",
+     "x": 12,
+     "y": 59
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 48,
+    "y": 0,
+    "w": 24,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 72,
+    "y": 0,
+    "w": 24,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 96,
+    "y": 0,
+    "w": 24,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 63,
+    "w": 24,
+    "h": 63
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 24,
+    "y": 63,
+    "w": 24,
+    "h": 63
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "rantai-petir.png",
+  "size": {
+   "w": 120,
+   "h": 126
+  },
+  "frameTags": [
+   {
+    "name": "rantai-petir",
+    "from": 0,
+    "to": 6,
+    "direction": "forward"
+   }
+  ],
+  "sheet": {
+   "fps": 15,
+   "loop": false,
+   "frames": 7,
+   "frameSize": [
+    24,
+    63
+   ],
+   "pivot": [
+    12,
+    59
+   ],
+   "columns": 5
+  },
+  "spriteLab": {
+   "format": "pixel-sprite-vfx-sheet",
+   "version": 1,
+   "element": "electric",
+   "skill": "thunder",
+   "ramp": [
+    "#44342e",
+    "#776031",
+    "#a28436",
+    "#d9b43a",
+    "#e7cf7d",
+    "#fffbe0",
+    "#ffffff"
+   ],
+   "hitStop": 110,
+   "shake": {
+    "amp": 3,
+    "ms": 260
+   },
+   "source": {
+    "lib": "pixel-sprite-lab",
+    "generator": "skills/pixel-sprite-lab/fx-forge.mjs",
+    "effect": "rantai-petir",
+    "seed": 0,
+    "license": "MIT"
+   },
+   "variant": {
+    "of": "thunder",
+    "name": "Rantai Petir",
+    "class": "archmage"
+   },
+   "sha1": "28703502dd5e0b4e205a7ba17ace3d8d60d9e3db"
+  }
+ }
+}
