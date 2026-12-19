@@ -157,6 +157,53 @@ export function checkElyvane(T) {
   MUT.push(['icons on a 1.13 manifest', vErrors({ ...ic.manifest, minorVersion: 13 }, dims(ic), 0).join()]);
   // a variant sheet broken the way checkSheet guards (ramp of its base, not its own)
   { const s = readSheet('tebasan-darah'), c = { ...s, json: JSON.parse(JSON.stringify(s.json)) }; c.json.meta.spriteLab.ramp = VS.ramp('#d3dae3'); MUT.push(['variant ramp of its base', checkSheet(c, null).join()]); }
+
+  /* ---------- two new effects: pilar-cahaya (cahaya) and sinar-turun (kebangkitan) ---------- */
+  // a sheet as alpha planes, one per frame (w x h, measured from the pivot [px, py])
+  const planes = (sh) => sh.json.frames.map((f) => { const r = f.frame, A = new Uint8Array(r.w * r.h); for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) A[y * r.w + x] = sh.img.data[((r.y + y) * sh.img.w + r.x + x) * 4 + 3]; return A; });
+  const shape = (sh) => { const [w, h] = sh.json.meta.sheet.frameSize, [px, py] = sh.json.meta.sheet.pivot; return { w, h, px, py, F: planes(sh), hit: sh.json.frames.findIndex((f) => f.events) }; };
+  const top = (S, A) => { for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) if (A[y * S.w + x] >= 128) return y; return S.h; };
+  const bottom = (S, A) => { for (let y = S.h - 1; y >= 0; y--) for (let x = 0; x < S.w; x++) if (A[y * S.w + x] >= 128) return y; return -1; };
+  // solid from the ground up to y0 at the pivot's x (within 3 px): one unbroken column
+  const column = (S, A, y0) => { for (let y = S.py - 2; y >= y0; y--) { let k = 0; for (let x = S.px - 3; x <= S.px + 3; x++) if (A[y * S.w + x] >= 128) k++; if (!k) return y; } return null; };
+  // the pillar rises from the ground: nothing higher than 64 px above the feet before the hit (the seal and its thread), on the
+  // hit frame an unbroken column at the pivot from the ground through three quarters of the height above it
+  function rulePillar(S) {
+    if (S.hit < 1) return 'no hit frame';
+    for (let i = 0; i < S.hit; i++) if (top(S, S.F[i]) < S.py - 64) return `frame ${i}: light high above the ground before the column`;
+    const gap = column(S, S.F[S.hit], Math.round(S.py * 0.25));
+    return gap === null ? '' : `hit frame ${S.hit}: no column from the ground at the pivot (gap at y ${gap})`;
+  }
+  // the ray comes down: the first frame is only the halo high above (top quarter), the light's lowest pixel never rises before
+  // the hit, and on the hit frame it reaches the feet as one unbroken ray at the pivot
+  function ruleRay(S) {
+    if (S.hit < 1) return 'no hit frame';
+    if (bottom(S, S.F[0]) > S.py * 0.25) return 'frame 0: not a halo high above';
+    for (let i = 1; i <= S.hit; i++) if (bottom(S, S.F[i]) < bottom(S, S.F[i - 1])) return `frame ${i}: the ray goes back up before the hit`;
+    if (bottom(S, S.F[S.hit]) < S.py - 3) return `hit frame ${S.hit}: the ray does not reach the feet`;
+    const gap = column(S, S.F[S.hit], Math.round(S.py * 0.25));
+    return gap === null ? '' : `hit frame ${S.hit}: the ray is broken at y ${gap}`;
+  }
+  const PIL = shape(readSheet('pilar-cahaya')), RAY = shape(readSheet('sinar-turun'));
+  need(rulePillar(PIL) === '', `pilar-cahaya: ${rulePillar(PIL)}`);
+  need(ruleRay(RAY) === '', `sinar-turun: ${ruleRay(RAY)}`);
+  // both named only, each the sheet of its ELYVANE preset (DEMO), exported by name with that preset: 8 (11 with --godot)
+  const NEW = ['pilar-cahaya', 'sinar-turun'], ely = Object.fromEntries(SE.Skills.ELYVANE.map((S) => [S.id, S]));
+  const nx = buildAll([], [], undefined, ely, parseFxSheets(NEW.join())), ng = buildAll([], [], undefined, ely, parseFxSheets(NEW.join()), null, null, null, true);
+  need(NEW.every((id) => VS.SHEETS[id].named && !VS.spells.includes(id) && !parseFxSheets('all').includes(id) && VS.DEMO[VS.SHEETS[id].skill] === id && SE.Skills.ELYVANE.some((S) => S.id === VS.SHEETS[id].skill)), 'pilar-cahaya / sinar-turun: named only, the sheets of cahaya / kebangkitan');
+  need(nx.manifest.minorVersion === 8 && ng.manifest.minorVersion === 11 && Object.keys(ng.manifest.fxSheets).join() === NEW.join() && NEW.every((id) => ng.sounds[`fx-sheets/${id}.png`].equals(readSheet(id).png)), `new effects export: version ${nx.manifest.minorVersion}/${ng.manifest.minorVersion}, sheets exact`);
+  const ndims = (rel) => (ng.files[rel] ? { w: ng.files[rel].w, h: ng.files[rel].h } : ng.sounds[rel] ? { w: ng.sounds[rel].readUInt32BE(16), h: ng.sounds[rel].readUInt32BE(20) } : null);
+  need(vErrors(ng.manifest, ndims, 0).length === 0, `new effects export: ${vErrors(ng.manifest, ndims, 0).join('; ')}`);
+  // mutants: each rule shown failing
+  const mut = (S, f) => ({ ...S, F: f(S.F.map((A) => Uint8Array.from(A))) });
+  const flipV = (S) => (F) => F.map((A) => { const B = new Uint8Array(A.length); for (let y = 0; y < S.h; y++) B.set(A.subarray(y * S.w, (y + 1) * S.w), (S.h - 1 - y) * S.w); return B; });
+  const shiftX = (S, i, d) => (F) => { const A = F[i], B = new Uint8Array(A.length); for (let y = 0; y < S.h; y++) for (let x = 0; x + d < S.w; x++) B[y * S.w + x + d] = A[y * S.w + x]; F[i] = B; return F; };
+  MUT.push(['pillar falls from the sky (flipped)', rulePillar(mut(PIL, flipV(PIL)))]);
+  MUT.push(['pillar beside the foe (hit frame 12 px off)', rulePillar(mut(PIL, shiftX(PIL, PIL.hit, 12)))]);
+  MUT.push(['pillar a frame late (hit frame empty)', rulePillar(mut(PIL, (F) => { F[PIL.hit] = new Uint8Array(F[0].length); return F; }))]);
+  MUT.push(['ray rises from the ground (flipped)', ruleRay(mut(RAY, flipV(RAY)))]);
+  MUT.push(['ray played backwards', ruleRay(mut(RAY, (F) => F.slice().reverse()))]);
+  MUT.push(['ray stops short of the feet', ruleRay(mut(RAY, (F) => { const A = F[RAY.hit]; A.fill(0, (RAY.py - 20) * RAY.w); return F; }))]);
   for (const [what, err] of MUT) { mutations++; need(!!err, `elyvane mutation not caught: ${what}`); }
-  return { frames, mutations, variants: VS.variants.length };
+  return { frames, mutations, variants: VS.variants.length, effects: NEW.length };
 }
