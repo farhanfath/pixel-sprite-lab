@@ -132,7 +132,7 @@ export function checkElyvane(T) {
   need(threw === 3, '--icons: unknown groups (and prototype names, and none) refused');
 
   // with --body (1.14), --floors and an advanced class: 1.15 with both blocks, the --body export plus the icons, also from the command line
-  const ONE = path.join(HERE, 'skills/pixel-sprite-lab/examples/farhan.json'), hero = withClass(loadChars(ONE), 'thief');
+  const one = loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples/farhan.json')).slice(0, 1), hero = withClass(one, 'thief');
   const combo = (body, icons) => buildAll(hero, parseVfx('none'), undefined, null, null, null, null, parseMapFoes('builtin'), true, true, body, icons);
   const bi = combo(true, parseIcons('all')), bo = combo(true, null), io = combo(false, parseIcons('all'));
   need(bi.manifest.minorVersion === 15 && bo.manifest.minorVersion === 14 && io.manifest.minorVersion === 15, `--body and --icons 1.15, --body 1.14, --icons 1.15 (an advanced class in each): ${[bi, bo, io].map((b) => b.manifest.minorVersion).join()}`);
@@ -142,7 +142,8 @@ export function checkElyvane(T) {
   const biErr = vErrors(bi.manifest, (rel) => bi.files[rel] || null, hero.length);
   need(biErr.length === 0, `--body --icons manifest: ${biErr.slice(0, 3).join('; ')}`);
   const out = path.join(os.tmpdir(), `psl-icons-${process.pid}`);
-  const cli = spawnSync(process.execPath, [path.join(HERE, 'skills/pixel-sprite-lab/export-sheet.mjs'), '--chars', ONE, '--class', 'thief', '--vfx', 'none', '--map-foes', 'builtin', '--godot', '--floors', '--body', '--icons', 'all', '--out', out], { cwd: os.tmpdir(), encoding: 'utf8' });
+  fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, 'hero.json'), JSON.stringify(one));
+  const cli = spawnSync(process.execPath, [path.join(HERE, 'skills/pixel-sprite-lab/export-sheet.mjs'), '--chars', path.join(out, 'hero.json'), '--class', 'thief', '--vfx', 'none', '--map-foes', 'builtin', '--godot', '--floors', '--body', '--icons', 'all', '--out', out], { cwd: os.tmpdir(), encoding: 'utf8' });
   need(cli.status === 0 && fs.existsSync(path.join(out, 'icons-skill.png')) && JSON.stringify(JSON.parse(fs.readFileSync(path.join(out, 'manifest.json'), 'utf8'))) === JSON.stringify(bi.manifest), `--body --icons from the command line: not the same manifest (exit ${cli.status} ${cli.stderr})`);
   fs.rmSync(out, { recursive: true, force: true });
 
