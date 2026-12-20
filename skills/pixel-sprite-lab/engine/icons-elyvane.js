@@ -1,7 +1,7 @@
 /* Sprite Lab — icons-elyvane.js (manifest 1.16, opt-in by name: --icons weapon,armor,accessory,node; never in "all")
  * ELYVANE wave 2 icons (GDD v0.5 sections 6 and 7), 16x16, original. Ids are the game's own: groups weapon, armor and accessory hold
  * data/equipment.json's items by slot; node holds every node of data/skill_tree.json, plus fireball and arrow (the skills two upgrades
- * grow from) and the "+" mark. An upgrade is its skill's icon with that mark; node.lindungi is skill.lindungi.
+ * grow from) and plus, a "+" on its own. An upgrade is its skill's icon with a smaller "+" on a plate; node.lindungi is skill.lindungi.
  * An icon is a 14x14 pixel map (the outer pixel is left for the outline): one letter = one part, shaded by the engine; a digit after
  * the colour name is a fixed ramp step. Loaded after icons.js.
  */
@@ -146,9 +146,9 @@
   var HEAL = px('g=green w=white4 l=leaf',
     '.....gggg.....', '.....gwwg.....', '.....gwwg..l..', '.....gwwg.lll.', '.gggggwwggggg.', '.gwwwwwwwwwwg.', '.gwwwwwwwwwwg.',
     '.gggggwwggggg.', '.....gwwg.....', '..l..gwwg.....', '.lll.gwwg.....', '..l..gggg.....');
-  var ARROW = px('s=steel w=wood f=white r=red',
-    '........ssssss', '.........sssss', '..........ssss', '.........wssss', '........ww.sss', '.......ww...ss', '......ww......',
-    '.....ww.......', '.f..ww........', '.ffww.........', '.ffwff........', 'ffwffff.......', 'fwrrr.........', 'wrr...........');
+  var ARROW = px('s=steel w=cord f=white',
+    '............ss', '.........sssss', '.......ssssss.', '........sssss.', '.........ssss.', '.......wwsss..', '......ww...s..',
+    '.....ww.......', '....ww........', '..ffw.........', '.ffwf.........', 'ffwff.........', '.wff..........', 'w.f...........');
   var POISON = px('p=poison v=violet',
     '...vvvv.vvv...', '..vvvvvvvvvv..', '.vvvvvvvvvvvv.', '.vvvvvvvvvvvv.', '..vvvvvvvvvv..', '', '..p.......p...',
     '.ppp..p..ppp..', '.ppp.ppp.ppp..', '..p..ppp..p...', '......p.......', '', '..pppppppppp..', '.pppppppppppp.');

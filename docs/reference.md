@@ -275,9 +275,9 @@ The GDD's 15 skill variants are an existing effect in another colour (or the sam
 | `weapon` | 12 | `pedang_besi`, `pedang_baja`, `pedang_lumut`, `keris_naga`; `tongkat_kayu`, `tongkat_kristal`, `tongkat_akar`, `tongkat_naga`; `busur_kayu`, `busur_tanduk`, `busur_gua`, `busur_taring` (`data/equipment.json`) |
 | `armor` | 12 | `zirah_1` to `zirah_4`, `jubah_1` to `jubah_4`, `baju_kulit_1` to `baju_kulit_4`: one cut per class, each tier its own materials and ornament |
 | `accessory` | 5 | `jimat_es`, `sabuk_tenaga`, `gunungan_kecil`, `cincin_lumut`, `kalung_taring` |
-| `node` | 51 | the 48 nodes of `data/skill_tree.json`, plus `fireball` and `arrow` (start skills two upgrades grow from) and `plus` |
+| `node` | 51 | the 48 nodes of `data/skill_tree.json`, plus `fireball` and `arrow` (start skills two upgrades grow from) and `plus` (a plus sign standing alone, larger than the one on an upgrade and without its plate) |
 
-So 45 different node icons and the mark (the game's count): the five upgrades (`keris_plus`, `fireball_plus`, `heal_plus`, `arrow_plus`, `racun_pekat`) are their skill's icon with a "+" on a dark plate in the bottom right corner, and `node.lindungi` is `skill.lindungi`. Draw them at whole-number scales with nearest filtering on a dark panel.
+So 45 different node icons and `plus` (the game's count): the five upgrades (`keris_plus`, `fireball_plus`, `heal_plus`, `arrow_plus`, `racun_pekat`) are their skill's icon with a "+" on a dark plate in the bottom right corner, and `node.lindungi` is `skill.lindungi`. Draw them at whole-number scales with nearest filtering on a dark panel.
 
 #### Desa Watu (1.16, `--village`)
 
