@@ -29,9 +29,10 @@ const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] 
   --skills skill presets ("pixel-sprite-skill" v1: one object or an array) to check and copy into manifest.skills;
            "builtin" copies the ${SE.Skills.BUILTIN.length} built-in presets. A preset that fails the check stops the export.
            Also writes each skill's and status's procedural sounds to sfx/*.wav (16-bit PCM mono, 44.1 kHz) and manifest.sfx.
-  --fx-sheets  sheet effects, opt-in: "all" (the spell effects: ${SE.VfxSheet.spells.join(', ')}) or a comma list of any of them
-           or ${SE.VfxSheet.list.filter((id) => SE.VfxSheet.SHEETS[id].ui).join(', ')} (a UI effect with no hit, only by name: 1.12).
-           Our own: ${SE.VfxSheet.own.join(', ')}; the rest are rendered from pixelfx (MIT).
+  --fx-sheets  sheet effects, opt-in: "all" (the spell effects: ${SE.VfxSheet.spells.join(', ')}) or a comma list of any of them.
+           Only by name, never in "all": ${SE.VfxSheet.list.filter((id) => SE.VfxSheet.SHEETS[id].ui).join(', ')} (a UI effect with no hit: 1.12), ${SE.VfxSheet.list.filter((id) => SE.VfxSheet.SHEETS[id].named && !SE.VfxSheet.SHEETS[id].variant).join(', ')}
+           and the ELYVANE skill variants (an effect in another colour): ${SE.VfxSheet.variants.join(', ')}.
+           Rendered from pixelfx (MIT): ${SE.VfxSheet.pixelfx.join(', ')}; the rest are our own.
            Copies fx-sheets/<id>.png and <id>.json (the sheet JSON docs/godot/fx_sheet.gd reads, with meta.spriteLab.at) (and
            fx-sheets/NOTICE.md with any pixelfx sheet: keep it with them) and adds manifest.fxSheets.
   --foes   non-human foes ("pixel-sprite-foe" v1: one object or an array), opt-in; "builtin" = ${SE.Foes.list.join(', ')}.

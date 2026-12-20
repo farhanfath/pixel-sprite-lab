@@ -153,12 +153,12 @@
   <section id="ownfx" class="card">
     <div class="sec-head">
       <h2>Original effects</h2>
-      <p>Our own sheet effects, drawn by Sprite Lab's effect forge (<code>fx-forge.mjs</code>): crisp pixels in the element's ramp with ordered dithering, an additive light layer for glow, seeded particles stepped at 60 Hz, timed to the skill preset's hit. The fireball blast stands next to the pixelfx sheet it is measured against (left pixelfx, right ours); the keris and the wayang effects are not in any effect library, and neither are the four round-5 moves: <code>meteor-rain</code> (on every foe in turn), <code>flash-cut</code> (four cuts from the points the warrior blinks to), <code>arrow-rain</code> (a volley on every foe) and <code>black-hole</code> (once on the foes' middle, pulling them in). 15 fps, 1:1, facing right, first hits together, at a training dummy. They load when you reach this section; in the battle, <b>Sheet effects</b> uses them and gives warriors <code>keris</code> and <code>flashcut</code>, wizards <code>wayang</code>, <code>meteor</code> and <code>blackhole</code>, archers <code>arrowrain</code>.</p>
+      <p>Our own sheet effects, drawn by Sprite Lab's effect forge (<code>fx-forge.mjs</code>): crisp pixels in the element's ramp with ordered dithering, an additive light layer for glow, seeded particles stepped at 60 Hz, timed to the skill preset's hit. The fireball blast stands next to the pixelfx sheet it is measured against (left pixelfx, right ours); the keris and the wayang effects are not in any effect library, and neither are the four round-5 moves: <code>meteor-rain</code> (on every foe in turn), <code>flash-cut</code> (four cuts from the points the warrior blinks to), <code>arrow-rain</code> (a volley on every foe) and <code>black-hole</code> (once on the foes' middle, pulling them in). <code>level-up</code> is a UI effect over the hero; <code>pilar-cahaya</code> and <code>sinar-turun</code> go with the ELYVANE ultimates. The ELYVANE skill variants are some of these effects and the engine's in other colours, so they are not shown again. 15 fps, 1:1, facing right, first hits together, at a training dummy. They load when you reach this section; in the battle, <b>Sheet effects</b> uses them and gives warriors <code>keris</code>, <code>flashcut</code> and <code>cahaya</code>, wizards <code>wayang</code>, <code>meteor</code>, <code>blackhole</code> and <code>kebangkitan</code>, archers <code>arrowrain</code>.</p>
     </div>
     <div class="bt-bar sh-bar"><div class="field field-inline"><span id="lblOwnBlend">Blend</span><div class="seg seg-inline" id="segOwnBlend" role="group" aria-labelledby="lblOwnBlend"></div></div></div>
     <p class="stage-cap" id="ownNote" aria-live="polite"></p>
     <div class="fx-grid" id="ownGrid"></div>
-    <p class="sh-credit">Original work, MIT like the rest of Sprite Lab: no third-party code or notice. Export them with <code>--fx-sheets</code>; their presets are in <code>examples/skills-sheets.json</code>.</p>
+    <p class="sh-credit">Original work, MIT like the rest of Sprite Lab: no third-party code or notice. Export them with <code>--fx-sheets</code>; their presets are in <code>examples/skills-sheets.json</code> and <code>examples/skills-elyvane.json</code>.</p>
   </section>
 
   <section id="sheets" class="card">
@@ -212,7 +212,7 @@ node skills/pixel-sprite-lab/export-sheet.mjs --class warrior --vfx fire,ice --o
 <script src="skills/pixel-sprite-lab/engine/foes.js?v=dc755823"></script>
 <script src="skills/pixel-sprite-lab/presets.js?v=4446af15"></script>
 <script src="rpg.js?v=e8290e41"></script>
-<script src="rpg-sheets.js?v=6122d3e8"></script>
+<script src="rpg-sheets.js?v=6e26ff0d"></script>
 <script src="rpg-skills.js?v=b5ba282d"></script>
 </body>
 </html>

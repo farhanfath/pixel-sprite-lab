@@ -61,6 +61,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { buildAll, loadChars, loadSkills, loadFoes, foeIds, parseVfx, parseFxSheets, parseEnvKits, parseMapFoes, parseIcons, withClass, SIZES, DEFAULT_VFX } from './skills/pixel-sprite-lab/export-sheet.mjs';
 import os from 'node:os';
+import vm from 'node:vm';
 import { spawnSync } from 'node:child_process';
 import { readSheet, checkSheet, sha1, DIR as FX_DIR } from './skills/pixel-sprite-lab/fx-sheets.mjs';
 import { forgeSheet } from './skills/pixel-sprite-lab/fx-forge.mjs';
@@ -682,6 +683,35 @@ for (const page of ['index.html', 'rpg.html', 'foes.html', 'map.html']) {
     checks++; if (v !== want) fail(`${page}: ${file}?v=${v || '(none)'} should be ?v=${want} (run npm run stamp)`);
   }
   checks++; const nav = navErrors(html, page); if (nav) fail(`${page}: ${nav}`);
+}
+
+// the RPG Kit's two sheet galleries: the page's own rpg-sheets.js in a stand-in page. Every effect gets its figure, no caption says
+// undefined or null, nothing is drawn with an error, and no sheet is fetched that is not shown (the variants are not)
+async function galleryErrors(src) {
+  const E = [], asked = [], els = {}, VS = SE.VfxSheet, ctx = new Proxy({}, { get: () => () => {}, set: () => true });
+  const el = () => { const n = { children: [], dataset: {}, textContent: '', innerHTML: '', setAttribute() {}, addEventListener() {}, appendChild(c) { n.children.push(c); }, getContext: () => ctx }; return n; };
+  const K = { SE: { ...SE, VfxSheet: { ...VS, load: async (id) => { asked.push(id); return { id, img: {}, json: JSON.parse(fs.readFileSync(path.join(FX_DIR, `${id}.json`), 'utf8')) }; } } }, still: false, dummy: {}, total: (fr) => fr.reduce((a, b) => a + b, 0), frameIn: () => 0,
+    fxSprite: (fx, element, dir, frame) => ({ meta: SE.Vfx.render(fx, { element, size: 'L', dir, frame }) }), loop: (_, draw) => { [0, 500, 1500].forEach(draw); return {}; } };
+  vm.runInNewContext(src, { window: { RpgKit: K }, document: { getElementById: (id) => (els[id] = els[id] || el()), createElement: el }, Promise });
+  await new Promise((ok) => setImmediate(ok));
+  const shown = new Set();
+  for (const [grid, note, want] of [['sheetGrid', 'sheetNote', VS.pixelfx], ['ownGrid', 'ownNote', VS.own.filter((id) => !VS.SHEETS[id].variant)]]) {
+    const caps = els[grid].children.map((f) => f.children[1].innerHTML), ids = caps.map((c) => (/<b>([^<]+)<\/b>/.exec(c) || [])[1]);
+    want.forEach((id) => { shown.add(id); if (VS.SHEETS[id].vs) shown.add(VS.SHEETS[id].vs); });
+    if (ids.join() !== want.join() || els[note].textContent) E.push(`${grid}: ${ids.length} of ${want.length} effects shown (${els[note].textContent || ids.join()})`);
+    caps.forEach((c, i) => { if (/\b(undefined|null|NaN)\b/.test(c)) E.push(`${grid}: the caption of ${ids[i]} says ${/\b(undefined|null|NaN)\b/.exec(c)[0]}`); });
+    const ray = caps[ids.indexOf('sinar-turun')]; if (ray && !ray.includes('every ally')) E.push(`${grid}: sinar-turun heals every ally, its caption does not say so`);
+  }
+  const extra = [...new Set(asked)].filter((id) => !shown.has(id)); if (extra.length) E.push(`fetches sheets it does not show: ${extra.join(', ')}`);
+  return E;
+}
+{
+  const src = fs.readFileSync(path.join(HERE, 'rpg-sheets.js'), 'utf8'), E = await galleryErrors(src);
+  checks++; if (E.length) fail(`rpg-sheets.js: ${E.join('; ')}`);
+  for (const [what, a, b, re] of [['a UI sheet read as a skill', "(S ? ' · for <code>' + S.id + '</code>' + (SE", "(true ? ' · for <code>' + S.id + '</code>' + (SE", /ownGrid: 6 of /],
+    ['the variants in the gallery', 'return !VS.SHEETS[id].variant;', 'return true;', /says undefined.*fetches sheets it does not show/]]) {
+    checks++; const M = src.split(a).length === 2 ? (await galleryErrors(src.replace(a, b))).join('; ') : 'pattern not found'; if (!re.test(M)) fail(`gallery mutation not caught: ${what} (${M || 'no error'})`);
+  }
 }
 
 // environment kit
