@@ -6,9 +6,12 @@
 // the opaque pixels of every frame, measured from the pivot, are exactly the base's (re-drawn for an fx-forge base, the engine
 // effect for an engine base); its colours are the GDD's word (emas, merah, kuning, putih, ungu: hue ranges on the ramp); exported
 // by name with its JSON and "at", the manifest version unchanged. Icon: 16x16, the shield shape (symmetric, pointed bottom, gold
-// rim, blue face, gold cross), --icons only, 1.15 only with it, the 1.15 sample exact. Each rule is shown failing on a mutant.
+// rim, blue face, gold cross), --icons only, 1.15 only with it, the 1.15 sample exact; 1.15 wins
+// over 14 (--body) and 13, and --icons with --body only adds the icons to the --body export. Each rule is shown failing on a mutant.
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
+import { spawnSync } from 'node:child_process';
 import { forgeSheet } from './skills/pixel-sprite-lab/fx-forge.mjs';
 import { decodePNG, readSheet, checkSheet } from './skills/pixel-sprite-lab/fx-sheets.mjs';
 
@@ -27,7 +30,7 @@ export const ARROWS = { 'panah-api': 'fire', 'panah-es': 'ice' };
 const WORDS = { emas: [30, 48], merah: [345, 380], kuning: [46, 62], ungu: [260, 300], biru: [195, 225], putih: 'white' };
 
 export function checkElyvane(T) {
-  const { SE, HERE, need, vErrors, buildAll, parseVfx, parseFxSheets, parseIcons } = T;
+  const { SE, HERE, need, vErrors, buildAll, loadChars, withClass, parseVfx, parseFxSheets, parseMapFoes, parseIcons } = T;
   const VS = SE.VfxSheet;
   let mutations = 0, frames = 0;
   const hsl = (hex) => SE.color.rgb2hsl(...SE.color.hex2rgb(hex));
@@ -119,7 +122,7 @@ export function checkElyvane(T) {
   const icon = SE.Icons.render('skill', 'lindungi');
   need(ruleIcon(icon) === '', `icon skill.lindungi: ${ruleIcon(icon)}`);
   // export: --icons only, 1.15 only with it; the sample is exact
-  const ic = buildAll([], parseVfx('none'), undefined, null, null, null, null, null, false, false, parseIcons('all')), plain = buildAll([], parseVfx('none'));
+  const ic = buildAll([], parseVfx('none'), undefined, null, null, null, null, null, false, false, false, parseIcons('all')), plain = buildAll([], parseVfx('none'));
   need(ic.manifest.minorVersion === 15 && !('icons' in plain.manifest) && plain.manifest.minorVersion === 8 && Buffer.from(ic.files['icons-skill.png'].data).equals(Buffer.from(icon.data)), '--icons: 1.15 and icons-skill.png only with it');
   const dims = (m) => (rel) => (m.files[rel] ? { w: m.files[rel].w, h: m.files[rel].h } : null);
   need(vErrors(ic.manifest, dims(ic), 0).length === 0, `--icons manifest: ${vErrors(ic.manifest, dims(ic), 0).join('; ')}`);
@@ -127,6 +130,22 @@ export function checkElyvane(T) {
   need(JSON.stringify(fx) === JSON.stringify(ic.manifest), 'fixtures/manifest-v1.15.json differs from the current --icons export (regenerate it if the change is intended)');
   let threw = 0; for (const bad of ['nope', 'constructor', '']) try { parseIcons(bad); } catch (e) { threw++; }
   need(threw === 3, '--icons: unknown groups (and prototype names, and none) refused');
+
+  // with --body (1.14), --floors and an advanced class: 1.15 with both blocks, the --body export plus the icons, also from the command line
+  const one = loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples/farhan.json')).slice(0, 1), hero = withClass(one, 'thief');
+  const combo = (body, icons) => buildAll(hero, parseVfx('none'), undefined, null, null, null, null, parseMapFoes('builtin'), true, true, body, icons);
+  const bi = combo(true, parseIcons('all')), bo = combo(true, null), io = combo(false, parseIcons('all'));
+  need(bi.manifest.minorVersion === 15 && bo.manifest.minorVersion === 14 && io.manifest.minorVersion === 15, `--body and --icons 1.15, --body 1.14, --icons 1.15 (an advanced class in each): ${[bi, bo, io].map((b) => b.manifest.minorVersion).join()}`);
+  need(!('icons' in bo.manifest) && !('body' in io.manifest.conventions) && Object.values(io.manifest.mapFoes).every((f) => !f.body), '--body writes no icons, --icons no body');
+  const noIcons = (m) => { const c = JSON.parse(JSON.stringify(m)); c.minorVersion = 14; delete c.icons; delete c.conventions.icons; return JSON.stringify(c); };
+  need(noIcons(bi.manifest) === JSON.stringify(bo.manifest) && JSON.stringify(bi.manifest.icons) === JSON.stringify(ic.manifest.icons), '--icons with --body changed something outside its own keys');
+  const biErr = vErrors(bi.manifest, (rel) => bi.files[rel] || null, hero.length);
+  need(biErr.length === 0, `--body --icons manifest: ${biErr.slice(0, 3).join('; ')}`);
+  const out = path.join(os.tmpdir(), `psl-icons-${process.pid}`);
+  fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, 'hero.json'), JSON.stringify(one));
+  const cli = spawnSync(process.execPath, [path.join(HERE, 'skills/pixel-sprite-lab/export-sheet.mjs'), '--chars', path.join(out, 'hero.json'), '--class', 'thief', '--vfx', 'none', '--map-foes', 'builtin', '--godot', '--floors', '--body', '--icons', 'all', '--out', out], { cwd: os.tmpdir(), encoding: 'utf8' });
+  need(cli.status === 0 && fs.existsSync(path.join(out, 'icons-skill.png')) && JSON.stringify(JSON.parse(fs.readFileSync(path.join(out, 'manifest.json'), 'utf8'))) === JSON.stringify(bi.manifest), `--body --icons from the command line: not the same manifest (exit ${cli.status} ${cli.stderr})`);
+  fs.rmSync(out, { recursive: true, force: true });
 
   /* ---------- mutations: each rule fails on a broken copy ---------- */
   const MUT = [];
@@ -155,6 +174,7 @@ export function checkElyvane(T) {
   { const m = { ...ic.manifest }; delete m.icons; MUT.push(['icon 1.15 without icons', vErrors(m, dims(ic), 0).join()]); }
   MUT.push(['icon rect moved', vErrors({ ...ic.manifest, icons: { skill: { ...ic.manifest.icons.skill, icons: { lindungi: { x: 1, y: 0, w: 16, h: 16 } } } } }, dims(ic), 0).join()]);
   MUT.push(['icons on a 1.13 manifest', vErrors({ ...ic.manifest, minorVersion: 13 }, dims(ic), 0).join()]);
+  MUT.push(['--body --icons labelled 1.14', vErrors({ ...bi.manifest, minorVersion: 14 }, (rel) => bi.files[rel] || null, hero.length).join()]);
   // a variant sheet broken the way checkSheet guards (ramp of its base, not its own)
   { const s = readSheet('tebasan-darah'), c = { ...s, json: JSON.parse(JSON.stringify(s.json)) }; c.json.meta.spriteLab.ramp = VS.ramp('#d3dae3'); MUT.push(['variant ramp of its base', checkSheet(c, null).join()]); }
 
