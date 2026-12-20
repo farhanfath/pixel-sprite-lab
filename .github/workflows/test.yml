@@ -66,6 +66,12 @@ jobs:
           test -s w2c/icons-weapon.png && test -s w2c/icons-node.png && test -s w2c/village-desa-watu.png && test -s w2c/npcs-32x48/npc-toko.png && grep -q '"minorVersion": 16' w2c/manifest.json && grep -q '"keris_naga"' w2c/manifest.json && grep -q '"npc-penginapan"' w2c/manifest.json
           node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --icons all --vfx none --out w2call && grep -q '"minorVersion": 15' w2call/manifest.json && test ! -e w2call/icons-weapon.png && test ! -e w2call/village-desa-watu.png
           ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --icons senjata --out bad
+      - name: skill CLI exports the ELYVANE battle backdrop
+        run: |
+          cd "$RUNNER_TEMP"
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --battle-bg --vfx none --godot --out bbg
+          test -s bbg/battle-gua-lumut.png && grep -q '"minorVersion": 17' bbg/manifest.json && grep -q '"floorY": 110' bbg/manifest.json
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --vfx none --out nobbg && test ! -e nobbg/battle-gua-lumut.png
       - name: skill CLI exports the ELYVANE wave 2 effects (pilar-cahaya, sinar-turun with their presets)
         run: |
           cd "$RUNNER_TEMP"

@@ -281,5 +281,5 @@
     return a.d;
   }
   var cache = null;
-  SE.Village = { id: 'desa-watu', name: 'Desa Watu', W: W, H: H, NPCS: NPCS, spots: SPOTS, render: function () { if (!cache) cache = paint(); return { w: W, h: H, data: new Uint8ClampedArray(cache) }; } };
+  SE.Village = { id: 'desa-watu', name: 'Desa Watu', W: W, H: H, NPCS: NPCS, spots: SPOTS, Art: Art, rnd: rnd, dith: dith, render: function () { if (!cache) cache = paint(); return { w: W, h: H, data: new Uint8ClampedArray(cache) }; } };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

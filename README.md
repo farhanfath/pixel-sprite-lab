@@ -66,6 +66,9 @@ node skills/pixel-sprite-lab/export-sheet.mjs --fx-sheets tebasan-suci,badai-ped
 # ELYVANE equipment and skill tree icons (16x16, by the game's ids) and the Desa Watu hub with its two villagers (manifest 1.16)
 node skills/pixel-sprite-lab/export-sheet.mjs --icons all,weapon,armor,accessory,node --village --godot --out out/village
 
+# ELYVANE battle backdrop Gua Lumut, 480x270, one for every cave floor (manifest 1.17)
+node skills/pixel-sprite-lab/export-sheet.mjs --battle-bg --godot --out out/battle
+
 # every flag
 node skills/pixel-sprite-lab/export-sheet.mjs --help
 ```

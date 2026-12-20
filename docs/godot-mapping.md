@@ -230,6 +230,7 @@ There is no TileSet `.tres` and no autotile, on purpose: the game picks tiles by
 - **Status icons**: `status.icons` = 7×7 icons in `status-icons.png`, `icons[status] = { x, y, w, h }`.
 - **Equipment and skill tree icons** (`--icons weapon,armor,accessory,node`, 1.16): `icons[slot].icons[item id]` and `icons.node.icons[node id]` = `{ x, y, w, h }` in `icons[group].sheet`: one `AtlasTexture` each, on a `TextureRect` at a whole-number scale.
 - **Desa Watu** (`--village`, 1.16): `village.sheet` is a 480×270 `TextureRect` or `Sprite2D` (`centered = false`) at (0, 0). `npcs[id].sizes["32x48"]` builds a `SpriteFrames` like a character's: play `idle_down` with `offset = -anchor` at `village.spots[id]`.
+- **Battle backdrop** (`--battle-bg`, 1.17): `battleBg.sheet` is a 480×270 `Sprite2D` (`centered = false`) or `TextureRect` at (0, 0), drawn before the units; in ELYVANE it replaces the `Wall` and `Floor` `ColorRect`s of `battle.tscn`. `floorY` is where the wall ends: keep foot anchors below it. A camera shake shows a few pixels past its edge: set `rendering/environment/defaults/default_clear_color` to `#2a2232` so that strip is dark.
 
 Not covered: skill `Animation` resources (built at run time from the preset, section 3) and a port of the battle rules.
 
