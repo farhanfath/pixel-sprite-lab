@@ -2248,7 +2248,7 @@ const ADVANCED = checkAdvanced({ SE, HERE, need: (c, m) => { checks++; if (!c) f
 
 const BODYCHECK = checkBody({ SE, HERE, need: (c, m) => { checks++; if (!c) fail(m); }, buildAll, loadChars, parseVfx, parseFxSheets, parseMapFoes, loadFoes,
   vErrors: (man, size, n) => { capture = []; try { validateManifest(man, size, 'mutant', n, false); } catch (e) { capture.push('CRASH ' + e.message); } const E = capture; capture = null; return E; } });
-const ELYVANE = checkElyvane({ SE, HERE, need: (c, m) => { checks++; if (!c) fail(m); }, buildAll, loadChars, parseVfx, parseFxSheets, parseMapFoes, parseIcons,
+const ELYVANE = checkElyvane({ SE, HERE, need: (c, m) => { checks++; if (!c) fail(m); }, buildAll, loadChars, withClass, parseVfx, parseFxSheets, parseMapFoes, parseIcons,
   vErrors: (man, size, n) => { capture = []; try { validateManifest(man, size, 'mutant', n, false); } catch (e) { capture.push('CRASH ' + e.message); } const E = capture; capture = null; return E; } });
 
 const outDir = path.join(HERE, 'export'), mf = path.join(outDir, 'manifest.json');
