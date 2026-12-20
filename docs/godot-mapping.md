@@ -228,6 +228,8 @@ There is no TileSet `.tres` and no autotile, on purpose: the game picks tiles by
 - **Map foes**: `mapFoes[id].footprint` = the collision box `{ x, y, w, h }` in px from the frame's top-left, on the feet (`Rect2(position - anchor + Vector2(x, y), Vector2(w, h))`).
 - **Effects**: `fxSheets[id].at` on every sheet (`ground`, `contact`, `group`), and `--fx-sheets` copies `fx-sheets/<id>.json` next to the PNG with `meta.spriteLab.at`, which `FxSheet.load_sheet` returns as `at`. Every skill element has its engine effect sheet: a hex element `#9a6ae0` is `vfx["9a6ae0"]`.
 - **Status icons**: `status.icons` = 7×7 icons in `status-icons.png`, `icons[status] = { x, y, w, h }`.
+- **Equipment and skill tree icons** (`--icons weapon,armor,accessory,node`, 1.16): `icons[slot].icons[item id]` and `icons.node.icons[node id]` = `{ x, y, w, h }` in `icons[group].sheet`: one `AtlasTexture` each, on a `TextureRect` at a whole-number scale.
+- **Desa Watu** (`--village`, 1.16): `village.sheet` is a 480×270 `TextureRect` or `Sprite2D` (`centered = false`) at (0, 0). `npcs[id].sizes["32x48"]` builds a `SpriteFrames` like a character's: play `idle_down` with `offset = -anchor` at `village.spots[id]`.
 
 Not covered: skill `Animation` resources (built at run time from the preset, section 3) and a port of the battle rules.
 

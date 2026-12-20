@@ -99,6 +99,9 @@ export/
   fx-sheets/<id>.png       # with --fx-sheets: the sheet effect, and fx-sheets/<id>.json next to it (read by docs/godot/fx_sheet.gd)
   env-cave-godot.png       # with --godot: the cave tiles, rock and objects by the game's names (manifest.env.cave), 256 px wide; --floors adds the stairs in a strip below
   status-icons.png         # with --godot: the 7x7 HUD icon of each status in one row (manifest.status.icons)
+  icons-<group>.png        # with --icons: 16x16 icons in one row (manifest.icons[group])
+  village-desa-watu.png    # with --village: the 480x270 backdrop of Desa Watu (manifest.village)
+  npcs-<WxH>/<id>.png      # with --village: a villager's idle, 4 rows (down, up, left, right) x 4 frames (manifest.npcs)
 ```
 
 ### Character definition (`--chars`)
@@ -263,6 +266,27 @@ The GDD's 15 skill variants are an existing effect in another colour (or the sam
 
 `--icons all` (opt-in, manifest 1.15) writes `icons-skill.png` and `manifest.icons.skill` = `{ sheet, sheetW, sheetH, frameW: 16, frameH: 16, icons: { lindungi: { x, y, w, h } } }`: the Paladin's Lindungi shield (gold rim, blue face, gold cross), drawn over the guarded ally for the round.
 
+#### Equipment and skill tree icons (1.16, ELYVANE GDD v0.5 6 and 7)
+
+`--icons weapon,armor,accessory,node` (opt-in, by name only: `--icons all` stays the 1.15 group `skill`, byte for byte; `all` can be in the list) writes one sheet per group, `icons-<group>.png`, and `manifest.icons[group]` in the shape of `icons.skill`. Drawn by us in `engine/icons-elyvane.js`, one 14×14 pixel map each, shaded and outlined by the engine. The ids are the game's:
+
+| Group | Icons | Ids |
+|---|---|---|
+| `weapon` | 12 | `pedang_besi`, `pedang_baja`, `pedang_lumut`, `keris_naga`; `tongkat_kayu`, `tongkat_kristal`, `tongkat_akar`, `tongkat_naga`; `busur_kayu`, `busur_tanduk`, `busur_gua`, `busur_taring` (`data/equipment.json`) |
+| `armor` | 12 | `zirah_1` to `zirah_4`, `jubah_1` to `jubah_4`, `baju_kulit_1` to `baju_kulit_4`: one cut per class, each tier its own materials and ornament |
+| `accessory` | 5 | `jimat_es`, `sabuk_tenaga`, `gunungan_kecil`, `cincin_lumut`, `kalung_taring` |
+| `node` | 51 | the 48 nodes of `data/skill_tree.json`, plus `fireball` and `arrow` (start skills two upgrades grow from) and `plus` |
+
+So 45 different node icons and the mark (the game's count): the five upgrades (`keris_plus`, `fireball_plus`, `heal_plus`, `arrow_plus`, `racun_pekat`) are their skill's icon with a "+" on a dark plate in the bottom right corner, and `node.lindungi` is `skill.lindungi`. Draw them at whole-number scales with nearest filtering on a dark panel.
+
+#### Desa Watu (1.16, `--village`)
+
+ELYVANE's hub (GDD v0.5 3 and 9), in `engine/village.js`, opt-in. `village-desa-watu.png` is one opaque 480×270 picture: the Penginapan (a joglo inn) on the left, the Toko (a thatched stall) on the right, a split gate (candi bentar) with penjor in front of the volcano, and the village's stone in its checkered cloth. The middle is kept calm because the game's menu covers it. `manifest.village` = `{ id: "desa-watu", name, sheet, w, h, spots }`.
+
+The two villagers are character presets from the existing parts: `npc-penginapan` (Penjaga Penginapan: a bun, kebaya and gold selendang) and `npc-toko` (Penjaga Toko: an udeng, batik shirt and sarong). `npcs-<WxH>/<id>.png` holds the idle pose only (row = direction, 4 frames: rest, breathe, rest, blink) and `manifest.npcs[id]` = `{ name, accent, sizes }` with `sizes` as a character's. Put a villager's anchor on `village.spots[id]`. The two ids are Sprite Lab's proposal; the game has none yet.
+
+#### Two ultimate effects (pilar-cahaya, sinar-turun)
+
 Two new original effects go with the ultimates `cahaya` (Cahaya Penghakiman, Paladin) and `kebangkitan` (Kebangkitan, Priest), opt-in presets in `examples/skills-elyvane.json` (`SE.Skills.ELYVANE`): `pilar-cahaya`, a gold seal on the ground under each foe that a column of light shoots up out of (impact on frame 8), and `sinar-turun`, a white halo high above each ally and a ray that comes down to the feet (heal ticks on frames 10 and 11, the preset's two). Both are named only, like the variants; export them with their presets, e.g. `--skills skills/pixel-sprite-lab/examples/skills-elyvane.json --fx-sheets pilar-cahaya,sinar-turun`. In Battle, with "Sheet effects" on, warriors also know `cahaya` and wizards `kebangkitan`. Reviving a KO ally is the game's logic, not a preset field.
 
 ### Foes (non-human enemies)
@@ -375,10 +399,10 @@ How they are made (`npm run fx-sheets -- --pixelfx <clone>`, `scripts/render-fx-
 
 `manifest.json` as written by `export-sheet.mjs`:
 
-- `format`: `"pixel-sprite-atlas"`; `version`: `1`; `minorVersion`: `8` (`9` when a foe has a phase 2, `10` with `--env` or `--map-foes`, `11` with `--godot`, `12` with `--godot --floors`, `--fx-sheets` naming `level-up` or `--foes` naming `golem-penjaga`, `13` with an advanced class, `14` with `--body`, `15` with `--icons`; the highest wins); `generator`: `"export-sheet.mjs"`.
+- `format`: `"pixel-sprite-atlas"`; `version`: `1`; `minorVersion`: `8` (`9` when a foe has a phase 2, `10` with `--env` or `--map-foes`, `11` with `--godot`, `12` with `--godot --floors`, `--fx-sheets` naming `level-up` or `--foes` naming `golem-penjaga`, `13` with an advanced class, `14` with `--body`, `15` with `--icons`, `16` with the icon groups `weapon`, `armor`, `accessory` or `node` or with `--village`; the highest wins); `generator`: `"export-sheet.mjs"`.
   Minor versions only add optional fields and append rows at the end of each sheet, so every rect an older reader uses is unchanged. 1.1 added the `cast` pose, `hitbox`, `events` and `vfx`; 1.2 adds the `attack`, `hurt`, `jump` and `ko` poses, the `hit`, `takeoff` and `land` events, `hold`, the `slash` and `arrow` effects, and `class` and `weapon` per character; 1.3 adds the element skills `icespike`, `thunder`, `poisonrain` and `heal` with their `impact` and `tick` events, the `light` element and `conventions.vfxAnchor`; 1.4 adds `status` (the status overlays, in their own sheets) and, with `--skills`, `skills`; 1.5 adds, with `--fx-sheets`, `fxSheets`; 1.6 lets `fxSheets` hold our original sheets (`source.lib: "pixel-sprite-lab"`); 1.7 adds `fxSheets[id].at: "group"` and, in `skills` presets, the optional `area`, `multiHit`, `moves` and `projectile.path`; 1.8 adds, with `--foes`, `foes`; 1.9 adds a foe's phase 2 (the `phase2` pose, `<pose>_p2_right` animations with `phase: 2`), written only when a foe has one, so an export without the boss stays 1.8; 1.10 adds, with `--env` and `--map-foes`, `envKits` and `mapFoes` (written only when one of them is asked for, and then it wins over 9: a 1.10 reader knows phase 2); 1.11 adds, with `--godot`, `env.cave`, `status.icons`, `godot`, `mapFoes[id].footprint` and `at` on every `fxSheets` entry (written only with `--godot`, and then it wins over 10, 9 and 8; the ternary below it is unchanged). A 1.0 manifest has no `minorVersion`; it stays valid, and so do 1.1 to 1.4 ones (`fixtures/manifest-v1.0.json` to `manifest-v1.4.json` are unchanged exports that `npm test` validates; the 1.1 to 1.4 rects, frames and events must also match a current export; `manifest-v1.5.json` is a 1.5 export with every pixelfx sheet effect, `manifest-v1.6.json` a 1.6 export with all of them, `manifest-v1.7.json` a 1.7 export with every sheet effect, `manifest-v1.8.json` a 1.8 export with the four built-in foes and `manifest-v1.9.json` a 1.9 export with every built-in foe, the boss included, `manifest-v1.10.json` a 1.10 export with the cave kit and the Lendir's map walk and `manifest-v1.11.json` a 1.11 export with `--godot`, the Lendir's map walk and two sheet effects, `manifest-v1.12.json` a 1.12 export with `--godot --floors`, `level-up` and the floor bosses Golem Penjaga and Babi Hutan Raja, `manifest-v1.13.json` a 1.13 export with the advanced Thief alone, `--vfx none`). 1.12 adds, each only when asked, the stairs, foe footprints and `godot.floors` (`--floors`), the UI sheet `level-up` (`skill: null`, no events, `conventions.uiSheets`) and the floor boss `golem-penjaga`. Readers should ignore fields they do not know.
 
-  1.13 adds `characters[id].baseClass` for an advanced class (`paladin`, `berserker`, `archmage`, `priest`, `hunter`, `thief`; see [Advanced classes](#advanced-classes-manifest-113)), written only when a character has one; then it wins over 12 and below (a 1.13 reader knows them all). 1.14 adds `mapFoes[id].body` and `conventions.body`, written only with `--godot --map-foes --body`; then it wins over 13 and below, so an export without `--body` stays what it was (`fixtures/manifest-v1.14.json`: the map foes alone, no characters). 1.15 adds `icons[group]` and `conventions.icons`, written only with `--icons`; then it wins over 14 and below, and with `--body` too the file has both (`fixtures/manifest-v1.15.json`: the icons alone, no characters).
+  1.13 adds `characters[id].baseClass` for an advanced class (`paladin`, `berserker`, `archmage`, `priest`, `hunter`, `thief`; see [Advanced classes](#advanced-classes-manifest-113)), written only when a character has one; then it wins over 12 and below (a 1.13 reader knows them all). 1.14 adds `mapFoes[id].body` and `conventions.body`, written only with `--godot --map-foes --body`; then it wins over 13 and below, so an export without `--body` stays what it was (`fixtures/manifest-v1.14.json`: the map foes alone, no characters). 1.15 adds `icons[group]` and `conventions.icons`, written only with `--icons`; then it wins over 14 and below, and with `--body` too the file has both (`fixtures/manifest-v1.15.json`: the icons alone, no characters). 1.16 adds the icon groups `weapon`, `armor`, `accessory` and `node`, and `village`, `npcs` and `conventions.village`, written only when a group is named or with `--village`; then it wins over 15 and below, and `--icons all` alone stays 1.15 (`fixtures/manifest-v1.16.json`: every icon group and the village, no characters).
 - `conventions`:
   - `directions`: `["down", "up", "left", "right"]` (`down` faces the viewer, `up` is the back view).
   - `poses`: `["idle", "walk", "sit", "type", "talk", "read", "run", "cheer", "stretch", "play", "game", "use", "sleep", "cast", "attack", "hurt", "jump", "ko"]` (1.0 manifests stop at `sleep`, 1.1 at `cast`).
@@ -421,6 +445,7 @@ How they are made (`npm run fx-sheets -- --pixelfx <clone>`, `scripts/render-fx-
 - 1.13: `characters[id].baseClass` (only for an advanced class): see [Advanced classes](#advanced-classes-manifest-113).
 - 1.14: `mapFoes[id].body` and `conventions.body` (only with `--godot --map-foes --body`): see [Dungeon map](#dungeon-map-cave-kit-and-map-walk).
 - 1.15: `icons[group]` (only with `--icons`): see [Skill variants and the Lindungi icon](#skill-variants-and-the-lindungi-icon-elyvane-gdd-v05-6c).
+- 1.16: the icon groups `weapon`, `armor`, `accessory`, `node` (only when named) and `village`, `npcs` (only with `--village`): see [Equipment and skill tree icons](#equipment-and-skill-tree-icons-116-elyvane-gdd-v05-6-and-7) and [Desa Watu](#desa-watu-116---village).
 
 Frame durations per pose (ms):
 
@@ -507,6 +532,9 @@ Everything the exporter needs lives in `skills/pixel-sprite-lab/` (the folder an
 | `selfcheck-advanced.mjs` | the advanced-class checks, called by `selfcheck.mjs` |
 | `selfcheck-body.mjs` | the map foe body checks (`--body`), called by `selfcheck.mjs` |
 | `selfcheck-elyvane.mjs` | the skill variant and icon checks (`--icons`, alone and with `--body`), called by `selfcheck.mjs` |
+| `skills/pixel-sprite-lab/engine/icons.js`, `icons-elyvane.js` | the 16×16 icons: `Icons.render(group, id)`, `Icons.list(group)`; `Icons.groups` = what `--icons all` writes, `Icons.named` = the ELYVANE groups exported by name only |
+| `skills/pixel-sprite-lab/engine/village.js` | Desa Watu: `Village.render()` (the backdrop), `Village.NPCS` (the villagers' presets), `Village.spots` |
+| `selfcheck-wave2.mjs` | the 1.16 checks (equipment and node icons against the game's id lists, the village), called by `selfcheck.mjs` |
 | `skills/pixel-sprite-lab/engine/status.js` | status overlays (`burn`, `freeze`, `poison`, `stun`, `buff`) in the `STATUS` registry: `Status.render(id, { size, dir, frame })`, `Status.buildSheet(size)`, `Status.icon(id)`, and their battle rules (`tick`, `skip`, `atk`) |
 | `skills/pixel-sprite-lab/engine/sfx.js` | procedural sound effects: `Sfx.synth(sound)` (deterministic samples), `Sfx.wav(samples)` (16-bit WAV), `Sfx.validate`, `Sfx.KITS` (one kit per element plus slash and arrow) |
 | `skills/pixel-sprite-lab/engine/skills.js` | skill presets: `Skills.BUILTIN`, `Skills.validate(preset)`, `Skills.timeline(preset, { travel, dir })`, `Skills.clock` (hit-stop) |
@@ -536,7 +564,7 @@ Everything the exporter needs lives in `skills/pixel-sprite-lab/` (the folder an
 | `skills/pixel-sprite-lab/examples/farhan.json` | `--chars` example: the author's mascot `farhan` (variant C with the `quiff` haircut), the earlier variants A, B and C, and C with the `frenchcrop` and `comma` haircuts |
 | `scripts/make-avatar.mjs` | `node scripts/make-avatar.mjs --chars <file> --out <dir>`: a larger bust portrait (avatar, logo, favicons) for characters in `flannel` or `tee`; hair `textured`, `crop`, `frenchcrop`, `quiff` or `comma`; optional `face` `v1` (closed smile as on the sprite, default), `v2` (wider smile, no teeth) or `v3` (bolder brows, lash flick) |
 | `selfcheck.mjs` | `npm test` |
-| `fixtures/manifest-v1.0.json` to `manifest-v1.15.json` | unchanged manifests from the 1.0 to 1.7 exporters (one character each), kept to prove old manifests still validate, a 1.8 export with the A1 foes, a 1.9 export with `--foes builtin` (the boss's phase 2), a 1.10 export with `--env cave --map-foes builtin`, a 1.11 export with `--godot` and a 1.12 export with `--godot --floors`, `level-up` and the floor bosses, a 1.13 export with the advanced Thief, a 1.14 export with `--map-foes builtin --godot --body` and a 1.15 export with `--icons all` |
+| `fixtures/manifest-v1.0.json` to `manifest-v1.16.json` | unchanged manifests from the 1.0 to 1.7 exporters (one character each), kept to prove old manifests still validate, a 1.8 export with the A1 foes, a 1.9 export with `--foes builtin` (the boss's phase 2), a 1.10 export with `--env cave --map-foes builtin`, a 1.11 export with `--godot` and a 1.12 export with `--godot --floors`, `level-up` and the floor bosses, a 1.13 export with the advanced Thief, a 1.14 export with `--map-foes builtin --godot --body`, a 1.15 export with `--icons all` and a 1.16 export with every icon group and `--village` |
 | `scripts/make-assets.mjs` | `npm run assets`: renders `favicon.ico` and `assets/` (favicon, apple-touch-icon, 1200×630 social preview) with the engine |
 | `skills/pixel-sprite-lab/SKILL.md` | instructions for coding agents |
 
