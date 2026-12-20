@@ -47,6 +47,15 @@
     P({ id: 'blackhole', name: 'Black hole', element: '#5b2d8e', target: 'enemy', area: { stagger: 0 }, pose: 'cast', trigger: 'release', effect: { id: 'thunder', at: 'target', delay: 1080, frames: [70, 60, 70, 90, 120] }, moves: [{ at: 620, who: 'target', do: 'pull', x: 9, ms: 820 }, { at: 1470, who: 'target', do: 'home', ms: 140 }], hitStop: 120, shake: { amp: 4, ms: 380 }, damage: { kind: 'damage', power: 22, crit: 0.1 }, status: { id: 'stun', chance: 0.25, turns: 1 }, react: 'shock' }, CAST, 'electric')
   ];
 
+  /* ELYVANE ults (GDD v0.5 6c) with their own sheet effects, opt-in like OPTIN but a list of their own (examples/skills-elyvane.json),
+     so examples/skills-sheets.json and every export made from it stay as they were. cahaya (Cahaya Penghakiman, the Paladin's):
+     a pillar of light on every foe; kebangkitan (Kebangkitan, the Priest's): a ray from above on every ally, healing. Reviving a
+     KO ally and the party heal after Cahaya are the game's logic, not preset fields. Each sheet starts as the cast releases. */
+  var ELYVANE = [
+    P({ id: 'cahaya', name: 'Cahaya Penghakiman', element: '#d9a23a', target: 'enemy', area: { stagger: 150 }, pose: 'cast', trigger: 'release', effect: { id: 'thunder', at: 'target', delay: 466, frames: [70, 60, 70, 90, 120] }, hitStop: 70, shake: { amp: 2, ms: 200 }, damage: { kind: 'damage', power: 20, crit: 0.1 }, react: 'hit' }, CAST, 'light'),
+    P({ id: 'kebangkitan', name: 'Kebangkitan', element: '#b9c2d2', target: 'ally', area: { stagger: 120 }, pose: 'cast', trigger: 'release', effect: { id: 'heal', at: 'target', delay: 507, frames: [80, 80, 90, 100, 110, 130] }, hitStop: 0, shake: { amp: 0, ms: 0 }, damage: { kind: 'heal', power: 25, crit: 0 }, react: 'heal' }, CAST, 'light')
+  ];
+
   // allowed values; ranges are inclusive [min, max]
   var LIMIT = { frame: [16, 2000], delay: [0, 2000], rest: [0, 3000], hitStop: [0, 500], amp: [0, 8], shakeMs: [0, 1500], speed: [40, 800], power: [0, 999], turns: [1, 9],
     stagger: [0, 1000], count: [2, 8], every: [40, 1000], moves: [1, 12], moveAt: [0, 5000], moveXY: [-64, 64], moveMs: [0, 2000] };
@@ -266,8 +275,8 @@
   }
 
   SE.Skills = {
-    FORMAT: FORMAT, VERSION: VERSION, BUILTIN: BUILTIN, OPTIN: OPTIN, LIMIT: LIMIT, TARGETS: TARGETS, ATS: ATS, KINDS: KINDS, REACTS: REACTS, PATHS: PATHS, MOVES: MOVES,
-    byId: function (id) { return BUILTIN.concat(OPTIN).filter(function (s) { return s.id === id; })[0] || null; },
+    FORMAT: FORMAT, VERSION: VERSION, BUILTIN: BUILTIN, OPTIN: OPTIN, ELYVANE: ELYVANE, LIMIT: LIMIT, TARGETS: TARGETS, ATS: ATS, KINDS: KINDS, REACTS: REACTS, PATHS: PATHS, MOVES: MOVES,
+    byId: function (id) { return BUILTIN.concat(OPTIN, ELYVANE).filter(function (s) { return s.id === id; })[0] || null; },
     validate: validate, parse: parse, timeline: timeline, clock: clock, wall: wall, poseFrame: poseFrame, hitCount: hitCount, eventFrames: eventFrames
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

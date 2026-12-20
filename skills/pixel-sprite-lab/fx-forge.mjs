@@ -811,6 +811,132 @@ function levelUp(rand, ramp) {
   };
 }
 
+// Pillar of light (ELYVANE, the Paladin's ult Cahaya Penghakiman), on each foe's feet, element gold. A seal of light is drawn
+// on the ground under the foe: two rings turning opposite ways, four marks and motes drawn up out of the floor; a thread of
+// light flickers up from its middle. On the hit (frame 8) a column of light shoots up out of the seal: a white core, cream and
+// gold edges, bright streaks racing up inside it and a flare at its foot; the seal bursts into a ring that runs out along the
+// floor and shards of light fly up the column's sides. Then the column thins from its edges and breaks into rising motes.
+function pilarCahaya(rand, ramp) {
+  const W = 84, H = 164, G = 146, CX = 42, HIT = 8 / FPS, TOP = 22, HW = 9;
+  const C = (i) => ramp[i].map((v) => v / 255), gold = C(3), cream = C(5), white = [1, 1, 1];
+  const motes = [], streaks = [], shards = [];
+  for (let k = 0; k < 26; k++) motes.push({ a: rand() * TAU, r: 6 + rand() * 18, t0: 0.02 + rand() * 0.42, v: 18 + rand() * 22, ph: rand() * TAU });
+  for (let k = 0; k < 16; k++) streaks.push({ x: (rand() - 0.5) * 1.6, t0: HIT + rand() * 0.42, v: 300 + rand() * 160, len: 10 + rand() * 16 });
+  for (let k = 0; k < 22; k++) { const s = rand() < 0.5 ? -1 : 1; shards.push({ x: CX + s * (HW - 1 + rand() * 3), y: G - 2 - rand() * 30, vx: s * (14 + rand() * 30), vy: -(110 + rand() * 120), life: 0.25 + rand() * 0.3 }); }
+  for (const s of shards) { s.px = s.x; s.py = s.y; }
+  const rise = [];
+  for (let k = 0; k < 30; k++) rise.push({ x: CX + (rand() - 0.5) * HW * 1.6, y: G - 10 - rand() * (G - TOP - 20), vy: -(30 + rand() * 40), t0: HIT + 0.3 + rand() * 0.35, life: 0.3 + rand() * 0.3, ph: rand() * TAU });
+  // the column's half width: already open on the hit frame, full a frame later, holds, thins away
+  const half = (t) => (t < HIT - 0.04 ? 0 : HW * smooth(HIT - 0.04, HIT + 0.07, t) * (1 - smooth(HIT + 0.3, HIT + 0.75, t)));
+  return {
+    W, H, pivot: [CX, G],
+    step(dt, t) {
+      for (const s of shards) if (t >= HIT) { s.px = s.x; s.py = s.y; s.x += s.vx * dt; s.y += s.vy * dt; s.vx *= Math.exp(-3 * dt); s.vy *= Math.exp(-2.2 * dt); }
+      for (const m of rise) if (t >= m.t0) { m.y += m.vy * dt; m.vy *= Math.exp(-0.8 * dt); }
+    },
+    draw(F, t) {
+      // the seal: two rings of dashes turning opposite ways and four marks; it grows in, then bursts at the hit
+      const sk = smooth(-0.12, 0.28, t) * (1 - smooth(HIT + 0.02, HIT + 0.2, t));
+      if (sk > 0) {
+        const r = 20 * smooth(-0.12, 0.3, t);
+        for (let a = 0; a < TAU; a += 0.045) {
+          if (Math.floor((a + t * 2.4) / 0.32) % 2) F.px(CX + Math.cos(a) * r, G + Math.sin(a) * r * 0.3, 4, sk);
+          if (Math.floor((a - t * 3.2) / 0.22) % 3) F.px(CX + Math.cos(a) * r * 0.62, G + Math.sin(a) * r * 0.62 * 0.3, 3, sk);
+        }
+        for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + t * 1.2; for (let d = 0; d < 3; d++) F.px(CX + Math.cos(a) * (r + 1 + d), G + Math.sin(a) * (r + 1 + d) * 0.3, d ? 5 : 6, sk); }
+        F.glow(CX, G, r + 8, gold, 0.55 * sk, (r + 8) * 0.34);
+        // a thread of light flickers up out of the middle just before the column
+        if (t > HIT - 0.2 && t < HIT && Math.floor(t * 30) % 2 === 0) F.line(CX, G - 1, CX, G - 50 * smooth(HIT - 0.2, HIT, t), 5, 0.7);
+      }
+      // motes drawn up out of the floor around the seal
+      for (const m of motes) { const tt = t - m.t0; if (tt < 0 || t > HIT + 0.05) continue; const x = CX + Math.cos(m.a) * m.r * (1 - 0.4 * tt), y = G + Math.sin(m.a) * m.r * 0.3 - m.v * tt; if (y < 6) continue; F.px(x, y, tt < 0.15 ? 6 : 4, clamp(1.6 - tt * 2)); }
+      // the column
+      const hw = half(t);
+      if (hw > 0.4) {
+        const top = TOP + 4 * (1 - smooth(HIT, HIT + 0.12, t)), fade = (y) => clamp((y - top) / 34);  // the top dissolves into dither
+        F.fill(CX - hw - 1, top, CX + hw + 1, G, (x, y) => {
+          const u = Math.abs(x - CX) / hw; if (u > 1) return null;
+          const k = fade(y) * (u > 0.8 ? 0.75 : 1);
+          return [u < 0.32 ? 6 : u < 0.62 ? 5 : u < 0.86 ? 4 : 3, k];
+        });
+        F.glow(CX, (G + top) / 2, hw * 3 + 8, gold, 0.6 * hw / HW, (G - top) / 2 + 8);
+        F.glow(CX, (G + top) / 2, hw + 2, white, 0.45 * hw / HW, (G - top) / 2);
+        // streaks racing up inside it
+        for (const s of streaks) { const tt = t - s.t0; if (tt < 0) continue; const y = G - 4 - s.v * tt; if (y - s.len < top + 6) continue; F.line(CX + s.x * hw * 0.5, y, CX + s.x * hw * 0.5, y - s.len, 6); }
+      }
+      // the flash at its foot and the ring that runs out along the floor
+      const tt = t - HIT;
+      if (tt >= 0) {
+        F.glow(CX, G - 4, 26, cream, 1.2 * (1 - smooth(0, 0.25, tt)), 12);
+        const rr = 10 + 30 * (1 - Math.exp(-6 * tt)), rk = 1 - smooth(0.05, 0.4, tt);
+        if (rk > 0) for (let a = 0; a < TAU; a += 0.02) { F.px(CX + Math.cos(a) * rr, G + Math.sin(a) * rr * 0.28, rk > 0.55 ? 6 : 4, clamp(rk * 2)); F.px(CX + Math.cos(a) * (rr - 2), G + Math.sin(a) * (rr - 2) * 0.28, 2, clamp(rk * 1.4)); }
+        for (const s of shards) { const k = 1 - tt / s.life; if (k <= 0 || s.y < 6) continue; F.line(s.px, s.py, s.x, s.y, k > 0.5 ? 5 : 3, clamp(k * 2)); F.px(s.x, s.y, 6, clamp(k * 2)); }
+      }
+      // it breaks into motes that rise and fade
+      for (const m of rise) { const u = t - m.t0; if (u < 0 || u > m.life || m.y < 6) continue; const k = 1 - u / m.life, x = m.x + Math.sin(m.ph + u * 10) * 1.2; F.px(x, m.y, k > 0.6 ? 6 : k > 0.3 ? 5 : 3, clamp(k * 2)); if (k > 0.5) F.glow(x, m.y, 3, gold, 0.5 * k); }
+    }
+  };
+}
+
+// Ray from above (ELYVANE, the Priest's ult Kebangkitan), on each ally's feet, element white. A soft halo opens high above the
+// ally and gathers light; a ray comes down out of it, narrow at the top and widening to the ground, with motes drifting down
+// inside it. When it reaches the floor (frame 10, the heal tick) a pool of light spreads under the feet, a cross of light
+// glints where it lands and small stars rise around the body. Then the ray fades from the top down and the pool sinks away.
+function sinarTurun(rand, ramp) {
+  const W = 72, H = 168, G = 150, CX = 36, HIT = 10 / FPS, TOPY = 24, DOWN = 0.36;
+  const C = (i) => ramp[i].map((v) => v / 255), pale = C(4), mist = C(3), white = [1, 1, 1];
+  const front = (t) => lerp(TOPY + 4, G, smooth(DOWN, HIT, t));                 // the ray's bottom, coming down
+  const tail = (t) => lerp(TOPY + 2, G, smooth(HIT + 0.35, HIT + 0.85, t));      // its top, following down as it fades
+  const width = (y) => 2.5 + 9 * clamp((y - TOPY) / (G - TOPY));                 // narrow at the top, wide at the floor
+  const drops = [], stars = [];
+  for (let k = 0; k < 30; k++) drops.push({ x: (rand() - 0.5) * 1.7, y0: TOPY + rand() * 40, v: 50 + rand() * 50, t0: DOWN + rand() * 0.7, life: 0.5 + rand() * 0.5 });
+  [[-10, 14, 0.02], [9, 22, 0.08], [-5, 33, 0.14], [12, 38, 0.2], [-12, 28, 0.26], [3, 44, 0.32]].forEach((s) => stars.push({ x: CX + s[0], y: G - s[1], t0: HIT + s[2], life: 0.4 + rand() * 0.15 }));
+  return {
+    W, H, pivot: [CX, G],
+    step() {},
+    draw(F, t) {
+      // the halo high above: an opening ring of light that gathers, then fades with the ray
+      const hk = smooth(-0.12, 0.3, t) * (1 - smooth(HIT + 0.3, HIT + 0.7, t));
+      if (hk > 0) {
+        const r = 9 * smooth(-0.12, 0.35, t);
+        for (let a = 0; a < TAU; a += 0.05) F.px(CX + Math.cos(a) * r, TOPY + Math.sin(a) * r * 0.32, Math.sin(a + t * 6) > 0 ? 6 : 4, hk);
+        F.glow(CX, TOPY, r + 10, pale, 0.8 * hk, (r + 10) * 0.45);
+        F.glow(CX, TOPY, r * 0.6 + 2, white, 0.6 * hk, 3);
+      }
+      // the ray
+      const y1 = front(t), y0 = tail(t);
+      if (t > DOWN && y1 - y0 > 2) {
+        F.fill(CX - 12, y0, CX + 12, y1, (x, y) => {
+          const w = width(y), u = Math.abs(x - CX) / w; if (u > 1) return null;
+          const k = clamp((y - y0) / 14) * clamp((y1 - y) / 4 + 0.35);  // soft top as it fades, bright leading edge
+          return [u < 0.26 ? 6 : u < 0.58 ? 5 : u < 0.84 ? 4 : 2, k * (u < 0.26 ? 0.8 : u < 0.84 ? 0.5 : 0.35)];  // see-through: the ally stays visible
+        });
+        F.glow(CX, (y0 + y1) / 2, 16, mist, 0.5, (y1 - y0) / 2 + 6);
+        if (t < HIT) F.glow(CX, y1, 7, white, 0.9, 4);  // the bright tip coming down
+        // motes drifting down inside it
+        for (const d of drops) { const u = t - d.t0; if (u < 0 || u > d.life) continue; const y = d.y0 + d.v * u; if (y > y1 - 2 || y < y0 + 2) continue; const k = 1 - u / d.life; F.px(CX + d.x * width(y) * 0.6, y, k > 0.5 ? 6 : 4, clamp(k * 2)); }
+      }
+      // it lands: a pool of light under the feet, a cross that glints, stars rising round the body
+      const tt = t - HIT;
+      if (tt >= 0) {
+        const pk = 1 - smooth(0.15, 0.85, tt), pr = 6 + 14 * (1 - Math.exp(-7 * tt));
+        if (pk > 0) {
+          F.fill(CX - pr, G - pr * 0.3, CX + pr, G + pr * 0.3, (x, y) => { const d = Math.hypot((x - CX) / pr, (y - G) / (pr * 0.3)); return d > 1 ? null : [d < 0.45 ? 6 : d < 0.8 ? 5 : 3, pk * (d < 0.8 ? 0.9 : 0.6)]; });
+          F.glow(CX, G - 2, pr + 10, pale, 0.9 * pk, (pr + 10) * 0.4);
+        }
+        const ck = 1 - smooth(0, 0.3, tt);
+        if (ck > 0) { const L = 3 + 8 * smooth(0, 0.06, tt) * ck; F.line(CX - L, G - 3, CX + L, G - 3, 6, ck); F.line(CX, G - 3 - L * 1.4, CX, G - 3 + L * 0.5, 6, ck); F.glow(CX, G - 3, L + 4, white, 0.8 * ck); }
+        for (const s of stars) {
+          const u = t - s.t0; if (u < 0 || u > s.life) continue;
+          const q = u / s.life, a = clamp((1 - q) * 2.2), y = s.y - u * 18, n = q < 0.25 ? 1 : 2 - (Math.floor(u * 15) % 2);
+          for (let d = 1; d <= n; d++) { const c = d === n ? 4 : 5; F.px(s.x + d, y, c, a); F.px(s.x - d, y, c, a); F.px(s.x, y + d, c, a); F.px(s.x, y - d, c, a); }
+          F.px(s.x, y, 6, a); F.glow(s.x, y, 3 + n, pale, 0.5 * a);
+        }
+      }
+    }
+  };
+}
+
 export const FORGE = {
   'fireball-blast': { make: fireballBlast, n: 21, seed: 11, onSolid: 0.25, q: 24 },
   'keris-batik': { make: kerisBatik, n: 12, seed: 3, onSolid: 0.3 },
@@ -819,7 +945,9 @@ export const FORGE = {
   'flash-cut': { make: flashCut, n: 14, seed: 13, onSolid: 0.3 },
   'arrow-rain': { make: arrowRain, n: 18, seed: 17, onSolid: 0.2 },
   'black-hole': { make: blackHole, n: 28, seed: 19, onSolid: 0, q: 16 },
-  'level-up': { make: levelUp, n: 18, seed: 23, onSolid: 0.35, q: 16 }
+  'level-up': { make: levelUp, n: 18, seed: 23, onSolid: 0.35, q: 16 },
+  'pilar-cahaya': { make: pilarCahaya, n: 24, seed: 29, onSolid: 0.3, q: 16 },
+  'sinar-turun': { make: sinarTurun, n: 24, seed: 31, onSolid: 0.3, q: 16 }
 };
 
 /* -> { png, json, frames } for a registry entry with lib 'spritelab': RGBA frames from the effect, the last two fading

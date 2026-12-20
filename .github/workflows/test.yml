@@ -59,3 +59,9 @@ jobs:
           test -s w2/fx-sheets/badai-pedang.png && test -s w2/icons-skill.png && grep -q '"minorVersion": 15' w2/manifest.json && grep -q '"lindungi"' w2/manifest.json && grep -q '"at": "contact"' w2/fx-sheets/curi.json
           node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --fx-sheets tebasan-suci --vfx none --out w2plain && grep -q '"minorVersion": 8' w2plain/manifest.json && test ! -e w2plain/icons-skill.png
           ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --icons constructor --out bad
+      - name: skill CLI exports the ELYVANE wave 2 effects (pilar-cahaya, sinar-turun with their presets)
+        run: |
+          cd "$RUNNER_TEMP"
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --skills "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/examples/skills-elyvane.json" --fx-sheets pilar-cahaya,sinar-turun --vfx none --godot --out w2b
+          test -s w2b/fx-sheets/pilar-cahaya.png && test -s w2b/fx-sheets/sinar-turun.json && grep -q '"minorVersion": 11' w2b/manifest.json && grep -q '"kebangkitan"' w2b/manifest.json && grep -q '"impact"' w2b/fx-sheets/pilar-cahaya.json
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --fx-sheets all --vfx none --out w2ball && test ! -e w2ball/fx-sheets/pilar-cahaya.png && test ! -e w2ball/fx-sheets/sinar-turun.png

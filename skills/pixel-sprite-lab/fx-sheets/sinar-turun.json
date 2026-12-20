@@ -1,0 +1,291 @@
+{
+ "frames": [
+  {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 44,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 44,
+    "y": 0,
+    "w": 44,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 88,
+    "y": 0,
+    "w": 44,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 132,
+    "y": 0,
+    "w": 44,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 176,
+    "y": 0,
+    "w": 44,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 220,
+    "y": 0,
+    "w": 44,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 264,
+    "y": 0,
+    "w": 44,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 308,
+    "y": 0,
+    "w": 44,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 352,
+    "y": 0,
+    "w": 44,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 141,
+    "w": 44,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 44,
+    "y": 141,
+    "w": 44,
+    "h": 141
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "tick",
+     "x": 22,
+     "y": 133
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 88,
+    "y": 141,
+    "w": 44,
+    "h": 141
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "tick",
+     "x": 22,
+     "y": 133
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 132,
+    "y": 141,
+    "w": 44,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 176,
+    "y": 141,
+    "w": 44,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 220,
+    "y": 141,
+    "w": 44,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 264,
+    "y": 141,
+    "w": 44,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 308,
+    "y": 141,
+    "w": 44,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 352,
+    "y": 141,
+    "w": 44,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 282,
+    "w": 44,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 44,
+    "y": 282,
+    "w": 44,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 88,
+    "y": 282,
+    "w": 44,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 132,
+    "y": 282,
+    "w": 44,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 176,
+    "y": 282,
+    "w": 44,
+    "h": 141
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 220,
+    "y": 282,
+    "w": 44,
+    "h": 141
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "sinar-turun.png",
+  "size": {
+   "w": 396,
+   "h": 423
+  },
+  "frameTags": [
+   {
+    "name": "sinar-turun",
+    "from": 0,
+    "to": 23,
+    "direction": "forward"
+   }
+  ],
+  "sheet": {
+   "fps": 15,
+   "loop": false,
+   "frames": 24,
+   "frameSize": [
+    44,
+    141
+   ],
+   "pivot": [
+    22,
+    133
+   ],
+   "columns": 9
+  },
+  "spriteLab": {
+   "format": "pixel-sprite-vfx-sheet",
+   "version": 1,
+   "element": "white",
+   "skill": "kebangkitan",
+   "ramp": [
+    "#3e374d",
+    "#68677a",
+    "#8b8ea1",
+    "#b9c2d2",
+    "#d3d7dd",
+    "#ffffff",
+    "#ffffff"
+   ],
+   "hitStop": 0,
+   "shake": {
+    "amp": 0,
+    "ms": 0
+   },
+   "source": {
+    "lib": "pixel-sprite-lab",
+    "generator": "skills/pixel-sprite-lab/fx-forge.mjs",
+    "effect": "sinar-turun",
+    "seed": 31,
+    "license": "MIT"
+   },
+   "sha1": "4aa51eb3bf3409c1b854da3eda4fb283279d40df"
+  }
+ }
+}

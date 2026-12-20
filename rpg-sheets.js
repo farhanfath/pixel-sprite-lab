@@ -91,6 +91,8 @@
 
   /* ---------- original effects: ours beside the pixelfx sheet it is measured against, or alone, at a dummy, first hits together ---------- */
   var osec = document.getElementById('ownfx'), ogrid = document.getElementById('ownGrid'), onote = document.getElementById('ownNote'), ocells = [], ogl = null;
+  // the skill variants are these same frames in another colour: neither shown nor downloaded here
+  var OWN = VS.own.filter(function (id) { return !VS.SHEETS[id].variant; });
   var segOB = document.getElementById('segOwnBlend');
   [['mix', 'Mix'], ['add', 'Add (glow)']].forEach(function (b) {
     var el = document.createElement('button'); el.type = 'button'; el.textContent = b[1]; el.dataset.v = b[0];
@@ -101,13 +103,13 @@
   osync();
   // what the preset adds around the sheet: area (every foe, staggered or once on their middle), repeated hits, moves
   function staging(S, R) {
-    return (S.area ? ' · every foe, ' + (R.at === 'group' ? 'once on their middle' : 'one sheet each, ' + S.area.stagger + ' ms apart') : '') +
+    return (S.area ? ' · every ' + (S.target === 'ally' ? 'ally' : 'foe') + ', ' + (R.at === 'group' ? 'once on their middle' : 'one sheet each, ' + S.area.stagger + ' ms apart') : '') +
       (S.multiHit ? ' · ' + S.multiHit.count + ' hits ' + S.multiHit.every + ' ms apart' : '') +
       (S.moves ? ' · moves: ' + S.moves.map(function (m) { return m.who + ' ' + m.do; }).join(', ') : '') + (S.projectile && S.projectile.path ? ' · shot ' + S.projectile.path : '');
   }
   function obuild() {
-    VS.own.forEach(function (id) {
-      var R = VS.SHEETS[id], base = R.at === 'contact' ? 22 : 0, ids = R.vs ? [R.vs, id] : [id], parts = ids.map(function (k) { return { id: k, sh: got[k], px: VS.info(got[k].json) }; });
+    OWN.forEach(function (id) {
+      var R = VS.SHEETS[id], S = R.skill && SE.Skills.byId(R.skill), base = R.at === 'contact' ? 22 : 0, ids = R.vs ? [R.vs, id] : [id], parts = ids.map(function (k) { return { id: k, sh: got[k], px: VS.info(got[k].json) }; });
       var x = 14, G = 0, H = 0, hit = 0;
       parts.forEach(function (P) { P.x = x + P.px.pivot[0]; x += P.px.frameSize[0] + GAP; G = Math.max(G, P.px.pivot[1] + base); P.hit = firstHit(P.sh) * STEP; hit = Math.max(hit, P.hit); });
       parts.forEach(function (P) { H = Math.max(H, G - base - P.px.pivot[1] + P.px.frameSize[1], G + 8); P.off = hit - P.hit; P.len = P.px.frames * STEP; });
@@ -116,9 +118,9 @@
       c.setAttribute('role', 'img'); c.setAttribute('aria-label', R.vs ? 'left: the pixelfx ' + R.vs + ' sheet, right: our ' + id + ', at training dummies' : 'our ' + id + ' effect at a training dummy');
       fig.appendChild(c);
       var ev = VS.events(sh.json).map(function (e) { return e.type + ' ' + (e.frame + 1); }), cp = document.createElement('figcaption');
-      cp.innerHTML = '<b>' + id + '</b> · ours · ' + px.frames + ' frames · ' + px.fps + ' fps · one-shot · ' + px.frameSize[0] + 'x' + px.frameSize[1] + ' · <code>' + ev.join('</code>, <code>') + '</code> · seed ' + sl.source.seed + '<br>' +
-        '<span class="ramp">' + swatches(R.element) + '</span> ' + R.element + ' · for <code>' + R.skill + '</code>' + (SE.Skills.BUILTIN.some(function (S) { return S.id === R.skill; }) ? '' : ' (opt-in preset)') + staging(SE.Skills.byId(R.skill), R) +
-        ' · hit-stop ' + sl.hitStop + ' ms, shake ' + sl.shake.amp + '/' + sl.shake.ms + ' ms<br>' + (R.vs ? '<b>Left: pixelfx <code>' + R.vs + '</code>, right: ours.</b> ' : '') + R.why + '.' + (R.origin ? '<br><i>Origin:</i> ' + R.origin + '.' : '');
+      cp.innerHTML = '<b>' + id + '</b> · ours · ' + px.frames + ' frames · ' + px.fps + ' fps · one-shot · ' + px.frameSize[0] + 'x' + px.frameSize[1] + (ev.length ? ' · <code>' + ev.join('</code>, <code>') + '</code>' : '') + ' · seed ' + sl.source.seed + '<br>' +
+        '<span class="ramp">' + swatches(R.element) + '</span> ' + R.element + (S ? ' · for <code>' + S.id + '</code>' + (SE.Skills.BUILTIN.indexOf(S) >= 0 ? '' : ' (opt-in preset)') + staging(S, R) +
+        ' · hit-stop ' + sl.hitStop + ' ms, shake ' + sl.shake.amp + '/' + sl.shake.ms + ' ms' : ' · a UI effect, no skill') + '<br>' + (R.vs ? '<b>Left: pixelfx <code>' + R.vs + '</code>, right: ours.</b> ' : '') + R.why + '.' + (R.origin ? '<br><i>Origin:</i> ' + R.origin + '.' : '');
       fig.appendChild(cp); ogrid.appendChild(fig);
       ocells.push({ g: c.getContext('2d'), W: W, H: H, G: G, base: base, parts: parts, hit: hit, len: Math.max.apply(null, parts.map(function (P) { return P.off + P.len; })) });
     });
@@ -137,7 +139,7 @@
     });
   }
   function ostart() {
-    var ids = VS.own.concat(VS.own.map(function (id) { return VS.SHEETS[id].vs; }).filter(Boolean));
+    var ids = OWN.concat(OWN.map(function (id) { return VS.SHEETS[id].vs; }).filter(Boolean));
     onote.textContent = 'Loading ' + ids.length + ' sheets…';
     load(ids).then(function () { obuild(); onote.textContent = ''; ogl = K.loop(osec, drawOwn, 0); window.__rpgSheets.own = ogl; })
       .catch(function (e) { onote.textContent = 'Could not load the sheets: ' + e.message; });

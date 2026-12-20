@@ -33,7 +33,11 @@
     'arrow-rain': { lib: 'spritelab', element: 'gale', skill: 'arrowrain', hit: 'impact', hits: [4, 6, 8], origin: 'the archer\'s volley: one arrow loosed straight up that splits high above and comes down as many', why: 'a pale burst high above each foe, then three salvos on the three hits: three parallel arrows each (white barbed head, dark shaft with a light rim, pale fletching) on one crisp streak, one striking with a white spark and staying stuck, two in the ground beside it with a notch and dust' },
     // 1.12 (ELYVANE wave 1): the "Level Up!" flourish over the hero; the game writes the text, the sheet has none (unreadable at 1x)
     'level-up': { lib: 'spritelab', element: 'gold', skill: null, hit: null, hits: [], ui: true, origin: 'the RPG level-up moment: a burst of light from the ground that rises through the hero, with a few small stars twinkling above the head', why: 'a ring of gold light at the feet, a column of rising streaks and motes through the body, then four-point stars that pop and twinkle above the head and drift up; mostly translucent glow so the hero stays visible under it' },
-    'black-hole': { lib: 'spritelab', element: 'void', skill: 'blackhole', at: 'group', hit: 'impact', hits: [17], origin: 'a black hole: a dark disc with a bright photon edge and a tilted disc of matter that orbits faster as it falls in', why: 'the wizard\'s finisher in the middle of the foes: it grows, pulls dust, sparks and the foes in, collapses to a point and bursts outward on all of them' }
+    'black-hole': { lib: 'spritelab', element: 'void', skill: 'blackhole', at: 'group', hit: 'impact', hits: [17], origin: 'a black hole: a dark disc with a bright photon edge and a tilted disc of matter that orbits faster as it falls in', why: 'the wizard\'s finisher in the middle of the foes: it grows, pulls dust, sparks and the foes in, collapses to a point and bursts outward on all of them' },
+    // ELYVANE wave 2 (GDD v0.5): two new original effects for the opt-in presets cahaya and kebangkitan (engine/skills.js
+    // ELYVANE); named only (never in "all"), so an --fx-sheets all export stays as it was
+    'pilar-cahaya': { lib: 'spritelab', element: 'gold', skill: 'cahaya', hit: 'impact', hits: [8], named: true, origin: 'a pillar of light that rises from the ground under the foe: a sacred seal is drawn on the ground first, then the light climbs out of it', why: 'a gold seal ring and a thin thread at the feet, then a column of light that shoots up from the ground with streaks running up it, a ring along the ground, shards thrown out and motes rising after it fades' },
+    'sinar-turun': { lib: 'spritelab', element: 'white', skill: 'kebangkitan', hit: 'tick', hits: [10, 11], named: true, origin: 'a ray that comes down from above onto the one it is sent to: a halo opens high over the head, then the light descends', why: 'a white halo high above, a cone of light that grows down to the feet with drops falling through it, a pool of light on the ground and a cross glint, then small stars' }
   };
   // sheet-only element ramps (the engine's elements stay as they are): batik = soga brown + mori cream, shadow = indigo + lamp amber
   // round 5: meteor = molten red + gold, flash = steel blue + white-blue, gale = arrow wood + pale air, void = violet + pink
@@ -78,7 +82,7 @@
     R.origin = 'ELYVANE GDD v0.5 6c, ' + v[2] + ': ' + v[3] + ', ' + v[0] + ' in ' + v[1];
   });
   // the battle swaps these in when "Sheet effects" is on (opt-in): fireball gets our own blast, keris and wayang are opt-in skills
-  var DEMO = { fireball: 'fireball-blast', thunder: 'thunder-strike', keris: 'keris-batik', wayang: 'wayang-gunungan', meteor: 'meteor-rain', flashcut: 'flash-cut', arrowrain: 'arrow-rain', blackhole: 'black-hole' };
+  var DEMO = { fireball: 'fireball-blast', thunder: 'thunder-strike', keris: 'keris-batik', wayang: 'wayang-gunungan', meteor: 'meteor-rain', flashcut: 'flash-cut', arrowrain: 'arrow-rain', blackhole: 'black-hole', cahaya: 'pilar-cahaya', kebangkitan: 'sinar-turun' };
 
   // the effect ramp: our element ramp (5 steps), its core colour, then white
   function ramp(el) {
