@@ -1,0 +1,103 @@
+// Pixel Sprite Lab: selfcheck-battle-bg.mjs, called by selfcheck.mjs (npm test).
+// ELYVANE's battle backdrop Gua Lumut, manifest 1.17 (--battle-bg). Checks, at the game's own positions (copied below from
+// src/view/battle.gd and src/ui/hud.gd, farhanfath/elyvane main 915e515): opaque 480x270, always the same; dark, and calm where units
+// stand and behind the turn queue; the wall ends at floorY; the dark foes' outlines and the HP bar's two colours stand out from it;
+// the export is opt-in and changes nothing else, the 1.17 sample is exact, and each rule is shown failing on a mutant.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+
+const PARTY = [[310, 146], [332, 168], [354, 190]];
+// the foe's feet: the middle one at x 148, the others beside it (foe_spot)
+const DARK_FOES = { 'naga-gua': [[148, 168]], 'kelelawar-gua': [[180, 146], [148, 168], [196, 146], [100, 190]], 'babi-hutan-raja': [[148, 168]] };
+const QUEUE = [172, 3, 130, 20], STAND = [84, 136, 292, 60];  // x, y, w, h
+const HP_BAR = ['#1d1820', '#d0605e'];  // its track and its colour
+
+export function checkBattleBg(T) {
+  const { SE, HERE, need, vErrors, buildAll, loadChars, parseVfx, parseIcons } = T;
+  const B = SE.BattleBg, bg = B.render(), W = 480, H = 270, MUT = [];
+  const lum = (d, i) => 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
+  const stats = (r, [x0, y0, w, h]) => { let n = 0, s = 0, q = 0, max = 0; for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) { const v = lum(r.data, (y * W + x) * 4); n++; s += v; q += v * v; if (v > max) max = v; } return { mean: s / n, sd: Math.sqrt(Math.max(0, q / n - (s / n) ** 2)), max }; };
+
+  function ruleSheet(r) {
+    if (r.w !== W || r.h !== H || r.data.length !== W * H * 4) return `size ${r.w}x${r.h}`;
+    for (let i = 3; i < r.data.length; i += 4) if (r.data[i] !== 255) return 'a hole';
+    return '';
+  }
+  // dark: no pixel near the numbers' and effects' light colours; calm: little variation under the units and behind the queue
+  function ruleDark(r) {
+    const a = stats(r, [0, 0, W, H]), st = stats(r, STAND), q = stats(r, QUEUE);
+    if (a.max > 115) return `a pixel of luminance ${a.max.toFixed(0)}`;
+    if (st.mean < 70 || st.mean > 95) return `the floor under the units has luminance ${st.mean.toFixed(0)}`;
+    if (st.sd > 8) return `the floor under the units is busy (${st.sd.toFixed(1)})`;
+    return q.sd > 12 ? `busy behind the turn queue (${q.sd.toFixed(1)})` : '';
+  }
+  // the wall ends at floorY: the rows below are lighter than those above, and every foot is below the line
+  function ruleFloor(r, y) {
+    const up = stats(r, [0, y - 14, W, 12]).mean, down = stats(r, [0, y + 4, W, 12]).mean;
+    if (down - up < 8) return `no edge at y ${y}`;
+    return PARTY.concat(...Object.values(DARK_FOES)).some((p) => p[1] <= y + 20) ? 'feet at the wall' : '';
+  }
+  // the mean difference in luminance between a foe's outer pixels and the backdrop pixel next to each
+  function contrast(r, id, [fx, fy]) {
+    const s = SE.Foes.render(SE.Foes.BUILTIN.find((f) => f.id === id), { pose: 'idle', frame: 0 }), solid = (x, y) => x >= 0 && y >= 0 && x < s.w && y < s.h && s.data[(y * s.w + x) * 4 + 3] === 255;
+    let n = 0, sum = 0;
+    for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (solid(x, y)) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!solid(x + i, y + j)) {
+      const bx = fx - s.anchor.x + x + i, by = fy - s.anchor.y + y + j;
+      n++; sum += Math.abs(lum(s.data, (y * s.w + x) * 4) - lum(r.data, (by * W + bx) * 4));
+    }
+    return sum / n;
+  }
+  function ruleFoes(r) {
+    for (const [id, spots] of Object.entries(DARK_FOES)) for (const p of spots) if (contrast(r, id, p) < 28) return `${id} at ${p}: outline only ${contrast(r, id, p).toFixed(0)} from the backdrop`;
+    return '';
+  }
+  function ruleBar(r) {
+    const c = HP_BAR.map((h) => lum(SE.color.hex2rgb(h), 0)), m = stats(r, STAND).mean;
+    return c.some((v) => Math.abs(v - m) < 25) ? 'an HP bar colour sinks into the floor' : '';
+  }
+  for (const [n, e] of [['sheet', ruleSheet(bg)], ['dark', ruleDark(bg)], ['floor', ruleFloor(bg, B.floorY)], ['foes', ruleFoes(bg)], ['bar', ruleBar(bg)]]) need(e === '', `battle backdrop (${n}): ${e}`);
+  need(Buffer.from(B.render().data).equals(Buffer.from(bg.data)) && B.floorY === 110, 'battle backdrop: not the same twice, or floorY is not 110');
+  const mut = (f) => { const d = Uint8ClampedArray.from(bg.data); for (let i = 0; i < d.length; i += 4) f(d, i, (i / 4) % W, Math.floor(i / 4 / W)); return { w: W, h: H, data: d }; };
+  const scale = (k) => mut((d, i) => { d[i] *= k; d[i + 1] *= k; d[i + 2] *= k; });
+  MUT.push(['a hole', ruleSheet(mut((d, i, x, y) => { if (x === 9 && y === 9) d[i + 3] = 0; }))]);
+  MUT.push(['another size', ruleSheet({ w: W, h: 269, data: bg.data.subarray(0, W * 269 * 4) })]);
+  MUT.push(['a bright backdrop', ruleDark(scale(1.5))]);
+  MUT.push(['a lamp in the wall', ruleDark(mut((d, i, x, y) => { if (x > 60 && x < 70 && y > 50 && y < 60) d[i] = d[i + 1] = d[i + 2] = 220; }))]);
+  MUT.push(['a checkered floor', ruleDark(mut((d, i, x, y) => { if (y > 110 && ((x >> 4) + (y >> 4)) % 2) { d[i] *= 0.7; d[i + 1] *= 0.7; d[i + 2] *= 0.7; } }))]);
+  MUT.push(['a pattern behind the queue', ruleDark(mut((d, i, x, y) => { if (y < 24 && (x >> 2) % 2) d[i] = d[i + 1] = d[i + 2] = 90; }))]);
+  MUT.push(['no edge between wall and floor', ruleFloor(mut((d, i) => { d[i] = d[i + 1] = d[i + 2] = 70; }), B.floorY)]);
+  MUT.push(['the wall down to the feet', ruleFloor(bg, 150)]);
+  MUT.push(['foes lost in the dark', ruleFoes(scale(0.45))]);
+  MUT.push(['an HP bar lost on the floor', ruleBar(scale(1.35))]);
+
+  /* ---------- export ---------- */
+  const none = parseVfx('none'), ALL = parseIcons('all,weapon,armor,accessory,node');
+  const build = (on, all = false, chars = []) => buildAll(chars, none, undefined, null, null, null, null, null, false, false, false, all ? ALL : null, all, on);
+  const dims = (b) => (rel) => (b.files[rel] ? { w: b.files[rel].w, h: b.files[rel].h } : null);
+  const on = build(true), off = build(false), full = build(true, true), old = build(false, true);
+  need([on, off, full, old].map((b) => b.manifest.minorVersion).join() === '17,8,17,16', `versions ${[on, off, full, old].map((b) => b.manifest.minorVersion).join()}: 1.17 only with --battle-bg`);
+  for (const [n, b] of Object.entries({ on, full })) { const e = vErrors(b.manifest, dims(b), 0); need(e.length === 0, `--battle-bg export (${n}): ${e.slice(0, 3).join('; ')}`); }
+  for (const [a, b] of [[on, off], [full, old]]) {
+    const c = JSON.parse(JSON.stringify(a.manifest)); c.minorVersion = b.manifest.minorVersion; delete c.battleBg; delete c.conventions.battleBg;
+    need(JSON.stringify(c) === JSON.stringify(b.manifest) && Object.keys(a.files).filter((f) => !b.files[f]).join() === 'battle-gua-lumut.png' && Object.keys(b.files).every((f) => Buffer.from(b.files[f].data).equals(Buffer.from(a.files[f].data))), '--battle-bg changed something outside its own key and file');
+  }
+  need(Buffer.from(on.files['battle-gua-lumut.png'].data).equals(Buffer.from(bg.data)), 'battle-gua-lumut.png is not the backdrop');
+  need(JSON.stringify(JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures/manifest-v1.17.json'), 'utf8'))) === JSON.stringify(on.manifest), 'fixtures/manifest-v1.17.json differs from the current export (regenerate it if the change is intended)');
+  const one = loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples/farhan.json')).slice(0, 1), out = path.join(os.tmpdir(), `psl-battlebg-${process.pid}`);
+  fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, 'one.json'), JSON.stringify(one));
+  const cli = spawnSync(process.execPath, [path.join(HERE, 'skills/pixel-sprite-lab/export-sheet.mjs'), '--chars', path.join(out, 'one.json'), '--vfx', 'none', '--battle-bg', '--out', path.join(out, 'x')], { cwd: os.tmpdir(), encoding: 'utf8' }), got = path.join(out, 'x/manifest.json');
+  need(cli.status === 0 && fs.existsSync(path.join(out, 'x/battle-gua-lumut.png')) && JSON.stringify(JSON.parse(fs.readFileSync(got, 'utf8'))) === JSON.stringify(build(true, false, one).manifest), `--battle-bg from the command line: exit ${cli.status} ${cli.stderr}`);
+  fs.rmSync(out, { recursive: true, force: true });
+  const bad = (what, f) => { const m = JSON.parse(JSON.stringify(on.manifest)); f(m); MUT.push([what, vErrors(m, dims(on), 0).join()]); };
+  bad('the backdrop labelled 1.16', (m) => { m.minorVersion = 16; });
+  bad('1.17 without its backdrop', (m) => { delete m.battleBg; delete m.conventions.battleBg; });
+  bad('no conventions.battleBg', (m) => { delete m.conventions.battleBg; });
+  bad('another floor line', (m) => { m.battleBg.floorY = 120; });
+  bad('a sheet that is not there', (m) => { m.battleBg.sheet = 'battle.png'; });
+  for (const [what, err] of MUT) need(!!err, `battle backdrop mutation not caught: ${what}`);
+  const colors = new Set(); for (let i = 0; i < bg.data.length; i += 4) colors.add((bg.data[i] << 16) | (bg.data[i + 1] << 8) | bg.data[i + 2]);
+  return { colors: colors.size, floor: stats(bg, STAND).mean.toFixed(0), wall: stats(bg, [0, 0, W, 110]).mean.toFixed(0), mutations: MUT.length,
+    contrast: Object.entries(DARK_FOES).map(([id, s]) => `${id} ${Math.min(...s.map((p) => contrast(bg, id, p))).toFixed(0)}`).join(', ') };
+}
