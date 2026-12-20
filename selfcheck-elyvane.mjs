@@ -194,11 +194,13 @@ export function checkElyvane(T) {
     const gap = column(S, S.F[S.hit], Math.round(S.py * 0.25));
     return gap === null ? '' : `hit frame ${S.hit}: no column from the ground at the pivot (gap at y ${gap})`;
   }
-  // the ray comes down: the first frame is only the halo high above (top quarter), the light's lowest pixel never rises before
+  // the ray comes down: the first frame is only the halo high above (top quarter, and two heroes = 96 px
+  // or more over the feet: the sheet is cropped to its light, so a low halo is still in its top quarter), the light's lowest pixel never rises before
   // the hit, and on the hit frame it reaches the feet as one unbroken ray at the pivot
   function ruleRay(S) {
     if (S.hit < 1) return 'no hit frame';
     if (bottom(S, S.F[0]) > S.py * 0.25) return 'frame 0: not a halo high above';
+    if (S.py - bottom(S, S.F[0]) < 96) return `frame 0: the halo is only ${S.py - bottom(S, S.F[0])} px above the feet`;
     for (let i = 1; i <= S.hit; i++) if (bottom(S, S.F[i]) < bottom(S, S.F[i - 1])) return `frame ${i}: the ray goes back up before the hit`;
     if (bottom(S, S.F[S.hit]) < S.py - 3) return `hit frame ${S.hit}: the ray does not reach the feet`;
     const gap = column(S, S.F[S.hit], Math.round(S.py * 0.25));
@@ -222,6 +224,8 @@ export function checkElyvane(T) {
   MUT.push(['pillar beside the foe (hit frame 12 px off)', rulePillar(mut(PIL, shiftX(PIL, PIL.hit, 12)))]);
   MUT.push(['pillar a frame late (hit frame empty)', rulePillar(mut(PIL, (F) => { F[PIL.hit] = new Uint8Array(F[0].length); return F; }))]);
   MUT.push(['ray rises from the ground (flipped)', ruleRay(mut(RAY, flipV(RAY)))]);
+  const low = (S, n = Math.max(0, S.py - 60), k = Math.round(S.py * 0.25) * S.w) => ({ ...S, h: S.h - n, py: S.py - n, F: S.F.map((A) => { const B = new Uint8Array(A.length - n * S.w); B.set(A.subarray(0, k)); B.set(A.subarray(k + n * S.w), k); return B; }) });  // rows cut under the halo, as the cropped sheet of a low one
+  MUT.push(['halo opens at the chest', ruleRay(low(RAY))]);
   MUT.push(['ray played backwards', ruleRay(mut(RAY, (F) => F.slice().reverse()))]);
   MUT.push(['ray stops short of the feet', ruleRay(mut(RAY, (F) => { const A = F[RAY.hit]; A.fill(0, (RAY.py - 20) * RAY.w); return F; }))]);
   for (const [what, err] of MUT) { mutations++; need(!!err, `elyvane mutation not caught: ${what}`); }
