@@ -63,6 +63,9 @@ node skills/pixel-sprite-lab/export-sheet.mjs --map-foes builtin --godot --body 
 # ELYVANE skill variants by name and the Lindungi shield icon (manifest 1.15)
 node skills/pixel-sprite-lab/export-sheet.mjs --fx-sheets tebasan-suci,badai-pedang,curi --icons all --godot --out out/w2
 
+# ELYVANE equipment and skill tree icons (16x16, by the game's ids) and the Desa Watu hub with its two villagers (manifest 1.16)
+node skills/pixel-sprite-lab/export-sheet.mjs --icons all,weapon,armor,accessory,node --village --godot --out out/village
+
 # every flag
 node skills/pixel-sprite-lab/export-sheet.mjs --help
 ```

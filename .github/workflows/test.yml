@@ -59,6 +59,13 @@ jobs:
           test -s w2/fx-sheets/badai-pedang.png && test -s w2/icons-skill.png && grep -q '"minorVersion": 15' w2/manifest.json && grep -q '"lindungi"' w2/manifest.json && grep -q '"at": "contact"' w2/fx-sheets/curi.json
           node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --fx-sheets tebasan-suci --vfx none --out w2plain && grep -q '"minorVersion": 8' w2plain/manifest.json && test ! -e w2plain/icons-skill.png
           ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --icons constructor --out bad
+      - name: skill CLI exports the ELYVANE wave 2 icons and village (1.16, by name)
+        run: |
+          cd "$RUNNER_TEMP"
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --icons all,weapon,armor,accessory,node --village --vfx none --godot --out w2c
+          test -s w2c/icons-weapon.png && test -s w2c/icons-node.png && test -s w2c/village-desa-watu.png && test -s w2c/npcs-32x48/npc-toko.png && grep -q '"minorVersion": 16' w2c/manifest.json && grep -q '"keris_naga"' w2c/manifest.json && grep -q '"npc-penginapan"' w2c/manifest.json
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --icons all --vfx none --out w2call && grep -q '"minorVersion": 15' w2call/manifest.json && test ! -e w2call/icons-weapon.png && test ! -e w2call/village-desa-watu.png
+          ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --icons senjata --out bad
       - name: skill CLI exports the ELYVANE wave 2 effects (pilar-cahaya, sinar-turun with their presets)
         run: |
           cd "$RUNNER_TEMP"

@@ -1,0 +1,3327 @@
+{
+ "format": "pixel-sprite-atlas",
+ "version": 1,
+ "minorVersion": 16,
+ "generator": "export-sheet.mjs",
+ "conventions": {
+  "directions": [
+   "down",
+   "up",
+   "left",
+   "right"
+  ],
+  "poses": [
+   "idle",
+   "walk",
+   "sit",
+   "type",
+   "talk",
+   "read",
+   "run",
+   "cheer",
+   "stretch",
+   "play",
+   "game",
+   "use",
+   "sleep",
+   "cast",
+   "attack",
+   "hurt",
+   "jump",
+   "ko"
+  ],
+  "animationName": "<pose>_<dir>",
+  "sheetLayout": "row = pose x direction (poses order, then directions order), column = frame",
+  "anchor": "foot point (bottom centre of the feet) from the frame top-left; place it on the floor and use its y for depth sorting",
+  "durationUnit": "ms",
+  "tile": 16,
+  "events": "frames[i].events: [{ type, x, y }] from the frame top-left; \"release\" (cast, bow attack) = spawn the projectile with its anchor on (x, y) when this frame starts; \"hit\" (attack) = contact point, apply damage and play the slash there; \"takeoff\"/\"land\" (jump) = leaves/touches the ground, move the sprite up in between; vfx: \"impact\" (icespike, thunder) = the effect strikes now, damage what its frame hitbox covers; \"tick\" (poisonrain, heal) = one damage or heal pulse",
+  "vfxAnchor": "projectiles: their centre; explosion: its centre; slash: the contact point; icespike, thunder, poisonrain, heal: the ground point, put it on the target's foot anchor (heal: the caster's)",
+  "hold": "animations with hold: true (ko) stop on their last frame instead of returning to idle",
+  "status": "status.sizes[size].animations[\"<status>_<dir>\"]: a looping overlay the size of a character frame with the same foot anchor; draw it over the character, facing the same way, while the status lasts. status.effects[id]: tick = share of max HP lost each turn, skip = the turn is lost, atk = damage multiplier",
+  "icons": "icons[group]: 16x16 HUD icons in one row of sheet; icons[id] = { x, y, w, h } in it. skill.lindungi: the shield over the ally a Paladin guards (Lindungi) for the round, drawn above that ally's head. weapon, armor, accessory: ELYVANE's equipment by item id (data/equipment.json); node: its skill tree by node id (data/skill_tree.json), plus fireball and arrow (start skills) and plus (the upgrade mark alone); an upgrade node is its skill's icon with that mark in the bottom right corner",
+  "village": "village: ELYVANE's hub: sheet = one opaque w x h backdrop, drawn at (0, 0) 1:1 on a 480x270 screen; spots[npc id] = where that villager's foot anchor goes on it. npcs[id]: a villager, the shape of characters[id].sizes with the idle pose only (row = direction, animations \"idle_<dir>\", loop)"
+ },
+ "teams": {},
+ "characters": {},
+ "env": {
+  "sheet": "env.png",
+  "sheetW": 256,
+  "sheetH": 98,
+  "tile": 16,
+  "items": {
+   "floor_wood_a": {
+    "name": "Lantai kayu A",
+    "kind": "tile",
+    "frames": [
+     {
+      "x": 136,
+      "y": 78,
+      "w": 16,
+      "h": 16,
+      "duration": 0
+     }
+    ],
+    "anchor": {
+     "x": 0,
+     "y": 0
+    },
+    "footprint": null,
+    "seats": null,
+    "onDesk": false,
+    "loop": false
+   },
+   "floor_wood_b": {
+    "name": "Lantai kayu B",
+    "kind": "tile",
+    "frames": [
+     {
+      "x": 152,
+      "y": 78,
+      "w": 16,
+      "h": 16,
+      "duration": 0
+     }
+    ],
+    "anchor": {
+     "x": 0,
+     "y": 0
+    },
+    "footprint": null,
+    "seats": null,
+    "onDesk": false,
+    "loop": false
+   },
+   "floor_carpet_a": {
+    "name": "Karpet A",
+    "kind": "tile",
+    "frames": [
+     {
+      "x": 88,
+      "y": 78,
+      "w": 16,
+      "h": 16,
+      "duration": 0
+     }
+    ],
+    "anchor": {
+     "x": 0,
+     "y": 0
+    },
+    "footprint": null,
+    "seats": null,
+    "onDesk": false,
+    "loop": false
+   },
+   "floor_carpet_b": {
+    "name": "Karpet B",
+    "kind": "tile",
+    "frames": [
+     {
+      "x": 104,
+      "y": 78,
+      "w": 16,
+      "h": 16,
+      "duration": 0
+     }
+    ],
+    "anchor": {
+     "x": 0,
+     "y": 0
+    },
+    "footprint": null,
+    "seats": null,
+    "onDesk": false,
+    "loop": false
+   },
+   "floor_tile": {
+    "name": "Ubin",
+    "kind": "tile",
+    "frames": [
+     {
+      "x": 120,
+      "y": 78,
+      "w": 16,
+      "h": 16,
+      "duration": 0
+     }
+    ],
+    "anchor": {
+     "x": 0,
+     "y": 0
+    },
+    "footprint": null,
+    "seats": null,
+    "onDesk": false,
+    "loop": false
+   },
+   "wall": {
+    "name": "Dinding + plint",
+    "kind": "tile",
+    "frames": [
+     {
+      "x": 172,
+      "y": 0,
+      "w": 16,
+      "h": 32,
+      "duration": 0
+     }
+    ],
+    "anchor": {
+     "x": 0,
+     "y": 0
+    },
+    "footprint": null,
+    "seats": null,
+    "onDesk": false,
+    "loop": false
+   },
+   "wall_window": {
+    "name": "Dinding + jendela",
+    "kind": "tile",
+    "frames": [
+     {
+      "x": 0,
+      "y": 46,
+      "w": 32,
+      "h": 32,
+      "duration": 0
+     }
+    ],
+    "anchor": {
+     "x": 0,
+     "y": 0
+    },
+    "footprint": null,
+    "seats": null,
+    "onDesk": false,
+    "loop": false
+   },
+   "wall_poster": {
+    "name": "Dinding + poster",
+    "kind": "tile",
+    "frames": [
+     {
+      "x": 236,
+      "y": 0,
+      "w": 16,
+      "h": 32,
+      "duration": 0
+     }
+    ],
+    "anchor": {
+     "x": 0,
+     "y": 0
+    },
+    "footprint": null,
+    "seats": null,
+    "onDesk": false,
+    "loop": false
+   },
+   "wall_clock": {
+    "name": "Dinding + jam",
+    "kind": "tile",
+    "frames": [
+     {
+      "x": 220,
+      "y": 0,
+      "w": 16,
+      "h": 32,
+      "duration": 0
+     }
+    ],
+    "anchor": {
+     "x": 0,
+     "y": 0
+    },
+    "footprint": null,
+    "seats": null,
+    "onDesk": false,
+    "loop": false
+   },
+   "wall_board": {
+    "name": "Dinding + papan tulis",
+    "kind": "tile",
+    "frames": [
+     {
+      "x": 188,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "duration": 0
+     }
+    ],
+    "anchor": {
+     "x": 0,
+     "y": 0
+    },
+    "footprint": null,
+    "seats": null,
+    "onDesk": false,
+    "loop": false
+   },
+   "desk": {
+    "name": "Meja kerja",
+    "kind": "prop",
+    "frames": [
+     {
+      "x": 122,
+      "y": 0,
+      "w": 50,
+      "h": 34,
+      "duration": 0
+     }
+    ],
+    "anchor": {
+     "x": 25,
+     "y": 31
+    },
+    "footprint": {
+     "w": 3,
+     "h": 1
+    },
+    "seats": [
+     {
+      "id": "depan",
+      "dx": 0,
+      "dy": -20,
+      "dir": "down"
+     },
+     {
+      "id": "belakang",
+      "dx": 0,
+      "dy": 12,
+      "dir": "up"
+     }
+    ],
+    "onDesk": false,
+    "loop": false
+   },
+   "monitor_front": {
+    "name": "Monitor (menyala, animasi)",
+    "kind": "prop",
+    "frames": [
+     {
+      "x": 228,
+      "y": 46,
+      "w": 22,
+      "h": 20,
+      "duration": 260
+     },
+     {
+      "x": 0,
+      "y": 78,
+      "w": 22,
+      "h": 20,
+      "duration": 260
+     },
+     {
+      "x": 22,
+      "y": 78,
+      "w": 22,
+      "h": 20,
+      "duration": 260
+     },
+     {
+      "x": 44,
+      "y": 78,
+      "w": 22,
+      "h": 20,
+      "duration": 260
+     }
+    ],
+    "anchor": {
+     "x": 11,
+     "y": 18
+    },
+    "footprint": null,
+    "seats": null,
+    "onDesk": true,
+    "loop": true
+   },
+   "monitor_off": {
+    "name": "Monitor (mati)",
+    "kind": "prop",
+    "frames": [
+     {
+      "x": 66,
+      "y": 78,
+      "w": 22,
+      "h": 20,
+      "duration": 0
+     }
+    ],
+    "anchor": {
+     "x": 11,
+     "y": 18
+    },
+    "footprint": null,
+    "seats": null,
+    "onDesk": true,
+    "loop": false
+   },
+   "monitor_back": {
+    "name": "Monitor (punggung)",
+    "kind": "prop",
+    "frames": [
+     {
+      "x": 206,
+      "y": 46,
+      "w": 22,
+      "h": 20,
+      "duration": 0
+     }
+    ],
+    "anchor": {
+     "x": 11,
+     "y": 18
+    },
+    "footprint": null,
+    "seats": null,
+    "onDesk": true,
+    "loop": false
+   },
+   "keyboard": {
+    "name": "Keyboard",
+    "kind": "prop",
+    "frames": [
+     {
+      "x": 188,
+      "y": 78,
+      "w": 16,
+      "h": 7,
+      "duration": 0
+     }
+    ],
+    "anchor": {
+     "x": 8,
+     "y": 5
+    },
+    "footprint": null,
+    "seats": null,
+    "onDesk": true,
+    "loop": false
+   },
+   "mug": {
+    "name": "Mug kopi",
+    "kind": "prop",
+    "frames": [
+     {
+      "x": 168,
+      "y": 78,
+      "w": 8,
+      "h": 9,
+      "duration": 0
+     }
+    ],
+    "anchor": {
+     "x": 4,
+     "y": 7
+    },
+    "footprint": null,
+    "seats": null,
+    "onDesk": true,
+    "loop": false
+   },
+   "papers": {
+    "name": "Tumpukan kertas",
+    "kind": "prop",
+    "frames": [
+     {
+      "x": 176,
+      "y": 78,
+      "w": 12,
+      "h": 9,
+      "duration": 0
+     }
+    ],
+    "anchor": {
+     "x": 6,
+     "y": 7
+    },
+    "footprint": null,
+    "seats": null,
+    "onDesk": true,
+    "loop": false
+   },
+   "chair_down": {
+    "name": "Kursi (hadap depan)",
+    "kind": "prop",
+    "frames": [
+     {
+      "x": 100,
+      "y": 46,
+      "w": 18,
+      "h": 28,
+      "duration": 0
+     }
+    ],
+    "anchor": {
+     "x": 9,
+     "y": 26
+    },
+    "footprint": {
+     "w": 1,
+     "h": 1
+    },
+    "seats": null,
+    "onDesk": false,
+    "loop": false
+   },
+   "chair_up": {
+    "name": "Kursi (hadap belakang)",
+    "kind": "prop",
+    "frames": [
+     {
+      "x": 154,
+      "y": 46,
+      "w": 18,
+      "h": 28,
+      "duration": 0
+     }
+    ],
+    "anchor": {
+     "x": 9,
+     "y": 26
+    },
+    "footprint": {
+     "w": 1,
+     "h": 1
+    },
+    "seats": null,
+    "onDesk": false,
+    "loop": false
+   },
+   "chair_left": {
+    "name": "Kursi (hadap kiri)",
+    "kind": "prop",
+    "frames": [
+     {
+      "x": 118,
+      "y": 46,
+      "w": 18,
+      "h": 28,
+      "duration": 0
+     }
+    ],
+    "anchor": {
+     "x": 9,
+     "y": 26
+    },
+    "footprint": {
+     "w": 1,
+     "h": 1
+    },
+    "seats": null,
+    "onDesk": false,
+    "loop": false
+   },
+   "chair_right": {
+    "name": "Kursi (hadap kanan)",
+    "kind": "prop",
+    "frames": [
+     {
+      "x": 136,
+      "y": 46,
+      "w": 18,
+      "h": 28,
+      "duration": 0
+     }
+    ],
+    "anchor": {
+     "x": 9,
+     "y": 26
+    },
+    "footprint": {
+     "w": 1,
+     "h": 1
+    },
+    "seats": null,
+    "onDesk": false,
+    "loop": false
+   },
+   "plant": {
+    "name": "Tanaman",
+    "kind": "prop",
+    "frames": [
+     {
+      "x": 32,
+      "y": 46,
+      "w": 18,
+      "h": 30,
+      "duration": 0
+     }
+    ],
+    "anchor": {
+     "x": 9,
+     "y": 28
+    },
+    "footprint": {
+     "w": 1,
+     "h": 1
+    },
+    "seats": null,
+    "onDesk": false,
+    "loop": false
+   },
+   "plant_big": {
+    "name": "Tanaman besar",
+    "kind": "prop",
+    "frames": [
+     {
+      "x": 34,
+      "y": 0,
+      "w": 22,
+      "h": 38,
+      "duration": 0
+     }
+    ],
+    "anchor": {
+     "x": 11,
+     "y": 36
+    },
+    "footprint": {
+     "w": 1,
+     "h": 1
+    },
+    "seats": null,
+    "onDesk": false,
+    "loop": false
+   },
+   "sofa": {
+    "name": "Sofa",
+    "kind": "prop",
+    "frames": [
+     {
+      "x": 50,
+      "y": 46,
+      "w": 50,
+      "h": 30,
+      "duration": 0
+     }
+    ],
+    "anchor": {
+     "x": 25,
+     "y": 28
+    },
+    "footprint": {
+     "w": 3,
+     "h": 1
+    },
+    "seats": [
+     {
+      "id": "kiri",
+      "dx": -9,
+      "dy": -4,
+      "dir": "down"
+     },
+     {
+      "id": "kanan",
+      "dx": 9,
+      "dy": -4,
+      "dir": "down"
+     }
+    ],
+    "onDesk": false,
+    "loop": false
+   },
+   "bookshelf": {
+    "name": "Rak buku",
+    "kind": "prop",
+    "frames": [
+     {
+      "x": 0,
+      "y": 0,
+      "w": 34,
+      "h": 46,
+      "duration": 0
+     }
+    ],
+    "anchor": {
+     "x": 17,
+     "y": 44
+    },
+    "footprint": {
+     "w": 2,
+     "h": 1
+    },
+    "seats": null,
+    "onDesk": false,
+    "loop": false
+   },
+   "rug": {
+    "name": "Karpet bulu",
+    "kind": "floor",
+    "frames": [
+     {
+      "x": 56,
+      "y": 0,
+      "w": 66,
+      "h": 38,
+      "duration": 0
+     }
+    ],
+    "anchor": {
+     "x": 33,
+     "y": 36
+    },
+    "footprint": null,
+    "seats": null,
+    "onDesk": false,
+    "loop": false
+   },
+   "coffee_table": {
+    "name": "Meja kopi",
+    "kind": "prop",
+    "frames": [
+     {
+      "x": 172,
+      "y": 46,
+      "w": 34,
+      "h": 20,
+      "duration": 0
+     }
+    ],
+    "anchor": {
+     "x": 17,
+     "y": 18
+    },
+    "footprint": {
+     "w": 2,
+     "h": 1
+    },
+    "seats": null,
+    "onDesk": false,
+    "loop": false
+   }
+  }
+ },
+ "status": {
+  "effects": {
+   "burn": {
+    "name": "Burn",
+    "tick": 0.06
+   },
+   "freeze": {
+    "name": "Freeze",
+    "skip": true
+   },
+   "poison": {
+    "name": "Poison",
+    "tick": 0.08
+   },
+   "stun": {
+    "name": "Stun",
+    "skip": true
+   },
+   "buff": {
+    "name": "Power up",
+    "atk": 1.3
+   }
+  },
+  "sizes": {
+   "32x48": {
+    "sheet": "status-32x48.png",
+    "sheetW": 128,
+    "sheetH": 960,
+    "frameW": 32,
+    "frameH": 48,
+    "anchor": {
+     "x": 16,
+     "y": 46
+    },
+    "animations": {
+     "burn_down": {
+      "status": "burn",
+      "dir": "down",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 48,
+        "duration": 110
+       },
+       {
+        "x": 32,
+        "y": 0,
+        "w": 32,
+        "h": 48,
+        "duration": 110
+       },
+       {
+        "x": 64,
+        "y": 0,
+        "w": 32,
+        "h": 48,
+        "duration": 110
+       },
+       {
+        "x": 96,
+        "y": 0,
+        "w": 32,
+        "h": 48,
+        "duration": 110
+       }
+      ]
+     },
+     "burn_up": {
+      "status": "burn",
+      "dir": "up",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 48,
+        "w": 32,
+        "h": 48,
+        "duration": 110
+       },
+       {
+        "x": 32,
+        "y": 48,
+        "w": 32,
+        "h": 48,
+        "duration": 110
+       },
+       {
+        "x": 64,
+        "y": 48,
+        "w": 32,
+        "h": 48,
+        "duration": 110
+       },
+       {
+        "x": 96,
+        "y": 48,
+        "w": 32,
+        "h": 48,
+        "duration": 110
+       }
+      ]
+     },
+     "burn_left": {
+      "status": "burn",
+      "dir": "left",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 96,
+        "w": 32,
+        "h": 48,
+        "duration": 110
+       },
+       {
+        "x": 32,
+        "y": 96,
+        "w": 32,
+        "h": 48,
+        "duration": 110
+       },
+       {
+        "x": 64,
+        "y": 96,
+        "w": 32,
+        "h": 48,
+        "duration": 110
+       },
+       {
+        "x": 96,
+        "y": 96,
+        "w": 32,
+        "h": 48,
+        "duration": 110
+       }
+      ]
+     },
+     "burn_right": {
+      "status": "burn",
+      "dir": "right",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 144,
+        "w": 32,
+        "h": 48,
+        "duration": 110
+       },
+       {
+        "x": 32,
+        "y": 144,
+        "w": 32,
+        "h": 48,
+        "duration": 110
+       },
+       {
+        "x": 64,
+        "y": 144,
+        "w": 32,
+        "h": 48,
+        "duration": 110
+       },
+       {
+        "x": 96,
+        "y": 144,
+        "w": 32,
+        "h": 48,
+        "duration": 110
+       }
+      ]
+     },
+     "freeze_down": {
+      "status": "freeze",
+      "dir": "down",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 192,
+        "w": 32,
+        "h": 48,
+        "duration": 170
+       },
+       {
+        "x": 32,
+        "y": 192,
+        "w": 32,
+        "h": 48,
+        "duration": 140
+       },
+       {
+        "x": 64,
+        "y": 192,
+        "w": 32,
+        "h": 48,
+        "duration": 170
+       },
+       {
+        "x": 96,
+        "y": 192,
+        "w": 32,
+        "h": 48,
+        "duration": 140
+       }
+      ]
+     },
+     "freeze_up": {
+      "status": "freeze",
+      "dir": "up",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 240,
+        "w": 32,
+        "h": 48,
+        "duration": 170
+       },
+       {
+        "x": 32,
+        "y": 240,
+        "w": 32,
+        "h": 48,
+        "duration": 140
+       },
+       {
+        "x": 64,
+        "y": 240,
+        "w": 32,
+        "h": 48,
+        "duration": 170
+       },
+       {
+        "x": 96,
+        "y": 240,
+        "w": 32,
+        "h": 48,
+        "duration": 140
+       }
+      ]
+     },
+     "freeze_left": {
+      "status": "freeze",
+      "dir": "left",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 288,
+        "w": 32,
+        "h": 48,
+        "duration": 170
+       },
+       {
+        "x": 32,
+        "y": 288,
+        "w": 32,
+        "h": 48,
+        "duration": 140
+       },
+       {
+        "x": 64,
+        "y": 288,
+        "w": 32,
+        "h": 48,
+        "duration": 170
+       },
+       {
+        "x": 96,
+        "y": 288,
+        "w": 32,
+        "h": 48,
+        "duration": 140
+       }
+      ]
+     },
+     "freeze_right": {
+      "status": "freeze",
+      "dir": "right",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 336,
+        "w": 32,
+        "h": 48,
+        "duration": 170
+       },
+       {
+        "x": 32,
+        "y": 336,
+        "w": 32,
+        "h": 48,
+        "duration": 140
+       },
+       {
+        "x": 64,
+        "y": 336,
+        "w": 32,
+        "h": 48,
+        "duration": 170
+       },
+       {
+        "x": 96,
+        "y": 336,
+        "w": 32,
+        "h": 48,
+        "duration": 140
+       }
+      ]
+     },
+     "poison_down": {
+      "status": "poison",
+      "dir": "down",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 384,
+        "w": 32,
+        "h": 48,
+        "duration": 150
+       },
+       {
+        "x": 32,
+        "y": 384,
+        "w": 32,
+        "h": 48,
+        "duration": 150
+       },
+       {
+        "x": 64,
+        "y": 384,
+        "w": 32,
+        "h": 48,
+        "duration": 150
+       },
+       {
+        "x": 96,
+        "y": 384,
+        "w": 32,
+        "h": 48,
+        "duration": 150
+       }
+      ]
+     },
+     "poison_up": {
+      "status": "poison",
+      "dir": "up",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 432,
+        "w": 32,
+        "h": 48,
+        "duration": 150
+       },
+       {
+        "x": 32,
+        "y": 432,
+        "w": 32,
+        "h": 48,
+        "duration": 150
+       },
+       {
+        "x": 64,
+        "y": 432,
+        "w": 32,
+        "h": 48,
+        "duration": 150
+       },
+       {
+        "x": 96,
+        "y": 432,
+        "w": 32,
+        "h": 48,
+        "duration": 150
+       }
+      ]
+     },
+     "poison_left": {
+      "status": "poison",
+      "dir": "left",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 480,
+        "w": 32,
+        "h": 48,
+        "duration": 150
+       },
+       {
+        "x": 32,
+        "y": 480,
+        "w": 32,
+        "h": 48,
+        "duration": 150
+       },
+       {
+        "x": 64,
+        "y": 480,
+        "w": 32,
+        "h": 48,
+        "duration": 150
+       },
+       {
+        "x": 96,
+        "y": 480,
+        "w": 32,
+        "h": 48,
+        "duration": 150
+       }
+      ]
+     },
+     "poison_right": {
+      "status": "poison",
+      "dir": "right",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 528,
+        "w": 32,
+        "h": 48,
+        "duration": 150
+       },
+       {
+        "x": 32,
+        "y": 528,
+        "w": 32,
+        "h": 48,
+        "duration": 150
+       },
+       {
+        "x": 64,
+        "y": 528,
+        "w": 32,
+        "h": 48,
+        "duration": 150
+       },
+       {
+        "x": 96,
+        "y": 528,
+        "w": 32,
+        "h": 48,
+        "duration": 150
+       }
+      ]
+     },
+     "stun_down": {
+      "status": "stun",
+      "dir": "down",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 576,
+        "w": 32,
+        "h": 48,
+        "duration": 100
+       },
+       {
+        "x": 32,
+        "y": 576,
+        "w": 32,
+        "h": 48,
+        "duration": 100
+       },
+       {
+        "x": 64,
+        "y": 576,
+        "w": 32,
+        "h": 48,
+        "duration": 100
+       },
+       {
+        "x": 96,
+        "y": 576,
+        "w": 32,
+        "h": 48,
+        "duration": 100
+       }
+      ]
+     },
+     "stun_up": {
+      "status": "stun",
+      "dir": "up",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 624,
+        "w": 32,
+        "h": 48,
+        "duration": 100
+       },
+       {
+        "x": 32,
+        "y": 624,
+        "w": 32,
+        "h": 48,
+        "duration": 100
+       },
+       {
+        "x": 64,
+        "y": 624,
+        "w": 32,
+        "h": 48,
+        "duration": 100
+       },
+       {
+        "x": 96,
+        "y": 624,
+        "w": 32,
+        "h": 48,
+        "duration": 100
+       }
+      ]
+     },
+     "stun_left": {
+      "status": "stun",
+      "dir": "left",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 672,
+        "w": 32,
+        "h": 48,
+        "duration": 100
+       },
+       {
+        "x": 32,
+        "y": 672,
+        "w": 32,
+        "h": 48,
+        "duration": 100
+       },
+       {
+        "x": 64,
+        "y": 672,
+        "w": 32,
+        "h": 48,
+        "duration": 100
+       },
+       {
+        "x": 96,
+        "y": 672,
+        "w": 32,
+        "h": 48,
+        "duration": 100
+       }
+      ]
+     },
+     "stun_right": {
+      "status": "stun",
+      "dir": "right",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 720,
+        "w": 32,
+        "h": 48,
+        "duration": 100
+       },
+       {
+        "x": 32,
+        "y": 720,
+        "w": 32,
+        "h": 48,
+        "duration": 100
+       },
+       {
+        "x": 64,
+        "y": 720,
+        "w": 32,
+        "h": 48,
+        "duration": 100
+       },
+       {
+        "x": 96,
+        "y": 720,
+        "w": 32,
+        "h": 48,
+        "duration": 100
+       }
+      ]
+     },
+     "buff_down": {
+      "status": "buff",
+      "dir": "down",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 768,
+        "w": 32,
+        "h": 48,
+        "duration": 120
+       },
+       {
+        "x": 32,
+        "y": 768,
+        "w": 32,
+        "h": 48,
+        "duration": 120
+       },
+       {
+        "x": 64,
+        "y": 768,
+        "w": 32,
+        "h": 48,
+        "duration": 120
+       },
+       {
+        "x": 96,
+        "y": 768,
+        "w": 32,
+        "h": 48,
+        "duration": 120
+       }
+      ]
+     },
+     "buff_up": {
+      "status": "buff",
+      "dir": "up",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 816,
+        "w": 32,
+        "h": 48,
+        "duration": 120
+       },
+       {
+        "x": 32,
+        "y": 816,
+        "w": 32,
+        "h": 48,
+        "duration": 120
+       },
+       {
+        "x": 64,
+        "y": 816,
+        "w": 32,
+        "h": 48,
+        "duration": 120
+       },
+       {
+        "x": 96,
+        "y": 816,
+        "w": 32,
+        "h": 48,
+        "duration": 120
+       }
+      ]
+     },
+     "buff_left": {
+      "status": "buff",
+      "dir": "left",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 864,
+        "w": 32,
+        "h": 48,
+        "duration": 120
+       },
+       {
+        "x": 32,
+        "y": 864,
+        "w": 32,
+        "h": 48,
+        "duration": 120
+       },
+       {
+        "x": 64,
+        "y": 864,
+        "w": 32,
+        "h": 48,
+        "duration": 120
+       },
+       {
+        "x": 96,
+        "y": 864,
+        "w": 32,
+        "h": 48,
+        "duration": 120
+       }
+      ]
+     },
+     "buff_right": {
+      "status": "buff",
+      "dir": "right",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 912,
+        "w": 32,
+        "h": 48,
+        "duration": 120
+       },
+       {
+        "x": 32,
+        "y": 912,
+        "w": 32,
+        "h": 48,
+        "duration": 120
+       },
+       {
+        "x": 64,
+        "y": 912,
+        "w": 32,
+        "h": 48,
+        "duration": 120
+       },
+       {
+        "x": 96,
+        "y": 912,
+        "w": 32,
+        "h": 48,
+        "duration": 120
+       }
+      ]
+     }
+    }
+   },
+   "24x32": {
+    "sheet": "status-24x32.png",
+    "sheetW": 96,
+    "sheetH": 640,
+    "frameW": 24,
+    "frameH": 32,
+    "anchor": {
+     "x": 12,
+     "y": 30
+    },
+    "animations": {
+     "burn_down": {
+      "status": "burn",
+      "dir": "down",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 32,
+        "duration": 110
+       },
+       {
+        "x": 24,
+        "y": 0,
+        "w": 24,
+        "h": 32,
+        "duration": 110
+       },
+       {
+        "x": 48,
+        "y": 0,
+        "w": 24,
+        "h": 32,
+        "duration": 110
+       },
+       {
+        "x": 72,
+        "y": 0,
+        "w": 24,
+        "h": 32,
+        "duration": 110
+       }
+      ]
+     },
+     "burn_up": {
+      "status": "burn",
+      "dir": "up",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 32,
+        "duration": 110
+       },
+       {
+        "x": 24,
+        "y": 32,
+        "w": 24,
+        "h": 32,
+        "duration": 110
+       },
+       {
+        "x": 48,
+        "y": 32,
+        "w": 24,
+        "h": 32,
+        "duration": 110
+       },
+       {
+        "x": 72,
+        "y": 32,
+        "w": 24,
+        "h": 32,
+        "duration": 110
+       }
+      ]
+     },
+     "burn_left": {
+      "status": "burn",
+      "dir": "left",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 64,
+        "w": 24,
+        "h": 32,
+        "duration": 110
+       },
+       {
+        "x": 24,
+        "y": 64,
+        "w": 24,
+        "h": 32,
+        "duration": 110
+       },
+       {
+        "x": 48,
+        "y": 64,
+        "w": 24,
+        "h": 32,
+        "duration": 110
+       },
+       {
+        "x": 72,
+        "y": 64,
+        "w": 24,
+        "h": 32,
+        "duration": 110
+       }
+      ]
+     },
+     "burn_right": {
+      "status": "burn",
+      "dir": "right",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 96,
+        "w": 24,
+        "h": 32,
+        "duration": 110
+       },
+       {
+        "x": 24,
+        "y": 96,
+        "w": 24,
+        "h": 32,
+        "duration": 110
+       },
+       {
+        "x": 48,
+        "y": 96,
+        "w": 24,
+        "h": 32,
+        "duration": 110
+       },
+       {
+        "x": 72,
+        "y": 96,
+        "w": 24,
+        "h": 32,
+        "duration": 110
+       }
+      ]
+     },
+     "freeze_down": {
+      "status": "freeze",
+      "dir": "down",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 128,
+        "w": 24,
+        "h": 32,
+        "duration": 170
+       },
+       {
+        "x": 24,
+        "y": 128,
+        "w": 24,
+        "h": 32,
+        "duration": 140
+       },
+       {
+        "x": 48,
+        "y": 128,
+        "w": 24,
+        "h": 32,
+        "duration": 170
+       },
+       {
+        "x": 72,
+        "y": 128,
+        "w": 24,
+        "h": 32,
+        "duration": 140
+       }
+      ]
+     },
+     "freeze_up": {
+      "status": "freeze",
+      "dir": "up",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 160,
+        "w": 24,
+        "h": 32,
+        "duration": 170
+       },
+       {
+        "x": 24,
+        "y": 160,
+        "w": 24,
+        "h": 32,
+        "duration": 140
+       },
+       {
+        "x": 48,
+        "y": 160,
+        "w": 24,
+        "h": 32,
+        "duration": 170
+       },
+       {
+        "x": 72,
+        "y": 160,
+        "w": 24,
+        "h": 32,
+        "duration": 140
+       }
+      ]
+     },
+     "freeze_left": {
+      "status": "freeze",
+      "dir": "left",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 192,
+        "w": 24,
+        "h": 32,
+        "duration": 170
+       },
+       {
+        "x": 24,
+        "y": 192,
+        "w": 24,
+        "h": 32,
+        "duration": 140
+       },
+       {
+        "x": 48,
+        "y": 192,
+        "w": 24,
+        "h": 32,
+        "duration": 170
+       },
+       {
+        "x": 72,
+        "y": 192,
+        "w": 24,
+        "h": 32,
+        "duration": 140
+       }
+      ]
+     },
+     "freeze_right": {
+      "status": "freeze",
+      "dir": "right",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 224,
+        "w": 24,
+        "h": 32,
+        "duration": 170
+       },
+       {
+        "x": 24,
+        "y": 224,
+        "w": 24,
+        "h": 32,
+        "duration": 140
+       },
+       {
+        "x": 48,
+        "y": 224,
+        "w": 24,
+        "h": 32,
+        "duration": 170
+       },
+       {
+        "x": 72,
+        "y": 224,
+        "w": 24,
+        "h": 32,
+        "duration": 140
+       }
+      ]
+     },
+     "poison_down": {
+      "status": "poison",
+      "dir": "down",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 256,
+        "w": 24,
+        "h": 32,
+        "duration": 150
+       },
+       {
+        "x": 24,
+        "y": 256,
+        "w": 24,
+        "h": 32,
+        "duration": 150
+       },
+       {
+        "x": 48,
+        "y": 256,
+        "w": 24,
+        "h": 32,
+        "duration": 150
+       },
+       {
+        "x": 72,
+        "y": 256,
+        "w": 24,
+        "h": 32,
+        "duration": 150
+       }
+      ]
+     },
+     "poison_up": {
+      "status": "poison",
+      "dir": "up",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 288,
+        "w": 24,
+        "h": 32,
+        "duration": 150
+       },
+       {
+        "x": 24,
+        "y": 288,
+        "w": 24,
+        "h": 32,
+        "duration": 150
+       },
+       {
+        "x": 48,
+        "y": 288,
+        "w": 24,
+        "h": 32,
+        "duration": 150
+       },
+       {
+        "x": 72,
+        "y": 288,
+        "w": 24,
+        "h": 32,
+        "duration": 150
+       }
+      ]
+     },
+     "poison_left": {
+      "status": "poison",
+      "dir": "left",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 320,
+        "w": 24,
+        "h": 32,
+        "duration": 150
+       },
+       {
+        "x": 24,
+        "y": 320,
+        "w": 24,
+        "h": 32,
+        "duration": 150
+       },
+       {
+        "x": 48,
+        "y": 320,
+        "w": 24,
+        "h": 32,
+        "duration": 150
+       },
+       {
+        "x": 72,
+        "y": 320,
+        "w": 24,
+        "h": 32,
+        "duration": 150
+       }
+      ]
+     },
+     "poison_right": {
+      "status": "poison",
+      "dir": "right",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 352,
+        "w": 24,
+        "h": 32,
+        "duration": 150
+       },
+       {
+        "x": 24,
+        "y": 352,
+        "w": 24,
+        "h": 32,
+        "duration": 150
+       },
+       {
+        "x": 48,
+        "y": 352,
+        "w": 24,
+        "h": 32,
+        "duration": 150
+       },
+       {
+        "x": 72,
+        "y": 352,
+        "w": 24,
+        "h": 32,
+        "duration": 150
+       }
+      ]
+     },
+     "stun_down": {
+      "status": "stun",
+      "dir": "down",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 384,
+        "w": 24,
+        "h": 32,
+        "duration": 100
+       },
+       {
+        "x": 24,
+        "y": 384,
+        "w": 24,
+        "h": 32,
+        "duration": 100
+       },
+       {
+        "x": 48,
+        "y": 384,
+        "w": 24,
+        "h": 32,
+        "duration": 100
+       },
+       {
+        "x": 72,
+        "y": 384,
+        "w": 24,
+        "h": 32,
+        "duration": 100
+       }
+      ]
+     },
+     "stun_up": {
+      "status": "stun",
+      "dir": "up",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 416,
+        "w": 24,
+        "h": 32,
+        "duration": 100
+       },
+       {
+        "x": 24,
+        "y": 416,
+        "w": 24,
+        "h": 32,
+        "duration": 100
+       },
+       {
+        "x": 48,
+        "y": 416,
+        "w": 24,
+        "h": 32,
+        "duration": 100
+       },
+       {
+        "x": 72,
+        "y": 416,
+        "w": 24,
+        "h": 32,
+        "duration": 100
+       }
+      ]
+     },
+     "stun_left": {
+      "status": "stun",
+      "dir": "left",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 448,
+        "w": 24,
+        "h": 32,
+        "duration": 100
+       },
+       {
+        "x": 24,
+        "y": 448,
+        "w": 24,
+        "h": 32,
+        "duration": 100
+       },
+       {
+        "x": 48,
+        "y": 448,
+        "w": 24,
+        "h": 32,
+        "duration": 100
+       },
+       {
+        "x": 72,
+        "y": 448,
+        "w": 24,
+        "h": 32,
+        "duration": 100
+       }
+      ]
+     },
+     "stun_right": {
+      "status": "stun",
+      "dir": "right",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 480,
+        "w": 24,
+        "h": 32,
+        "duration": 100
+       },
+       {
+        "x": 24,
+        "y": 480,
+        "w": 24,
+        "h": 32,
+        "duration": 100
+       },
+       {
+        "x": 48,
+        "y": 480,
+        "w": 24,
+        "h": 32,
+        "duration": 100
+       },
+       {
+        "x": 72,
+        "y": 480,
+        "w": 24,
+        "h": 32,
+        "duration": 100
+       }
+      ]
+     },
+     "buff_down": {
+      "status": "buff",
+      "dir": "down",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 512,
+        "w": 24,
+        "h": 32,
+        "duration": 120
+       },
+       {
+        "x": 24,
+        "y": 512,
+        "w": 24,
+        "h": 32,
+        "duration": 120
+       },
+       {
+        "x": 48,
+        "y": 512,
+        "w": 24,
+        "h": 32,
+        "duration": 120
+       },
+       {
+        "x": 72,
+        "y": 512,
+        "w": 24,
+        "h": 32,
+        "duration": 120
+       }
+      ]
+     },
+     "buff_up": {
+      "status": "buff",
+      "dir": "up",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 544,
+        "w": 24,
+        "h": 32,
+        "duration": 120
+       },
+       {
+        "x": 24,
+        "y": 544,
+        "w": 24,
+        "h": 32,
+        "duration": 120
+       },
+       {
+        "x": 48,
+        "y": 544,
+        "w": 24,
+        "h": 32,
+        "duration": 120
+       },
+       {
+        "x": 72,
+        "y": 544,
+        "w": 24,
+        "h": 32,
+        "duration": 120
+       }
+      ]
+     },
+     "buff_left": {
+      "status": "buff",
+      "dir": "left",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 576,
+        "w": 24,
+        "h": 32,
+        "duration": 120
+       },
+       {
+        "x": 24,
+        "y": 576,
+        "w": 24,
+        "h": 32,
+        "duration": 120
+       },
+       {
+        "x": 48,
+        "y": 576,
+        "w": 24,
+        "h": 32,
+        "duration": 120
+       },
+       {
+        "x": 72,
+        "y": 576,
+        "w": 24,
+        "h": 32,
+        "duration": 120
+       }
+      ]
+     },
+     "buff_right": {
+      "status": "buff",
+      "dir": "right",
+      "loop": true,
+      "frames": [
+       {
+        "x": 0,
+        "y": 608,
+        "w": 24,
+        "h": 32,
+        "duration": 120
+       },
+       {
+        "x": 24,
+        "y": 608,
+        "w": 24,
+        "h": 32,
+        "duration": 120
+       },
+       {
+        "x": 48,
+        "y": 608,
+        "w": 24,
+        "h": 32,
+        "duration": 120
+       },
+       {
+        "x": 72,
+        "y": 608,
+        "w": 24,
+        "h": 32,
+        "duration": 120
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "icons": {
+  "skill": {
+   "sheet": "icons-skill.png",
+   "sheetW": 16,
+   "sheetH": 16,
+   "frameW": 16,
+   "frameH": 16,
+   "icons": {
+    "lindungi": {
+     "x": 0,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    }
+   }
+  },
+  "weapon": {
+   "sheet": "icons-weapon.png",
+   "sheetW": 192,
+   "sheetH": 16,
+   "frameW": 16,
+   "frameH": 16,
+   "icons": {
+    "pedang_besi": {
+     "x": 0,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "pedang_baja": {
+     "x": 16,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "pedang_lumut": {
+     "x": 32,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "keris_naga": {
+     "x": 48,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "tongkat_kayu": {
+     "x": 64,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "tongkat_kristal": {
+     "x": 80,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "tongkat_akar": {
+     "x": 96,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "tongkat_naga": {
+     "x": 112,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "busur_kayu": {
+     "x": 128,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "busur_tanduk": {
+     "x": 144,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "busur_gua": {
+     "x": 160,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "busur_taring": {
+     "x": 176,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    }
+   }
+  },
+  "armor": {
+   "sheet": "icons-armor.png",
+   "sheetW": 192,
+   "sheetH": 16,
+   "frameW": 16,
+   "frameH": 16,
+   "icons": {
+    "zirah_1": {
+     "x": 0,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "zirah_2": {
+     "x": 16,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "zirah_3": {
+     "x": 32,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "zirah_4": {
+     "x": 48,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "jubah_1": {
+     "x": 64,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "jubah_2": {
+     "x": 80,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "jubah_3": {
+     "x": 96,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "jubah_4": {
+     "x": 112,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "baju_kulit_1": {
+     "x": 128,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "baju_kulit_2": {
+     "x": 144,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "baju_kulit_3": {
+     "x": 160,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "baju_kulit_4": {
+     "x": 176,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    }
+   }
+  },
+  "accessory": {
+   "sheet": "icons-accessory.png",
+   "sheetW": 80,
+   "sheetH": 16,
+   "frameW": 16,
+   "frameH": 16,
+   "icons": {
+    "jimat_es": {
+     "x": 0,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "sabuk_tenaga": {
+     "x": 16,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "gunungan_kecil": {
+     "x": 32,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "cincin_lumut": {
+     "x": 48,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "kalung_taring": {
+     "x": 64,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    }
+   }
+  },
+  "node": {
+   "sheet": "icons-node.png",
+   "sheetW": 816,
+   "sheetH": 16,
+   "frameW": 16,
+   "frameH": 16,
+   "icons": {
+    "keris": {
+     "x": 0,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "kulit_baja": {
+     "x": 16,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "teriakan_perang": {
+     "x": 32,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "flashcut": {
+     "x": 48,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "tebasan_suci": {
+     "x": 64,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "perisai_doa": {
+     "x": 80,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "bertahan_kokoh": {
+     "x": 96,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "lindungi": {
+     "x": 112,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "aura_teguh": {
+     "x": 128,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "cahaya_penghakiman": {
+     "x": 144,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "keris_plus": {
+     "x": 160,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "wayang": {
+     "x": 176,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "tebasan_darah": {
+     "x": 192,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "amukan": {
+     "x": 208,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "haus_darah": {
+     "x": 224,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "badai_pedang": {
+     "x": 240,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "fireball": {
+     "x": 256,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "icespike": {
+     "x": 272,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "heal": {
+     "x": 288,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "mana_tenang": {
+     "x": 304,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "meteor": {
+     "x": 320,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "thunder": {
+     "x": 336,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "fireball_plus": {
+     "x": 352,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "batu_bara": {
+     "x": 368,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "rantai_petir": {
+     "x": 384,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "badai_es": {
+     "x": 400,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "blackhole": {
+     "x": 416,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "heal_plus": {
+     "x": 432,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "berkah": {
+     "x": 448,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "penyucian": {
+     "x": 464,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "doa_bersama": {
+     "x": 480,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "tongkat_suci": {
+     "x": 496,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "kebangkitan": {
+     "x": 512,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "arrow": {
+     "x": 528,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "poisonrain": {
+     "x": 544,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "mata_elang": {
+     "x": 560,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "langkah_ringan": {
+     "x": 576,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "arrowrain": {
+     "x": 592,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "arrow_plus": {
+     "x": 608,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "panah_api": {
+     "x": 624,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "panah_es": {
+     "x": 640,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "bidik_mantap": {
+     "x": 656,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "naluri_pemburu": {
+     "x": 672,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "hujan_panah_api": {
+     "x": 688,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "racun_pekat": {
+     "x": 704,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "tusukan_bayangan": {
+     "x": 720,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "curi": {
+     "x": 736,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "kantong_ramuan": {
+     "x": 752,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "lincah": {
+     "x": 768,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "tarian_bayangan": {
+     "x": 784,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    },
+    "plus": {
+     "x": 800,
+     "y": 0,
+     "w": 16,
+     "h": 16
+    }
+   }
+  }
+ },
+ "village": {
+  "id": "desa-watu",
+  "name": "Desa Watu",
+  "sheet": "village-desa-watu.png",
+  "w": 480,
+  "h": 270,
+  "spots": {
+   "npc-penginapan": {
+    "x": 122,
+    "y": 240
+   },
+   "npc-toko": {
+    "x": 360,
+    "y": 240
+   }
+  }
+ },
+ "npcs": {
+  "npc-penginapan": {
+   "name": "Penjaga Penginapan",
+   "accent": "#e8b04a",
+   "sizes": {
+    "32x48": {
+     "sheet": "npcs-32x48/npc-penginapan.png",
+     "sheetW": 128,
+     "sheetH": 192,
+     "frameW": 32,
+     "frameH": 48,
+     "anchor": {
+      "x": 16,
+      "y": 46
+     },
+     "animations": {
+      "idle_down": {
+       "pose": "idle",
+       "dir": "down",
+       "loop": true,
+       "frames": [
+        {
+         "x": 0,
+         "y": 0,
+         "w": 32,
+         "h": 48,
+         "duration": 700
+        },
+        {
+         "x": 32,
+         "y": 0,
+         "w": 32,
+         "h": 48,
+         "duration": 450
+        },
+        {
+         "x": 64,
+         "y": 0,
+         "w": 32,
+         "h": 48,
+         "duration": 700
+        },
+        {
+         "x": 96,
+         "y": 0,
+         "w": 32,
+         "h": 48,
+         "duration": 130
+        }
+       ]
+      },
+      "idle_up": {
+       "pose": "idle",
+       "dir": "up",
+       "loop": true,
+       "frames": [
+        {
+         "x": 0,
+         "y": 48,
+         "w": 32,
+         "h": 48,
+         "duration": 700
+        },
+        {
+         "x": 32,
+         "y": 48,
+         "w": 32,
+         "h": 48,
+         "duration": 450
+        },
+        {
+         "x": 64,
+         "y": 48,
+         "w": 32,
+         "h": 48,
+         "duration": 700
+        },
+        {
+         "x": 96,
+         "y": 48,
+         "w": 32,
+         "h": 48,
+         "duration": 130
+        }
+       ]
+      },
+      "idle_left": {
+       "pose": "idle",
+       "dir": "left",
+       "loop": true,
+       "frames": [
+        {
+         "x": 0,
+         "y": 96,
+         "w": 32,
+         "h": 48,
+         "duration": 700
+        },
+        {
+         "x": 32,
+         "y": 96,
+         "w": 32,
+         "h": 48,
+         "duration": 450
+        },
+        {
+         "x": 64,
+         "y": 96,
+         "w": 32,
+         "h": 48,
+         "duration": 700
+        },
+        {
+         "x": 96,
+         "y": 96,
+         "w": 32,
+         "h": 48,
+         "duration": 130
+        }
+       ]
+      },
+      "idle_right": {
+       "pose": "idle",
+       "dir": "right",
+       "loop": true,
+       "frames": [
+        {
+         "x": 0,
+         "y": 144,
+         "w": 32,
+         "h": 48,
+         "duration": 700
+        },
+        {
+         "x": 32,
+         "y": 144,
+         "w": 32,
+         "h": 48,
+         "duration": 450
+        },
+        {
+         "x": 64,
+         "y": 144,
+         "w": 32,
+         "h": 48,
+         "duration": 700
+        },
+        {
+         "x": 96,
+         "y": 144,
+         "w": 32,
+         "h": 48,
+         "duration": 130
+        }
+       ]
+      }
+     }
+    },
+    "24x32": {
+     "sheet": "npcs-24x32/npc-penginapan.png",
+     "sheetW": 96,
+     "sheetH": 128,
+     "frameW": 24,
+     "frameH": 32,
+     "anchor": {
+      "x": 12,
+      "y": 30
+     },
+     "animations": {
+      "idle_down": {
+       "pose": "idle",
+       "dir": "down",
+       "loop": true,
+       "frames": [
+        {
+         "x": 0,
+         "y": 0,
+         "w": 24,
+         "h": 32,
+         "duration": 700
+        },
+        {
+         "x": 24,
+         "y": 0,
+         "w": 24,
+         "h": 32,
+         "duration": 450
+        },
+        {
+         "x": 48,
+         "y": 0,
+         "w": 24,
+         "h": 32,
+         "duration": 700
+        },
+        {
+         "x": 72,
+         "y": 0,
+         "w": 24,
+         "h": 32,
+         "duration": 130
+        }
+       ]
+      },
+      "idle_up": {
+       "pose": "idle",
+       "dir": "up",
+       "loop": true,
+       "frames": [
+        {
+         "x": 0,
+         "y": 32,
+         "w": 24,
+         "h": 32,
+         "duration": 700
+        },
+        {
+         "x": 24,
+         "y": 32,
+         "w": 24,
+         "h": 32,
+         "duration": 450
+        },
+        {
+         "x": 48,
+         "y": 32,
+         "w": 24,
+         "h": 32,
+         "duration": 700
+        },
+        {
+         "x": 72,
+         "y": 32,
+         "w": 24,
+         "h": 32,
+         "duration": 130
+        }
+       ]
+      },
+      "idle_left": {
+       "pose": "idle",
+       "dir": "left",
+       "loop": true,
+       "frames": [
+        {
+         "x": 0,
+         "y": 64,
+         "w": 24,
+         "h": 32,
+         "duration": 700
+        },
+        {
+         "x": 24,
+         "y": 64,
+         "w": 24,
+         "h": 32,
+         "duration": 450
+        },
+        {
+         "x": 48,
+         "y": 64,
+         "w": 24,
+         "h": 32,
+         "duration": 700
+        },
+        {
+         "x": 72,
+         "y": 64,
+         "w": 24,
+         "h": 32,
+         "duration": 130
+        }
+       ]
+      },
+      "idle_right": {
+       "pose": "idle",
+       "dir": "right",
+       "loop": true,
+       "frames": [
+        {
+         "x": 0,
+         "y": 96,
+         "w": 24,
+         "h": 32,
+         "duration": 700
+        },
+        {
+         "x": 24,
+         "y": 96,
+         "w": 24,
+         "h": 32,
+         "duration": 450
+        },
+        {
+         "x": 48,
+         "y": 96,
+         "w": 24,
+         "h": 32,
+         "duration": 700
+        },
+        {
+         "x": 72,
+         "y": 96,
+         "w": 24,
+         "h": 32,
+         "duration": 130
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  "npc-toko": {
+   "name": "Penjaga Toko",
+   "accent": "#c0453c",
+   "sizes": {
+    "32x48": {
+     "sheet": "npcs-32x48/npc-toko.png",
+     "sheetW": 128,
+     "sheetH": 192,
+     "frameW": 32,
+     "frameH": 48,
+     "anchor": {
+      "x": 16,
+      "y": 46
+     },
+     "animations": {
+      "idle_down": {
+       "pose": "idle",
+       "dir": "down",
+       "loop": true,
+       "frames": [
+        {
+         "x": 0,
+         "y": 0,
+         "w": 32,
+         "h": 48,
+         "duration": 700
+        },
+        {
+         "x": 32,
+         "y": 0,
+         "w": 32,
+         "h": 48,
+         "duration": 450
+        },
+        {
+         "x": 64,
+         "y": 0,
+         "w": 32,
+         "h": 48,
+         "duration": 700
+        },
+        {
+         "x": 96,
+         "y": 0,
+         "w": 32,
+         "h": 48,
+         "duration": 130
+        }
+       ]
+      },
+      "idle_up": {
+       "pose": "idle",
+       "dir": "up",
+       "loop": true,
+       "frames": [
+        {
+         "x": 0,
+         "y": 48,
+         "w": 32,
+         "h": 48,
+         "duration": 700
+        },
+        {
+         "x": 32,
+         "y": 48,
+         "w": 32,
+         "h": 48,
+         "duration": 450
+        },
+        {
+         "x": 64,
+         "y": 48,
+         "w": 32,
+         "h": 48,
+         "duration": 700
+        },
+        {
+         "x": 96,
+         "y": 48,
+         "w": 32,
+         "h": 48,
+         "duration": 130
+        }
+       ]
+      },
+      "idle_left": {
+       "pose": "idle",
+       "dir": "left",
+       "loop": true,
+       "frames": [
+        {
+         "x": 0,
+         "y": 96,
+         "w": 32,
+         "h": 48,
+         "duration": 700
+        },
+        {
+         "x": 32,
+         "y": 96,
+         "w": 32,
+         "h": 48,
+         "duration": 450
+        },
+        {
+         "x": 64,
+         "y": 96,
+         "w": 32,
+         "h": 48,
+         "duration": 700
+        },
+        {
+         "x": 96,
+         "y": 96,
+         "w": 32,
+         "h": 48,
+         "duration": 130
+        }
+       ]
+      },
+      "idle_right": {
+       "pose": "idle",
+       "dir": "right",
+       "loop": true,
+       "frames": [
+        {
+         "x": 0,
+         "y": 144,
+         "w": 32,
+         "h": 48,
+         "duration": 700
+        },
+        {
+         "x": 32,
+         "y": 144,
+         "w": 32,
+         "h": 48,
+         "duration": 450
+        },
+        {
+         "x": 64,
+         "y": 144,
+         "w": 32,
+         "h": 48,
+         "duration": 700
+        },
+        {
+         "x": 96,
+         "y": 144,
+         "w": 32,
+         "h": 48,
+         "duration": 130
+        }
+       ]
+      }
+     }
+    },
+    "24x32": {
+     "sheet": "npcs-24x32/npc-toko.png",
+     "sheetW": 96,
+     "sheetH": 128,
+     "frameW": 24,
+     "frameH": 32,
+     "anchor": {
+      "x": 12,
+      "y": 30
+     },
+     "animations": {
+      "idle_down": {
+       "pose": "idle",
+       "dir": "down",
+       "loop": true,
+       "frames": [
+        {
+         "x": 0,
+         "y": 0,
+         "w": 24,
+         "h": 32,
+         "duration": 700
+        },
+        {
+         "x": 24,
+         "y": 0,
+         "w": 24,
+         "h": 32,
+         "duration": 450
+        },
+        {
+         "x": 48,
+         "y": 0,
+         "w": 24,
+         "h": 32,
+         "duration": 700
+        },
+        {
+         "x": 72,
+         "y": 0,
+         "w": 24,
+         "h": 32,
+         "duration": 130
+        }
+       ]
+      },
+      "idle_up": {
+       "pose": "idle",
+       "dir": "up",
+       "loop": true,
+       "frames": [
+        {
+         "x": 0,
+         "y": 32,
+         "w": 24,
+         "h": 32,
+         "duration": 700
+        },
+        {
+         "x": 24,
+         "y": 32,
+         "w": 24,
+         "h": 32,
+         "duration": 450
+        },
+        {
+         "x": 48,
+         "y": 32,
+         "w": 24,
+         "h": 32,
+         "duration": 700
+        },
+        {
+         "x": 72,
+         "y": 32,
+         "w": 24,
+         "h": 32,
+         "duration": 130
+        }
+       ]
+      },
+      "idle_left": {
+       "pose": "idle",
+       "dir": "left",
+       "loop": true,
+       "frames": [
+        {
+         "x": 0,
+         "y": 64,
+         "w": 24,
+         "h": 32,
+         "duration": 700
+        },
+        {
+         "x": 24,
+         "y": 64,
+         "w": 24,
+         "h": 32,
+         "duration": 450
+        },
+        {
+         "x": 48,
+         "y": 64,
+         "w": 24,
+         "h": 32,
+         "duration": 700
+        },
+        {
+         "x": 72,
+         "y": 64,
+         "w": 24,
+         "h": 32,
+         "duration": 130
+        }
+       ]
+      },
+      "idle_right": {
+       "pose": "idle",
+       "dir": "right",
+       "loop": true,
+       "frames": [
+        {
+         "x": 0,
+         "y": 96,
+         "w": 24,
+         "h": 32,
+         "duration": 700
+        },
+        {
+         "x": 24,
+         "y": 96,
+         "w": 24,
+         "h": 32,
+         "duration": 450
+        },
+        {
+         "x": 48,
+         "y": 96,
+         "w": 24,
+         "h": 32,
+         "duration": 700
+        },
+        {
+         "x": 72,
+         "y": 96,
+         "w": 24,
+         "h": 32,
+         "duration": 130
+        }
+       ]
+      }
+     }
+    }
+   }
+  }
+ }
+}
