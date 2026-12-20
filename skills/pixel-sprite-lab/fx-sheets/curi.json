@@ -1,0 +1,119 @@
+{
+ "frames": [
+  {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 10,
+    "h": 16
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "impact",
+     "x": 6,
+     "y": 9
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 10,
+    "y": 0,
+    "w": 10,
+    "h": 16
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 20,
+    "y": 0,
+    "w": 10,
+    "h": 16
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 16,
+    "w": 10,
+    "h": 16
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 10,
+    "y": 16,
+    "w": 10,
+    "h": 16
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "curi.png",
+  "size": {
+   "w": 30,
+   "h": 32
+  },
+  "frameTags": [
+   {
+    "name": "curi",
+    "from": 0,
+    "to": 4,
+    "direction": "forward"
+   }
+  ],
+  "sheet": {
+   "fps": 15,
+   "loop": false,
+   "frames": 5,
+   "frameSize": [
+    10,
+    16
+   ],
+   "pivot": [
+    6,
+    9
+   ],
+   "columns": 3
+  },
+  "spriteLab": {
+   "format": "pixel-sprite-vfx-sheet",
+   "version": 1,
+   "element": "#d3dae3",
+   "skill": "slash",
+   "ramp": [
+    "#433c51",
+    "#747282",
+    "#9e9fad",
+    "#d3dae3",
+    "#e3e6e7",
+    "#f2eccd",
+    "#ffffff"
+   ],
+   "hitStop": 60,
+   "shake": {
+    "amp": 1,
+    "ms": 120
+   },
+   "source": {
+    "lib": "pixel-sprite-lab",
+    "generator": "skills/pixel-sprite-lab/fx-forge.mjs",
+    "effect": "curi",
+    "seed": 0,
+    "license": "MIT"
+   },
+   "variant": {
+    "of": "slash",
+    "size": "S",
+    "name": "Curi",
+    "class": "thief"
+   },
+   "sha1": "5b768f3722339fc0c0a298716ee3103d8837f8e9"
+  }
+ }
+}

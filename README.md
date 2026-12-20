@@ -57,6 +57,12 @@ node skills/pixel-sprite-lab/export-sheet.mjs --chars skills/pixel-sprite-lab/ex
 # the three-floor adventure (manifest 1.12): floor boss, level-up effect, stairs down
 node skills/pixel-sprite-lab/export-sheet.mjs --foes builtin,golem-penjaga --fx-sheets level-up --godot --floors --out out/floors
 
+# map foes with the box whose touch starts a fight (manifest 1.14)
+node skills/pixel-sprite-lab/export-sheet.mjs --map-foes builtin --godot --body --out out/body
+
+# ELYVANE skill variants by name and the Lindungi shield icon (manifest 1.15)
+node skills/pixel-sprite-lab/export-sheet.mjs --fx-sheets tebasan-suci,badai-pedang,curi --icons all --godot --out out/w2
+
 # every flag
 node skills/pixel-sprite-lab/export-sheet.mjs --help
 ```

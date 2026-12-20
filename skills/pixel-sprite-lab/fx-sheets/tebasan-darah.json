@@ -1,0 +1,118 @@
+{
+ "frames": [
+  {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 11,
+    "h": 21
+   },
+   "duration": 67,
+   "events": [
+    {
+     "type": "impact",
+     "x": 7,
+     "y": 11
+    }
+   ]
+  },
+  {
+   "frame": {
+    "x": 11,
+    "y": 0,
+    "w": 11,
+    "h": 21
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 22,
+    "y": 0,
+    "w": 11,
+    "h": 21
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 33,
+    "y": 0,
+    "w": 11,
+    "h": 21
+   },
+   "duration": 67
+  },
+  {
+   "frame": {
+    "x": 0,
+    "y": 21,
+    "w": 11,
+    "h": 21
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "image": "tebasan-darah.png",
+  "size": {
+   "w": 44,
+   "h": 42
+  },
+  "frameTags": [
+   {
+    "name": "tebasan-darah",
+    "from": 0,
+    "to": 4,
+    "direction": "forward"
+   }
+  ],
+  "sheet": {
+   "fps": 15,
+   "loop": false,
+   "frames": 5,
+   "frameSize": [
+    11,
+    21
+   ],
+   "pivot": [
+    7,
+    11
+   ],
+   "columns": 4
+  },
+  "spriteLab": {
+   "format": "pixel-sprite-vfx-sheet",
+   "version": 1,
+   "element": "blood",
+   "skill": "slash",
+   "ramp": [
+    "#3e172c",
+    "#671c2b",
+    "#8b202d",
+    "#b8262e",
+    "#d27575",
+    "#ffb09a",
+    "#ffffff"
+   ],
+   "hitStop": 60,
+   "shake": {
+    "amp": 1,
+    "ms": 120
+   },
+   "source": {
+    "lib": "pixel-sprite-lab",
+    "generator": "skills/pixel-sprite-lab/fx-forge.mjs",
+    "effect": "tebasan-darah",
+    "seed": 0,
+    "license": "MIT"
+   },
+   "variant": {
+    "of": "slash",
+    "name": "Tebasan Darah",
+    "class": "berserker"
+   },
+   "sha1": "42173eba7f071dcd61f89a496015289d4fdca5ad"
+  }
+ }
+}

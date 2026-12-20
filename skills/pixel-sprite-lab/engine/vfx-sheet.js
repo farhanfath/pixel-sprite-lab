@@ -50,6 +50,33 @@
   };
   Object.keys(SHEETS).forEach(function (id) { SHEETS[id].lib = 'pixelfx'; });
   Object.keys(OWN).forEach(function (id) { SHEETS[id] = OWN[id]; });
+  // ELYVANE skill variants (GDD v0.5 6c, "varian": the same preset in another colour or with other numbers, no new frames):
+  // [base, element, class, GDD name]. base = one of our sheets above (re-drawn by fx-forge.mjs with the same seed and this
+  // element's ramp) or an engine effect (engine/vfx.js, drawn in the element's colours, '/S' = its small size). An element that
+  // is the base's own is a numbers-only variant (same look, its own name). Named only (never in "all"), like level-up.
+  // Panah Api and Panah Es (arrow, fire / ice) are projectiles, not one-shot sheets: vfx.fire and vfx.ice arrow_<dir>.
+  RAMPS.blood = { base: '#b8262e', core: '#ffb09a' };   // merah: Berserker
+  RAMPS.yellow = { base: '#e3c62e', core: '#fffad2' };  // kuning: Berkah
+  RAMPS.white = { base: '#b9c2d2', core: '#ffffff' };   // putih: Penyucian
+  RAMPS.purple = { base: '#8a3fc0', core: '#ecc8ff' };  // ungu: Thief
+  var VARIANTS = {
+    'tebasan-suci': ['slash', 'gold', 'paladin', 'Tebasan Suci'], 'perisai-doa': ['heal', 'gold', 'paladin', 'Perisai Doa'],
+    'tebasan-darah': ['slash', 'blood', 'berserker', 'Tebasan Darah'], 'badai-pedang': ['flash-cut', 'blood', 'berserker', 'Badai Pedang'],
+    'rantai-petir': ['thunder', 'electric', 'archmage', 'Rantai Petir'], 'badai-es': ['icespike', 'ice', 'archmage', 'Badai Es'],
+    'berkah': ['heal', 'yellow', 'priest', 'Berkah'], 'penyucian': ['heal', 'white', 'priest', 'Penyucian'], 'doa-bersama': ['heal', 'light', 'priest', 'Doa Bersama'],
+    'hujan-panah-api': ['arrow-rain', 'fire', 'hunter', 'Hujan Panah Api'],
+    'tusukan-bayangan': ['keris-batik', 'purple', 'thief', 'Tusukan Bayangan'], 'curi': ['slash/S', '#d3dae3', 'thief', 'Curi'], 'tarian-bayangan': ['wayang-gunungan', 'purple', 'thief', 'Tarian Bayangan']
+  };
+  // an engine effect as a sheet: its skill, where it plays, its hit, and the sheet frames that strike (each engine frame is held
+  // round(ms / 67) sheet frames, at least 1: slash 1,1,1,1; icespike 1,1,2,2,1,2; thunder 1,1,1,1,2; heal 1,1,1,1,2,2)
+  var ENGINE = { slash: { skill: 'slash', at: 'contact', hit: 'impact', hits: [0] }, icespike: { skill: 'icespike', hit: 'impact', hits: [2] }, thunder: { skill: 'thunder', hit: 'impact', hits: [1] }, heal: { skill: 'heal', hit: 'tick', hits: [2, 3] } };
+  Object.keys(VARIANTS).forEach(function (id) {
+    var v = VARIANTS[id], b = v[0].split('/'), B = OWN[b[0]] || ENGINE[b[0]];
+    var R = SHEETS[id] = { lib: 'spritelab', element: v[1], skill: B.skill, hit: B.hit, hits: B.hits, named: true, of: b[0], variant: { name: v[3], class: v[2] } };
+    if (B.at) R.at = B.at;
+    if (ENGINE[b[0]]) R.size = b[1] || 'L';
+    R.origin = 'ELYVANE GDD v0.5 6c, ' + v[2] + ': ' + v[3] + ', ' + v[0] + ' in ' + v[1];
+  });
   // the battle swaps these in when "Sheet effects" is on (opt-in): fireball gets our own blast, keris and wayang are opt-in skills
   var DEMO = { fireball: 'fireball-blast', thunder: 'thunder-strike', keris: 'keris-batik', wayang: 'wayang-gunungan', meteor: 'meteor-rain', flashcut: 'flash-cut', arrowrain: 'arrow-rain', blackhole: 'black-hole' };
 
@@ -90,6 +117,7 @@
   SE.VfxSheet = {
     FPS: FPS, DIR: DIR, SHEETS: SHEETS, RAMPS: RAMPS, list: list, DEMO: DEMO, ramp: ramp, events: events, load: load, info: info,
     pixelfx: list.filter(function (id) { return SHEETS[id].lib === 'pixelfx'; }), own: list.filter(function (id) { return SHEETS[id].lib === 'spritelab'; }),
-    spells: list.filter(function (id) { return !SHEETS[id].ui; })  // what --fx-sheets all exports
+    variants: list.filter(function (id) { return SHEETS[id].variant; }),
+    spells: list.filter(function (id) { return !SHEETS[id].ui && !SHEETS[id].named; })  // what --fx-sheets all exports
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
