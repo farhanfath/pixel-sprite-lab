@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
-import { isP23 } from './selfcheck-p2.mjs';
+import { winsAll } from './selfcheck-p2.mjs';
 
 // the 1.18 atlas, pinned. Changed on purpose on 2026-12-22 (was f5eb0b077638): the houses, the hut and the well redrawn to stand out
 // (Farhan's feedback, after the portfolio village), the coconut's crown kept inside its frame. Same names, sizes and footprints.
@@ -47,7 +47,7 @@ export function validateHutan(man, need, pngSize, SE) {
   const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v), own = (o, k) => obj(o) && Object.prototype.hasOwnProperty.call(o, k), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const H = obj(man.env) ? man.env.hutan : undefined, on = H !== undefined;
   const ch1 = !!man.mapFoes && typeof man.mapFoes === 'object' && Object.keys(man.mapFoes).some((id) => SE.MapFoes.chapter1.includes(id) || SE.MapFoes.boss.includes(id));
-  const lit = man.conventions.lights !== undefined, amb = man.conventions.ambient !== undefined, vil = 'villagers' in man || isP23(man, SE);  // 1.22 (--npcs) and 1.23 win over all
+  const lit = man.conventions.lights !== undefined, amb = man.conventions.ambient !== undefined, vil = 'villagers' in man || winsAll(man, SE);  // 1.22 (--npcs), 1.23 and 1.24 win over all
   need((man.minorVersion === 21) === (amb && !vil) && amb === ('ambient' in man) && (!amb || (lit && on && typeof man.conventions.ambient === 'string')), `minorVersion ${man.minorVersion} with${amb ? '' : 'out'} conventions.ambient (1.21 exactly with --ambient: manifest.ambient, conventions.ambient, and the lights)`);
   if (amb) validateAmbient(man.ambient, need, pngSize, SE);
   need((man.minorVersion === 20) === (lit && !amb && !vil) && (!lit || (on && typeof man.conventions.lights === 'string')), `minorVersion ${man.minorVersion} with${lit ? '' : 'out'} conventions.lights (1.20 exactly with --lights, which needs env.hutan)`);

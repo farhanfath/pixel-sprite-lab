@@ -101,3 +101,54 @@ export function checkBattleBg(T) {
   return { colors: colors.size, floor: stats(bg, STAND).mean.toFixed(0), wall: stats(bg, [0, 0, W, 110]).mean.toFixed(0), mutations: MUT.length,
     contrast: Object.entries(DARK_FOES).map(([id, s]) => `${id} ${Math.min(...s.map((p) => contrast(bg, id, p))).toFixed(0)}`).join(', ') };
 }
+
+// ---------- 1.24 (--battle-bg-hutan): the forest's backdrop, manifest.battleBgs ----------
+export function validateBattleBgs(man, need, pngSize, SE) {
+  const on = 'battleBgs' in man, B = SE.BattleBgHutan, b = on && man.battleBgs && man.battleBgs[B.id], d = b && typeof b.sheet === 'string' && pngSize(b.sheet);
+  need((man.minorVersion === 24) === on && on === (typeof man.conventions.battleBgs === 'string'), `minorVersion ${man.minorVersion} with${on ? '' : 'out'} battleBgs (1.24, battleBgs and conventions.battleBgs come together)`);
+  if (on) need(b && Object.keys(man.battleBgs).join() === B.id && b.id === B.id && b.sheet === `battle-${B.id}.png` && b.w === 480 && b.h === 270 && b.floorY === 110 && d && d.w === 480 && d.h === 270, 'battleBgs: id, sheet, size or floorY');
+}
+// The foes of the forest where the game puts them. A foe reads by hue as well as by light, so the measure is the mean RGB distance between
+// each of its pixels and the backdrop pixel it covers; also with the game's poison tint (UnitView.set_statuses: 45% #5f9a3e).
+export function checkBattleBgHutan({ SE, need, buildAll, parseVfx, vErrors }) {
+  const B = SE.BattleBgHutan, bg = B.render(), W = 480, H = 270, MUT = [];
+  const SPOTS = [[204, 146], [148, 168], [92, 190]], FOES = ['lendir-lumut', 'jamur-racun', 'babi-hutan', 'babi-hutan-raja'], TINT = [95, 154, 62].map((v) => 1 + (v / 255 - 1) * 0.45);
+  const lum = (d, i) => 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
+  const mean = (d, [x0, y0, w, h]) => { let s = 0, q = 0; for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) { const v = lum(d, (y * W + x) * 4); s += v; q += v * v; } const n = w * h; return { mean: s / n, sd: Math.sqrt(q / n - (s / n) ** 2) }; };
+  function apart(d, id, [fx, fy], poison) {
+    const s = SE.Foes.render(SE.Foes.BUILTIN.find((f) => f.id === id), { pose: 'idle', frame: 0 }), solid = (x, y) => x >= 0 && y >= 0 && x < s.w && y < s.h && s.data[(y * s.w + x) * 4 + 3] === 255;
+    let n = 0, sum = 0;
+    for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (solid(x, y)) {
+      const i = (y * s.w + x) * 4, j = ((fy - s.anchor.y + y) * W + fx - s.anchor.x + x) * 4;
+      n++; sum += Math.hypot(...[0, 1, 2].map((c) => s.data[i + c] * (poison ? TINT[c] : 1) - d[j + c]));
+    }
+    return sum / n;
+  }
+  const worst = (d, id) => Math.min(...SPOTS.flatMap((p) => [apart(d, id, p, false), apart(d, id, p, true)]));
+  function rule(d) {
+    for (let i = 3; i < d.length; i += 4) if (d[i] !== 255) return 'a hole';
+    const st = mean(d, [84, 136, 292, 60]);
+    if (st.sd > 13) return `the floor under the units is busy (${st.sd.toFixed(1)})`;
+    if (Math.abs(st.mean - lum(SE.color.hex2rgb('#d0605e'), 0)) < 25) return `the HP bar sinks into the floor (${st.mean.toFixed(0)})`;
+    if (mean(d, [0, 114, W, 12]).mean - mean(d, [0, 96, W, 12]).mean < 25) return 'no edge at floorY';
+    for (const id of FOES) if (worst(d, id) < 70) return `${id} is only ${worst(d, id).toFixed(0)} from the backdrop`;
+    return '';
+  }
+  need(rule(bg.data) === '' && bg.w === W && bg.h === H && B.floorY === 110, `forest backdrop: ${rule(bg.data)}`);
+  need(Buffer.from(B.render().data).equals(Buffer.from(bg.data)), 'forest backdrop: not the same twice');
+  const floor = (hex) => { const d = Uint8ClampedArray.from(bg.data), c = SE.color.hex2rgb(hex); for (let i = 110 * W * 4; i < d.length; i += 4) for (let k = 0; k < 3; k++) d[i + k] = c[k]; return d; };
+  MUT.push(['a bright green floor', rule(floor('#79ad4c'))], ['a dark brown floor', rule(floor('#4a3228'))], ['a hole', rule(Uint8ClampedArray.from(bg.data, (v, i) => (i === 43 ? 0 : v)))]);
+  const build = (on, cave) => buildAll([], parseVfx('none'), undefined, null, null, null, null, null, false, false, false, null, false, cave, false, false, false, false, false, false, on);
+  const dims = (b) => (rel) => (b.files[rel] ? { w: b.files[rel].w, h: b.files[rel].h } : null), file = `battle-${B.id}.png`;
+  for (const cave of [false, true]) {
+    const on = build(true, cave), off = build(false, cave), e = vErrors(on.manifest, dims(on), 0), c = JSON.parse(JSON.stringify(on.manifest));
+    need(e.length === 0, `--battle-bg-hutan export: ${e.slice(0, 3).join('; ')}`);
+    c.minorVersion = off.manifest.minorVersion; delete c.battleBgs; delete c.conventions.battleBgs;
+    need(JSON.stringify(c) === JSON.stringify(off.manifest) && Object.keys(on.files).filter((f) => !off.files[f]).join() === file && Object.keys(off.files).every((f) => Buffer.from(off.files[f].data).equals(Buffer.from(on.files[f].data))), '--battle-bg-hutan changed something outside its own key and file');
+    need(Buffer.from(on.files[file].data).equals(Buffer.from(bg.data)), `${file} is not the backdrop`);
+  }
+  const on = build(true, false);
+  for (const [what, f] of [['1.24 labelled 1.23', (m) => { m.minorVersion = 23; }], ['1.24 without its backdrop', (m) => { delete m.battleBgs; }], ['another floor line', (m) => { m.battleBgs[B.id].floorY = 120; }]]) { const m = JSON.parse(JSON.stringify(on.manifest)); f(m); MUT.push([what, vErrors(m, dims(on), 0).join()]); }
+  for (const [what, err] of MUT) need(!!err, `forest backdrop mutation not caught: ${what}`);
+  return { floor: mean(bg.data, [84, 136, 292, 60]).mean.toFixed(0), contrast: FOES.map((id) => `${id} ${worst(bg.data, id).toFixed(0)}`).join(', '), mutations: MUT.length };
+}
