@@ -102,6 +102,15 @@ jobs:
           node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --npcs --vfx none --out vil
           test -s vil/villagers-32x48/tole.png && test -s vil/villagers-24x32/mbah-darmo.png && test -s vil/animals/si-belang.png
           grep -q '"minorVersion": 22' vil/manifest.json && grep -q '"nyi-laras"' vil/manifest.json && grep -q '"walk_up"' vil/manifest.json && grep -q '"si-belang"' vil/manifest.json
+      - name: skill CLI exports the ELYVANE chapter 1 portraits, the boss on the map and its moss (1.23)
+        run: |
+          cd "$RUNNER_TEMP"
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --chars "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/examples/rpg.json" --npcs --portraits --foes babi-hutan-raja --map-foes chapter1,babi-hutan-raja --moss --vfx none --out p2
+          test -s p2/portraits.png && test -s p2/map-foes/babi-hutan-raja.png && test -s p2/map-foes/babi-hutan-raja-moss.png && test -s p2/foes-64x40/babi-hutan-raja-moss.png
+          grep -q '"minorVersion": 23' p2/manifest.json && grep -q '"farhan-warrior"' p2/manifest.json && grep -q '"faces"' p2/manifest.json
+          ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --foes babi-hutan --moss --vfx none --out badmoss
+          test ! -e badmoss
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --map-foes chapter1 --vfx none --out c1only && grep -q '"minorVersion": 19' c1only/manifest.json && test ! -e c1only/map-foes/babi-hutan-raja.png
       - name: skill CLI exports the ELYVANE chapter 1 map walks Jamur and Babi (1.19, --map-foes chapter1)
         run: |
           cd "$RUNNER_TEMP"

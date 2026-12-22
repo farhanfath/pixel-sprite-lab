@@ -33,8 +33,9 @@ export function checkMapWalk(T) {
   const ok = cli(['--map-foes', 'chapter1', '--godot']), got = path.join(out, 'x/manifest.json');
   need(ok.status === 0 && fs.existsSync(path.join(out, 'x/map-foes/babi-hutan.png')) && JSON.stringify(JSON.parse(fs.readFileSync(got, 'utf8'))) === JSON.stringify(buildAll(one, none, undefined, null, null, null, null, parseMapFoes('chapter1'), true).manifest), `--map-foes chapter1 --godot from the command line: exit ${ok.status} ${ok.stderr}`);
   fs.rmSync(path.join(out, 'x'), { recursive: true, force: true });
-  const boss = cli(['--map-foes', 'babi-hutan-raja']);
-  need(boss.status === 1 && /babi-hutan-raja has no map walk yet/.test(boss.stderr) && !fs.existsSync(path.join(out, 'x')), `--map-foes babi-hutan-raja: exit ${boss.status} ${boss.stderr}`);
+  // a flyer has no map walk (the crowned boss has one since 1.23, checked in selfcheck-p2.mjs)
+  const fly = cli(['--map-foes', 'kelelawar-gua']);
+  need(fly.status === 1 && /kelelawar-gua has no map walk yet/.test(fly.stderr) && !fs.existsSync(path.join(out, 'x')), `--map-foes kelelawar-gua: exit ${fly.status} ${fly.stderr}`);
   fs.rmSync(out, { recursive: true, force: true });
   // the version rule on mutants
   const bad = (what, b, f) => { const m = JSON.parse(JSON.stringify(b.manifest)); f(m); MUT.push([what, vErrors(m, dims(b), 0).join()]); };

@@ -5,7 +5,7 @@
  * direction. Blobs (Lendir Lumut; chapter 1: Jamur Racun) hop (squash, take off, top, land): "down" faces the viewer, "up" shows
  * the back, "left" moves the face only. Quadrupeds (chapter 1: Babi Hutan, 48x32) trot: "right" is the battle side view, "left"
  * the same plan mirrored (the light stays top left), "down" and "up" a front and a back view with a diagonal pair of hooves
- * lifted per step. A boss (crown) has no map walk yet.
+ * lifted per step. The Babi Hutan Raja (64x40, crown; ELYVANE chapter 1's boss, 1.23) walks like them, its crown drawn in every view.
  * Its poses are registered on SE.Foes.POSES and the family's poses as "map_<pose>_<dir>", outside SE.Foes.ORDER, so battle
  * presets, sheets and validation never see them.
  * MapFoes.supports(F); MapFoes.buildSheet(F, opt) -> { image, frameW, frameH, anchor, animations } (row = pose x direction,
@@ -30,7 +30,7 @@
     }
   };
   // the mushroom is a blob too and hops like the slime (the blob family has one pose table)
-  function kind(F) { return !F ? null : F.family === 'blob' ? 'slime' : F.family === 'quadruped' && (F.parts || {}).crown !== 'gold' ? 'quadruped' : null; }
+  function kind(F) { return !F ? null : F.family === 'blob' ? 'slime' : F.family === 'quadruped' ? 'quadruped' : null; }
   function supports(F) { return !!kind(F); }
 
   Object.keys(FRAMES).forEach(function (k) {
@@ -64,8 +64,8 @@
   }
 
   // list = "--map-foes builtin" (the dungeon's roamer, unchanged since 1.10); chapter1 = "--map-foes chapter1" (1.19); all = every
-  // built-in foe with a map walk
-  var all = Foes.BUILTIN.filter(supports).map(function (f) { return f.id; });
+  // built-in foe with a map walk, the crowned boss not among them (as before 1.23); boss = the chapter 1 boss, named by id (1.23)
+  var all = Foes.BUILTIN.filter(function (f) { return supports(f) && (f.parts || {}).crown !== 'gold'; }).map(function (f) { return f.id; });
   SE.MapFoes = { DIRS: DIRS, POSES: POSES, supports: supports, buildSheet: buildSheet,
-    list: ['lendir-lumut'], chapter1: ['jamur-racun', 'babi-hutan'], all: all };
+    list: ['lendir-lumut'], chapter1: ['jamur-racun', 'babi-hutan'], boss: ['babi-hutan-raja'], all: all };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
