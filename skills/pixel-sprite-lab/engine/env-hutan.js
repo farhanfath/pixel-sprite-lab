@@ -504,8 +504,9 @@
       cv.dot(n[0] + (n[2] >> 1), n[1], i === 1 ? 'gold' : 'berry', 4);
     });
   }
-  // the seal of Gua Lumut: a rock arch with moss; sealed, a slab across it carries a jade ring; open, the slab lies broken at its feet
-  function segelGua(cv, open) {
+  // the seal of Gua Lumut: a rock arch with moss, a slab across the mouth with a jade ring. sealed: the ring sleeps, dull with a faint
+  // glow; lit (after the boss): the ring and four runes wake and pulse (4 frames), and the slab still bars the way (chapter 1 ends there)
+  function segelGua(cv, lit, f) {
     shadow(cv, 24, 46, 21, 2);
     var arch = cv.mask().ell(24, 30, 22, 26).clipY(0, 46);
     cv.commit(arch, 'rock', { hi: 'tl', sh: 'br', deep: true });
@@ -513,17 +514,17 @@
     var hole = cv.mask().ell(24, 33, 13, 16).clipY(0, 46);
     cv.commit(hole, 'dark', { lv: 1, cast: false });
     cv.def('jade', JADE);
-    if (open) {
-      [[[9, 46], [16, 40], [19, 46]], [[30, 46], [33, 41], [40, 46]]].forEach(function (pp) { var m = cv.mask().poly(pp); cv.commit(m, 'stone', { hi: 'tl', sh: 'br' }); });
-      [[20, 30], [27, 34], [23, 38]].forEach(function (p) { cv.dot(p[0], p[1], 'jade', 3); });
-      cv.shines(24, 36, 20, 16, 0.3, JADE);
-      return;
-    }
     var slab = cv.mask().rrect(12, 19, 24, 28, 3); cv.commit(slab, 'stone', { hi: 'tl', sh: 'br' });
     var ring = cv.mask().ell(24, 31, 6.5, 6.5); ring.cut().ell(24, 31, 4.6, 4.6); ring.add();
-    cv.commit(ring, 'jade', { lv: 4, cast: false, over: true });
-    [[24, 22], [24, 40], [15, 31], [33, 31]].forEach(function (p) { cv.dot(p[0], p[1], 'jade', 3, true); });
-    cv.dot(24, 31, 'jade', 4, true);
+    cv.commit(ring, 'jade', { lv: lit ? 4 : 1, cast: false, over: true });
+    cv.dot(24, 31, 'jade', lit ? 4 : 1, true);
+    if (!lit) { cv.shines(24, 31, 14, 12, 0.2, JADE); return; }
+    // awake: veins run from the ring to four rune crosses, one burning brighter each frame
+    cv.vdots(24, 21, 23, 'jade', 2, true); cv.vdots(24, 39, 41, 'jade', 2, true); cv.hdots(15, 17, 31, 'jade', 2, true); cv.hdots(31, 33, 31, 'jade', 2, true);
+    [[24, 22], [33, 31], [24, 40], [15, 31]].forEach(function (p, i) {
+      var on = i === f; cv.dot(p[0], p[1], 'jade', 4, true);
+      [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(function (d) { cv.dot(p[0] + d[0], p[1] + d[1], 'jade', on ? 4 : 3, true); });
+    });
     cv.shines(24, 31, 30, 26, 0.5, JADE);
   }
   // glowing moss: low clumps with jade tips that brighten in turn (4 frames)
@@ -543,8 +544,8 @@
   LS('batu_ukir', 'lit', 'batu_ukir_lit', { w: 32, h: 40, state: 'lit', name: 'Batu Ukir (menyala)', frames: 4, ms: [220, 220, 220, 220], loop: true, footprint: { w: 2, h: 1 }, draw: function (cv, f) { batuUkir(cv, true, f); } });
   LS('papan', 'blank', 'papan_blank', { w: 32, h: 32, state: 'blank', name: 'Papan pengumuman (kosong)', footprint: { w: 2, h: 1 }, draw: function (cv) { papan(cv, false); } });
   LS('papan', 'posted', 'papan_posted', { w: 32, h: 32, state: 'posted', name: 'Papan pengumuman (ada pesan)', footprint: { w: 2, h: 1 }, draw: function (cv) { papan(cv, true); } });
-  LS('segel_gua', 'sealed', 'segel_gua_sealed', { w: 48, h: 48, state: 'sealed', name: 'Segel Gua Lumut', footprint: { w: 3, h: 1 }, draw: function (cv) { segelGua(cv, false); } });
-  LS('segel_gua', 'open', 'segel_gua_open', { w: 48, h: 48, state: 'open', name: 'Segel Gua Lumut (terbuka)', footprint: null, draw: function (cv) { segelGua(cv, true); } });
+  LS('segel_gua', 'sealed', 'segel_gua_sealed', { w: 48, h: 48, state: 'sealed', name: 'Segel Gua Lumut (tidur)', footprint: { w: 3, h: 1 }, draw: function (cv) { segelGua(cv, false, 0); } });
+  LS('segel_gua', 'lit', 'segel_gua_lit', { w: 48, h: 48, state: 'lit', name: 'Segel Gua Lumut (menyala)', frames: 4, ms: [240, 240, 240, 240], loop: true, footprint: { w: 3, h: 1 }, draw: function (cv, f) { segelGua(cv, true, f); } });
   LS('lumut', 'glow', 'lumut_glow', { w: 16, h: 16, state: 'glow', name: 'Lumut bercahaya', frames: 4, ms: [260, 260, 260, 260], loop: true, footprint: null, draw: lumut });
 
   /* Satu layar contoh 30x17 tile (480x270) untuk galeri dan bukti: desa di barat, jalan, sungai dengan jembatan rusak, tebing dengan

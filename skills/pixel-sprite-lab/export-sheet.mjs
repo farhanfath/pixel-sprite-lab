@@ -64,7 +64,7 @@ const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] 
            tileset by the game's names (grass, dirt path, river water, cliff, three trees, bush, thorn bush, fence, bridge, well, three
            houses, the hunter's hut), the same shape as env.cave.
   --lights  with --godot --hutan, opt-in (1.20): adds street_lamp, torch and campfire, the chapter 1 objects batu_ukir (dim, lit), papan
-           (blank, posted), segel_gua (sealed, open) and lumut (glow), and on every tile and state that shines: lights, panes, smoke, flicker.
+           (blank, posted), segel_gua (sealed, lit) and lumut (glow), and on every tile and state that shines: lights, panes, smoke, flicker.
   Status overlays (${SE.Status.list.join(', ')}) are always written: status-32x48.png and status-24x32.png.`;
 
 // --fx-sheets: "all" or a comma list of registry ids -> [id]

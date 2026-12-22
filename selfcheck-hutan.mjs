@@ -23,11 +23,11 @@ const PROPS = { tree_rindang: [64, 88, 1, 1], tree_cemara: [40, 80, 1, 1], tree_
   bridge_end_w: [16, 16], bridge_end_e: [16, 16], bridge_mid: [16, 16], bridge_mid_broken: [16, 16, 1, 1],
   // 1.20 (--lights)
   street_lamp: [16, 48, 1, 1], torch: [16, 32], campfire: [32, 24, 2, 1], batu_ukir_dim: [32, 40, 2, 1], batu_ukir_lit: [32, 40, 2, 1], papan_blank: [32, 32, 2, 1],
-  papan_posted: [32, 32, 2, 1], segel_gua_sealed: [48, 48, 3, 1], segel_gua_open: [48, 48], lumut_glow: [16, 16] };
+  papan_posted: [32, 32, 2, 1], segel_gua_sealed: [48, 48, 3, 1], segel_gua_lit: [48, 48, 3, 1], lumut_glow: [16, 16] };
 const OBJECTS = { thorn_bush: { closed: 'thorn_bush_closed', cut: 'thorn_bush_cut' }, bridge_mid: { intact: 'bridge_mid', broken: 'bridge_mid_broken' } };
 // 1.20 (--godot --hutan --lights): the light props and the chapter 1 objects, agreed in jawaban-kontrak-ambien-spritelab.md
-export const LIGHT_TILES = ['street_lamp', 'torch', 'campfire', 'batu_ukir_dim', 'batu_ukir_lit', 'papan_blank', 'papan_posted', 'segel_gua_sealed', 'segel_gua_open', 'lumut_glow'];
-const OBJECTS20 = { batu_ukir: { dim: 'batu_ukir_dim', lit: 'batu_ukir_lit' }, papan: { blank: 'papan_blank', posted: 'papan_posted' }, segel_gua: { sealed: 'segel_gua_sealed', open: 'segel_gua_open' }, lumut: { glow: 'lumut_glow' } };
+export const LIGHT_TILES = ['street_lamp', 'torch', 'campfire', 'batu_ukir_dim', 'batu_ukir_lit', 'papan_blank', 'papan_posted', 'segel_gua_sealed', 'segel_gua_lit', 'lumut_glow'];
+const OBJECTS20 = { batu_ukir: { dim: 'batu_ukir_dim', lit: 'batu_ukir_lit' }, papan: { blank: 'papan_blank', posted: 'papan_posted' }, segel_gua: { sealed: 'segel_gua_sealed', lit: 'segel_gua_lit' }, lumut: { glow: 'lumut_glow' } };
 const FIRE = ['torch', 'campfire'];
 
 // the env.hutan block of a manifest (called by validateManifest for every manifest): 1.18 exactly when it is there
@@ -259,11 +259,11 @@ export function checkHutan(T) {
   }
   const R0 = (n) => SE.Env.render(`hutan_${n}`, 0), glows = (n) => !!(R0(n).lights && R0(n).lights.length);
   need(['house_darmo', 'house_inn', 'house_shop'].every((n) => (R0(n).panes || []).length === 2) && ['street_lamp'].every((n) => (R0(n).panes || []).length === 1), 'Hutan Tepi: each house window and the lamp glass should be a pane');
-  need(['street_lamp', 'torch', 'campfire', 'batu_ukir_lit', 'segel_gua_sealed', 'segel_gua_open', 'lumut_glow', 'house_darmo', 'house_inn', 'house_shop', 'hut_laras'].every(glows)
+  need(['street_lamp', 'torch', 'campfire', 'batu_ukir_lit', 'segel_gua_sealed', 'segel_gua_lit', 'lumut_glow', 'house_darmo', 'house_inn', 'house_shop', 'hut_laras'].every(glows)
     && !['batu_ukir_dim', 'papan_blank', 'papan_posted', 'tree_rindang', 'well', 'bush', 'grass_a', 'water_center'].some(glows), 'Hutan Tepi: lights on what shines (lamps, fire, windows, lit jade), none on the dim stone, the board or the plants');
   need(FIRE.every((n) => R0(n).flicker === 1 && (K.items[`hutan_${n}`].frames || 1) === 4) && Object.keys(K.items).filter((id) => SE.Env.render(id, 0).flicker).length === 2, 'Hutan Tepi: the torch and the campfire flicker (4 frames), nothing else');
   need(['campfire', 'house_darmo', 'house_inn'].every((n) => !!R0(n).smoke) && Object.keys(K.items).filter((id) => SE.Env.render(id, 0).smoke).length === 3, 'Hutan Tepi: smoke from the campfire and the two kitchens only');
-  need(['batu_ukir_lit', 'segel_gua_sealed', 'lumut_glow'].every((n) => R0(n).lights.every((L) => L.c === '#5fd0b8')) && R0('torch').lights.every((L) => L.c === '#ffa04a'), 'Hutan Tepi: jade light from the Gua Lumut things, fire light from fire');
+  need(['batu_ukir_lit', 'segel_gua_sealed', 'segel_gua_lit', 'lumut_glow'].every((n) => R0(n).lights.every((L) => L.c === '#5fd0b8')) && R0('torch').lights.every((L) => L.c === '#ffa04a'), 'Hutan Tepi: jade light from the Gua Lumut things, fire light from fire');
   // the 1.20 export: opt-in, 1.20 exactly, valid, every frame its item, the 1.20 sample, the command line
   const buildL = (chars = []) => buildAll(chars, none, undefined, null, null, null, null, null, true, false, false, null, false, false, true, true);
   const L20 = buildL(), LB = L20.manifest.env.hutan, lsheet = L20.files['env-hutan-godot.png'];
@@ -292,7 +292,7 @@ export function checkHutan(T) {
   badL('smoke from the well', (_, h) => { h.tiles.well.smoke = { x: 16, y: 2 }; });
   badL('a light with no colour', (_, h) => { delete h.tiles.torch.lights[0].c; });
   badL('the moss missing', (_, h) => { delete h.objects.lumut; });
-  badL('an open seal that blocks', (_, h) => { h.objects.segel_gua.states.open.footprint = { w: 3, h: 1 }; });
+  badL('a lit seal you can walk into', (_, h) => { h.objects.segel_gua.states.lit.footprint = null; });
   badL('a torch of 3 frames', (_, h) => { h.animations.torch.frames.pop(); });
   bad('light metadata in the 1.18 kit', (_, h) => { h.tiles.house_inn.panes = [{ x: 32, y: 63, w: 12, h: 12 }]; });
   for (const [what, err] of MUT) need(!!err, `Hutan Tepi mutation not caught: ${what}`);
