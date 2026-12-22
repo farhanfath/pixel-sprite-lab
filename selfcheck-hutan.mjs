@@ -24,7 +24,8 @@ const OBJECTS = { thorn_bush: { closed: 'thorn_bush_closed', cut: 'thorn_bush_cu
 export function validateHutan(man, need, pngSize, SE) {
   const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v), own = (o, k) => obj(o) && Object.prototype.hasOwnProperty.call(o, k), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const H = obj(man.env) ? man.env.hutan : undefined, on = H !== undefined;
-  need((man.minorVersion === 18) === on && on === (typeof man.conventions.hutan === 'string') && (!on || 'godot' in man), `minorVersion ${man.minorVersion} with${on ? '' : 'out'} env.hutan (1.18, env.hutan, conventions.hutan and godot come together)`);
+  const ch1 = !!man.mapFoes && typeof man.mapFoes === 'object' && Object.keys(man.mapFoes).some((id) => SE.MapFoes.chapter1.includes(id));
+  need((man.minorVersion === 18) === (on && !ch1) && on === (typeof man.conventions.hutan === 'string') && (!on || 'godot' in man), `minorVersion ${man.minorVersion} with${on ? '' : 'out'} env.hutan (1.18, env.hutan, conventions.hutan and godot come together)`);
   if (!on) return;
   const dim = obj(H) && typeof H.sheet === 'string' && pngSize(H.sheet), K = SE.Env.kits.hutan;
   need(obj(H) && H.sheet === 'env-hutan-godot.png' && dim && dim.w === H.sheetW && dim.h === H.sheetH && H.tile === 16, 'env.hutan: not an object, or sheet size');

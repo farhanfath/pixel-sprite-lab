@@ -150,9 +150,12 @@
       cv.commit(m, 'accent', { hi: 'tl', sh: 'none', over: true, cast: false });
     }
     // face on the stem, just under the rim
+    // q.view (map walk, foes-map.js) as on the slime: "down" centres the face, "left" mirrors it, "up" (the back) has none
     var ey = Math.max(cb.y1 + 2, stemTop + 2), n = base - ey >= 5 ? 3 : 2;
-    if (ey + n < base) face(cv, cx - 1, cx + 3, ey, q.eyes || 'open', n);
-    else { cv.dot(cx, cb.y1 + 1, 'eye', 1, true); cv.dot(cx + 3, cb.y1 + 1, 'eye', 1, true); }
+    var ex = q.view === 'down' ? [cx - 3, cx + 2] : q.view === 'left' ? [cx - 5, cx - 1] : [cx - 1, cx + 3];
+    if (q.view === 'up') { /* the back of the stem */ }
+    else if (ey + n < base) face(cv, ex[0], ex[1], ey, q.eyes || 'open', n);
+    else { cv.dot(ex[0] + 1, cb.y1 + 1, 'eye', 1, true); cv.dot(ex[1], cb.y1 + 1, 'eye', 1, true); }
     // spores puffed from the crown
     var SP = q.spores === 1 ? [[-3, -2], [1, -3], [4, -2], [-1, -5]] : q.spores === 2 ? [[-6, -4], [-2, -6], [3, -7], [6, -4], [0, -9]] : [];
     SP.forEach(function (d, k) { cv.dot(ccx + d[0], cb.y0 + d[1], 'spore', k % 2 ? 3 : 4); if (q.spores === 1 && k < 2) cv.dot(ccx + d[0] + 1, cb.y0 + d[1], 'spore', 3); });
@@ -171,13 +174,15 @@
   };
 
   function quadruped(cv, M, F, q, ev) {
-    var W = M.W, k = W / 48, kh = M.H / 32, P = F.parts || {};
+    if (q.view === 'down' || q.view === 'up') return quadEnd(cv, M, F, q, q.view === 'up');
+    var W = M.W, k = W / 48, kh = M.H / 32, P = F.parts || {}, s = q.view === 'left' ? -1 : 1;
     var bx = q.bx || 0, by = q.by || 0, fy = q.fy || 0, hx = bx + (q.hx || 0), hy = Math.min(4, by + fy + (q.hy || 0));  // the jaw rests on the floor at most
-    // plan (48x32, ground row 29) -> pixels: x around the anchor, y up from the ground
-    function X(x) { return M.cx + (x - 24) * k; }
+    // plan (48x32, ground row 29) -> pixels: x around the anchor, y up from the ground. q.view "left" (map walk, foes-map.js)
+    // mirrors the plan, not the pixels, so the light stays top left
+    function X(x) { return M.cx + s * (x - 24) * k; }
     function Y(y) { return M.footY - (29 - y) * kh; }
     function pts(list, dx, dy) { return list.map(function (p) { return [X(p[0] + dx), Y(p[1] + dy)]; }); }
-    cv.groundShadow(M.cx - k, M.footY + 1.3, 17 * k, 1.7 * kh, 84);
+    cv.groundShadow(M.cx - s * k, M.footY + 1.3, 17 * k, 1.7 * kh, 84);
     var legW = Math.max(3, Math.round(3 * k)), hoof = Math.max(2, Math.round(2 * kh));
     function leg(x, top, dx, far) {
       var x0 = X(x + bx), y0 = Y(top), x1 = X(x + bx + dx), y1 = M.footY;
@@ -213,14 +218,14 @@
     var ear = cv.mask().poly(pts([[28.8, 11], [29.2, 4.8], [33, 9.6]], hx, hy));
     cv.commit(ear, 'body', { hi: 'tl', sh: 'r' });
     cv.dot(X(30 + hx), Y(9 + hy), 'snout', 1, true); cv.dot(X(30 + hx), Y(8 + hy), 'snout', 2, true);
-    var sn = cv.mask().rrect(X(40 + hx), Y(19 + hy), Math.max(3, Math.round(2.6 * k)), Math.round(5 * kh), 1);
+    var snW = Math.max(3, Math.round(2.6 * k)), sn = cv.mask().rrect(X(40 + hx) - (s < 0 ? snW : 0), Y(19 + hy), snW, Math.round(5 * kh), 1);
     cv.commit(ground(sn, M), 'snout', { hi: 'tl', sh: 'br' });
     cv.dot(X(41.6 + hx), Y(20.6 + hy), 'snout', 1, true); if (k > 1.2) cv.dot(X(41.6 + hx), Y(21.6 + hy), 'snout', 1, true);
     var mo = q.mouth ? 1.5 : 0;
     for (var mx = 35; mx <= 39; mx++) cv.dot(X(mx + hx), Y(23 + hy + (mx < 37 ? mo : 0)), 'body', 1, true);
     // eye under a heavy brow (angry), or shut / x
     var ex = X(33 + hx), ey = Y(14 + hy), ek = q.eye || 'open';
-    if (ek === 'open') { cv.dot(ex, ey, 'eye', 4); cv.dot(ex + 1, ey, 'eye', 2); if (k > 1.2) cv.dot(ex, ey + 1, 'eye', 2); }
+    if (ek === 'open') { cv.dot(ex, ey, 'eye', 4); cv.dot(ex + s, ey, 'eye', 2); if (k > 1.2) cv.dot(ex, ey + 1, 'eye', 2); }
     else if (ek === 'shut') { cv.dot(ex - 1, ey, 'body', 1); cv.dot(ex, ey + 1, 'body', 1); cv.dot(ex + 1, ey, 'body', 1); }
     else { cv.dot(ex - 1, ey - 1, 'body', 1); cv.dot(ex + 1, ey - 1, 'body', 1); cv.dot(ex, ey, 'body', 1); cv.dot(ex - 1, ey + 1, 'body', 1); cv.dot(ex + 1, ey + 1, 'body', 1); }
     if (ek !== 'ko') for (var bxx = 31.5; bxx <= 35; bxx += 1 / k) cv.dot(X(bxx + hx), Y(12.2 + hy + (bxx - 31.5) * 0.35), 'mane', 1, true);
@@ -251,13 +256,83 @@
       if (t < 0) t = topAt(cv, bpid, px);
       if (t < 0) continue;
       var hgt = tall * kh * (mxp > 26 ? 1 : mxp < 15 ? 0.55 : 0.85);
-      var sm = cv.mask().poly([[px - 1.6 * k, t + 1.5], [px + 1.4 * k, t + 1.5], [px - 1.4 * k, t + 1 - hgt]]);
+      var sm = cv.mask().poly([[px - s * 1.6 * k, t + 1.5], [px + s * 1.4 * k, t + 1.5], [px - s * 1.4 * k, t + 1 - hgt]]);
       var mp = cv.commit(sm, 'mane', { hi: 'none', sh: 'r', behind: true });
       if (crest) each(cv, mp, function (x, y, i) { if (y <= t + 1 - hgt * 0.6) cv.l[i] = 4; });
     }
     var tip = [X(42 + hx), Y(21 + hy)];
-    ev.hit = { x: Math.round(tip[0]), y: Math.round(tip[1]), box: [X(35 + hx), Y(16 + hy), tip[0] + 2, Y(26 + hy)] };
+    ev.hit = { x: Math.round(tip[0]), y: Math.round(tip[1]), box: s > 0 ? [X(35 + hx), Y(16 + hy), tip[0] + 2, Y(26 + hy)] : [tip[0] - 2, Y(16 + hy), X(35 + hx), Y(26 + hy)] };
     ev.release = { x: Math.round(X(40 + hx)), y: Math.round(Y(22 + hy)) };
+  }
+
+  // map walk (foes-map.js) seen from the front ("down": snout, both eyes and both tusks to the viewer) or from behind ("up": rump,
+  // tail, the ridge down the spine, ear tips over the back), on the side view's 48x32 plan and colours. A stride lifts the hooves of
+  // one diagonal pair (fl > 0: near left, far right), so the walk reads from the front too
+  function quadEnd(cv, M, F, q, back) {
+    var k = M.W / 48, kh = M.H / 32, P = F.parts || {}, cx = M.cx, by = q.by || 0, hy = Math.min(4, by + (q.hy || 0));
+    function Y(y) { return M.footY - (29 - y) * kh; }
+    function mir(list, side) { return list.map(function (p) { return [cx + side * p[0] * k, Y(p[1])]; }); }
+    cv.groundShadow(cx, M.footY + 1.3, 12 * k, 1.7 * kh, 84);
+    var legW = Math.max(3, Math.round(3 * k)), hoof = Math.max(2, Math.round(2 * kh)), fl = q.fl || 0, bl = q.bl || 0;
+    function leg(u, lift, far) {
+      var x = Math.round(cx + u * k - legW / 2), y0 = Math.round(Y(21 + by)), y1 = M.footY - Math.max(0, lift);
+      var mk = ground(cv.mask().rect(x, y0, legW, y1 - y0 + 1), M);
+      cv.commit(mk, 'body', { hi: 'none', sh: 'r', dl: far ? -2 : -1, behind: true });
+      cv.commit(cv.mask().rect(x, y1 - hoof + 1, legW, hoof), 'hoof', { lv: far ? 2 : 3, behind: true });
+    }
+    // the head (from behind: its crown and ears, low behind the rump) comes first where it is near, last where it is far
+    function head() {
+      var hm = cv.mask().ell(cx - 0.5, Y(13.5 + hy), 6.5 * k, 5 * kh).poly(mir([[-6.7, 14], [5.7, 14], [3.5, 23.5], [-4.5, 23.5]].map(function (p) { return [p[0], p[1] + hy]; }), 1));
+      cv.commit(ground(hm, M), 'body', { hi: 'top', sh: 'br', behind: back });
+      [-1, 1].forEach(function (sd) {
+        var ear = cv.mask().poly(mir([[5.2, 10.5 + hy], [8.6, 6 + hy], [2.6, 8.8 + hy]], sd).map(function (p) { return [p[0] - (sd < 0 ? 1 : 0), p[1]]; }));
+        cv.commit(ear, 'body', { hi: 'tl', sh: 'r', behind: true });
+      });
+    }
+    if (back) head();
+    // legs: near pair over the far pair; the body covers their tops
+    var body = cv.mask().ell(cx - 0.5, Y(17 + by), (back ? 10.5 : 9.5) * k, (back ? 8 : 7.4) * kh);
+    ground(body, M);
+    var bpid = cv.commit(body, 'body', { hi: 'top', sh: 'br', deep: true });
+    form(cv, bpid, 0.72, 0.8);
+    leg(-4.5, fl, false); leg(4.5, -fl, false); leg(-7.5, -bl, true); leg(7.5, bl, true);
+    var crest = P.mane === 'crest';
+    if (back) {
+      // ridge: bristles on the top edge at the spine; the tail hangs on the rump, a tuft at its end
+      for (var u = -2; u <= 1; u++) {
+        var t = topAt(cv, bpid, cx + u * k); if (t < 0) continue;
+        var hg = (crest ? 4 : 3) * kh * (u === -1 || u === 0 ? 1 : 0.6);
+        cv.commit(cv.mask().poly([[cx + u * k - 0.8, t + 1.5], [cx + u * k + 1.2, t + 1.5], [cx + u * k + 0.2 - (u < 0 ? 0.6 : -0.6), t + 1 - hg]]), 'mane', { hi: 'none', sh: 'r', behind: true });
+      }
+      var tp = q.tail ? [[-0.5, 12.8], [1.5, 12], [3, 10.8]] : [[-0.5, 12.8], [1.6, 13.4], [2.4, 15.4]];
+      cv.commit(cv.mask().path(tp.map(function (p) { return [cx + p[0] * k, Y(p[1] + by)]; }), Math.max(1.2, k * 1.1)), 'mane', { hi: 'none', sh: 'none', lv: 2 });
+      cv.dot(cx + tp[2][0] * k, Y(tp[2][1] + by + (q.tail ? -0.6 : 0.6)), 'mane', 1);
+      return;
+    }
+    // bristles over each shoulder where the head leaves the hump free
+    [-1, 1].forEach(function (sd) {
+      [7.5, 9.5].forEach(function (u, j) {
+        var px = cx + sd * u * k - (sd < 0 ? 1 : 0), t = topAt(cv, bpid, px); if (t < 0) return;
+        var hg = (crest ? 3.6 : 2.8) * kh * (j ? 0.6 : 1);
+        cv.commit(cv.mask().poly([[px - 1, t + 1.5], [px + 1.2, t + 1.5], [px + sd * 0.8, t + 1 - hg]]), 'mane', { hi: 'none', sh: 'r', behind: true });
+      });
+    });
+    head();
+    // snout disc with two nostrils, eyes under angry brows, a tusk out of each corner of the jaw
+    var snW = 2 * Math.round(4 * k), sn = cv.mask().rrect(cx - snW / 2, Y(19.4 + hy), snW, Math.round(5 * kh), 2);
+    cv.commit(ground(sn, M), 'snout', { hi: 'tl', sh: 'br' });
+    cv.dot(cx - 2, Y(21.6 + hy), 'snout', 1, true); cv.dot(cx + 1, Y(21.6 + hy), 'snout', 1, true);
+    var ey = Y(14.2 + hy), ek = q.eye || 'open';
+    [[-5, -4], [4, 3]].forEach(function (e) {
+      if (ek === 'open') { cv.dot(cx + e[0], ey, 'eye', 4); cv.dot(cx + e[1], ey, 'eye', 2); }
+      else { cv.dot(cx + e[0], ey, 'body', 1); cv.dot(cx + e[1], ey, 'body', 1); }
+    });
+    [[-7, -6, -5, -4], [6, 5, 4, 3]].forEach(function (b) { b.forEach(function (x, j) { cv.dot(cx + x, Y(12.3 + hy + j * 0.34), 'mane', 1, true); }); });
+    var long = P.tusks === 'great' ? 1.8 : P.tusks === 'long' ? 1.4 : 1;
+    [-1, 1].forEach(function (sd) {
+      var tk = mir([[3.2, 24.2 + hy], [4.8, 23.6 + hy], [5.8, 23.6 - 1.6 * long + hy], [5.4, 23.6 - 3.2 * long + hy]], sd).map(function (p) { return [p[0] - (sd < 0 ? 1 : 0), p[1]]; });
+      cv.commit(ground(cv.mask().path(tk, Math.max(1.3, 1.2 * k)), M), 'tusk', { hi: 'tl', sh: 'br', cast: false });
+    });
   }
 
   /* ---------- flyer: a cave bat hovering above its shadow, wings spread (plan 32x32, ground row 29) ----------

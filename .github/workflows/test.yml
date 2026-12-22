@@ -80,6 +80,14 @@ jobs:
           ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --hutan --vfx none --out badhutan
           test ! -e badhutan
           node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --godot --vfx none --out nohutan && test ! -e nohutan/env-hutan-godot.png && grep -q '"minorVersion": 11' nohutan/manifest.json
+      - name: skill CLI exports the ELYVANE chapter 1 map walks Jamur and Babi (1.19, --map-foes chapter1)
+        run: |
+          cd "$RUNNER_TEMP"
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --map-foes chapter1 --godot --vfx none --out ch1map
+          test -s ch1map/map-foes/jamur-racun.png && test -s ch1map/map-foes/babi-hutan.png && test ! -e ch1map/map-foes/lendir-lumut.png && grep -q '"minorVersion": 19' ch1map/manifest.json && grep -q '"mapWalk"' ch1map/manifest.json
+          ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --map-foes babi-hutan-raja --vfx none --out badmap
+          test ! -e badmap
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --map-foes builtin --vfx none --out lendir && grep -q '"minorVersion": 10' lendir/manifest.json && ! grep -q '"mapWalk"' lendir/manifest.json
       - name: skill CLI exports the ELYVANE wave 2 effects (pilar-cahaya, sinar-turun with their presets)
         run: |
           cd "$RUNNER_TEMP"

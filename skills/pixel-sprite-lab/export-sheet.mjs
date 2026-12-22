@@ -41,7 +41,8 @@ const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] 
            Each writes foes-<WxH>/<id>.png (facing right only) and manifest.foes; their skill presets go into manifest.skills.
   --env    extra environment kits for the dungeon map, opt-in: ${Object.keys(SE.Env.kits).join(', ')}. Each writes env-<kit>.png and
            manifest.envKits[kit] (items as in manifest.env, plus side and state). env.png itself never changes.
-  --map-foes  map walk sprites for roaming foes, opt-in: "builtin" = ${SE.MapFoes.list.join(', ')}, or a comma list of built-in foe ids.
+  --map-foes  map walk sprites for roaming foes, opt-in: "builtin" = ${SE.MapFoes.list.join(', ')}, "chapter1" =
+           ${SE.MapFoes.chapter1.join(', ')} (1.19), or a comma list of: ${SE.MapFoes.all.join(', ')}.
            Each writes map-foes/<id>.png (idle and walk in four directions) and manifest.mapFoes.
   --godot  data for a Godot 4 game that loads this folder at runtime (res://assets/sprite_lab/, no .tres or import step), opt-in:
            env-cave-godot.png + manifest.env.cave (tiles and interactive objects by the game's names), status-icons.png +
@@ -130,13 +131,14 @@ export function parseEnvKits(list) {
   return [...new Set(ids)];
 }
 // --map-foes: "builtin" or a comma list of built-in foe ids that have a map walk -> [preset]
+// "chapter1" = ELYVANE chapter 1's roamers (1.19: Jamur Racun, Babi Hutan); names can be mixed in a list
 export function parseMapFoes(list) {
-  const ids = list === 'builtin' ? SE.MapFoes.list : [...new Set(list.split(',').map((t) => t.trim()).filter(Boolean))];
+  const ids = list === 'builtin' ? SE.MapFoes.list : list === 'chapter1' ? SE.MapFoes.chapter1 : [...new Set(list.split(',').map((t) => t.trim()).filter(Boolean))];
   if (!ids.length) throw new Error('--map-foes: no foes named');
   return ids.map((id) => {
     const F = SE.Foes.byId(id);
     if (!F) throw new Error(`--map-foes: unknown foe "${id}" (one of: ${SE.Foes.list.join(', ')})`);
-    if (!SE.MapFoes.supports(F)) throw new Error(`--map-foes: ${id} has no map walk yet (so far: ${SE.MapFoes.list.join(', ')})`);
+    if (!SE.MapFoes.supports(F)) throw new Error(`--map-foes: ${id} has no map walk yet (so far: ${SE.MapFoes.all.join(', ')})`);
     return F;
   });
 }
@@ -377,14 +379,18 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
   // below, so an export without it stays what it was, byte for byte.
   // minorVersion 18 adds, with --godot --hutan, ELYVANE chapter 1's village and forest kit (manifest.env.hutan, env-hutan-godot.png).
   // Written only with --hutan; it wins over 17 and below, so an export without it stays what it was, byte for byte.
+  // minorVersion 19 adds the chapter 1 map walks (--map-foes chapter1: jamur-racun, babi-hutan; a quadruped's down/up are a front and
+  // a back view) and conventions.mapWalk. Written only when one of them is in mapFoes; it wins over 18 and below, so "--map-foes
+  // builtin" and every older export stay what they were, byte for byte.
   // Every rect an older reader uses stays where it was; readers ignore fields they do not know.
   const phase2 = !!foes && foes.some((f) => f.poses.includes('phase2'));
   const mapped = !!(envKits || mapFoes);
+  const ch1 = !!mapFoes && mapFoes.some((F) => SE.MapFoes.chapter1.includes(F.id));
   const ui = !!fxSheets && fxSheets.some((id) => SE.VfxSheet.SHEETS[id].ui), boss = !!foes && foes.some((f) => SE.Foes.BOSSES.some((b) => b.id === f.id));
   const advanced = presets.some((p) => p.class && SE.Rpg.classes[p.class] && SE.Rpg.classes[p.class].base);
   const wave2 = !!icons && icons.some((g) => SE.Icons.named.includes(g));
   const manifest = {
-    format: 'pixel-sprite-atlas', version: 1, minorVersion: hutan ? 18 : battleBg ? 17 : wave2 || village ? 16 : icons ? 15 : body ? 14 : advanced ? 13 : floors || ui || boss ? 12 : godot ? 11 : mapped ? 10 : phase2 ? 9 : 8, generator: 'export-sheet.mjs',
+    format: 'pixel-sprite-atlas', version: 1, minorVersion: ch1 ? 19 : hutan ? 18 : battleBg ? 17 : wave2 || village ? 16 : icons ? 15 : body ? 14 : advanced ? 13 : floors || ui || boss ? 12 : godot ? 11 : mapped ? 10 : phase2 ? 9 : 8, generator: 'export-sheet.mjs',
     conventions: {
       directions: SE.Poses.DIRS,
       poses: SE.Poses.list,
@@ -402,6 +408,7 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
       ...(foes && { foes: 'foes[id]: a non-human foe ("pixel-sprite-foe" v1): family, element, stats { hp, spd } (power is in its skills), skills = ids in manifest.skills, poses. Drawn facing right only (directions ["right"]), one size: sizes["WxH"] with its own sheet, row = pose (idle, attack, cast, hurt, ko: the ones it has), column = frame, animations "<pose>_right" with the character events (attack "hit", cast "release" on frame 2) and ko hold. anchor = bottom centre of the feet, put it on the characters\' floor line; center = where an effect at the target lands; top = the top of the body, draw damage numbers and the status icon above it' + (phase2 ? '. A boss (poses lists "phase2") has after those rows the same poses in phase 2 ("<pose>_p2_right", phase: 2) and last the one-shot "phase2_right" (held): play phase2 once when it enters phase 2, then use the _p2 animations' : '') }),
       ...(envKits && { envKits: 'envKits[kit]: an opt-in environment atlas for the top-down 3/4 dungeon map, built like env (16 px grid, items with frames, anchor, footprint), plus side (up = the north wall whose face shows, down, left, right; corners up_left ...) and state (doors: open, closed, sealed; sealed loops its glow). Tiles have no outline and join edge to edge. Put an item with its top-left at (col * 16, (row + 1) * 16 - h): col = its leftmost tile, row = its bottom tile; anchor = bottom centre (y-sort); footprint = the w x h tiles that block walking, bottom row on row, from col; null = walkable' }),
       ...(mapFoes && { mapFoes: 'mapFoes[id]: map walk sprite of the battle foe manifest.foes[id] would describe (same creature, same frame size): sheet, frameW/frameH, anchor (feet), directions down, up, left, right, animations "idle_<dir>" and "walk_<dir>" (loop; walk = one hop per cycle, move it while it plays). The frames carry the battle sprite\'s soft ground shadow' }),
+      ...(ch1 && { mapWalk: 'mapFoes (1.19): blobs (lendir-lumut, jamur-racun) hop once per walk cycle; a quadruped (babi-hutan) trots one stride per cycle, its "left"/"right" the battle side view (mirrored for left, light still top left), "down" a front view and "up" a back view. One walk cycle is 460 ms' }),
       ...(advanced && { baseClass: 'characters[id].baseClass: set when class is an advanced class (same poses as its base class warrior, wizard or archer, plus one head piece; weapon and its events as for any character: the class weapon unless the character sets weapon); a reader that only knows the base classes treats the character as its baseClass' }),
       ...(godot && { godot: 'godot: how the Godot importer reads this folder: root = res:// path of the folder, fps = SpriteFrames speed (a frame lasts duration / (1000 / fps) of a frame), textureFilter. env.cave: the cave kit by the game\'s names; tiles[name] = { item (kit id), x, y, w, h (frame 0 in sheet), anchor, footprint (tiles, as in envKits; null = walkable), animation (when it animates) }; objects[name] = { frameW, frameH, anchor (feet), states[state] = { animation, footprint } }; animations["<object>_<state>"] = { object, state, loop, hold, frames } on env.cave.sheet (a door tile has its animation\'s name). status.icons: 7x7 HUD icons. mapFoes[id].footprint: collision box { x, y, w, h } px from the frame top-left, on the feet. fxSheets[id].at: ground (on the target\'s feet), contact (on the contact point) or group (once on the middle of the targets\' feet)' }),
       ...(floors && { floors: 'godot.floors (--floors): env.cave.tiles stairs_down (still) and stairs_down_glow (looping glow, animation of the same name) and env.cave.objects.stairs_down (states still, glow): 32x32, the boss room once its boss is beaten; walkable (footprint null), the game moves the party down a floor when it steps on it. foes[id].sizes[WxH].footprint: collision box { x, y, w, h } px from the frame top-left where the foe stands on the map (idle frame 0 width, a third of its height, bottom on the anchor row)' }),
