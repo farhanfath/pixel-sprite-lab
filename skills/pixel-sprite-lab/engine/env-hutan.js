@@ -223,16 +223,16 @@
   function treeKelapa(cv) {
     shadow(cv, 22, 93, 10, 3);
     var t = cv.mask(), L = 68;
-    for (var i = 0; i <= L; i++) { var u = i / L, x = 20 + 8 * u * u; t.rect(Math.round(x), 94 - i, u < 0.15 ? 5 : 4, 1); }
+    for (var i = 0; i <= L; i++) { var u = i / L, x = 20 + 5 * u * u; t.rect(Math.round(x), 94 - i, u < 0.15 ? 5 : 4, 1); }
     cv.commit(t, 'palm', { hi: 'l', sh: 'r' });
-    for (i = 3; i < L; i += 4) { var u2 = i / L; cv.hdots(Math.round(20 + 8 * u2 * u2), Math.round(20 + 8 * u2 * u2) + 3, 94 - i, 'palm', 2, true); }
-    var tx = 30, ty = 27;
+    for (i = 3; i < L; i += 4) { var u2 = i / L; cv.hdots(Math.round(20 + 5 * u2 * u2), Math.round(20 + 5 * u2 * u2) + 3, 94 - i, 'palm', 2, true); }
+    var tx = 26, ty = 27;  // the crown inside the 48 px frame (it was clipped on the right before 2026-12-22)
     [[-20, 8], [-18, -4], [-9, -12], [3, -14], [15, -9], [20, 2], [19, 12], [-12, 15], [10, 16]].forEach(function (f, k) {
       var m = cv.mask();
-      for (var s = 0; s <= 24; s++) { var q = s / 24, fx = tx + f[0] * 1.15 * q, fy = ty + f[1] * 1.15 * q + 10 * q * q - 3 * q, wd = 3.8 * Math.sin(Math.PI * Math.min(1, q * 0.85 + 0.15)); m.seg(fx, fy, fx, fy + wd, 1.4); }
+      for (var s = 0; s <= 24; s++) { var q = s / 24, fx = tx + f[0] * 0.98 * q, fy = ty + f[1] * 1.15 * q + 10 * q * q - 3 * q, wd = 3.8 * Math.sin(Math.PI * Math.min(1, q * 0.85 + 0.15)); m.seg(fx, fy, fx, fy + wd, 1.4); }
       cv.commit(m, 'leaf', { hi: 'top', sh: 'b', dl: k % 2 ? -1 : 0 });
     });
-    blob(cv, [[27, 30, 2.6, 2.6], [32, 31, 2.6, 2.6], [29, 33, 2.4, 2.4]], 'palm', { hi: 'tl', sh: 'br', dl: -1 });
+    blob(cv, [[23, 30, 2.6, 2.6], [28, 31, 2.6, 2.6], [25, 33, 2.4, 2.4]], 'palm', { hi: 'tl', sh: 'br', dl: -1 });
   }
   function bush(cv) {
     shadow(cv, 8, 14, 7, 2);
@@ -306,58 +306,99 @@
     var hole = cv.mask().ell(16, 17, 9, 2.8); cv.commit(hole, 'water', { lv: 1 });
     cv.dot(13, 17, 'water', 3); cv.dot(14, 17, 'water', 4);
     [6, 24].forEach(function (px) { var p = cv.mask().rect(px, 5, 2, 14); cv.commit(p, 'bark', { hi: 'l', sh: 'r' }); });
-    var rf = cv.mask().poly([[3, 7], [16, 1], [29, 7], [27, 8], [5, 8]]); cv.commit(rf, 'thatch', { hi: 'top', sh: 'b' });
-    cv.hdots(6, 25, 6, 'thatch', 2, true);
+    var rf = cv.mask().poly([[2, 7], [16, 1], [30, 7], [30, 9], [2, 9]]); cv.commit(rf, 'thatch', { hi: 'top', sh: 'b' });
+    for (var yy = 1; yy < 10; yy++) for (var xx = 16; xx < 31; xx++) cv.shade(xx, yy, -1, 'thatch');  // the right slope turns from the light
+    cv.hdots(3, 29, 7, 'thatch', 4, true); cv.hdots(3, 29, 9, 'thatch', 1, true);
+    [7, 25].forEach(function (px) { for (var y2 = 10; y2 < 13; y2++) cv.shade(px, y2, -1); });
     cv.vdots(16, 8, 12, 'rope', 3);
     var bucket = cv.mask().rect(14, 12, 5, 4); cv.commit(bucket, 'wood', { hi: 'l', sh: 'br' });
   }
   // rumah 3/4: dinding depan, pintu di tengah bawah, jendela, atap; o = { w, h, wallH, roof, wall, roofKind, sign }
+  // rumah (revisi 2026-12-22, masukan Farhan: "timbul seperti desa portofolio"): atap tebal yang menjorok 4 px dengan papan lisplang dan
+  // bayangannya di dinding, alas batu berbalok, dinding bertekstur, sisi kanan terlihat dalam bayangan, jendela berkusen dengan daun
+  // jendela, ambang dan kotak bunga, pintu berkusen dengan ambang atas dan dua anak tangga batu, cahaya dari kiri atas.
   function house(cv, o) {
-    var W = o.w, H = o.h, wy = H - o.wallH - 1, cx = W >> 1;
-    shadow(cv, cx, H - 2, W / 2 - 2, 3);
-    var wall = cv.mask().rect(3, wy, W - 6, o.wallH); cv.commit(wall, o.wall, { hi: 'l', sh: 'r' });
-    if (o.wall === 'bamboo' || o.wall === 'plank') for (var x = 5; x < W - 4; x += 3) cv.vdots(x, wy + 1, H - 3, o.wall, 2, true);
-    else for (x = 3; x < W - 3; x += 12) cv.vdots(x, wy, H - 2, 'bark', 3);  // tiang kayu di dinding plester
-    var base = cv.mask().rect(2, H - 4, W - 4, 3); cv.commit(base, 'stone', { hi: 'top', sh: 'b' });
-    // pintu
-    var dw = o.door || 12, dx = cx - (dw >> 1), dh = Math.min(o.wallH - 6, 32);
-    var dr = cv.mask().rect(dx, H - 3 - dh, dw, dh); cv.commit(dr, 'wood', { hi: 'tl', sh: 'br' });
-    cv.vdots(cx, H - 2 - dh, H - 4, 'wood', 1, true);
-    cv.dot(cx - 2, H - 3 - (dh >> 1), 'gold', 4); cv.dot(cx + 2, H - 3 - (dh >> 1), 'gold', 4);
-    var step = cv.mask().rect(dx - 2, H - 3, dw + 4, 2); cv.commit(step, 'stone', { lv: 4 });
-    // jendela kiri dan kanan, menyala hangat
-    [cx - (dw >> 1) - 10 - 14, cx + (dw >> 1) + 10].forEach(function (wx) {
-      if (wx < 5 || wx + 14 > W - 5) return;
-      var f = cv.mask().rect(wx, wy + 7, 14, 14); cv.commit(f, 'bark', { lv: 2 });
-      var gl = cv.mask().rect(wx + 1, wy + 8, 12, 12); cv.commit(gl, 'lamp', { lv: 3 });
-      cv.vdots(wx + 6, wy + 8, wy + 19, 'bark', 2); cv.hdots(wx + 1, wx + 12, wy + 13, 'bark', 2);
-      cv.hdots(wx + 1, wx + 4, wy + 8, 'lamp', 4); cv.dot(wx + 1, wy + 9, 'lamp', 4);
-      cv.pane(wx + 1, wy + 8, 12, 12); cv.shines(wx + 7, wy + 14, 17.5, 15.4, 0.5, GLOW);  // 1.20: the lit glass and its glow (as the portfolio's windowAt)
-      var sill = cv.mask().rect(wx - 1, wy + 21, 16, 2); cv.commit(sill, 'wood', { hi: 'top', sh: 'b' });
+    var W = o.w, H = o.h, wy = H - o.wallH - 1, cx = W >> 1, R = W - 9, base = H - 8, x, y;
+    shadow(cv, cx + 3, H - 2, W / 2 - 1, 3.5);
+    // sisi kanan, mundur ke kanan atas, dalam bayangan
+    var sd = cv.mask().poly([[R, wy + 1], [W - 4, wy - 2], [W - 4, base - 2], [R, base]]); cv.commit(sd, o.wall, { lv: 2 });
+    for (y = wy + 3; y < base - 1; y += 4) cv.hdots(R + 1, W - 5, y, o.wall, 1, true);
+    var sb = cv.mask().poly([[R, base], [W - 4, base - 2], [W - 4, H - 6], [R, H - 4]]); cv.commit(sb, 'stone', { lv: 2 });
+    // dinding depan dan teksturnya
+    var wall = cv.mask().rect(4, wy, R - 4, base - wy); cv.commit(wall, o.wall, { hi: 'l', sh: 'r' });
+    if (o.wall === 'plank') for (y = wy + 4; y < base; y += 4) { cv.hdots(5, R - 1, y, 'plank', 2, true); for (x = 9 + (y % 8 ? 9 : 0); x < R - 2; x += 18) cv.dot(x, y + 1, 'plank', 2, true); }
+    else if (o.wall === 'bamboo') { for (x = 6; x < R - 1; x += 3) cv.vdots(x, wy + 1, base - 1, 'bamboo', 2, true); [wy + 9, base - 6].forEach(function (yy) { cv.hdots(5, R - 1, yy, 'rope', 3, true); }); }
+    else {
+      for (y = wy + 1; y < base; y++) for (x = 5; x < R; x++) { var q = rnd(x * 3, y * 5); if (q < 0.07) cv.dot(x, y, o.wall, 2, true); else if (q > 0.96) cv.dot(x, y, o.wall, 4, true); }
+      [[4, 3], [R - 3, 3]].forEach(function (p) { var m = cv.mask().rect(p[0], wy, p[1], base - wy); cv.commit(m, 'bark', { hi: 'l', sh: 'r' }); });  // tiang sudut
+      var bm = cv.mask().rect(4, base - 3, R - 4, 2); cv.commit(bm, 'bark', { hi: 'top', sh: 'b' });  // balok bawah
+    }
+    // alas batu berbalok, sedikit menonjol
+    var st = cv.mask().rect(3, base, R - 2, 5); cv.commit(st, 'stone', { hi: 'top', sh: 'b' });
+    cv.hdots(4, R - 1, base + 2, 'stone', 2, true);
+    for (x = 6; x < R - 1; x += 6) { cv.dot(x, base + 1, 'stone', 2, true); cv.dot(x + 3, base + 3, 'stone', 2, true); }
+    // pintu berkusen, ambang atas, dua anak tangga
+    var dw = o.door || 16, dx = cx - (dw >> 1), dh = Math.min(o.wallH - 9, 30), dt = base - dh;
+    var fr = cv.mask().rect(dx - 2, dt - 2, dw + 4, dh + 2); cv.commit(fr, 'bark', { hi: 'tl', sh: 'br' });
+    var dr = cv.mask().rect(dx, dt, dw, dh); cv.commit(dr, 'wood', { hi: 'tl', sh: 'br' });
+    for (x = dx + 4; x < dx + dw - 1; x += 4) cv.vdots(x, dt + 1, base - 1, 'wood', 2, true);
+    cv.vdots(cx, dt, base - 1, 'bark', 1, true);
+    cv.dot(cx - 2, dt + (dh >> 1), 'gold', 4); cv.dot(cx + 2, dt + (dh >> 1), 'gold', 4);
+    var ln = cv.mask().rect(dx - 4, dt - 4, dw + 8, 2); cv.commit(ln, 'wood', { hi: 'top', sh: 'b' });
+    for (y = dt; y < dt + 3; y++) for (x = dx; x < dx + dw; x++) cv.shade(x, y, -1);
+    var s1 = cv.mask().rect(dx - 2, H - 5, dw + 4, 2); cv.commit(s1, 'stone', { hi: 'top', sh: 'b' });
+    var s2 = cv.mask().rect(dx - 4, H - 3, dw + 8, 2); cv.commit(s2, 'stone', { hi: 'top', sh: 'b' });
+    // jendela: kusen, kaca menyala, daun jendela, ambang, kotak bunga
+    [cx - (dw >> 1) - 10 - 14, cx + (dw >> 1) + 10].forEach(function (wx, k) {
+      if (wx < 9 || wx + 18 > R) return;
+      var y0 = wy + 9;
+      [[wx - 5, 4], [wx + 15, 4]].forEach(function (s) { var m = cv.mask().rect(s[0], y0, s[1], 14); cv.commit(m, o.shutter || 'cloth', { hi: 'tl', sh: 'br' }); for (var yy = y0 + 2; yy < y0 + 13; yy += 2) cv.hdots(s[0] + 1, s[0] + s[1] - 2, yy, o.shutter || 'cloth', 2, true); });
+      var f = cv.mask().rect(wx - 1, y0 - 1, 16, 16); cv.commit(f, 'bark', { hi: 'tl', sh: 'br' });
+      var gl = cv.mask().rect(wx + 1, y0 + 1, 12, 12); cv.commit(gl, 'lamp', { lv: 3 });
+      cv.vdots(wx + 7, y0 + 1, y0 + 12, 'bark', 2); cv.hdots(wx + 1, wx + 12, y0 + 6, 'bark', 2);
+      cv.hdots(wx + 1, wx + 5, y0 + 1, 'lamp', 4); cv.dot(wx + 1, y0 + 2, 'lamp', 4); cv.dot(wx + 2, y0 + 2, 'lamp', 4);
+      cv.pane(wx + 1, y0 + 1, 12, 12); cv.shines(wx + 7, y0 + 7, 17.5, 15.4, 0.5, GLOW);  // 1.20: the lit glass and its glow
+      var sill = cv.mask().rect(wx - 3, y0 + 15, 20, 2); cv.commit(sill, 'wood', { hi: 'top', sh: 'b' });
+      var bx = cv.mask().rect(wx, y0 + 17, 14, 3); cv.commit(bx, 'wood', { lv: 2 });
+      for (var i = 0; i < 6; i++) { cv.dot(wx + 1 + i * 2.4, y0 + 17, 'leaf', 3); cv.dot(wx + 2 + i * 2.4, y0 + 16, i % 2 ? 'berry' : 'flower2', 4); }
     });
-    // atap
-    var ry = wy + 3, peak = 2, rf;
-    if (o.roofKind === 'joglo') rf = cv.mask().poly([[0, ry], [16, peak + 16], [W / 2 - 12, peak + 16], [W / 2 - 7, peak], [W / 2 + 7, peak], [W / 2 + 12, peak + 16], [W - 16, peak + 16], [W, ry]]);
-    else if (o.roofKind === 'kampung') rf = cv.mask().poly([[0, ry], [14, peak], [W - 14, peak], [W, ry]]);
-    else rf = cv.mask().poly([[0, ry], [W / 2, peak - 1], [W, ry]]);
+    // bayangan atap di dinding: gelap tepat di bawah lisplang, memudar ke bawah (eaveShade portofolio)
+    for (y = wy; y < wy + 9; y++) for (x = 4; x < W - 4; x++) if (cv.matAt(x, y) !== 'lamp') cv.shade(x, y, y < wy + 4 ? -2 : -1);
+    // semak di kedua sudut depan, menapak di depan alas batu
+    [[7, H - 6], [R - 3, H - 6]].forEach(function (b, i) { canopy(cv, [[b[0], b[1], 5, 3.4], [b[0] + (i ? -3 : 3), b[1] - 2, 3.4, 2.6]], 'leaf'); });
+    // atap: menjorok 4 px dari dinding, bidang kiri lebih terang, garis jurai, lisplang tebal
+    var ry = wy + 1, peak = 2, rf, hips;
+    if (o.roofKind === 'joglo') { rf = cv.mask().poly([[0, ry], [16, peak + 16], [W / 2 - 12, peak + 16], [W / 2 - 7, peak], [W / 2 + 7, peak], [W / 2 + 12, peak + 16], [W - 16, peak + 16], [W, ry]]); hips = [[16, peak + 16, 30, ry], [W - 16, peak + 16, W - 30, ry], [W / 2 - 7, peak, W / 2 - 12, peak + 16], [W / 2 + 7, peak, W / 2 + 12, peak + 16]]; }
+    else if (o.roofKind === 'kampung') { rf = cv.mask().poly([[0, ry], [14, peak], [W - 14, peak], [W, ry]]); hips = [[14, peak, 30, ry], [W - 14, peak, W - 30, ry]]; }
+    else { rf = cv.mask().poly([[0, ry], [W / 2, peak - 1], [W, ry]]); hips = []; }
     cv.commit(rf, o.roof, { hi: 'top', sh: 'b' });
-    // genteng/rumbai: baris tiap 4 px
-    for (var y = peak + 4; y < ry; y += 4) for (x = 0; x < W; x++) { if (cv.matAt(x, y) === o.roof) cv.dot(x, y, o.roof, 2); if (cv.matAt(x, y + 1) === o.roof && (x + (y >> 2) * 3) % 7 === 0) cv.dot(x, y + 1, o.roof, o.roofKind === 'kampung' ? 4 : 2); }
-    cv.hdots(1, W - 2, ry - 1, o.roof, 1, true);
+    for (y = peak + 4; y < ry; y += 4) for (x = 0; x < W; x++) { if (cv.matAt(x, y) === o.roof) cv.dot(x, y, o.roof, 2); if (cv.matAt(x, y + 1) === o.roof && (x + (y >> 2) * 3) % 7 === 0) cv.dot(x, y + 1, o.roof, o.roofKind === 'kampung' ? 4 : 2); }
+    // the hip ends turn away from the light: left lighter, right darker; the gable roof splits at the ridge
+    for (y = peak; y < ry; y++) for (x = 0; x < W; x++) {
+      if (cv.matAt(x, y) !== o.roof) continue;
+      var t = (y - peak) / (ry - peak), left = hips.length ? x < 14 + t * 16 : x < W / 2, right = hips.length ? x > W - 15 - t * 16 : x >= W / 2;
+      if (left && hips.length) cv.shade(x, y, 1); if (right) cv.shade(x, y, -1);
+    }
+    hips.forEach(function (h) { var m = cv.mask().seg(h[0], h[1], h[2], h[3], 1); cv.commit(m, o.roof, { lv: 4, over: true }); });
+    var fa = cv.mask().rect(0, ry, W, 4); cv.commit(fa, o.roofKind === 'pelana' ? 'thatch' : 'wood', { hi: 'top', sh: 'b' });  // lisplang
+    cv.hdots(0, W - 1, ry + 4, 'dark', 2, true);
     if (o.roofKind === 'joglo') { cv.hdots(W / 2 - 7, W / 2 + 6, peak, 'gold', 4); cv.dot(W / 2 - 8, peak - 1, 'gold', 4); cv.dot(W / 2 + 7, peak - 1, 'gold', 4); }
-    if (o.sign) o.sign(cv, W, wy);
+    if (o.roofKind === 'kampung') cv.hdots(14, W - 15, peak, o.roof, 4);
+    if (o.sign) o.sign(cv, W, wy, R);
     if (o.smoke) cv.smokeAt(cx + o.smoke[0], o.smoke[1]);  // 1.20: kitchen smoke seeping through the roof (no chimney on these roofs)
   }
   function innSign(cv, W, wy) {
-    var b = cv.mask().rect(W - 24, wy + 5, 16, 12); cv.commit(b, 'plank', { hi: 'tl', sh: 'br' });
-    var bed = cv.mask().rect(W - 22, wy + 12, 12, 2).rect(W - 22, wy + 10, 3, 2); cv.commit(bed, 'berry', { lv: 3 });
-    cv.dot(W - 13, wy + 8, 'cloth', 4); cv.dot(W - 12, wy + 7, 'cloth', 4); cv.dot(W - 13, wy + 7, 'cloth', 3);
+    var X0 = W - 9 - 16, b = cv.mask().rect(X0, wy + 10, 14, 11); cv.commit(b, 'plank', { hi: 'tl', sh: 'br' });
+    var bed = cv.mask().rect(X0 + 2, wy + 16, 10, 2).rect(X0 + 2, wy + 14, 3, 2); cv.commit(bed, 'berry', { lv: 3 });
+    cv.dot(X0 + 10, wy + 13, 'cloth', 4); cv.dot(X0 + 11, wy + 12, 'cloth', 4); cv.dot(X0 + 10, wy + 12, 'cloth', 3);
+    cv.vdots(X0 + 3, wy + 8, wy + 9, 'bark', 2); cv.vdots(X0 + 10, wy + 8, wy + 9, 'bark', 2);
   }
   function shopSign(cv, W, wy) {
     var aw = cv.mask().rect(6, wy - 1, W - 12, 4);
     cv.commit(aw, 'berry', { lv: 3 });
     for (var x = 6; x < W - 6; x++) if (((x - 6) / 5 | 0) % 2) { cv.dot(x, wy - 1, 'flower', 4); cv.dot(x, wy, 'flower', 3); cv.dot(x, wy + 1, 'flower', 3); cv.dot(x, wy + 2, 'flower', 2); }
-    var pouch = cv.mask().ell(W - 15, wy + 12, 4.5, 4.5); cv.commit(pouch, 'gold', { hi: 'tl', sh: 'br' });
+    var pouch = cv.mask().ell(W - 9 - 5, wy + 14, 3.5, 4); cv.commit(pouch, 'gold', { hi: 'tl', sh: 'br' });
+    cv.vdots(W - 9 - 5, wy + 6, wy + 9, 'rope', 3);
   }
   function darmoSign(cv, W, wy) {
     // pendapa kecil: dua tempayan di kiri dan kanan pintu
@@ -367,8 +408,10 @@
   function hut(cv) {
     var W = 96, y, x;
     shadow(cv, 48, 86, 42, 2);
-    [9, 33, 61, 84].forEach(function (px) { var p = cv.mask().rect(px, 60, 4, 27); cv.commit(p, 'bark', { hi: 'l', sh: 'r' }); });
+    [9, 33, 61, 84].forEach(function (px) { var p = cv.mask().rect(px, 60, 4, 26); cv.commit(p, 'bark', { hi: 'l', sh: 'r' }); var pad = cv.mask().rect(px - 1, 85, 6, 2); cv.commit(pad, 'stone', { hi: 'top', sh: 'b' }); });
+    var under = cv.mask().rect(6, 61, 85, 4); cv.commit(under, 'dark', { lv: 1, behind: true });  // the floor's underside in shade
     var fl = cv.mask().rect(4, 56, 88, 5); cv.commit(fl, 'bamboo', { hi: 'top', sh: 'b' });
+    var side = cv.mask().poly([[87, 33], [91, 30], [91, 54], [87, 56]]); cv.commit(side, 'bamboo', { lv: 2 });
     var wall = cv.mask().rect(9, 32, 78, 24); cv.commit(wall, 'bamboo', { hi: 'l', sh: 'r' });
     for (y = 33; y < 56; y += 2) for (x = 10 + (y % 4 ? 2 : 0); x < 86; x += 4) cv.dot(x, y, 'bamboo', 2, true);
     var dr = cv.mask().rect(41, 34, 16, 22); cv.commit(dr, 'dark', { lv: 2 });
@@ -382,9 +425,13 @@
     for (var k = 0; k < 6; k++) st.rect(42, 61 + k * 4, 14, 1);
     st.seg(41, 60, 41, 87, 1.6).seg(57, 60, 57, 87, 1.6);
     cv.commit(st, 'bark', { hi: 'top', sh: 'b' });
+    for (y = 32; y < 42; y++) for (x = 9; x < 92; x++) { var mt = cv.matAt(x, y); if (mt === 'bamboo' || mt === 'bank' || mt === 'flower' || mt === 'wood') cv.shade(x, y, y < 36 ? -2 : -1); }  // the eave's shadow
     var rf = cv.mask().poly([[0, 36], [20, 3], [76, 3], [96, 36]]); cv.commit(rf, 'thatch', { hi: 'top', sh: 'b' });
     for (y = 6; y < 36; y += 4) for (x = 0; x < W; x++) if (cv.matAt(x, y) === 'thatch' && rnd(x, y) < 0.6) cv.dot(x, y, 'thatch', 2);
-    for (x = 1; x < W - 1; x += 2) if (cv.matAt(x, 35) === 'thatch') cv.dot(x, 36, 'thatch', 2);
+    for (y = 3; y < 36; y++) for (x = 0; x < W; x++) { if (cv.matAt(x, y) !== 'thatch') continue; var t = (y - 3) / 33; if (x < 20 + 10 * t) cv.shade(x, y, 1); else if (x > 76 - 10 * t) cv.shade(x, y, -1); }
+    var hp = cv.mask().seg(20, 3, 30, 35, 1).seg(76, 3, 66, 35, 1); cv.commit(hp, 'thatch', { lv: 4, over: true });
+    var fr = cv.mask().rect(0, 35, W, 3); cv.commit(fr, 'thatch', { hi: 'top', sh: 'b' });  // the thatch's thick cut edge
+    for (x = 1; x < W - 1; x += 2) cv.dot(x, 38, 'thatch', 2);
     cv.hdots(20, 75, 3, 'thatch', 4);
   }
 
@@ -591,12 +638,19 @@
     var top = cv.mask().ell(8, 8, 5, 2.6); cv.commit(top, 'plank', { lv: 3 });
     cv.hdots(6, 9, 8, 'plank', 2); cv.dot(8, 8, 'plank', 4);
   }
+  // a boulder lit from the top left: its top face lighter, a crack, a dark rim where it meets the ground, a tuft of moss
   function rock(cv, big) {
-    if (!big) { shadow(cv, 8, 14, 7, 1.4); blob(cv, [[8, 10, 6, 4.5]], 'rock'); cv.dot(6, 7, 'moss', 3, true); cv.dot(7, 7, 'moss', 4, true); return; }
-    shadow(cv, 16, 22, 14, 1.8);
-    blob(cv, [[17, 15, 13, 7.5], [10, 12, 7, 6]], 'rock', { hi: 'tl', sh: 'br', deep: true });
-    blob(cv, [[9, 7, 4, 2], [16, 9, 3, 1.6]], 'moss', { hi: 'top', sh: 'b', over: true });
-    cv.hdots(20, 26, 17, 'rock', 2, true);
+    var k = big ? 1 : 0, cx = big ? 16 : 8, by = big ? 21 : 14, rx = big ? 13 : 6.5, ry = big ? 8 : 4.6;
+    shadow(cv, cx + 1, by, rx + 1, big ? 2 : 1.5);
+    var parts = big ? [[17, 14.5, 13, 7.5], [9, 12, 7, 6], [23, 11, 6, 4.5]] : [[8, 10, 6.2, 4.4], [6, 8.5, 3.6, 3]];
+    blob(cv, parts, 'rock', { hi: 'tl', sh: 'br', deep: true });
+    var top = cv.mask(); parts.forEach(function (e) { top.ell(e[0] - 1, e[1] - e[3] * 0.45, e[2] * 0.62, e[3] * 0.42); });
+    cv.commit(top, 'rock', { lv: 4, over: true });
+    var cr = big ? cv.mask().seg(19, 10, 21, 14, 1).seg(21, 14, 19, 18, 1) : cv.mask().seg(9, 8, 10, 11, 1);
+    cv.commit(cr, 'rock', { lv: 1, over: true });
+    for (var x = cx - rx + 2; x < cx + rx - 1; x++) cv.dot(x, by - 1 - k, 'rock', 1, true);
+    if (big) { blob(cv, [[9, 7, 4, 2], [16, 8.5, 3, 1.5]], 'moss', { hi: 'top', sh: 'b', over: true }); cv.hdots(20, 26, 17, 'rock', 2, true); }
+    else { cv.dot(5, 7, 'moss', 3, true); cv.dot(6, 6, 'moss', 4, true); cv.dot(7, 7, 'moss', 3, true); }
   }
   function mushrooms(cv) {
     [[4, 14, 4], [9, 13, 6], [13, 15, 3]].forEach(function (m) {

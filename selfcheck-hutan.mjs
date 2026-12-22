@@ -10,7 +10,9 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 
-const SHEET18 = 'f5eb0b077638';
+// the 1.18 atlas, pinned. Changed on purpose on 2026-12-22 (was f5eb0b077638): the houses, the hut and the well redrawn to stand out
+// (Farhan's feedback, after the portfolio village), the coconut's crown kept inside its frame. Same names, sizes and footprints.
+const SHEET18 = '936d9eecd1cf';
 
 const SIDES = ['center', 'n', 's', 'w', 'e', ...['outer', 'inner'].flatMap((k) => ['nw', 'ne', 'sw', 'se'].map((d) => `corner_${k}_${d}`))];
 const TALL = ['s', 'corner_outer_sw', 'corner_outer_se', 'corner_inner_sw', 'corner_inner_se'];

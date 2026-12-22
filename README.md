@@ -71,6 +71,7 @@ node skills/pixel-sprite-lab/export-sheet.mjs --icons all,weapon,armor,accessory
 node skills/pixel-sprite-lab/export-sheet.mjs --battle-bg --godot --out out/battle
 
 # ELYVANE chapter 1 Hutan Tepi: the 16 px village and forest tileset by the game's names (manifest 1.18)
+# (the houses, the hut and the well have a side wall, eave shadow, shutters, stone steps and a lit and shaded roof slope; same names, sizes and footprints)
 node skills/pixel-sprite-lab/export-sheet.mjs --godot --hutan --out out/hutan
 
 # ... with its lights (street lamp, torch, campfire, lit windows) and chapter 1 objects (Batu Ukir, notice board, cave seal, glowing moss), manifest 1.20
