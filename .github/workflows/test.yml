@@ -35,7 +35,7 @@ jobs:
           node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --env cave --map-foes builtin --vfx none --out map
           test -s map/env-cave.png && test -s map/map-foes/lendir-lumut.png && grep -q '"minorVersion": 10' map/manifest.json && grep -q '"cave_door_up_sealed"' map/manifest.json
           ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --env forest --out bad
-          ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --map-foes babi-hutan-raja --out bad
+          ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --map-foes kelelawar-gua --out bad
       - name: skill CLI exports the Godot data opt-in
         run: |
           cd "$RUNNER_TEMP"
@@ -102,12 +102,21 @@ jobs:
           node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --npcs --vfx none --out vil
           test -s vil/villagers-32x48/tole.png && test -s vil/villagers-24x32/mbah-darmo.png && test -s vil/animals/si-belang.png
           grep -q '"minorVersion": 22' vil/manifest.json && grep -q '"nyi-laras"' vil/manifest.json && grep -q '"walk_up"' vil/manifest.json && grep -q '"si-belang"' vil/manifest.json
+      - name: skill CLI exports the ELYVANE chapter 1 portraits, the boss on the map and its moss (1.23)
+        run: |
+          cd "$RUNNER_TEMP"
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --chars "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/examples/rpg.json" --npcs --portraits farhan-warrior,farhan-wizard,farhan-archer,mbah-darmo,pak-wiryo,nyi-laras,tole --foes babi-hutan-raja --map-foes chapter1,babi-hutan-raja --moss --vfx none --out p2
+          test -s p2/portraits.png && test -s p2/map-foes/babi-hutan-raja.png && test -s p2/map-foes/babi-hutan-raja-moss.png && test -s p2/foes-64x40/babi-hutan-raja-moss.png
+          grep -q '"minorVersion": 23' p2/manifest.json && grep -q '"farhan-warrior"' p2/manifest.json && grep -q '"faces"' p2/manifest.json && ! node -e "process.exit('robin' in require('./p2/manifest.json').portraits.faces ? 0 : 1)"
+          ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --foes babi-hutan --moss --vfx none --out badmoss
+          test ! -e badmoss
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --map-foes chapter1 --vfx none --out c1only && grep -q '"minorVersion": 19' c1only/manifest.json && test ! -e c1only/map-foes/babi-hutan-raja.png
       - name: skill CLI exports the ELYVANE chapter 1 map walks Jamur and Babi (1.19, --map-foes chapter1)
         run: |
           cd "$RUNNER_TEMP"
           node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --map-foes chapter1 --godot --vfx none --out ch1map
           test -s ch1map/map-foes/jamur-racun.png && test -s ch1map/map-foes/babi-hutan.png && test ! -e ch1map/map-foes/lendir-lumut.png && grep -q '"minorVersion": 19' ch1map/manifest.json && grep -q '"mapWalk"' ch1map/manifest.json
-          ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --map-foes babi-hutan-raja --vfx none --out badmap
+          ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --map-foes kelelawar-gua --vfx none --out badmap
           test ! -e badmap
           node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --map-foes builtin --vfx none --out lendir && grep -q '"minorVersion": 10' lendir/manifest.json && ! grep -q '"mapWalk"' lendir/manifest.json
       - name: skill CLI exports the ELYVANE wave 2 effects (pilar-cahaya, sinar-turun with their presets)

@@ -83,6 +83,9 @@ node skills/pixel-sprite-lab/export-sheet.mjs --godot --hutan --lights --ambient
 # ELYVANE chapter 1 villagers (Mbah Darmo, Pak Wiryo, Nyi Laras, Tole) with idle and walk, and Tole's goat Si Belang, manifest 1.22
 node skills/pixel-sprite-lab/export-sheet.mjs --npcs --out out/villagers
 
+# ELYVANE chapter 1 P2: 48x48 dialogue portraits of the heroes and villagers, the Babi Hutan Raja walking the map, and the glowing moss on its back as its own layer, manifest 1.23
+node skills/pixel-sprite-lab/export-sheet.mjs --chars skills/pixel-sprite-lab/examples/rpg.json --npcs --portraits farhan-warrior,farhan-wizard,farhan-archer,mbah-darmo,pak-wiryo,nyi-laras,tole --foes babi-hutan-raja --map-foes chapter1,babi-hutan-raja --moss --godot --out out/p2
+
 # ELYVANE chapter 1 roamers on the map: Jamur Racun (hops) and Babi Hutan (trots; front and back views), manifest 1.19
 node skills/pixel-sprite-lab/export-sheet.mjs --map-foes chapter1 --godot --out out/chapter1
 

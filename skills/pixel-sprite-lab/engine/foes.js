@@ -37,6 +37,17 @@
   function ground(mk, M) { mk.cut().rect(0, M.footY + 1, M.W, M.H); return mk.add(); }
   // top body row in column x (or -1)
   function topAt(cv, pid, x) { x = Math.round(x); for (var y = 0; y < cv.h; y++) if (cv.p[y * cv.w + x] === pid) return y; return -1; }
+  // moss glow (ELYVANE chapter 1: the Babi Hutan Raja's back is grown over with the glowing moss): lumps of moss sitting on the top
+  // edge of part pid at the columns xs, every other lump lit by a jade glow point. The exporter keeps it as its own layer (--moss)
+  function moss(cv, pid, xs, k, kh) {
+    cv.def('moss', '#4f8a3a').def('mossGlow', '#8ff0cc');
+    var mm = cv.mask(), tops = [];
+    // a column whose top drops more than 3 px from the last lump is where the head or the floor hides the back (lying flat): skipped
+    xs.forEach(function (x, j) { var t = topAt(cv, pid, x); if (t < 0 || (tops.length && Math.abs(t - tops[tops.length - 1][1]) > 3)) return; tops.push([x, t, j]); mm.ell(x, t + 1 + (j % 2) * 0.8, (2.3 + (j % 3) * 0.5) * k, (2 + (j % 2) * 0.5) * kh); });
+    cv.commit(mm, 'moss', { hi: 'top', sh: 'br', over: true, cast: false });
+    // glow points: one in every lump, a brighter pair on every other one
+    tops.forEach(function (p) { cv.dot(p[0], p[1] + 1, 'mossGlow', p[2] % 2 ? 3 : 4, true); if (!(p[2] % 2)) cv.dot(p[0] + 1, p[1], 'mossGlow', 4, true); });
+  }
   function box(cv, pid) {
     var x0 = cv.w, y0 = cv.h, x1 = -1, y1 = -1;
     each(cv, pid, function (x, y) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; });
@@ -260,6 +271,7 @@
       var mp = cv.commit(sm, 'mane', { hi: 'none', sh: 'r', behind: true });
       if (crest) each(cv, mp, function (x, y, i) { if (y <= t + 1 - hgt * 0.6) cv.l[i] = 4; });
     }
+    if (P.moss === 'glow') moss(cv, bpid, [14, 15.5, 17, 18.5, 20, 21.5, 23, 24.5, 26].map(function (u) { return X(u + bx); }), k, kh);
     var tip = [X(42 + hx), Y(21 + hy)];
     ev.hit = { x: Math.round(tip[0]), y: Math.round(tip[1]), box: s > 0 ? [X(35 + hx), Y(16 + hy), tip[0] + 2, Y(26 + hy)] : [tip[0] - 2, Y(16 + hy), X(35 + hx), Y(26 + hy)] };
     ev.release = { x: Math.round(X(40 + hx)), y: Math.round(Y(22 + hy)) };
@@ -288,6 +300,14 @@
         var ear = cv.mask().poly(mir([[5.2, 10.5 + hy], [8.6, 6 + hy], [2.6, 8.8 + hy]], sd).map(function (p) { return [p[0] - (sd < 0 ? 1 : 0), p[1]]; }));
         cv.commit(ear, 'body', { hi: 'tl', sh: 'r', behind: true });
       });
+      // crown gold (a boss): the side view's three-point crown seen from the front or behind, on the poll between the ears
+      if (P.crown === 'gold') {
+        cv.def('gold', '#e8c25a');
+        var cw = cv.mask().poly([[-3.4, 11], [3.4, 11], [3.6, 7.6], [2.2, 9], [0, 5.8], [-2.2, 9], [-3.6, 7.6]].map(function (p) { return [cx - 0.5 + p[0] * k, Y(p[1] + hy)]; }));
+        var cwp = cv.commit(cw, 'gold', { hi: 'tl', sh: 'br', behind: back });
+        each(cv, cwp, function (x, y, i) { if (y >= Y(10 + hy)) cv.l[i] = 2; });
+        if (!back) cv.dot(cx - 0.5, Y(9.4 + hy), 'eye', 4, true);
+      }
     }
     if (back) head();
     // legs: near pair over the far pair; the body covers their tops
@@ -307,6 +327,7 @@
       var tp = q.tail ? [[-0.5, 12.8], [1.5, 12], [3, 10.8]] : [[-0.5, 12.8], [1.6, 13.4], [2.4, 15.4]];
       cv.commit(cv.mask().path(tp.map(function (p) { return [cx + p[0] * k, Y(p[1] + by)]; }), Math.max(1.2, k * 1.1)), 'mane', { hi: 'none', sh: 'none', lv: 2 });
       cv.dot(cx + tp[2][0] * k, Y(tp[2][1] + by + (q.tail ? -0.6 : 0.6)), 'mane', 1);
+      if (P.moss === 'glow') moss(cv, bpid, [-7.5, -5.5, -3.5, -1.5, 0.5, 2.5, 4.5, 6.5].map(function (u) { return cx + u * k; }), k, kh);
       return;
     }
     // bristles over each shoulder where the head leaves the hump free
@@ -317,6 +338,7 @@
         cv.commit(cv.mask().poly([[px - 1, t + 1.5], [px + 1.2, t + 1.5], [px + sd * 0.8, t + 1 - hg]]), 'mane', { hi: 'none', sh: 'r', behind: true });
       });
     });
+    if (P.moss === 'glow') moss(cv, bpid, [-9.5, -8, -6.5, 5.5, 7, 8.5].map(function (u) { return cx + u * k; }), k, kh);
     head();
     // snout disc with two nostrils, eyes under angry brows, a tusk out of each corner of the jaw
     var snW = 2 * Math.round(4 * k), sn = cv.mask().rrect(cx - snW / 2, Y(19.4 + hy), snW, Math.round(5 * kh), 2);
@@ -702,7 +724,7 @@
       draw: function (cv, M, F, q, ev) { ((F.parts || {}).cap === 'dome' ? mushroom : slime)(cv, M, F, q, ev); }
     },
     quadruped: {
-      name: 'Quadruped', colors: ['body', 'snout', 'mane', 'tusk', 'hoof', 'eye'], parts: { tusks: ['short', 'long', 'great'], mane: ['ridge', 'crest'], crown: ['none', 'gold'], scar: ['none', 'eye'] },
+      name: 'Quadruped', colors: ['body', 'snout', 'mane', 'tusk', 'hoof', 'eye'], parts: { tusks: ['short', 'long', 'great'], mane: ['ridge', 'crest'], crown: ['none', 'gold'], scar: ['none', 'eye'], moss: ['none', 'glow'] },
       min: [40, 28], poses: QUAD, air: {}, draw: quadruped
     },
     flyer: {
