@@ -643,7 +643,9 @@
     });
   }
   // ambient: a smoke puff (the game scales and fades it), butterflies (portfolio: wings open and folded), a bird, a hen and a cat
-  function smokePuff(cv) { cv.def('smoke', '#d9d4cc'); blob(cv, [[4, 4.5, 3, 2.6], [3, 3.5, 2, 2], [5, 3.5, 2, 2]], 'smoke', { hi: 'tl', sh: 'br', cast: false }); }
+  // smoke puffs in three sizes (5, 8, 14 px) so the game grows one from 5 to 14 px by swapping, not by scaling a single frame
+  var PUFF = { 5: [[2.5, 3, 2, 1.7], [2, 2.2, 1.3, 1.3], [3, 2.2, 1.3, 1.3]], 8: [[4, 4.5, 3, 2.6], [3, 3.5, 2, 2], [5, 3.5, 2, 2]], 14: [[7, 8, 5.5, 4.6], [5, 6, 3.6, 3.4], [9, 5.6, 3.8, 3.6], [7, 4.4, 3, 2.8]] };
+  function smokePuff(cv, n) { cv.def('smoke', '#d9d4cc'); blob(cv, PUFF[n], 'smoke', { hi: 'tl', sh: 'br', cast: false }); }
   var BF = { pink: '#ea93a4', gold: '#efbf52', blue: '#90a9c6' };
   function butterfly(cv, col, f) {
     cv.def('wing', BF[col]);
@@ -701,7 +703,9 @@
   D('stepping_stones', { w: 16, h: 16, name: 'Batu loncatan', footprint: null, draw: steppingStones });
   D('grass_tuft', { w: 16, h: 16, name: 'Rumpun rumput', frames: 3, ms: [420, 420, 420], loop: true, footprint: null, draw: grassTuft });
   D('wildflowers', { w: 16, h: 16, name: 'Bunga liar', footprint: null, draw: wildflowers });
-  A('smoke_puff', { w: 8, h: 8, name: 'Kepul asap', draw: smokePuff });
+  A('smoke_puff', { w: 8, h: 8, name: 'Kepul asap', draw: function (cv) { smokePuff(cv, 8); } });
+  A('smoke_puff_s', { w: 5, h: 5, name: 'Kepul asap kecil', draw: function (cv) { smokePuff(cv, 5); } });
+  A('smoke_puff_l', { w: 14, h: 14, name: 'Kepul asap besar', draw: function (cv) { smokePuff(cv, 14); } });
   ['pink', 'gold', 'blue'].forEach(function (c) { A('butterfly_' + c, { w: 9, h: 7, name: 'Kupu-kupu ' + c, frames: 2, ms: [110, 110], loop: true, draw: function (cv, f) { butterfly(cv, c, f); } }); });
   A('bird', { w: 11, h: 7, name: 'Burung', frames: 2, ms: [160, 160], loop: true, draw: bird });
   [['chicken', hen, 'Ayam'], ['cat', cat, 'Kucing']].forEach(function (c) {

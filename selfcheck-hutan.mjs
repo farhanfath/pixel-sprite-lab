@@ -34,7 +34,7 @@ const OBJECTS20 = { batu_ukir: { dim: 'batu_ukir_dim', lit: 'batu_ukir_lit' }, p
 const FIRE = ['torch', 'campfire'];
 // 1.21 (--godot --hutan --lights --ambient): props for density in env.hutan, and manifest.ambient (ambient.png)
 export const AMB_TILES = ['bench', 'crate', 'barrel', 'pot', 'woodpile', 'stump', 'rock', 'rock_big', 'mushrooms', 'fallen_log', 'flowerbed', 'stepping_stones', 'grass_tuft', 'wildflowers'];
-const SPRITES = { smoke_puff: 1, butterfly_pink: 2, butterfly_gold: 2, butterfly_blue: 2, bird: 2 }, CRITTERS = ['chicken', 'cat'];
+const SPRITES = { smoke_puff: 1, smoke_puff_s: 1, smoke_puff_l: 1, butterfly_pink: 2, butterfly_gold: 2, butterfly_blue: 2, bird: 2 }, CRITTERS = ['chicken', 'cat'];
 
 // the env.hutan block of a manifest (called by validateManifest for every manifest): 1.18 exactly when it is there
 export function validateHutan(man, need, pngSize, SE) {
@@ -124,7 +124,7 @@ function validateAmbient(A, need, pngSize, SE) {
   }
   for (const [name, c] of Object.entries(cr)) {
     const an = obj(c) && obj(c.animations) ? c.animations : {};
-    need(obj(c) && c.frameW === 16 && c.frameH === 16 && same(c.anchor, { x: 8, y: 15 }) && Object.keys(an).sort().join() === 'idle_left,idle_right,walk_left,walk_right', `ambient critter ${name}: size, anchor or animations`);
+    need(obj(c) && c.sheet === A.sheet && c.frameW === 16 && c.frameH === 16 && same(c.anchor, { x: 8, y: 15 }) && Object.keys(an).sort().join() === 'idle_left,idle_right,walk_left,walk_right', `ambient critter ${name}: size, anchor or animations`);
     for (const [k, a] of Object.entries(an)) {
       const [pose, dir] = k.split('_');
       need(obj(a) && a.item === `hutan_amb_${name}_${dir}` && a.loop === true, `ambient critter ${name} ${k}: item or loop`);
@@ -375,6 +375,7 @@ export function checkHutan(T) {
   badA('a bench you walk through', (_, h) => { h.tiles.bench.footprint = null; });
   badA('a still grass tuft', (_, h) => { delete h.tiles.grass_tuft.animation; });
   badA('the density props missing', (_, h) => { delete h.tiles.fallen_log; });
+  badA('a critter on another sheet', (_, h, a) => { a.critters.chicken.sheet = 'env-hutan-godot.png'; });
   badA('a butterfly too slow', (_, h, a) => { a.sprites.butterfly_gold.frames[1].duration = 400; });
   for (const [what, err] of MUT) need(!!err, `Hutan Tepi mutation not caught: ${what}`);
   return { tiles: Object.keys(HB.tiles).length, objects: Object.keys(HB.objects).length, items: Object.keys(K.items).length, frames: ground.length + props.length, sheet: `${HB.sheetW}x${HB.sheetH}`, mutations: MUT.length, lit: LIGHT_TILES.length, panes, lamps, sheet20: `${LB.sheetW}x${LB.sheetH}`, amb: AMB_TILES.length, sprites: Object.keys(AM.sprites).length, critters: Object.keys(AM.critters).length, ambSheet: `${AM.sheetW}x${AM.sheetH}`, sheet21: `${AB.sheetW}x${AB.sheetH}` };
