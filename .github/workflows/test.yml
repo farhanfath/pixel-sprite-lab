@@ -35,7 +35,7 @@ jobs:
           node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --env cave --map-foes builtin --vfx none --out map
           test -s map/env-cave.png && test -s map/map-foes/lendir-lumut.png && grep -q '"minorVersion": 10' map/manifest.json && grep -q '"cave_door_up_sealed"' map/manifest.json
           ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --env forest --out bad
-          ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --map-foes jamur-racun --out bad
+          ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --map-foes babi-hutan-raja --out bad
       - name: skill CLI exports the Godot data opt-in
         run: |
           cd "$RUNNER_TEMP"
