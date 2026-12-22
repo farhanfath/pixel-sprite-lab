@@ -1,0 +1,471 @@
+/* Sprite Lab — env-hutan.js (manifest 1.18, opt-in: --hutan with --godot)
+ * Kit "Hutan Tepi" untuk chapter 1 ELYVANE (rancangan chapter 1 bagian 3 dan 11): Desa Watu dan hutan di sekitarnya, grid 16 px,
+ * top-down 3/4 seperti env-cave.js, cahaya kiri-atas, warna dari ramp engine. Item tidak masuk SE.Env.list, jadi env.png tetap.
+ * Medan (rumput, jalan tanah, air sungai, tebing) memakai nama per posisi seperti dinding gua; game memilihnya dari tetangga sel:
+ * - <t>_center: semua tetangga medan yang sama; <t>_n/s/w/e: sisi itu bukan medan ini (tepi); <t>_corner_outer_<nw|ne|sw|se>: dua sisi
+ *   itu bukan medan ini (sudut cembung); <t>_corner_inner_<d>: keempat sisi medan ini, hanya diagonal d bukan (sudut cekung).
+ * - path_* dan water_* digambar di atas rumput dengan tepi bergelombang yang menyambung antar-tile; water_* 4 frame berulang (arus ke
+ *   selatan) dan semuanya memblok jalan.
+ * - cliff_*: dataran tinggi berumput (sel yang diblok). Sisi selatannya wajah batu 28 px: cliff_s, cliff_corner_outer_sw/se dan
+ *   cliff_corner_inner_sw/se 16x32 (gambar naik ke sel di atasnya, footprint 1x2); sisi lain bibir tipis 16x16. Bagian dalam dataran
+ *   = rumput biasa (bisa diinjak); cliff_stairs 16x32 menggantikan satu cliff_s sebagai tangga naik (bisa diinjak).
+ * - pohon, semak, pagar, jembatan, sumur, rumah, pondok: prop bergaris luar, ukuran pas (pad 0), latar transparan, anchor tengah bawah.
+ * Penempatan sama dengan gua: pojok kiri-atas gambar di (col*16, (row+1)*16 - h), row = baris tile anchor; footprint { w, h } = tile
+ * yang memblok, baris bawahnya baris anchor, di tengah anchor; null = bisa diinjak.
+ */
+(function (g) {
+  'use strict';
+  var SE = g.SpriteEngine;
+  if (!SE || !SE.Env) return;
+  var fill = SE.Env.util.fill;
+
+  function mats(cv) {
+    cv.def('grass', '#79ad4c').def('dirt', '#cda56c').def('bank', '#8a6a45').def('water', '#4f93bd').def('foam', '#d8eef2')
+      .def('rock', '#9a8f80').def('moss', '#5f8f3a').def('bark', '#7a5233').def('leaf', '#5f9c48').def('leafD', '#3f7a50')
+      .def('palm', '#9a7048').def('wood', '#b0713f').def('plank', '#c7a45a').def('rope', '#d9c08a').def('thorn', '#6e4a5a')
+      .def('berry', '#d8483c').def('stone', '#a39c95').def('roof', '#b9553a').def('thatch', '#d2ad62').def('plaster', '#e9d3a2')
+      .def('bamboo', '#d9b552').def('dark', '#4a3140').def('lamp', '#ffd98a').def('gold', '#e6b13e').def('cloth', '#3f9a8c')
+      .def('flower', '#f6f0dc').def('flower2', '#f2b04a');
+  }
+  // a fixed hash in [0, 1) of a position: the same scatter every time
+  function rnd(a, b) { var n = Math.imul(a * 374761 + b * 668265 + 1274, 1103515245); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }
+
+  /* ---------- rumput: pola berulang tiap 16 px, jadi rumput di dalam tile tepi menyambung dengan grass_* ---------- */
+  var BLADES = [[2, 3], [9, 1], [13, 6], [5, 9], [11, 12], [1, 13], [7, 14]];
+  function grassPx(cv, x, y, gx, gy, v) {
+    var lx = gx & 15, ly = gy & 15, lv = 3;
+    BLADES.forEach(function (b, i) {
+      if (v === 'a' && i % 2) return;
+      if ((lx === b[0] && (ly === b[1] || ly === b[1] - 1)) || (lx === b[0] + 1 && ly === b[1] - 2)) lv = 2;
+      if (lx === b[0] + 1 && ly === b[1]) lv = 4;
+    });
+    if (lv === 3 && rnd(lx, ly + 31) < 0.05) lv = 2;
+    cv.dot(x, y, 'grass', lv);
+    if (v === 'flower') {
+      [[4, 4, 'flower'], [12, 10, 'flower2'], [6, 12, 'flower']].forEach(function (f) {
+        if ((lx === f[0] && (ly === f[1] - 1 || ly === f[1] + 1)) || (ly === f[1] && (lx === f[0] - 1 || lx === f[0] + 1))) cv.dot(x, y, f[2], 4);
+        if (lx === f[0] && ly === f[1]) cv.dot(x, y, 'flower2', f[2] === 'flower' ? 3 : 4);
+      });
+    }
+  }
+  function grass(cv, v) { for (var y = 0; y < 16; y++) for (var x = 0; x < 16; x++) grassPx(cv, x, y, x, y, v); }
+
+  /* ---------- medan bertetangga: nb[k] = 1 bila sel tetangga k (n, s, w, e, nw, ne, sw, se) medan yang sama ---------- */
+  var SIDES = { center: '', n: 'n', s: 's', w: 'w', e: 'e' };
+  function nbOf(name) {
+    var nb = { n: 1, s: 1, w: 1, e: 1, nw: 1, ne: 1, sw: 1, se: 1 }, m;
+    if ((m = /^corner_outer_([ns])([we])$/.exec(name))) { nb[m[1]] = nb[m[2]] = nb[m[1] + m[2]] = 0; nb[m[1] + 'w'] = nb[m[1] + 'e'] = 0; nb[(m[1] === 'n' ? 's' : 'n') + m[2]] = 0; }
+    else if ((m = /^corner_inner_([ns][we])$/.exec(name))) nb[m[1]] = 0;
+    else if (name !== 'center') { nb[name] = 0; ['w', 'e'].forEach(function (s) { if (name === 'n' || name === 's') nb[name + s] = 0; }); ['n', 's'].forEach(function (s) { if (name === 'w' || name === 'e') nb[s + name] = 0; }); }
+    return nb;
+  }
+  var NAMES = ['center', 'n', 's', 'w', 'e', 'corner_outer_nw', 'corner_outer_ne', 'corner_outer_sw', 'corner_outer_se', 'corner_inner_nw', 'corner_inner_ne', 'corner_inner_sw', 'corner_inner_se'];
+  // bergelombang 0/1 per baris/kolom, berulang 16: tepi tile sebelah menyambung (langkah paling banyak 1 px)
+  var WOB = [0, 1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1, 0, 0];
+  function wob(i, k) { return WOB[(i + k) & 15]; }
+  // apakah piksel (x, y) (boleh di luar 0..15) termasuk medan dengan tepi M px dari sisi yang terbuka
+  function inside(nb, M, x, y) {
+    var mn = M + wob(x, 0), ms = M + wob(x, 9), mw = M + wob(y, 5), me = M + wob(y, 3);
+    var cx = x < 0 ? 'w' : x > 15 ? 'e' : '', cy = y < 0 ? 'n' : y > 15 ? 's' : '';
+    if (cx || cy) { var k = cy + cx; if (!nb[k]) return false; }  // piksel di sel tetangga: medan bila sel itu medan
+    if (!nb.n && y < mn) return false;
+    if (!nb.s && y > 15 - ms) return false;
+    if (!nb.w && x < mw) return false;
+    if (!nb.e && x > 15 - me) return false;
+    // sudut cembung membulat, sudut cekung memotong satu takik
+    var r = 2.5, q = [[!nb.n && !nb.w, M + r, M + r], [!nb.n && !nb.e, 16 - M - r, M + r], [!nb.s && !nb.w, M + r, 16 - M - r], [!nb.s && !nb.e, 16 - M - r, 16 - M - r]];
+    for (var i = 0; i < 4; i++) if (q[i][0]) { var dx = Math.abs(x + 0.5 - q[i][1]), dy = Math.abs(y + 0.5 - q[i][2]); if ((x + 0.5 < q[i][1]) === (i % 2 === 0) && (y + 0.5 < q[i][2]) === (i < 2) && dx * dx + dy * dy > r * r) return false; }
+    var notch = [['nw', x < mw && y < mn, x + y], ['ne', x > 15 - me && y < mn, 15 - x + y], ['sw', x < mw && y > 15 - ms, x + 15 - y], ['se', x > 15 - me && y > 15 - ms, 30 - x - y]];
+    for (i = 0; i < 4; i++) if (nb[notch[i][0][0]] && nb[notch[i][0][1]] && !nb[notch[i][0]] && notch[i][1] && notch[i][2] < 2 * M - 1) return false;
+    return true;
+  }
+
+  // jalan tanah: tanah sedikit turun, tepi utara berbayang rumput, tepi selatan terang, kerikil
+  function path(cv, name) {
+    var nb = nbOf(name), x, y;
+    for (y = 0; y < 16; y++) for (x = 0; x < 16; x++) {
+      if (!inside(nb, 3, x, y)) {
+        grassPx(cv, x, y, x, y, 'b');
+        if (inside(nb, 3, x, y + 1) || inside(nb, 3, x + 1, y) || inside(nb, 3, x - 1, y)) cv.dot(x, y, 'grass', 2);
+        continue;
+      }
+      var lv = 3, q = rnd(x, y + 7);
+      if (!inside(nb, 3, x, y - 1)) lv = 2; else if (!inside(nb, 3, x, y + 1)) lv = 4; else if (q < 0.06) lv = 2; else if (q > 0.95) lv = 4;
+      cv.dot(x, y, 'dirt', lv);
+    }
+    [[5, 6], [11, 10], [3, 12]].forEach(function (p) { if (inside(nb, 3, p[0], p[1]) && inside(nb, 3, p[0] + 1, p[1] + 1) && inside(nb, 3, p[0], p[1] - 1)) { cv.dot(p[0], p[1], 'stone', 4); cv.dot(p[0] + 1, p[1], 'stone', 3); cv.dot(p[0] + 1, p[1] + 1, 'stone', 2); } });
+  }
+
+  // air sungai: tebing tanah di tepi utara (terlihat dari selatan), bibir tipis di sisi lain, buih di tepi, kilau mengalir ke selatan
+  function water(cv, name, f) {
+    var nb = nbOf(name), M = 2, x, y;
+    for (y = 0; y < 16; y++) for (x = 0; x < 16; x++) {
+      if (!inside(nb, M, x, y)) {
+        if (inside(nb, M, x, y + 1)) cv.dot(x, y, 'bank', 2);
+        else if (inside(nb, M, x, y + 2)) cv.dot(x, y, 'bank', 3);
+        else if (inside(nb, M, x, y + 3)) cv.dot(x, y, 'bank', 4);
+        else if (inside(nb, M, x + 1, y) || inside(nb, M, x - 1, y) || inside(nb, M, x, y - 1)) cv.dot(x, y, 'bank', 3);
+        else grassPx(cv, x, y, x, y, 'b');
+        continue;
+      }
+      var edge = !inside(nb, M, x, y - 1) || !inside(nb, M, x - 1, y) || !inside(nb, M, x + 1, y) || !inside(nb, M, x, y + 1);
+      var lv = 3;
+      if (!inside(nb, M, x, y - 1) || !inside(nb, M, x, y - 2)) lv = 2;  // bayangan tebing di air
+      if (((x * 3 + (y >> 2) * 5) & 15) < 2) lv = 2;
+      if (((x + 2 * (y >> 3)) & 7) === 3 && ((y + 16 - 2 * f) & 7) === 0) lv = 4;
+      if (((x + 5 + 3 * (y >> 3)) & 7) === 0 && ((y + 19 - 2 * f) & 7) === 0) lv = 4;
+      cv.dot(x, y, 'water', lv);
+      if (edge && inside(nb, M, x, y - 1) && ((x + y + f) % 3)) cv.dot(x, y, 'foam', (x + f) % 2 ? 3 : 4);
+    }
+  }
+
+  /* ---------- tebing: dataran tinggi; sel = medan penuh, wajah batu FACE px di atas sisi selatan yang terbuka ---------- */
+  var FACE = 28;
+  // sel (cx, cy) relatif sel anchor: dataran atau bukan; di luar tetangga yang diketahui = dataran
+  function cell(nb, cx, cy) {
+    cx = Math.max(-1, Math.min(1, cx));
+    if (cy < -1 || cy > 1) return true;
+    var k = (cy < 0 ? 'n' : cy > 0 ? 's' : '') + (cx < 0 ? 'w' : cx > 0 ? 'e' : '');
+    return k ? !!nb[k] : true;
+  }
+  function mass(nb, x, y) { return cell(nb, Math.floor(x / 16), Math.floor(y / 16)); }
+  // tinggi wajah di bawah piksel: 0 = permukaan atas; d = jarak ke tanah bawah (1 = baris paling bawah wajah)
+  function faceDepth(nb, x, y) { if (!mass(nb, x, y)) return -1; for (var d = 1; d <= FACE; d++) if (!mass(nb, x, y + d)) return d; return 0; }
+  function top(nb, x, y) { return faceDepth(nb, x, y) === 0; }
+  // 16x32 bila sel di atas ikut berubah karena wajah: wajah naik ke sana, atau bibir di samping wajah sel sebelah (sudut dalam)
+  function cliffTall(nb) {
+    var faceAt = function (x, y) { return mass(nb, x, y) && !top(nb, x, y); };
+    for (var y = -16; y < 0; y++) for (var x = 0; x < 16; x++) if (faceDepth(nb, x, y) > 0 || (top(nb, x, y) && (faceAt(x - 1, y) || faceAt(x + 1, y) || faceAt(x - 2, y) || faceAt(x + 2, y)))) return true;
+    return false;
+  }
+  // bongkah di wajah tebing: [x, h] pusat, berulang 16 px mendatar; celah = dua pusat hampir sama dekat; terang di kiri-atas bongkah
+  var BOULDER = [[3, 3], [11, 2], [7, 9], [15, 10], [2, 16], [10, 16], [6, 23], [14, 23]];
+  function boulder(x, h) {
+    var a = 1e9, b = 1e9, best = null;
+    BOULDER.forEach(function (p) { [-16, 0, 16].forEach(function (o) { var dx = x - p[0] - o, dy = (h - p[1]) * 1.3, q = Math.sqrt(dx * dx + dy * dy); if (q < a) { b = a; a = q; best = [dx, dy]; } else if (q < b) b = q; }); });
+    if (b - a < 1.1) return 1;
+    if (b - a < 2.2 && best[0] + best[1] > 0) return 2;
+    return best[0] + best[1] < -3 ? 4 : best[0] + best[1] > 3 ? 2 : 3;
+  }
+  function cliff(cv, name, H) {
+    var nb = nbOf(name), oy = H - 16, x, y, gy;
+    for (y = 0; y < H; y++) for (x = 0; x < 16; x++) {
+      gy = y - oy;
+      var d = faceDepth(nb, x, gy);
+      if (d > 0) {  // wajah batu: bongkah bulat (titik terdekat dari BOULDER, berulang 16 px), celah gelap, kaki gelap, sisi kiri terang
+        var h = FACE - d, lv = boulder(x, h);
+        if (d <= 2) lv = 1; else if (d <= 4) lv = Math.min(lv, 2);
+        if (!mass(nb, x - 1, gy) || top(nb, x - 1, gy)) lv = d <= 2 ? 2 : 4;
+        else if (!mass(nb, x + 1, gy) || top(nb, x + 1, gy)) lv = 1;
+        cv.dot(x, y, 'rock', lv);
+        if (h === 0) cv.dot(x, y, 'rock', 4);
+        if (h > 0 && h < 4 && (x === 3 || x === 4 || x === 11) && h < (x === 11 ? 3 : 4)) cv.dot(x, y, 'moss', h === 1 ? 3 : 2);  // lumut menjuntai
+        if (d <= 3 && (x === 1 || x === 8 || x === 13)) cv.dot(x, y, 'moss', d === 3 ? 3 : 2);
+        continue;
+      }
+      // permukaan atas: rumput; bibir di tepi yang turun (wajah atau tanah bawah)
+      grassPx(cv, x, y, x, gy, 'b');
+      var dropN = !top(nb, x, gy - 1), dropW = !top(nb, x - 1, gy), dropE = !top(nb, x + 1, gy), dropS = faceDepth(nb, x, gy + 1) > 0;
+      var dropW2 = !top(nb, x - 2, gy), dropE2 = !top(nb, x + 2, gy), dropN2 = !top(nb, x, gy - 2);
+      if (dropS) cv.dot(x, y, 'grass', 4);
+      if (dropN) cv.dot(x, y, 'rock', 1); else if (dropN2) cv.dot(x, y, 'rock', 3);
+      if (dropW) cv.dot(x, y, 'rock', 4); else if (dropW2) cv.dot(x, y, 'rock', 3);
+      if (dropE) cv.dot(x, y, 'rock', 1); else if (dropE2) cv.dot(x, y, 'rock', 2);
+      if (!dropN && !dropW && !dropE && (!top(nb, x - 1, gy - 1) || !top(nb, x + 1, gy - 1))) cv.dot(x, y, 'rock', 1);  // sudut dalam
+    }
+  }
+  // tangga dipahat di wajah tebing: enam anak tangga, sisi batu di kiri dan kanan, bisa diinjak
+  function cliffStairs(cv) {
+    cliff(cv, 's', 32);
+    for (var k = 0; k < 6; k++) {
+      var y0 = 4 + k * 5;
+      fill(cv, 3, y0, 10, 5, 'stone', 3);
+      cv.hdots(3, 12, y0, 'stone', 4); cv.hdots(3, 12, y0 + 4, 'stone', 2);
+      cv.dot(3, y0 + 1, 'stone', 4); cv.dot(12, y0 + 2, 'stone', 1);
+    }
+    cv.vdots(2, 4, 31, 'rock', 1); cv.vdots(13, 4, 31, 'rock', 1);
+    cv.hdots(3, 12, 3, 'grass', 4);
+  }
+
+  /* ---------- prop: bergaris luar dari render, latar transparan ---------- */
+  function blob(cv, list, mat, o) { var m = cv.mask(); list.forEach(function (e) { m.ell(e[0], e[1], e[2], e[3]); }); cv.commit(m, mat, o || { hi: 'tl', sh: 'br' }); return m; }
+  // daun bertumpuk: gumpalan per lapis, bayangan bawah-kanan, kilau kiri-atas, bintik daun tetap
+  function canopy(cv, list, mat) {
+    list.forEach(function (e, i) {
+      var m = cv.mask().ell(e[0], e[1], e[2], e[3]); cv.commit(m, mat, { hi: 'tl', sh: 'br', deep: true });
+      for (var k = 0; k < 6; k++) { var a = rnd(i, k) * 6.28, r = rnd(k, i + 9) * 0.7; cv.dot(e[0] + Math.cos(a) * e[2] * r, e[1] + Math.sin(a) * e[3] * r, mat, rnd(i + k, 3) < 0.5 ? 2 : 4, true); }
+    });
+  }
+  function trunk(cv, x, y0, y1, w) { var m = cv.mask().rect(x, y0, w, y1 - y0 + 1); cv.commit(m, 'bark', { hi: 'l', sh: 'r' }); for (var y = y0 + 2; y < y1; y += 4) cv.dot(x + 1 + (y % 3 ? 1 : 0), y, 'bark', 2); }
+  function shadow(cv, cx, cy, rx, ry) { cv.groundShadow(cv.ox + cx, cv.oy + cy, rx, ry, 90); }
+
+  // pohon rindang (trembesi): batang pendek bercabang, tajuk lebar
+  function treeRindang(cv) {
+    shadow(cv, 24, 61, 14, 3);
+    trunk(cv, 21, 40, 62, 6);
+    var r = cv.mask().poly([[19, 63], [21, 58], [27, 58], [29, 63]]); cv.commit(r, 'bark', { hi: 'l', sh: 'r' });
+    var br = cv.mask().seg(23, 46, 15, 36, 3).seg(25, 46, 33, 37, 3); cv.commit(br, 'bark', { hi: 'tl', sh: 'br' });
+    canopy(cv, [[24, 34, 20, 9], [12, 26, 10, 8], [36, 26, 10, 8], [24, 18, 14, 10], [16, 13, 9, 7], [32, 13, 9, 7], [24, 8, 9, 6]], 'leaf');
+  }
+  // cemara: kerucut berlapis, gelap
+  function treeCemara(cv) {
+    shadow(cv, 16, 61, 9, 3);
+    trunk(cv, 14, 52, 62, 4);
+    [[52, 14], [44, 12], [36, 10], [28, 8], [20, 6], [12, 4]].forEach(function (l, i) {
+      var m = cv.mask().poly([[16 - l[1], l[0]], [16, l[0] - 14], [16 + l[1], l[0]]]); cv.commit(m, 'leafD', { hi: 'tl', sh: 'br', deep: true });
+      cv.hdots(16 - l[1] + 2, 16 + l[1] - 2, l[0] - 1, 'leafD', 2, true);
+      cv.dot(16 - l[1] + 3 + i % 2, l[0] - 3, 'leafD', 4, true);
+    });
+    cv.dot(16, 1, 'leafD', 4);
+  }
+  // kelapa: batang melengkung bercincin, pelepah menjuntai, buah
+  function treeKelapa(cv) {
+    shadow(cv, 22, 77, 10, 3);
+    var t = cv.mask();
+    for (var i = 0; i <= 56; i++) { var u = i / 56, x = 20 + 8 * u * u; t.rect(Math.round(x), 78 - i, u < 0.15 ? 5 : 4, 1); }
+    cv.commit(t, 'palm', { hi: 'l', sh: 'r' });
+    for (i = 3; i < 56; i += 4) { var u2 = i / 56; cv.hdots(Math.round(20 + 8 * u2 * u2), Math.round(20 + 8 * u2 * u2) + 3, 78 - i, 'palm', 2, true); }
+    var tx = 30, ty = 22;
+    [[-20, 8], [-18, -4], [-9, -12], [3, -14], [15, -9], [20, 2], [19, 12], [-12, 15], [10, 16]].forEach(function (f, k) {
+      var m = cv.mask();
+      for (var s = 0; s <= 20; s++) { var q = s / 20, fx = tx + f[0] * q, fy = ty + f[1] * q + 9 * q * q - 3 * q, wd = 3.4 * Math.sin(Math.PI * Math.min(1, q * 0.85 + 0.15)); m.seg(fx, fy, fx, fy + wd, 1.4); }
+      cv.commit(m, 'leaf', { hi: 'top', sh: 'b', dl: k % 2 ? -1 : 0 });
+    });
+    blob(cv, [[27, 25, 2.4, 2.4], [32, 26, 2.4, 2.4], [29, 28, 2.2, 2.2]], 'palm', { hi: 'tl', sh: 'br', dl: -1 });
+  }
+  function bush(cv) {
+    shadow(cv, 8, 14, 7, 2);
+    canopy(cv, [[8, 10, 7, 5], [5, 7, 4, 3.5], [11, 7, 4, 3.5]], 'leaf');
+    [[4, 9], [12, 11]].forEach(function (p) { cv.dot(p[0], p[1], 'flower', 4, true); });
+  }
+  // semak berduri: closed = sulur ungu-cokelat rapat berduri dan buah merah; cut = tunggul terpotong rendah (bisa diinjak)
+  function thornBush(cv, cut) {
+    var i, a;
+    if (cut) {  // tunggul berpotongan miring (muka potong terang), ranting tertebas berserakan
+      [[2, 11], [6, 12], [10, 10], [13, 12]].forEach(function (p) { var m = cv.mask().rect(p[0], p[1], 2, 15 - p[1]); cv.commit(m, 'thorn', { hi: 'l', sh: 'r' }); cv.dot(p[0], p[1], 'plank', 4); cv.dot(p[0] + 1, p[1], 'plank', 3); });
+      var tw = cv.mask().seg(0, 15, 4, 13, 1).seg(7, 9, 11, 8, 1).seg(9, 15, 15, 14, 1); cv.commit(tw, 'thorn', { lv: 2 });
+      cv.dot(8, 8, 'thorn', 4); cv.dot(3, 14, 'berry', 3); cv.dot(12, 14, 'berry', 3);
+      return;
+    }
+    shadow(cv, 8, 15, 7, 2);
+    // batang sulur melengkung, tiap batang berduri; tanpa gumpalan daun supaya terbaca tajam
+    var m = cv.mask();
+    for (i = 0; i < 7; i++) {
+      a = -Math.PI + i * Math.PI / 6;
+      var x1 = 8 + Math.cos(a) * 7, y1 = 14 + Math.sin(a) * 12;
+      m.seg(8 + (i - 3) * 0.6, 15, x1, y1, 1.6);
+    }
+    m.ell(8, 11, 4.5, 3.5);
+    cv.commit(m, 'thorn', { hi: 'tl', sh: 'br', deep: true });
+    for (i = 0; i < 7; i++) {
+      a = -Math.PI + i * Math.PI / 6;
+      [0.45, 0.75].forEach(function (t, k) { var px = 8 + Math.cos(a) * 7 * t, py = 14 + Math.sin(a) * 12 * t, s2 = k ? 1 : -1; cv.dot(px + Math.sin(a) * s2 * 1.5, py - Math.cos(a) * s2 * 1.5, 'thorn', 4); });
+    }
+    [[5, 6], [11, 5], [8, 9], [3, 10], [13, 10]].forEach(function (p) { cv.dot(p[0], p[1], 'berry', 4, true); });
+  }
+  // pagar bambu: dua palang dan tiang; broken = palang patah, tiang miring
+  function fence(cv, v, broken) {
+    if (v) {
+      var p = cv.mask().rect(6, 0, 4, 15); cv.commit(p, 'plank', { hi: 'l', sh: 'r' });
+      for (var y = 3; y < 15; y += 5) cv.hdots(6, 9, y, 'plank', 2);
+      cv.dot(6, 0, 'plank', 4);
+      return;
+    }
+    if (broken) {
+      var a = cv.mask().rect(1, 3, 3, 12); cv.commit(a, 'plank', { hi: 'l', sh: 'r' });
+      var b = cv.mask().seg(11, 14, 15, 6, 3); cv.commit(b, 'plank', { hi: 'tl', sh: 'br' });
+      var r = cv.mask().seg(4, 6, 9, 9, 2).seg(4, 11, 15, 14, 2); cv.commit(r, 'plank', { hi: 'top', sh: 'b', dl: -1 });
+      return;
+    }
+    var rails = cv.mask().rect(0, 5, 16, 2).rect(0, 10, 16, 2); cv.commit(rails, 'plank', { hi: 'top', sh: 'b' });
+    [1, 12].forEach(function (x) { var q = cv.mask().rect(x, 2, 3, 13); cv.commit(q, 'plank', { hi: 'l', sh: 'r' }); cv.dot(x, 2, 'plank', 4); cv.hdots(x, x + 2, 8, 'plank', 2); });
+  }
+  // jembatan kayu horizontal di atas air: papan melintang, tali di sisi utara dan selatan, tiang di ujung; broken = papan bolong
+  function bridge(cv, part, broken) {
+    var deck = cv.mask().rect(0, 4, 16, 9);
+    if (broken) deck.cut().rect(4, 4, 8, 9).add().rect(5, 4, 2, 3).rect(10, 10, 2, 3);
+    cv.commit(deck, 'wood', { lv: 3 });
+    for (var x = 0; x < 16; x += 4) if (!broken || x < 4 || x >= 12) { cv.vdots(x, 4, 12, 'wood', 2, true); cv.vdots(x + 1, 4, 12, 'wood', 4, true); }
+    cv.hdots(0, 15, 12, 'wood', 1, true);
+    if (broken) { cv.dot(5, 7, 'wood', 1); cv.dot(11, 9, 'wood', 1); }
+    var rope = cv.mask().rect(0, 3, 16, 1).rect(0, 13, 16, 1);
+    if (broken) rope.cut().rect(6, 13, 5, 1);
+    cv.commit(rope, 'rope', { lv: 3 });
+    var posts = [];
+    if (part === 'w') posts = [0]; else if (part === 'e') posts = [13];
+    posts.forEach(function (px) { var q = cv.mask().rect(px, 0, 3, 5).rect(px, 10, 3, 6); cv.commit(q, 'bark', { hi: 'l', sh: 'r' }); cv.dot(px, 0, 'bark', 4); cv.dot(px, 10, 'bark', 4); });
+  }
+  // sumur batu: bibir bulat, air gelap, dua tiang dan atap kecil, timba
+  function well(cv) {
+    shadow(cv, 16, 30, 13, 2);
+    var body = cv.mask().rrect(4, 17, 24, 14, 4); cv.commit(body, 'stone', { hi: 'l', sh: 'br' });
+    for (var y = 21; y < 30; y += 4) for (var x = 5 + (y % 8 ? 3 : 0); x < 27; x += 6) { cv.vdots(x, y, y + 2, 'stone', 2, true); }
+    cv.hdots(5, 26, 24, 'stone', 2, true); cv.hdots(5, 26, 28, 'stone', 2, true);
+    var rim = cv.mask().ell(16, 17, 12, 4.5); cv.commit(rim, 'stone', { hi: 'top', sh: 'b' });
+    var hole = cv.mask().ell(16, 17, 9, 2.8); cv.commit(hole, 'water', { lv: 1 });
+    cv.dot(13, 17, 'water', 3); cv.dot(14, 17, 'water', 4);
+    [6, 24].forEach(function (px) { var p = cv.mask().rect(px, 5, 2, 14); cv.commit(p, 'bark', { hi: 'l', sh: 'r' }); });
+    var rf = cv.mask().poly([[3, 7], [16, 1], [29, 7], [27, 8], [5, 8]]); cv.commit(rf, 'thatch', { hi: 'top', sh: 'b' });
+    cv.hdots(6, 25, 6, 'thatch', 2, true);
+    cv.vdots(16, 8, 12, 'rope', 3);
+    var bucket = cv.mask().rect(14, 12, 5, 4); cv.commit(bucket, 'wood', { hi: 'l', sh: 'br' });
+  }
+  // rumah 3/4: dinding depan, pintu di tengah bawah, jendela, atap; o = { w, h, wallH, roof, wall, roofKind, sign }
+  function house(cv, o) {
+    var W = o.w, H = o.h, wy = H - o.wallH - 1, cx = W >> 1;
+    shadow(cv, cx, H - 2, W / 2 - 2, 3);
+    var wall = cv.mask().rect(3, wy, W - 6, o.wallH); cv.commit(wall, o.wall, { hi: 'l', sh: 'r' });
+    if (o.wall === 'bamboo' || o.wall === 'plank') for (var x = 5; x < W - 4; x += 3) cv.vdots(x, wy + 1, H - 3, o.wall, 2, true);
+    else for (x = 3; x < W - 3; x += 12) cv.vdots(x, wy, H - 2, 'bark', 3);  // tiang kayu di dinding plester
+    var base = cv.mask().rect(2, H - 4, W - 4, 3); cv.commit(base, 'stone', { hi: 'top', sh: 'b' });
+    // pintu
+    var dw = o.door || 12, dx = cx - (dw >> 1), dh = Math.min(o.wallH - 4, 20);
+    var dr = cv.mask().rect(dx, H - 3 - dh, dw, dh); cv.commit(dr, 'wood', { hi: 'tl', sh: 'br' });
+    cv.vdots(cx, H - 2 - dh, H - 4, 'wood', 1, true);
+    cv.dot(cx - 2, H - 3 - (dh >> 1), 'gold', 4); cv.dot(cx + 2, H - 3 - (dh >> 1), 'gold', 4);
+    var step = cv.mask().rect(dx - 2, H - 3, dw + 4, 2); cv.commit(step, 'stone', { lv: 4 });
+    // jendela kiri dan kanan, menyala hangat
+    [cx - (dw >> 1) - 7 - 10, cx + (dw >> 1) + 7].forEach(function (wx) {
+      if (wx < 5 || wx + 10 > W - 5) return;
+      var f = cv.mask().rect(wx, wy + 5, 10, 9); cv.commit(f, 'bark', { lv: 2 });
+      var gl = cv.mask().rect(wx + 1, wy + 6, 8, 7); cv.commit(gl, 'lamp', { lv: 3 });
+      cv.vdots(wx + 4, wy + 6, wy + 12, 'bark', 2); cv.hdots(wx + 1, wx + 8, wy + 9, 'bark', 2);
+      cv.hdots(wx + 1, wx + 3, wy + 6, 'lamp', 4);
+    });
+    // atap
+    var ry = wy + 3, peak = 2, rf;
+    if (o.roofKind === 'joglo') rf = cv.mask().poly([[0, ry], [12, peak + 12], [W / 2 - 10, peak + 12], [W / 2 - 6, peak], [W / 2 + 6, peak], [W / 2 + 10, peak + 12], [W - 12, peak + 12], [W, ry]]);
+    else if (o.roofKind === 'kampung') rf = cv.mask().poly([[0, ry], [10, peak], [W - 10, peak], [W, ry]]);
+    else rf = cv.mask().poly([[0, ry], [W / 2, peak - 1], [W, ry]]);
+    cv.commit(rf, o.roof, { hi: 'top', sh: 'b' });
+    // genteng/rumbai: baris tiap 4 px
+    for (var y = peak + 4; y < ry; y += 4) for (x = 0; x < W; x++) { if (cv.matAt(x, y) === o.roof) cv.dot(x, y, o.roof, 2); if (cv.matAt(x, y + 1) === o.roof && (x + (y >> 2) * 3) % 7 === 0) cv.dot(x, y + 1, o.roof, o.roofKind === 'kampung' ? 4 : 2); }
+    cv.hdots(1, W - 2, ry - 1, o.roof, 1, true);
+    if (o.roofKind === 'joglo') { cv.hdots(W / 2 - 6, W / 2 + 5, peak, 'gold', 4); cv.dot(W / 2 - 7, peak - 1, 'gold', 4); cv.dot(W / 2 + 6, peak - 1, 'gold', 4); }
+    if (o.sign) o.sign(cv, W, wy);
+  }
+  function innSign(cv, W, wy) {
+    var b = cv.mask().rect(W - 22, wy + 3, 14, 9); cv.commit(b, 'plank', { hi: 'tl', sh: 'br' });
+    var bed = cv.mask().rect(W - 20, wy + 8, 10, 2).rect(W - 20, wy + 6, 3, 2); cv.commit(bed, 'berry', { lv: 3 });
+    cv.dot(W - 12, wy + 5, 'cloth', 4); cv.dot(W - 11, wy + 4, 'cloth', 4);
+  }
+  function shopSign(cv, W, wy) {
+    var aw = cv.mask().rect(6, wy - 1, W - 12, 4);
+    cv.commit(aw, 'berry', { lv: 3 });
+    for (var x = 6; x < W - 6; x++) if (((x - 6) / 5 | 0) % 2) { cv.dot(x, wy - 1, 'flower', 4); cv.dot(x, wy, 'flower', 3); cv.dot(x, wy + 1, 'flower', 3); cv.dot(x, wy + 2, 'flower', 2); }
+    var pouch = cv.mask().ell(W - 15, wy + 9, 3.5, 3.5); cv.commit(pouch, 'gold', { hi: 'tl', sh: 'br' });
+  }
+  function darmoSign(cv, W, wy) {
+    // pendapa kecil: dua tempayan di kiri dan kanan pintu
+    [[W / 2 - 13, 'roof'], [W / 2 + 12, 'roof']].forEach(function (j) { var m = cv.mask().ell(j[0], cv.h - 7 - cv.oy, 3, 3.5); cv.commit(m, 'bank', { hi: 'tl', sh: 'br' }); });
+  }
+  // pondok panggung pemburu: tiang, lantai bambu, dinding anyaman, atap rumbia, tanduk dan kulit dijemur, tangga
+  function hut(cv) {
+    var W = 64, H = 64;
+    shadow(cv, 32, 62, 28, 2);
+    [6, 22, 42, 56].forEach(function (x) { var p = cv.mask().rect(x, 44, 3, 19); cv.commit(p, 'bark', { hi: 'l', sh: 'r' }); });
+    var fl = cv.mask().rect(3, 41, 58, 4); cv.commit(fl, 'bamboo', { hi: 'top', sh: 'b' });
+    var wall = cv.mask().rect(6, 24, 52, 17); cv.commit(wall, 'bamboo', { hi: 'l', sh: 'r' });
+    for (var y = 25; y < 41; y += 2) for (var x = 7 + (y % 4 ? 2 : 0); x < 57; x += 4) cv.dot(x, y, 'bamboo', 2, true);
+    var dr = cv.mask().rect(27, 27, 11, 14); cv.commit(dr, 'dark', { lv: 2 });
+    cv.dot(29, 30, 'lamp', 3); cv.dot(30, 30, 'lamp', 2);
+    var hide = cv.mask().poly([[10, 28], [20, 28], [19, 38], [15, 40], [11, 38]]); cv.commit(hide, 'bank', { hi: 'tl', sh: 'br' });
+    cv.vdots(15, 29, 37, 'bank', 2, true);
+    var ant = cv.mask().seg(47, 28, 44, 24, 1).seg(47, 28, 50, 24, 1).seg(45, 25, 43, 26, 1).seg(49, 25, 51, 26, 1).rect(46, 28, 3, 3); cv.commit(ant, 'flower', { hi: 'tl', sh: 'br' });
+    var st = cv.mask();
+    for (var k = 0; k < 5; k++) st.rect(28, 45 + k * 4, 9, 1);
+    st.seg(27, 44, 27, 63, 1.4).seg(38, 44, 38, 63, 1.4);
+    cv.commit(st, 'bark', { hi: 'top', sh: 'b' });
+    var rf = cv.mask().poly([[0, 27], [14, 3], [50, 3], [64, 27]]); cv.commit(rf, 'thatch', { hi: 'top', sh: 'b' });
+    for (y = 6; y < 27; y += 4) for (x = 0; x < W; x++) if (cv.matAt(x, y) === 'thatch' && rnd(x, y) < 0.6) cv.dot(x, y, 'thatch', 2);
+    for (x = 1; x < W - 1; x += 2) if (cv.matAt(x, 26) === 'thatch') cv.dot(x, 27, 'thatch', 2);
+    cv.hdots(14, 49, 3, 'thatch', 4);
+  }
+
+  var ITEMS = {}, BLOCK1 = { w: 1, h: 1 };
+  function tile(id, o) { o.kind = 'tile'; o.anchor = { x: o.w >> 1, y: o.h - 1 }; ITEMS[id] = o; }
+  function prop(id, o) { o.kind = 'prop'; o.pad = 0; o.anchor = { x: o.w >> 1, y: o.h - 1 }; ITEMS[id] = o; }
+  var TILES = {}, OBJECTS = {};
+  ['a', 'b', 'flower'].forEach(function (v) {
+    tile('hutan_grass_' + v, { w: 16, h: 16, name: 'Rumput ' + v.toUpperCase().replace('FLOWER', 'berbunga'), footprint: null, draw: function (cv) { grass(cv, v); } });
+    TILES['grass_' + v] = 'hutan_grass_' + v;
+  });
+  var NM = { center: 'tengah', n: 'tepi utara', s: 'tepi selatan', w: 'tepi barat', e: 'tepi timur' };
+  function label(n) { return NM[n] || n.replace('corner_outer_', 'sudut luar ').replace('corner_inner_', 'sudut dalam '); }
+  NAMES.forEach(function (n) {
+    tile('hutan_path_' + n, { w: 16, h: 16, name: 'Jalan tanah ' + label(n), footprint: null, draw: function (cv) { path(cv, n); } });
+    TILES['path_' + n] = 'hutan_path_' + n;
+    tile('hutan_water_' + n, { w: 16, h: 16, name: 'Air sungai ' + label(n), frames: 4, ms: [180, 180, 180, 180], loop: true, footprint: BLOCK1, draw: function (cv, f) { water(cv, n, f); } });
+    TILES['water_' + n] = 'hutan_water_' + n;
+    if (n === 'center') return;
+    var H = cliffTall(nbOf(n)) ? 32 : 16;
+    tile('hutan_cliff_' + n, { w: 16, h: H, name: 'Tebing ' + label(n), footprint: { w: 1, h: H / 16 }, draw: function (cv) { cliff(cv, n, H); } });
+    TILES['cliff_' + n] = 'hutan_cliff_' + n;
+  });
+  tile('hutan_cliff_stairs', { w: 16, h: 32, name: 'Tangga tebing', footprint: null, draw: cliffStairs });
+  TILES.cliff_stairs = 'hutan_cliff_stairs';
+  // prop dan objek berkeadaan; nama tile tanpa awalan "hutan_"
+  function P(name, o) { prop('hutan_' + name, o); TILES[name] = 'hutan_' + name; }
+  P('tree_rindang', { w: 48, h: 64, name: 'Pohon rindang', footprint: BLOCK1, draw: treeRindang });
+  P('tree_cemara', { w: 32, h: 64, name: 'Pohon cemara', footprint: BLOCK1, draw: treeCemara });
+  P('tree_kelapa', { w: 48, h: 80, name: 'Pohon kelapa', footprint: BLOCK1, draw: treeKelapa });
+  P('bush', { w: 16, h: 16, name: 'Semak', footprint: BLOCK1, draw: bush });
+  P('fence_h', { w: 16, h: 16, name: 'Pagar mendatar', footprint: BLOCK1, draw: function (cv) { fence(cv, false, false); } });
+  P('fence_v', { w: 16, h: 16, name: 'Pagar tegak', footprint: BLOCK1, draw: function (cv) { fence(cv, true, false); } });
+  P('fence_h_broken', { w: 16, h: 16, name: 'Pagar jebol', footprint: null, draw: function (cv) { fence(cv, false, true); } });
+  P('well', { w: 32, h: 32, name: 'Sumur', footprint: { w: 2, h: 1 }, draw: well });
+  P('house_darmo', { w: 80, h: 72, name: 'Rumah Mbah Darmo', footprint: { w: 5, h: 2 }, draw: function (cv) { house(cv, { w: 80, h: 72, wallH: 30, roof: 'roof', wall: 'plaster', roofKind: 'joglo', door: 14, sign: darmoSign }); } });
+  P('house_inn', { w: 96, h: 72, name: 'Penginapan Bu Sari', footprint: { w: 6, h: 2 }, draw: function (cv) { house(cv, { w: 96, h: 72, wallH: 30, roof: 'roof', wall: 'plank', roofKind: 'kampung', door: 14, sign: innSign }); } });
+  P('house_shop', { w: 80, h: 72, name: 'Toko Pak Kerto', footprint: { w: 5, h: 2 }, draw: function (cv) { house(cv, { w: 80, h: 72, wallH: 30, roof: 'thatch', wall: 'bamboo', roofKind: 'pelana', door: 16, sign: shopSign }); } });
+  P('hut_laras', { w: 64, h: 64, name: 'Pondok Nyi Laras', footprint: { w: 4, h: 2 }, draw: hut });
+  // berkeadaan: semak berduri (gerbang parang) dan jembatan (gerbang Pak Wiryo)
+  function S(obj, state, id, o) { P(id, o); (OBJECTS[obj] || (OBJECTS[obj] = {}))[state] = 'hutan_' + id; }
+  S('thorn_bush', 'closed', 'thorn_bush_closed', { w: 16, h: 16, state: 'closed', name: 'Semak berduri', footprint: BLOCK1, draw: function (cv) { thornBush(cv, false); } });
+  S('thorn_bush', 'cut', 'thorn_bush_cut', { w: 16, h: 16, state: 'cut', name: 'Semak berduri (ditebas)', footprint: null, draw: function (cv) { thornBush(cv, true); } });
+  ['w', 'e'].forEach(function (p) { P('bridge_end_' + p, { w: 16, h: 16, name: 'Jembatan ujung ' + (p === 'w' ? 'barat' : 'timur'), footprint: null, draw: function (cv) { bridge(cv, p, false); } }); });
+  S('bridge_mid', 'intact', 'bridge_mid', { w: 16, h: 16, state: 'intact', name: 'Jembatan tengah', footprint: null, draw: function (cv) { bridge(cv, 'mid', false); } });
+  S('bridge_mid', 'broken', 'bridge_mid_broken', { w: 16, h: 16, state: 'broken', name: 'Jembatan tengah (rusak)', footprint: BLOCK1, draw: function (cv) { bridge(cv, 'mid', true); } });
+
+  /* Satu layar contoh 30x17 tile (480x270) untuk galeri dan bukti: desa di barat, jalan, sungai dengan jembatan rusak, tebing dengan
+     tangga di utara, hutan di timur -> { cols, rows, ground: [{ id, col, row }], props: [{ id, col, row }] } (row = baris anchor) */
+  function sampleMap() {
+    var C = 30, R = 17, kind = [], r, c;
+    for (r = 0; r < R; r++) { kind.push([]); for (c = 0; c < C; c++) kind[r].push('grass'); }
+    function set(c0, r0, c1, r1, k) { for (var y = r0; y <= r1; y++) for (var x = c0; x <= c1; x++) kind[y][x] = k; }
+    set(0, 0, 13, 3, 'cliff'); set(14, 0, 16, 1, 'cliff');            // dataran tinggi di utara
+    set(0, 10, 18, 11, 'path'); set(8, 4, 9, 9, 'path'); set(7, 12, 8, 16, 'path');   // jalan desa
+    set(19, 0, 21, 16, 'water');                                        // sungai utara-selatan
+    set(22, 4, 24, 6, 'water'); set(22, 3, 23, 3, 'water');           // teluk kecil: tepi, sudut luar dan dalam
+    set(22, 10, 29, 11, 'path');
+    var ground = [], props = [];
+    function same(x, y, k) { return x < 0 || y < 0 || x >= C || y >= R ? k !== 'path' : kind[y][x] === k; }
+    for (r = 0; r < R; r++) for (c = 0; c < C; c++) {
+      var k = kind[r][c];
+      if (k === 'grass') { ground.push({ id: 'hutan_grass_' + ((c * 7 + r * 3) % 11 === 0 ? 'flower' : (c + r * 2) % 5 === 0 ? 'a' : 'b'), col: c, row: r }); continue; }
+      var nb = { n: same(c, r - 1, k), s: same(c, r + 1, k), w: same(c - 1, r, k), e: same(c + 1, r, k), nw: same(c - 1, r - 1, k), ne: same(c + 1, r - 1, k), sw: same(c - 1, r + 1, k), se: same(c + 1, r + 1, k) };
+      var name = 'center';
+      if (!nb.n && !nb.w) name = 'corner_outer_nw'; else if (!nb.n && !nb.e) name = 'corner_outer_ne'; else if (!nb.s && !nb.w) name = 'corner_outer_sw'; else if (!nb.s && !nb.e) name = 'corner_outer_se';
+      else if (!nb.n) name = 'n'; else if (!nb.s) name = 's'; else if (!nb.w) name = 'w'; else if (!nb.e) name = 'e';
+      else if (!nb.nw) name = 'corner_inner_nw'; else if (!nb.ne) name = 'corner_inner_ne'; else if (!nb.sw) name = 'corner_inner_sw'; else if (!nb.se) name = 'corner_inner_se';
+      if (k === 'cliff' && name === 'center') { ground.push({ id: 'hutan_grass_b', col: c, row: r }); continue; }
+      if (k === 'cliff' && name === 's' && c === 5) name = 'stairs';
+      ground.push({ id: 'hutan_' + k + '_' + name, col: c, row: r });
+    }
+    props.push({ id: 'hutan_bridge_end_w', col: 19, row: 10 }, { id: 'hutan_bridge_mid_broken', col: 20, row: 10 }, { id: 'hutan_bridge_end_e', col: 21, row: 10 });
+    props.push({ id: 'hutan_house_darmo', col: 1, row: 8 }, { id: 'hutan_house_inn', col: 11, row: 8 }, { id: 'hutan_well', col: 6, row: 8 });
+    props.push({ id: 'hutan_house_shop', col: 1, row: 15 }, { id: 'hutan_hut_laras', col: 12, row: 15 });
+    for (c = 9; c < 12; c++) props.push({ id: c === 10 ? 'hutan_fence_h_broken' : 'hutan_fence_h', col: c, row: 13 });
+    props.push({ id: 'hutan_fence_v', col: 9, row: 14 }, { id: 'hutan_fence_v', col: 9, row: 15 });
+    props.push({ id: 'hutan_tree_kelapa', col: 17, row: 8 }, { id: 'hutan_tree_rindang', col: 25, row: 8 }, { id: 'hutan_tree_cemara', col: 28, row: 6 }, { id: 'hutan_tree_cemara', col: 26, row: 3 });
+    props.push({ id: 'hutan_tree_rindang', col: 26, row: 15 }, { id: 'hutan_tree_cemara', col: 23, row: 15 }, { id: 'hutan_tree_cemara', col: 2, row: 1 }, { id: 'hutan_tree_rindang', col: 11, row: 1 });
+    props.push({ id: 'hutan_bush', col: 17, row: 14 }, { id: 'hutan_bush', col: 25, row: 2 }, { id: 'hutan_bush', col: 16, row: 5 });
+    props.push({ id: 'hutan_thorn_bush_closed', col: 23, row: 10 }, { id: 'hutan_thorn_bush_closed', col: 23, row: 11 }, { id: 'hutan_thorn_bush_cut', col: 25, row: 10 });
+    props.sort(function (a, b) { return a.row - b.row || a.col - b.col; });
+    return { cols: C, rows: R, ground: ground, props: props };
+  }
+  // pojok kiri-atas gambar sebuah item yang anchor-nya di tile (col, row), col = tile paling kiri (seperti gua)
+  function place(id, col, row) { var it = ITEMS[id]; return { x: col * 16, y: (row + 1) * 16 - it.h }; }
+
+  SE.Env.addKit('hutan', { name: 'Hutan Tepi', mats: mats, items: ITEMS });
+  SE.EnvHutan = { TILES: TILES, OBJECTS: OBJECTS, NAMES: NAMES, nbOf: nbOf, sampleMap: sampleMap, place: place };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

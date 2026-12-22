@@ -72,6 +72,14 @@ jobs:
           node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --battle-bg --vfx none --godot --out bbg
           test -s bbg/battle-gua-lumut.png && grep -q '"minorVersion": 17' bbg/manifest.json && grep -q '"floorY": 110' bbg/manifest.json
           node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --vfx none --out nobbg && test ! -e nobbg/battle-gua-lumut.png
+      - name: skill CLI exports the ELYVANE chapter 1 kit Hutan Tepi (1.18, with --godot)
+        run: |
+          cd "$RUNNER_TEMP"
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --godot --hutan --vfx none --out hutan
+          test -s hutan/env-hutan-godot.png && grep -q '"minorVersion": 18' hutan/manifest.json && grep -q '"cliff_corner_inner_se"' hutan/manifest.json && grep -q '"bridge_mid_broken"' hutan/manifest.json
+          ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --hutan --vfx none --out badhutan
+          test ! -e badhutan
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --godot --vfx none --out nohutan && test ! -e nohutan/env-hutan-godot.png && grep -q '"minorVersion": 11' nohutan/manifest.json
       - name: skill CLI exports the ELYVANE wave 2 effects (pilar-cahaya, sinar-turun with their presets)
         run: |
           cd "$RUNNER_TEMP"

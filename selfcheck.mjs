@@ -70,6 +70,7 @@ import { checkBody } from './selfcheck-body.mjs';
 import { checkElyvane } from './selfcheck-elyvane.mjs';
 import { checkWave2 } from './selfcheck-wave2.mjs';
 import { checkBattleBg } from './selfcheck-battle-bg.mjs';
+import { checkHutan, validateHutan } from './selfcheck-hutan.mjs';
 
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -737,7 +738,7 @@ for (const id of SE.Env.list) {
 // hitbox: true = every frame must have one (--hitbox), false = none may (default export), undefined = either (1.0 fixture)
 function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbox) {
   const need = (c, m) => { checks++; if (!c) fail(`${label}: ${m}`); };
-  need(man.format === 'pixel-sprite-atlas' && man.version === 1 && [undefined, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17].includes(man.minorVersion), 'format/version');
+  need(man.format === 'pixel-sprite-atlas' && man.version === 1 && [undefined, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18].includes(man.minorVersion), 'format/version');
   const poses = man.conventions.poses;
   need(poses.every((p) => SE.Poses.POSES[p]), 'unknown pose in conventions');
   need(Object.keys(man.characters).length === nChars, 'character count');
@@ -901,13 +902,16 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
   // are icons and nothing of 1.16. 1.17 (--battle-bg): the battle backdrop, which wins over both
   const W2 = 'village' in man || 'npcs' in man || Object.keys(man.icons || {}).some((g) => SE.Icons.named.includes(g));
   const BG = 'battleBg' in man;
-  need((man.minorVersion === 17) === BG && BG === (typeof man.conventions.battleBg === 'string'), `minorVersion ${man.minorVersion} with${BG ? '' : 'out'} battleBg (1.17, battleBg and conventions.battleBg come together)`);
+  // 1.18 (--godot --hutan): the chapter 1 kit, which wins over all of them
+  const HUT = obj(man.env) && man.env.hutan !== undefined;
+  validateHutan(man, need, pngSize, SE);
+  need((man.minorVersion === 17) === (BG && !HUT) && BG === (typeof man.conventions.battleBg === 'string'), `minorVersion ${man.minorVersion} with${BG ? '' : 'out'} battleBg (1.17, battleBg and conventions.battleBg come together)`);
   if (BG) {
     const b = man.battleBg, bd = obj(b) && typeof b.sheet === 'string' && pngSize(b.sheet);
     need(obj(b) && b.id === SE.BattleBg.id && b.sheet === `battle-${b.id}.png` && b.w === 480 && b.h === 270 && b.floorY === SE.BattleBg.floorY && bd && bd.w === b.w && bd.h === b.h, 'battleBg: id, sheet, size or floorY');
   }
-  need((man.minorVersion === 16) === (W2 && !BG), `minorVersion ${man.minorVersion} with${W2 ? '' : 'out'} a wave 2 icon group or the village (1.16 exactly then)`);
-  need((man.minorVersion === 15) === ('icons' in man && !W2 && !BG), `minorVersion ${man.minorVersion} with${'icons' in man ? '' : 'out'} icons (1.15 exactly when --icons)`);
+  need((man.minorVersion === 16) === (W2 && !BG && !HUT), `minorVersion ${man.minorVersion} with${W2 ? '' : 'out'} a wave 2 icon group or the village (1.16 exactly then)`);
+  need((man.minorVersion === 15) === ('icons' in man && !W2 && !BG && !HUT), `minorVersion ${man.minorVersion} with${'icons' in man ? '' : 'out'} icons (1.15 exactly when --icons)`);
   need(('village' in man) === ('npcs' in man) && ('village' in man) === (typeof man.conventions.village === 'string'), 'village, npcs and conventions.village come together');
   if (obj(man.village) && obj(man.npcs)) {
     const v = man.village, vd = pngSize(v.sheet), S = obj(v.spots) ? v.spots : {};
@@ -2334,6 +2338,9 @@ const WAVE2 = checkWave2({ SE, HERE, need: (c, m) => { checks++; if (!c) fail(m)
 const BATTLEBG = checkBattleBg({ SE, HERE, need: (c, m) => { checks++; if (!c) fail(m); }, buildAll, loadChars, parseVfx, parseIcons,
   vErrors: (man, size, n) => { capture = []; try { validateManifest(man, size, 'mutant', n, false); } catch (e) { capture.push('CRASH ' + e.message); } const E = capture; capture = null; return E; } });
 
+const HUTAN = checkHutan({ SE, HERE, need: (c, m) => { checks++; if (!c) fail(m); }, buildAll, loadChars, parseVfx,
+  vErrors: (man, size, n) => { capture = []; try { validateManifest(man, size, 'mutant', n, false); } catch (e) { capture.push('CRASH ' + e.message); } const E = capture; capture = null; return E; } });
+
 const outDir = path.join(HERE, 'export'), mf = path.join(outDir, 'manifest.json');
 let disk = 'not present (run export-sheet.mjs)';
 if (fs.existsSync(mf)) {
@@ -2366,6 +2373,7 @@ console.log(`  map foe bodies (1.14, --body): ${BODYCHECK.foes} map foes and a b
 console.log(`  ELYVANE wave 2 (GDD v0.5 6c): ${ELYVANE.variants} variant sheets (${ELYVANE.frames} frames) + Panah Api / Panah Es (the fire / ice arrows) = the GDD's 15, each its base's frames in the GDD's colour, named only; Lindungi icon (--icons, 1.15); ${ELYVANE.effects} new effects (pilar-cahaya rises from the ground, sinar-turun comes down from above) for the cahaya / kebangkitan presets; ${ELYVANE.mutations} mutations each caught`);
 console.log(`  ELYVANE wave 2 (1.16): ${WAVE2.icons} icons with the game's ids (12 weapons, 12 armours, 5 accessories, 48 nodes, fireball, arrow, plus), the closest pair ${WAVE2.closest[1]} ${WAVE2.closest[0]} px apart; Desa Watu backdrop 480x270 and ${SE.Village.NPCS.length} villagers (${WAVE2.npcFrames} idle frames); named only; ${WAVE2.mutations} mutations each caught`);
 console.log(`  battle backdrop (1.17, --battle-bg): ${SE.BattleBg.id} 480x270, ${BATTLEBG.colors} colours, floor ${BATTLEBG.floor} and wall ${BATTLEBG.wall} in luminance (0-255); the dark foes\' outlines differ from it by ${BATTLEBG.contrast}; ${BATTLEBG.mutations} mutations each caught`);
+console.log(`  Hutan Tepi (1.18, --godot --hutan): ${HUTAN.tiles} tiles and ${HUTAN.objects} objects by the game's names (${HUTAN.items} items, ${HUTAN.frames} frames, sheet ${HUTAN.sheet}): ground opaque, props on their feet, path and river edges joined, cliff faces aligned, the river moving and its banks still; ${HUTAN.mutations} mutations each caught`);
 console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.0'))}, 1.1 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.1.json') || f.includes('1.1 rect'))}, 1.2 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.2') || f.includes('1.2 rect'))}, 1.3 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.3') || f.includes('1.3 rect'))}, 1.4 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.4') || f.includes('1.4 rect'))}, 1.5 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.5'))}, 1.6 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.6'))}, 1.7 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.7'))}, 1.8 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.8'))}, 1.9 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.9'))}, 1.11 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.11'))}, 1.12 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.12'))}, 1.13 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.13'))}, 1.14 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.14'))}, 1.15 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.15'))}, --hitbox valid=${!fails.some((f) => f.startsWith('manifest --hitbox'))} (default is ${(hitboxRatio * 100).toFixed(0)}% of its size), disk ${disk}`);
 console.log(`  checks: ${checks}, failed: ${fails.length}, time ${ms} ms`);
 console.log(fails.length ? 'RESULT: FAIL' : 'RESULT: PASS');
