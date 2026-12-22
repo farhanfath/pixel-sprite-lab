@@ -96,6 +96,12 @@ jobs:
           ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --godot --hutan --ambient --vfx none --out badamb
           test ! -e badamb
           node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --godot --hutan --lights --vfx none --out noamb && grep -q '"minorVersion": 20' noamb/manifest.json && test ! -e noamb/ambient.png && ! grep -q '"fallen_log"' noamb/manifest.json
+      - name: skill CLI exports the ELYVANE chapter 1 villagers and Si Belang (1.22, --npcs)
+        run: |
+          cd "$RUNNER_TEMP"
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --npcs --vfx none --out vil
+          test -s vil/villagers-32x48/tole.png && test -s vil/villagers-24x32/mbah-darmo.png && test -s vil/animals/si-belang.png
+          grep -q '"minorVersion": 22' vil/manifest.json && grep -q '"nyi-laras"' vil/manifest.json && grep -q '"walk_up"' vil/manifest.json && grep -q '"si-belang"' vil/manifest.json
       - name: skill CLI exports the ELYVANE chapter 1 map walks Jamur and Babi (1.19, --map-foes chapter1)
         run: |
           cd "$RUNNER_TEMP"

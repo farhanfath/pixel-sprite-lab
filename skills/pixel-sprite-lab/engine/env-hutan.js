@@ -813,6 +813,70 @@
     });
   });
 
+  /* ---------- 1.22 (--npcs): Si Belang, Tole's goat (GDD chapter 1, section 6: "baru (kecil)") ----------
+     24x24, white with dark patches ("belang"), short back-curved horns, a beard. Four directions like a villager; frames 0-1 idle
+     (the jaw chews: the beard dips), 2-5 walk (a stride, then a passing step with one pair of feet lifted). */
+  function goat(cv, dir, f) {
+    cv.def('goat', '#ece6d6').def('patch', '#4a3a40').def('horn', '#b9a27a').def('hoofG', '#3a2c30');
+    var walk = f >= 2, k = f - 2, bob = walk && k % 2 ? -1 : 0, chew = f === 1 ? 1 : 0;
+    var la = walk ? [1, 0, -1, 0][k] : 0, lift = walk ? [0, 1, 0, 2][k] : 0, ear = walk && k === 2 ? -1 : 0;  // front and back: an ear flick tells walk frame 2 from 0
+    shadow(cv, 12, 22, 7, 1.4);
+    if (dir === 'left' || dir === 'right') {
+      var s = dir === 'left' ? -1 : 1, X = function (x) { return 12 + s * (x - 12); };
+      var legs = cv.mask();
+      [[7, -la, 1], [9, la, 2], [15, la, 2], [17, -la, 1]].forEach(function (l) { legs.rect(X(l[0]) + l[1] - (s < 0 ? 1 : 0), 17 + bob, 1, (lift === l[2] ? 4 : 5) - bob); });
+      cv.commit(legs, 'goat', { lv: 2 });
+      [[7, -la, 1], [9, la, 2], [15, la, 2], [17, -la, 1]].forEach(function (l) { if (lift !== l[2]) cv.dot(X(l[0]) + l[1] - (s < 0 ? 1 : 0), 21, 'hoofG', 2); });
+      var tail = cv.mask().seg(X(5), 12 + bob, X(4), 9 + bob, 1); cv.commit(tail, 'goat', { hi: 'tl', sh: 'br' });
+      var b = cv.mask().ell(X(11.5), 14 + bob, 6.5, 3.8); cv.commit(b, 'goat', { hi: 'tl', sh: 'br' });
+      [[X(9), 13 + bob, 2.2, 1.6], [X(14), 15 + bob, 1.8, 1.4]].forEach(function (p) { var m = cv.mask().ell(p[0], p[1], p[2], p[3]); cv.commit(m, 'patch', { lv: 2, over: true, cast: false }); });
+      var nk = cv.mask().poly([[X(15), 11 + bob], [X(17), 7 + bob], [X(19), 8 + bob], [X(18), 13 + bob]]); cv.commit(nk, 'goat', { hi: 'tl', sh: 'br' });
+      var hd = cv.mask().ell(X(18.5), 7 + bob, 2.6, 2.2).ell(X(20.5), 8.5 + bob, 1.6, 1.3); cv.commit(hd, 'goat', { hi: 'tl', sh: 'br' });
+      var hn = cv.mask().seg(X(17.5), 5 + bob, X(16), 3 + bob, 1).seg(X(16), 3 + bob, X(15), 4 + bob, 1); cv.commit(hn, 'horn', { hi: 'tl', sh: 'br' });
+      cv.dot(X(16.5), 7 + bob, 'patch', 2); cv.dot(X(15.5), 7 + bob, 'patch', 2);  // ear
+      cv.dot(X(19), 7 + bob, 'dark', 1); cv.dot(X(21.5), 8 + bob, 'patch', 2);
+      cv.dot(X(20), 10 + bob + chew, 'goat', 3); cv.dot(X(20), 11 + bob + chew, 'goat', 2);  // beard
+      return;
+    }
+    var up = dir === 'up', legs2 = cv.mask();
+    [[9, 1, 0], [15, 2, 0], [10, 2, 1], [14, 1, 1]].forEach(function (l) { legs2.rect(l[0] - (l[2] ? 0 : 0.5), 17 + bob - l[2], 2, (lift === l[1] ? 4 : 5) - bob); });
+    cv.commit(legs2, 'goat', { lv: 2 });
+    [[9, 1], [15, 2]].forEach(function (l) { if (lift !== l[1]) cv.dot(l[0] - 0.5, 21, 'hoofG', 2), cv.dot(l[0] + 0.5, 21, 'hoofG', 2); });
+    var bd = cv.mask().ell(12, (up ? 14 : 15.5) + bob, 5.5, up ? 4.4 : 3.6); cv.commit(bd, 'goat', { hi: 'tl', sh: 'br' });
+    var pt = cv.mask().ell(up ? 10 : 14, (up ? 13 : 15) + bob, 2, 1.6); cv.commit(pt, 'patch', { lv: 2, over: true, cast: false });
+    if (up) {
+      var hb = cv.mask().ell(12, 8 + bob, 2.6, 2.2); cv.commit(hb, 'goat', { hi: 'tl', sh: 'br' });
+      var tl = cv.mask().seg(12, 11 + bob, 12, (f === 1 ? 8 : 9) + bob, 1); cv.commit(tl, 'goat', { hi: 'tl', sh: 'br', over: true });
+      [[9, 7], [15, 7]].forEach(function (e) { cv.dot(e[0], e[1] + bob + ear, 'patch', 2); });
+      var hn2 = cv.mask().seg(10.5, 6 + bob, 10, 4 + bob, 1).seg(13.5, 6 + bob, 14, 4 + bob, 1); cv.commit(hn2, 'horn', { hi: 'tl', sh: 'br' });
+      return;
+    }
+    var hf = cv.mask().ell(12, 10 + bob, 3.4, 3.2).rrect(10.5, 11 + bob, 3, 3, 1); cv.commit(hf, 'goat', { hi: 'tl', sh: 'br' });
+    var hn3 = cv.mask().seg(10.5, 7.5 + bob, 9.5, 5 + bob, 1).seg(13.5, 7.5 + bob, 14.5, 5 + bob, 1); cv.commit(hn3, 'horn', { hi: 'tl', sh: 'br' });
+    [[8, 10], [16, 10]].forEach(function (e) { cv.dot(e[0], e[1] + bob + ear, 'patch', 2); });  // ears out to the sides
+    cv.dot(10.5, 10 + bob, 'dark', 1); cv.dot(13.5, 10 + bob, 'dark', 1); cv.dot(12, 13 + bob, 'patch', 2);
+    cv.dot(12, 14 + bob + chew, 'goat', 3); cv.dot(12, 15 + bob + chew, 'goat', 2);
+  }
+  // the chapter 1 villagers (GDD chapter 1, section 6), from the existing character parts; role = their job in the story. A child
+  // (Tole) is drawn with the small body in the large frame, so he stands two thirds as tall as the grown-ups
+  var VILLAGERS = [
+    { role: 'kepala desa', preset: { id: 'mbah-darmo', name: 'Mbah Darmo', accent: '#d9b552', skin: 'sawo', eye: 'cokelat', hair: { style: 'buzz', color: '#d9d4c8' },
+      top: { style: 'batik', color: '#5a3a2a', color2: '#b08a4a' }, bottom: { style: 'longskirt', color: '#3e4a5e' }, shoes: { style: 'flats', color: '#3a2620' },
+      acc: ['udeng', 'roundGlasses'], colors: { hat: '#3a2a30', frame: '#8a7a60' }, smile: true } },
+    { role: 'tukang kayu', preset: { id: 'pak-wiryo', name: 'Pak Wiryo', accent: '#b0713f', skin: 'cokelat', eye: 'hitam', hair: { style: 'crop', color: 'hitam' },
+      top: { style: 'kemeja', color: '#6f7f52' }, bottom: { style: 'cargo', color: '#5a4a3a' }, shoes: { style: 'boots', color: '#4a3426' }, acc: ['sling'], colors: { bag: '#8a5a36' } } },
+    { role: 'pemburu', cls: 'hunter', preset: { id: 'nyi-laras', name: 'Nyi Laras', accent: '#5f8f3a', skin: 'sawo', eye: 'hitam', hair: { style: 'ponytail', color: 'hitam' },
+      top: { style: 'vest', color: '#5f6e3a', shirt: '#d9c9a0' }, bottom: { style: 'slacks', color: '#4a3a2a' }, shoes: { style: 'boots', color: '#3a2a20' },
+      acc: ['scarf'], colors: { scarf: '#a0453a' }, lashes: true } },
+    { role: 'anak desa', child: true, preset: { id: 'tole', name: 'Tole', accent: '#d8483c', skin: 'cokelat', eye: 'hitam', hair: { style: 'textured', color: 'hitam' },
+      top: { style: 'tee', color: '#d8483c' }, bottom: { style: 'shorts', color: '#37507e' }, shoes: { style: 'flats', color: '#6a4a34' }, smile: true, blush: true } }
+  ];
+  var V22 = {};
+  ['down', 'up', 'left', 'right'].forEach(function (d) {
+    ITEMS['hutan_npc_belang_' + d] = { since: 22, kind: 'prop', pad: 0, w: 24, h: 24, anchor: { x: 12, y: 22 }, name: 'Si Belang (' + d + ')', frames: 6, ms: [420, 420, 140, 140, 140, 140], loop: true, draw: function (cv, f) { goat(cv, d, f); } };
+    V22['hutan_npc_belang_' + d] = 1;
+  });
+
   /* Satu layar contoh 30x17 tile (480x270) untuk galeri dan bukti: desa di barat, jalan, sungai dengan jembatan rusak, tebing dengan
      tangga di utara, hutan di timur -> { cols, rows, ground: [{ id, col, row }], props: [{ id, col, row }] } (row = baris anchor) */
   function sampleMap() {
@@ -854,5 +918,5 @@
 
   // list (the 1.18 atlas, --env hutan) leaves out the 1.20 and 1.21 items; --lights and --ambient pack them too
   SE.Env.addKit('hutan', { name: 'Hutan Tepi', mats: mats, items: ITEMS, list: Object.keys(ITEMS).filter(function (id) { return !V20[id] && !V21[id] && !ITEMS[id].since; }) });
-  SE.EnvHutan = { TILES: TILES, OBJECTS: OBJECTS, NAMES: NAMES, nbOf: nbOf, sampleMap: sampleMap, place: place, V20: Object.keys(V20), V21: Object.keys(V21), AMBIENT: AMB };
+  SE.EnvHutan = { TILES: TILES, OBJECTS: OBJECTS, NAMES: NAMES, nbOf: nbOf, sampleMap: sampleMap, place: place, V20: Object.keys(V20), V21: Object.keys(V21), AMBIENT: AMB, BELANG: Object.keys(V22), VILLAGERS: VILLAGERS };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

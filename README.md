@@ -80,6 +80,9 @@ node skills/pixel-sprite-lab/export-sheet.mjs --godot --hutan --lights --out out
 # ... plus props for density (bench, crates, rocks, fallen log, grass tufts...), the tree fern and mossy trees for the forest, and ambient.png: butterflies, a bird, smoke puffs, a hen and a cat, manifest 1.21
 node skills/pixel-sprite-lab/export-sheet.mjs --godot --hutan --lights --ambient --out out/hutan
 
+# ELYVANE chapter 1 villagers (Mbah Darmo, Pak Wiryo, Nyi Laras, Tole) with idle and walk, and Tole's goat Si Belang, manifest 1.22
+node skills/pixel-sprite-lab/export-sheet.mjs --npcs --out out/villagers
+
 # ELYVANE chapter 1 roamers on the map: Jamur Racun (hops) and Babi Hutan (trots; front and back views), manifest 1.19
 node skills/pixel-sprite-lab/export-sheet.mjs --map-foes chapter1 --godot --out out/chapter1
 
