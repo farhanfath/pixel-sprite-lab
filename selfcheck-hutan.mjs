@@ -44,11 +44,11 @@ export function validateHutan(man, need, pngSize, SE) {
   const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v), own = (o, k) => obj(o) && Object.prototype.hasOwnProperty.call(o, k), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const H = obj(man.env) ? man.env.hutan : undefined, on = H !== undefined;
   const ch1 = !!man.mapFoes && typeof man.mapFoes === 'object' && Object.keys(man.mapFoes).some((id) => SE.MapFoes.chapter1.includes(id));
-  const lit = man.conventions.lights !== undefined, amb = man.conventions.ambient !== undefined;
-  need((man.minorVersion === 21) === amb && amb === ('ambient' in man) && (!amb || (lit && on && typeof man.conventions.ambient === 'string')), `minorVersion ${man.minorVersion} with${amb ? '' : 'out'} conventions.ambient (1.21 exactly with --ambient: manifest.ambient, conventions.ambient, and the lights)`);
+  const lit = man.conventions.lights !== undefined, amb = man.conventions.ambient !== undefined, vil = 'villagers' in man;  // 1.22 (--npcs) wins over all
+  need((man.minorVersion === 21) === (amb && !vil) && amb === ('ambient' in man) && (!amb || (lit && on && typeof man.conventions.ambient === 'string')), `minorVersion ${man.minorVersion} with${amb ? '' : 'out'} conventions.ambient (1.21 exactly with --ambient: manifest.ambient, conventions.ambient, and the lights)`);
   if (amb) validateAmbient(man.ambient, need, pngSize, SE);
-  need((man.minorVersion === 20) === (lit && !amb) && (!lit || (on && typeof man.conventions.lights === 'string')), `minorVersion ${man.minorVersion} with${lit ? '' : 'out'} conventions.lights (1.20 exactly with --lights, which needs env.hutan)`);
-  need((man.minorVersion === 18) === (on && !ch1 && !lit) && on === (typeof man.conventions.hutan === 'string') && (!on || 'godot' in man), `minorVersion ${man.minorVersion} with${on ? '' : 'out'} env.hutan (1.18, env.hutan, conventions.hutan and godot come together)`);
+  need((man.minorVersion === 20) === (lit && !amb && !vil) && (!lit || (on && typeof man.conventions.lights === 'string')), `minorVersion ${man.minorVersion} with${lit ? '' : 'out'} conventions.lights (1.20 exactly with --lights, which needs env.hutan)`);
+  need((man.minorVersion === 18) === (on && !ch1 && !lit && !vil) && on === (typeof man.conventions.hutan === 'string') && (!on || 'godot' in man), `minorVersion ${man.minorVersion} with${on ? '' : 'out'} env.hutan (1.18, env.hutan, conventions.hutan and godot come together)`);
   if (!on) return;
   const dim = obj(H) && typeof H.sheet === 'string' && pngSize(H.sheet), K = SE.Env.kits.hutan;
   need(obj(H) && H.sheet === 'env-hutan-godot.png' && dim && dim.w === H.sheetW && dim.h === H.sheetH && H.tile === 16, 'env.hutan: not an object, or sheet size');
