@@ -839,7 +839,7 @@
       return;
     }
     var up = dir === 'up', legs2 = cv.mask();
-    [[9, 1, 0], [15, 2, 0], [10, 2, 1], [14, 1, 1]].forEach(function (l) { legs2.rect(l[0] - (l[2] ? 0 : 0.5), 17 + bob - l[2], 2, (lift === l[1] ? 4 : 5) - bob + l[2] - l[2]); });
+    [[9, 1, 0], [15, 2, 0], [10, 2, 1], [14, 1, 1]].forEach(function (l) { legs2.rect(l[0] - (l[2] ? 0 : 0.5), 17 + bob - l[2], 2, (lift === l[1] ? 4 : 5) - bob); });
     cv.commit(legs2, 'goat', { lv: 2 });
     [[9, 1], [15, 2]].forEach(function (l) { if (lift !== l[1]) cv.dot(l[0] - 0.5, 21, 'hoofG', 2), cv.dot(l[0] + 0.5, 21, 'hoofG', 2); });
     var bd = cv.mask().ell(12, (up ? 14 : 15.5) + bob, 5.5, up ? 4.4 : 3.6); cv.commit(bd, 'goat', { hi: 'tl', sh: 'br' });
@@ -873,7 +873,7 @@
   ];
   var V22 = {};
   ['down', 'up', 'left', 'right'].forEach(function (d) {
-    ITEMS['hutan_npc_belang_' + d] = { since: 22, kind: 'prop', pad: 0, w: 24, h: 24, anchor: { x: 12, y: 23 }, name: 'Si Belang (' + d + ')', frames: 6, ms: [420, 420, 140, 140, 140, 140], loop: true, draw: function (cv, f) { goat(cv, d, f); } };
+    ITEMS['hutan_npc_belang_' + d] = { since: 22, kind: 'prop', pad: 0, w: 24, h: 24, anchor: { x: 12, y: 22 }, name: 'Si Belang (' + d + ')', frames: 6, ms: [420, 420, 140, 140, 140, 140], loop: true, draw: function (cv, f) { goat(cv, d, f); } };
     V22['hutan_npc_belang_' + d] = 1;
   });
 
