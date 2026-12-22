@@ -282,22 +282,28 @@
     [1, 12].forEach(function (x) { var q = cv.mask().rect(x, 2, 3, 13); cv.commit(q, 'plank', { hi: 'l', sh: 'r' }); cv.dot(x, 2, 'plank', 4); cv.hdots(x, x + 2, 8, 'plank', 2); });
   }
   // jembatan kayu horizontal di atas air: papan melintang, tali di sisi utara dan selatan, tiang di ujung; broken = papan tengah
-  // hilang (sungai terlihat di celah), ujung papan patah bergerigi dengan serat kayu terang, tali putus dan menjuntai
+  // hilang (sungai terlihat di celah), ujung papan patah bergerigi dengan serat kayu terang, tali putus dan menjuntai.
+  // broken 'l' / 'r' = dua sel yang bersama membentuk satu celah lebar: 'l' hanya punya potongan di kiri (celah terus ke tepi
+  // kanan), 'r' hanya di kanan; potongannya 4 px lebih panjang supaya patahan tidak menempel di sambungan sel
   var BROKE_L = [1, 0, 2, 0, 1, 2, 1, 0, 1], BROKE_R = [15, 16, 14, 16, 15, 16, 14, 15, 16];  // ujung patah per baris dek (y 4-12)
   function bridge(cv, part, broken) {
-    var deck = cv.mask().rect(0, 4, 16, 9), i;
-    if (broken) { deck = cv.mask(); for (i = 0; i < 9; i++) deck.rect(0, 4 + i, BROKE_L[i], 1).rect(BROKE_R[i], 4 + i, 16 - BROKE_R[i], 1); }
+    var deck = cv.mask().rect(0, 4, 16, 9), i, lo = [], hi = [], k = broken === true ? 0 : 4;
+    for (i = 0; i < 9; i++) { lo[i] = broken === 'r' ? 0 : BROKE_L[i] + k; hi[i] = broken === 'l' ? 16 : BROKE_R[i] - k; }
+    if (broken) { deck = cv.mask(); for (i = 0; i < 9; i++) deck.rect(0, 4 + i, lo[i], 1).rect(hi[i], 4 + i, 16 - hi[i], 1); }
     cv.commit(deck, 'wood', { lv: 3 });
     for (var x = 0; x < 16; x += 4) { cv.vdots(x, 4, 12, 'wood', 2, true); cv.vdots(x + 1, 4, 12, 'wood', 4, true); }
     cv.hdots(0, 15, 12, 'wood', 1, true);
     if (broken) for (i = 0; i < 9; i++) {  // serat terang di patahan kiri (menghadap cahaya), gelap di kanan; buih di kaki patahan
-      if (BROKE_L[i]) cv.dot(BROKE_L[i] - 1, 4 + i, 'plank', i % 2 ? 3 : 4);
-      if (BROKE_R[i] < 16) cv.dot(BROKE_R[i], 4 + i, 'wood', 1);
-      if (i === 2 || i === 6) { cv.dot(BROKE_L[i], 4 + i, 'foam', 3); cv.dot(BROKE_R[i] - 1, 4 + i, 'foam', 3); }
+      if (lo[i]) cv.dot(lo[i] - 1, 4 + i, 'plank', i % 2 ? 3 : 4);
+      if (hi[i] < 16) cv.dot(hi[i], 4 + i, 'wood', 1);
+      if (i === 2 || i === 6) { if (broken !== 'r') cv.dot(lo[i], 4 + i, 'foam', 3); if (broken !== 'l') cv.dot(hi[i] - 1, 4 + i, 'foam', 3); }
     }
     var rope = cv.mask().rect(0, 3, 16, 1).rect(0, 13, 16, 1);
-    if (broken) rope = cv.mask().rect(0, 3, 1, 1).seg(1, 3, 2, 7, 1).rect(15, 3, 1, 1).seg(14, 3, 13, 6, 1)
-      .rect(0, 13, 2, 1).seg(2, 13, 3, 15, 1).rect(14, 13, 2, 1).seg(13, 13, 13, 15, 1);
+    if (broken) {
+      rope = cv.mask();
+      if (broken !== 'r') rope.rect(0, 3, 1 + k, 1).seg(1 + k, 3, 2 + k, 7, 1).rect(0, 13, 2 + k, 1).seg(2 + k, 13, 3 + k, 15, 1);
+      if (broken !== 'l') rope.rect(15 - k, 3, 1 + k, 1).seg(14 - k, 3, 13 - k, 6, 1).rect(14 - k, 13, 2 + k, 1).seg(13 - k, 13, 13 - k, 15, 1);
+    }
     cv.commit(rope, 'rope', { lv: 3 });
     var posts = [];
     if (part === 'w') posts = [0]; else if (part === 'e') posts = [13];
@@ -780,6 +786,8 @@
   D('stump', { w: 16, h: 16, name: 'Tunggul', footprint: BLOCK1, draw: stump });
   D('rock', { w: 16, h: 16, name: 'Batu', footprint: BLOCK1, draw: function (cv) { rock(cv, false); } });
   D('rock_big', { w: 32, h: 24, name: 'Batu besar', footprint: { w: 2, h: 1 }, draw: function (cv) { rock(cv, true); } });
+  D('bridge_broken_l', { w: 16, h: 16, name: 'Jembatan rusak (kiri celah lebar)', footprint: BLOCK1, draw: function (cv) { bridge(cv, 'mid', 'l'); } });
+  D('bridge_broken_r', { w: 16, h: 16, name: 'Jembatan rusak (kanan celah lebar)', footprint: BLOCK1, draw: function (cv) { bridge(cv, 'mid', 'r'); } });
   D('rock_mossy', { w: 16, h: 16, name: 'Batu berlumut', footprint: BLOCK1, draw: rockMossy });
   D('rock_standing', { w: 16, h: 24, name: 'Batu tegak berlumut', footprint: BLOCK1, draw: rockStanding });
   D('mushrooms', { w: 16, h: 16, name: 'Jamur liar', footprint: null, draw: mushrooms });

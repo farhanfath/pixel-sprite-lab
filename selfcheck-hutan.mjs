@@ -31,7 +31,7 @@ const PROPS = { tree_rindang: [64, 88, 1, 1], tree_cemara: [40, 80, 1, 1], tree_
   papan_posted: [32, 32, 2, 1], segel_gua_sealed: [48, 48, 3, 1], segel_gua_lit: [48, 48, 3, 1], lumut_glow: [16, 16],
   // 1.21 (--ambient): props for density
   bench: [32, 16, 2, 1], crate: [16, 16, 1, 1], barrel: [16, 24, 1, 1], pot: [16, 16, 1, 1], woodpile: [32, 16, 2, 1], stump: [16, 16, 1, 1], rock: [16, 16, 1, 1],
-  rock_big: [32, 24, 2, 1], rock_mossy: [16, 16, 1, 1], rock_standing: [16, 24, 1, 1], mushrooms: [16, 16], fallen_log: [48, 16, 3, 1], flowerbed: [32, 32, 2, 2], stepping_stones: [16, 16], grass_tuft: [16, 16], wildflowers: [16, 16],
+  rock_big: [32, 24, 2, 1], rock_mossy: [16, 16, 1, 1], rock_standing: [16, 24, 1, 1], bridge_broken_l: [16, 16, 1, 1], bridge_broken_r: [16, 16, 1, 1], mushrooms: [16, 16], fallen_log: [48, 16, 3, 1], flowerbed: [32, 32, 2, 2], stepping_stones: [16, 16], grass_tuft: [16, 16], wildflowers: [16, 16],
   tree_pakis: [64, 88, 1, 1], tree_pakis_mossy: [64, 88, 1, 1], tree_rindang_mossy: [64, 88, 1, 1], tree_cemara_mossy: [40, 80, 1, 1] };
 const OBJECTS = { thorn_bush: { closed: 'thorn_bush_closed', cut: 'thorn_bush_cut' }, bridge_mid: { intact: 'bridge_mid', broken: 'bridge_mid_broken' } };
 // 1.20 (--godot --hutan --lights): the light props and the chapter 1 objects, agreed in jawaban-kontrak-ambien-spritelab.md
@@ -39,7 +39,7 @@ export const LIGHT_TILES = ['street_lamp', 'torch', 'campfire', 'batu_ukir_dim',
 const OBJECTS20 = { batu_ukir: { dim: 'batu_ukir_dim', lit: 'batu_ukir_lit' }, papan: { blank: 'papan_blank', posted: 'papan_posted' }, segel_gua: { sealed: 'segel_gua_sealed', lit: 'segel_gua_lit' }, lumut: { glow: 'lumut_glow' } };
 const FIRE = ['torch', 'campfire'];
 // 1.21 (--godot --hutan --lights --ambient): props for density in env.hutan, and manifest.ambient (ambient.png)
-export const AMB_TILES = ['bench', 'crate', 'barrel', 'pot', 'woodpile', 'stump', 'rock', 'rock_big', 'rock_mossy', 'rock_standing', 'mushrooms', 'fallen_log', 'flowerbed', 'stepping_stones', 'grass_tuft', 'wildflowers', 'tree_pakis', 'tree_pakis_mossy', 'tree_rindang_mossy', 'tree_cemara_mossy'];
+export const AMB_TILES = ['bench', 'crate', 'barrel', 'pot', 'woodpile', 'stump', 'rock', 'rock_big', 'rock_mossy', 'rock_standing', 'bridge_broken_l', 'bridge_broken_r', 'mushrooms', 'fallen_log', 'flowerbed', 'stepping_stones', 'grass_tuft', 'wildflowers', 'tree_pakis', 'tree_pakis_mossy', 'tree_rindang_mossy', 'tree_cemara_mossy'];
 const SPRITES = { smoke_puff: 1, smoke_puff_s: 1, smoke_puff_l: 1, butterfly_pink: 2, butterfly_gold: 2, butterfly_blue: 2, bird: 2 }, CRITTERS = ['chicken', 'cat'];
 
 // the env.hutan block of a manifest (called by validateManifest for every manifest): 1.18 exactly when it is there
