@@ -333,7 +333,7 @@ Sizes follow the portfolio village (butterfly 9x7 at 110 ms, grass tuft at 420 m
   - `tole` (anak desa: a red tee and shorts).
 - Each size is shaped like a character's: sheet `villagers-<WxH>/<id>.png`, `frameW`, `frameH`, `anchor`, and only the poses idle and walk. The rows are `idle_down|up|left|right`, then `walk_down|up|left|right`, with looping animations of the same names.
 - Tole is a child. His 32x48 frames hold the 24x32 body on the same foot anchor, so he stands about two thirds as tall as the grown-ups.
-- `manifest.animals["si-belang"]`: Tole's goat, 24x24, anchor (12, 23), sheet `animals/si-belang.png`. It has the same eight animations: idle in 2 frames x 420 ms (chewing, a tail flick) and walk in 4 frames x 140 ms.
+- `manifest.animals["si-belang"]`: Tole's goat, 24x24, anchor (12, 22) on its hooves' last row, sheet `animals/si-belang.png`. It has the same eight animations: idle in 2 frames x 420 ms (chewing, a tail flick) and walk in 4 frames x 140 ms.
 
 `--village` (1.16) and its `npcs` are unchanged beside it. Each frame is the character's render (Tole's large frames excepted), and each goat frame is its item's render.
 

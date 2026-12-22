@@ -37,7 +37,7 @@ export function validateVillagers(man, need, pngSize, SE) {
   }
   const G = obj(man.animals) ? man.animals['si-belang'] : null, gd = obj(G) && pngSize(G.sheet), GA = obj(G) && obj(G.animations) ? G.animations : {};
   need(obj(man.animals) && Object.keys(man.animals).join() === 'si-belang' && obj(G) && G.name === 'Si Belang' && G.sheet === 'animals/si-belang.png' && gd && gd.w === G.sheetW && gd.h === G.sheetH
-    && G.frameW === 24 && G.frameH === 24 && same(G.anchor, { x: 12, y: 23 }) && Object.keys(GA).join() === names.join(), 'animals: exactly si-belang, 24x24, its sheet, anchor or animation names');
+    && G.frameW === 24 && G.frameH === 24 && same(G.anchor, { x: 12, y: 22 }) && Object.keys(GA).join() === names.join(), 'animals: exactly si-belang, 24x24, its sheet, anchor or animation names');
   if (!obj(G)) return;
   names.forEach((n, row) => {
     const a = GA[n], [pose, dir] = n.split('_'), ms = pose === 'idle' ? [420, 420] : [140, 140, 140, 140];
@@ -74,6 +74,8 @@ export function checkVillagers(T) {
     const from = n.startsWith('walk') ? 2 : 0;
     a.frames.forEach((f, i) => need(cut(gimg, f).equals(Buffer.from(SE.Env.render(a.item, from + i).data)), `si-belang ${n} frame ${i} is not its item`));
     need(new Set(a.frames.map((f) => cut(gimg, f).toString('base64'))).size === a.frames.length, `si-belang ${n}: two frames the same`);
+    // it stands on its anchor: the hooves' last opaque row is anchor.y, as every other sprite's feet (the CTO found it 1 px above)
+    a.frames.forEach((f, i) => { const r = rows(cut(gimg, f), f.w, f.h); need(r.bot === G.anchor.y, `si-belang ${n} frame ${i}: hooves end on row ${r.bot}, anchor ${G.anchor.y}`); });
   }
   // --village beside --npcs: its block and files as without --npcs
   const VL = buildAll([], none, undefined, null, null, null, null, null, false, false, false, null, true), VN = build([], true);

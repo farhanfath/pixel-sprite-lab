@@ -385,7 +385,7 @@ function buildBelang() {
     animations[`${pose}_${d}`] = { item: id, loop: true, frames };
     row++;
   }
-  return { image: img, frameW: 24, frameH: 24, anchor: { x: 12, y: 23 }, animations };
+  return { image: img, frameW: 24, frameH: 24, anchor: { x: 12, y: 22 }, animations };  // the hooves' last row
 }
 function buildAmbient() {
   const K = envKit('hutan'), A = SE.EnvHutan.AMBIENT, e = buildEnv('hutan', Object.values(A));
