@@ -67,7 +67,7 @@ const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] 
   --lights  with --godot --hutan, opt-in (1.20): adds street_lamp, torch and campfire, the chapter 1 objects batu_ukir (dim, lit), papan
            (blank, posted), segel_gua (sealed, lit) and lumut (glow), and on every tile and state that shines: lights, panes, smoke, flicker.
   --ambient  with --godot --hutan --lights, opt-in (1.21): adds props for density to env.hutan (bench, crate, barrel, pot, woodpile, stump,
-           rock, rock_big, mushrooms, fallen_log, flowerbed, stepping_stones, grass_tuft (3 frames), wildflowers), the forest trees tree_pakis
+           rock, rock_big, rock_mossy, rock_standing, bridge_broken_l, bridge_broken_r, mushrooms, fallen_log, flowerbed, stepping_stones, grass_tuft (3 frames), wildflowers), the forest trees tree_pakis
            (tree fern) and the mossy tree_pakis_mossy, tree_rindang_mossy, tree_cemara_mossy, and ambient.png +
            manifest.ambient: sprites smoke_puff_s|smoke_puff|smoke_puff_l, butterfly_pink|gold|blue, bird; critters chicken and cat (idle and walk, left and right).
   --npcs  ELYVANE chapter 1 villagers, opt-in (1.22): villagers-<WxH>/<id>.png + manifest.villagers: ${SE.EnvHutan.VILLAGERS.map((v) => v.preset.id).join(', ')}

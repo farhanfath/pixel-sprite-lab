@@ -281,16 +281,29 @@
     var rails = cv.mask().rect(0, 5, 16, 2).rect(0, 10, 16, 2); cv.commit(rails, 'plank', { hi: 'top', sh: 'b' });
     [1, 12].forEach(function (x) { var q = cv.mask().rect(x, 2, 3, 13); cv.commit(q, 'plank', { hi: 'l', sh: 'r' }); cv.dot(x, 2, 'plank', 4); cv.hdots(x, x + 2, 8, 'plank', 2); });
   }
-  // jembatan kayu horizontal di atas air: papan melintang, tali di sisi utara dan selatan, tiang di ujung; broken = papan bolong
+  // jembatan kayu horizontal di atas air: papan melintang, tali di sisi utara dan selatan, tiang di ujung; broken = papan tengah
+  // hilang (sungai terlihat di celah), ujung papan patah bergerigi dengan serat kayu terang, tali putus dan menjuntai.
+  // broken 'l' / 'r' = dua sel yang bersama membentuk satu celah lebar: 'l' hanya punya potongan di kiri (celah terus ke tepi
+  // kanan), 'r' hanya di kanan; potongannya 4 px lebih panjang supaya patahan tidak menempel di sambungan sel
+  var BROKE_L = [1, 0, 2, 0, 1, 2, 1, 0, 1], BROKE_R = [15, 16, 14, 16, 15, 16, 14, 15, 16];  // ujung patah per baris dek (y 4-12)
   function bridge(cv, part, broken) {
-    var deck = cv.mask().rect(0, 4, 16, 9);
-    if (broken) deck.cut().rect(4, 4, 8, 9).add().rect(5, 4, 2, 3).rect(10, 10, 2, 3);
+    var deck = cv.mask().rect(0, 4, 16, 9), i, lo = [], hi = [], k = broken === true ? 0 : 4;
+    for (i = 0; i < 9; i++) { lo[i] = broken === 'r' ? 0 : BROKE_L[i] + k; hi[i] = broken === 'l' ? 16 : BROKE_R[i] - k; }
+    if (broken) { deck = cv.mask(); for (i = 0; i < 9; i++) deck.rect(0, 4 + i, lo[i], 1).rect(hi[i], 4 + i, 16 - hi[i], 1); }
     cv.commit(deck, 'wood', { lv: 3 });
-    for (var x = 0; x < 16; x += 4) if (!broken || x < 4 || x >= 12) { cv.vdots(x, 4, 12, 'wood', 2, true); cv.vdots(x + 1, 4, 12, 'wood', 4, true); }
+    for (var x = 0; x < 16; x += 4) { cv.vdots(x, 4, 12, 'wood', 2, true); cv.vdots(x + 1, 4, 12, 'wood', 4, true); }
     cv.hdots(0, 15, 12, 'wood', 1, true);
-    if (broken) { cv.dot(5, 7, 'wood', 1); cv.dot(11, 9, 'wood', 1); }
+    if (broken) for (i = 0; i < 9; i++) {  // serat terang di patahan kiri (menghadap cahaya), gelap di kanan; buih di kaki patahan
+      if (lo[i]) cv.dot(lo[i] - 1, 4 + i, 'plank', i % 2 ? 3 : 4);
+      if (hi[i] < 16) cv.dot(hi[i], 4 + i, 'wood', 1);
+      if (i === 2 || i === 6) { if (broken !== 'r') cv.dot(lo[i], 4 + i, 'foam', 3); if (broken !== 'l') cv.dot(hi[i] - 1, 4 + i, 'foam', 3); }
+    }
     var rope = cv.mask().rect(0, 3, 16, 1).rect(0, 13, 16, 1);
-    if (broken) rope.cut().rect(6, 13, 5, 1);
+    if (broken) {
+      rope = cv.mask();
+      if (broken !== 'r') rope.rect(0, 3, 1 + k, 1).seg(1 + k, 3, 2 + k, 7, 1).rect(0, 13, 2 + k, 1).seg(2 + k, 13, 3 + k, 15, 1);
+      if (broken !== 'l') rope.rect(15 - k, 3, 1 + k, 1).seg(14 - k, 3, 13 - k, 6, 1).rect(14 - k, 13, 2 + k, 1).seg(13 - k, 13, 13 - k, 15, 1);
+    }
     cv.commit(rope, 'rope', { lv: 3 });
     var posts = [];
     if (part === 'w') posts = [0]; else if (part === 'e') posts = [13];
@@ -652,6 +665,28 @@
     if (big) { blob(cv, [[9, 7, 4, 2], [16, 8.5, 3, 1.5]], 'moss', { hi: 'top', sh: 'b', over: true }); cv.hdots(20, 26, 17, 'rock', 2, true); }
     else { cv.dot(5, 7, 'moss', 3, true); cv.dot(6, 6, 'moss', 4, true); cv.dot(7, 7, 'moss', 3, true); }
   }
+  // 1.21 (chapter 1 PR 5): batu hutan lembap untuk sel "o" di dekat Batu Ukir. rock_mossy: bongkah bulat setinggi satu sel dengan
+  // topi lumut yang menetes ke sisi; rock_standing: batu tegak polos sebahan Batu Ukir, lumut di puncak dan di kaki kirinya
+  function rockMossy(cv) {
+    shadow(cv, 8.5, 14, 7.5, 1.6);
+    blob(cv, [[8, 9, 7, 5.8], [5, 7, 4, 3.8], [11, 7.5, 4, 3.4]], 'rock', { hi: 'tl', sh: 'br', deep: true });
+    cv.commit(cv.mask().ell(7, 6.5, 4.5, 2.2), 'rock', { lv: 4, over: true });
+    cv.commit(cv.mask().seg(10, 10, 11, 13, 1), 'rock', { lv: 1, over: true });
+    for (var x = 3; x <= 13; x++) cv.dot(x, 14, 'rock', 1, true);
+    blob(cv, [[7.5, 4.6, 5.6, 2.6], [3.6, 7, 2.4, 2.6], [12, 5.6, 2.6, 1.8]], 'moss', { hi: 'top', sh: 'b', over: true });
+    [[2, 9], [3, 10], [3, 11], [9, 7], [10, 8], [13, 8]].forEach(function (p) { cv.dot(p[0], p[1], 'moss', 2, true); });
+    cv.dot(6, 3, 'moss', 4, true); cv.dot(7, 3, 'moss', 4, true); cv.dot(9, 3, 'moss', 4, true);
+  }
+  function rockStanding(cv) {
+    shadow(cv, 8.5, 22, 6.5, 1.5);
+    blob(cv, [[8, 17.5, 6, 4.6], [7.6, 12, 4.8, 5.2], [7, 6.5, 3.6, 3.6], [6.6, 3.6, 2.2, 1.8]], 'rock', { hi: 'tl', sh: 'br', deep: true });
+    cv.hdots(4, 6, 11, 'rock', 2, true); cv.hdots(9, 11, 16, 'rock', 2, true);
+    cv.commit(cv.mask().seg(10, 7, 9, 12, 1), 'rock', { lv: 1, over: true });
+    cv.hdots(3, 13, 21, 'rock', 1, true);
+    blob(cv, [[6.6, 3.4, 2.8, 1.6], [9, 5, 2, 1.2]], 'moss', { hi: 'top', sh: 'b', over: true });
+    blob(cv, [[4, 19, 2.2, 2.4], [6, 21, 2.4, 1.2]], 'moss', { hi: 'top', sh: 'b', over: true });
+    cv.dot(3, 15, 'moss', 2, true); cv.dot(6, 3, 'moss', 4, true);
+  }
   function mushrooms(cv) {
     [[4, 14, 4], [9, 13, 6], [13, 15, 3]].forEach(function (m) {
       var st = cv.mask().rect(m[0] - 1, m[1] - m[2] + 2, 2, m[2] - 1); cv.commit(st, 'flower', { hi: 'l', sh: 'r' });
@@ -751,6 +786,10 @@
   D('stump', { w: 16, h: 16, name: 'Tunggul', footprint: BLOCK1, draw: stump });
   D('rock', { w: 16, h: 16, name: 'Batu', footprint: BLOCK1, draw: function (cv) { rock(cv, false); } });
   D('rock_big', { w: 32, h: 24, name: 'Batu besar', footprint: { w: 2, h: 1 }, draw: function (cv) { rock(cv, true); } });
+  D('bridge_broken_l', { w: 16, h: 16, name: 'Jembatan rusak (kiri celah lebar)', footprint: BLOCK1, draw: function (cv) { bridge(cv, 'mid', 'l'); } });
+  D('bridge_broken_r', { w: 16, h: 16, name: 'Jembatan rusak (kanan celah lebar)', footprint: BLOCK1, draw: function (cv) { bridge(cv, 'mid', 'r'); } });
+  D('rock_mossy', { w: 16, h: 16, name: 'Batu berlumut', footprint: BLOCK1, draw: rockMossy });
+  D('rock_standing', { w: 16, h: 24, name: 'Batu tegak berlumut', footprint: BLOCK1, draw: rockStanding });
   D('mushrooms', { w: 16, h: 16, name: 'Jamur liar', footprint: null, draw: mushrooms });
   D('fallen_log', { w: 48, h: 16, name: 'Kayu tumbang', footprint: { w: 3, h: 1 }, draw: fallenLog });
   D('flowerbed', { w: 32, h: 32, name: 'Petak bunga', footprint: { w: 2, h: 2 }, draw: flowerbed });
