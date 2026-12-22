@@ -635,7 +635,7 @@
       var top = 15 - b[1], tip = Math.max(1, Math.min(14, b[0] + b[2] + sway * (b[1] / 12)));
       m.poly([[b[0] - 1.5, 15], [b[0] + 1.5, 15], [tip + 0.5, top], [tip - 0.5, top]]);
     });
-    cv.commit(m, 'grass', { hi: 'top', sh: 'b' });
+    cv.commit(m, 'leaf', { hi: 'top', sh: 'b' });  // a shade darker than the grass tile, so the tuft reads on it
   }
   function wildflowers(cv) {
     [[3, 12, 'flower2'], [7, 10, 'flower'], [11, 13, 'berry'], [13, 9, 'flower2'], [6, 14, 'flower']].forEach(function (p) {
@@ -703,6 +703,51 @@
   D('stepping_stones', { w: 16, h: 16, name: 'Batu loncatan', footprint: null, draw: steppingStones });
   D('grass_tuft', { w: 16, h: 16, name: 'Rumpun rumput', frames: 3, ms: [420, 420, 420], loop: true, footprint: null, draw: grassTuft });
   D('wildflowers', { w: 16, h: 16, name: 'Bunga liar', footprint: null, draw: wildflowers });
+  /* ---------- 1.21: the tree fern (pakis pohon) for the forest screens, and mossy trees for A2 and A3 near the moss's source ----------
+     Game Designer (2026-12-22): coconuts stay in the village, 1-2 a screen; the forest gets the tree fern. Same size and footprint as
+     tree_rindang (64x88, 1x1 at the trunk). */
+  // a fibrous trunk with old frond stubs, flared roots, and an umbrella of arching fronds with leaflets, young fiddleheads on top
+  function treePakis(cv, mossy) {
+    shadow(cv, 32, 85, 17, 4);
+    var tr = cv.mask().poly([[29, 30], [35, 30], [36, 80], [28, 80]]).poly([[24, 87], [28, 78], [36, 78], [40, 87]]);
+    cv.commit(tr, 'bark', { hi: 'l', sh: 'r', deep: true });
+    for (var y = 33; y < 80; y += 3) { cv.dot(29 + (y % 2), y, 'bark', 1, true); cv.dot(33 + ((y >> 1) % 2), y + 1, 'bark', 4, true); }  // fibres and stubs
+    [[30, 40], [34, 52], [30, 64], [34, 73]].forEach(function (p) { cv.dot(p[0], p[1], 'bark', 4); cv.dot(p[0] + 1, p[1] + 1, 'bark', 1); });
+    if (mossy) mossOn(cv, [[30, 70, 4, 2.4], [33, 56, 2.6, 1.8], [30, 45, 2.4, 1.6], [26, 85, 3.4, 1.6], [38, 85, 3, 1.4]]);
+    // fronds: [angle in degrees from the crown, length, droop]; the back ones first, darker
+    var C = [32, 30];
+    function frond(a, L, droop, mat, lv, arch) {
+      var m = cv.mask(), r = a * Math.PI / 180, ca = Math.cos(r), sa = Math.sin(r), prev = null;
+      for (var i = 0; i <= 16; i++) {
+        var t = i / 16, x = C[0] + ca * L * t, y = C[1] + sa * L * t * 0.55 + droop * t * t - (arch || 12) * t * (1 - t);
+        if (prev) m.seg(prev[0], prev[1], x, y, Math.max(1, 1.6 * (1 - t)));
+        if (i > 1 && i < 16) { var lf = 3.2 * (1 - t * 0.7); m.seg(x, y, x - sa * lf * 0.4, y + lf, 1); if (i % 2) m.seg(x, y, x + sa * 0.5, y - lf * 0.5, 1); }
+        prev = [x, y];
+      }
+      cv.commit(m, mat, lv ? { lv: lv } : { hi: 'top', sh: 'b' });
+    }
+    [[-160, 27, 14, 16], [-20, 27, 14, 16], [-125, 20, 6, 14], [-55, 20, 6, 14]].forEach(function (f) { frond(f[0], f[1], f[2], 'leafD', 2, f[3]); });
+    [[180, 31, 24, 14], [0, 31, 24, 14], [165, 29, 20, 10], [15, 29, 20, 10], [145, 22, 14, 6], [35, 22, 14, 6], [115, 15, 10, 4], [65, 15, 10, 4]].forEach(function (f) { frond(f[0], f[1], f[2], 'leaf', 0, f[3]); });
+    // fiddleheads: young fronds still coiled on top
+    [[28, 22], [36, 21]].forEach(function (p) { var m = cv.mask().ell(p[0], p[1], 1.8, 1.8).seg(p[0] + 0.5, p[1] + 1, 32, 29, 1); cv.commit(m, 'moss', { hi: 'tl', sh: 'br' }); cv.dot(p[0], p[1], 'moss', 2, true); });
+    if (mossy) [[14, 44], [50, 44], [22, 40]].forEach(function (p) { cv.vdots(p[0], p[1], p[1] + 4, 'moss', 3, true); cv.dot(p[0], p[1] + 5, 'moss', 2, true); });  // hanging moss
+  }
+  // moss patches over what is drawn (only on solid pixels), lit from the top
+  function mossOn(cv, list) { list.forEach(function (e) { var m = cv.mask().ell(e[0], e[1], e[2], e[3]); cv.commit(m, 'moss', { hi: 'top', sh: 'b', over: true, cast: false }); }); }
+  function treeRindangMossy(cv) {
+    treeRindang(cv);
+    mossOn(cv, [[29, 82, 3, 2], [35, 70, 2.4, 2.4], [30, 62, 2.2, 1.6], [24, 52, 2.4, 1.4], [41, 52, 2.2, 1.4], [34, 86, 4, 1.4]]);
+    [[12, 47], [24, 56], [44, 56], [54, 46], [33, 58]].forEach(function (p, i) { cv.vdots(p[0], p[1], p[1] + 3 + (i % 3), 'moss', 3, true); cv.dot(p[0], p[1] + 4 + (i % 3), 'moss', 2, true); });
+  }
+  function treeCemaraMossy(cv) {
+    treeCemara(cv);
+    mossOn(cv, [[19, 75, 2.4, 2], [21, 70, 1.6, 1.4], [16, 78, 2.4, 1.2]]);
+  }
+  D('tree_pakis', { w: 64, h: 88, name: 'Pakis pohon', footprint: BLOCK1, draw: function (cv) { treePakis(cv, false); } });
+  D('tree_pakis_mossy', { w: 64, h: 88, name: 'Pakis pohon berlumut', footprint: BLOCK1, draw: function (cv) { treePakis(cv, true); } });
+  D('tree_rindang_mossy', { w: 64, h: 88, name: 'Pohon rindang berlumut', footprint: BLOCK1, draw: treeRindangMossy });
+  D('tree_cemara_mossy', { w: 40, h: 80, name: 'Cemara berlumut', footprint: BLOCK1, draw: treeCemaraMossy });
+
   A('smoke_puff', { w: 8, h: 8, name: 'Kepul asap', draw: function (cv) { smokePuff(cv, 8); } });
   A('smoke_puff_s', { w: 5, h: 5, name: 'Kepul asap kecil', draw: function (cv) { smokePuff(cv, 5); } });
   A('smoke_puff_l', { w: 14, h: 14, name: 'Kepul asap besar', draw: function (cv) { smokePuff(cv, 14); } });

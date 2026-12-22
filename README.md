@@ -76,7 +76,7 @@ node skills/pixel-sprite-lab/export-sheet.mjs --godot --hutan --out out/hutan
 # ... with its lights (street lamp, torch, campfire, lit windows) and chapter 1 objects (Batu Ukir, notice board, cave seal, glowing moss), manifest 1.20
 node skills/pixel-sprite-lab/export-sheet.mjs --godot --hutan --lights --out out/hutan
 
-# ... plus props for density (bench, crates, rocks, fallen log, grass tufts...) and ambient.png: butterflies, a bird, smoke puffs, a hen and a cat, manifest 1.21
+# ... plus props for density (bench, crates, rocks, fallen log, grass tufts...), the tree fern and mossy trees for the forest, and ambient.png: butterflies, a bird, smoke puffs, a hen and a cat, manifest 1.21
 node skills/pixel-sprite-lab/export-sheet.mjs --godot --hutan --lights --ambient --out out/hutan
 
 # ELYVANE chapter 1 roamers on the map: Jamur Racun (hops) and Babi Hutan (trots; front and back views), manifest 1.19
