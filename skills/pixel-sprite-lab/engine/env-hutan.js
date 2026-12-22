@@ -19,6 +19,7 @@
   if (!SE || !SE.Env) return;
   var fill = SE.Env.util.fill;
 
+  var GLOW = '#ffd98a', FIRE = '#ffa04a', JADE = '#5fd0b8';  // 1.20 light colours: the lamp glass, fire, Gua Lumut's jade
   function mats(cv) {
     cv.def('grass', '#79ad4c').def('dirt', '#cda56c').def('bank', '#8a6a45').def('water', '#4f93bd').def('foam', '#d8eef2')
       .def('rock', '#9a8f80').def('moss', '#5f8f3a').def('bark', '#7a5233').def('leaf', '#5f9c48').def('leafD', '#3f7a50')
@@ -331,6 +332,7 @@
       var gl = cv.mask().rect(wx + 1, wy + 8, 12, 12); cv.commit(gl, 'lamp', { lv: 3 });
       cv.vdots(wx + 6, wy + 8, wy + 19, 'bark', 2); cv.hdots(wx + 1, wx + 12, wy + 13, 'bark', 2);
       cv.hdots(wx + 1, wx + 4, wy + 8, 'lamp', 4); cv.dot(wx + 1, wy + 9, 'lamp', 4);
+      cv.pane(wx + 1, wy + 8, 12, 12); cv.shines(wx + 7, wy + 14, 17.5, 15.4, 0.5, GLOW);  // 1.20: the lit glass and its glow (as the portfolio's windowAt)
       var sill = cv.mask().rect(wx - 1, wy + 21, 16, 2); cv.commit(sill, 'wood', { hi: 'top', sh: 'b' });
     });
     // atap
@@ -344,6 +346,7 @@
     cv.hdots(1, W - 2, ry - 1, o.roof, 1, true);
     if (o.roofKind === 'joglo') { cv.hdots(W / 2 - 7, W / 2 + 6, peak, 'gold', 4); cv.dot(W / 2 - 8, peak - 1, 'gold', 4); cv.dot(W / 2 + 7, peak - 1, 'gold', 4); }
     if (o.sign) o.sign(cv, W, wy);
+    if (o.smoke) cv.smokeAt(cx + o.smoke[0], o.smoke[1]);  // 1.20: kitchen smoke seeping through the roof (no chimney on these roofs)
   }
   function innSign(cv, W, wy) {
     var b = cv.mask().rect(W - 24, wy + 5, 16, 12); cv.commit(b, 'plank', { hi: 'tl', sh: 'br' });
@@ -370,6 +373,7 @@
     for (y = 33; y < 56; y += 2) for (x = 10 + (y % 4 ? 2 : 0); x < 86; x += 4) cv.dot(x, y, 'bamboo', 2, true);
     var dr = cv.mask().rect(41, 34, 16, 22); cv.commit(dr, 'dark', { lv: 2 });
     cv.dot(44, 39, 'lamp', 3); cv.dot(45, 39, 'lamp', 2); cv.dot(44, 40, 'lamp', 2);
+    cv.shines(44, 40, 14, 12, 0.35, GLOW);  // 1.20: the oil lamp inside the doorway
     var hide = cv.mask().poly([[15, 37], [30, 37], [28, 51], [22, 54], [17, 51]]); cv.commit(hide, 'bank', { hi: 'tl', sh: 'br' });
     cv.vdots(22, 38, 51, 'bank', 2, true);
     var ant = cv.mask().seg(71, 38, 66, 31, 1.4).seg(71, 38, 76, 31, 1.4).seg(67, 33, 64, 34, 1).seg(75, 33, 78, 34, 1).rect(69, 37, 5, 4); cv.commit(ant, 'flower', { hi: 'tl', sh: 'br' });
@@ -417,8 +421,8 @@
   P('fence_v', { w: 16, h: 16, name: 'Pagar tegak', footprint: BLOCK1, draw: function (cv) { fence(cv, true, false); } });
   P('fence_h_broken', { w: 16, h: 16, name: 'Pagar jebol', footprint: null, draw: function (cv) { fence(cv, false, true); } });
   P('well', { w: 32, h: 32, name: 'Sumur', footprint: { w: 2, h: 1 }, draw: well });
-  P('house_darmo', { w: 112, h: 96, name: 'Rumah Mbah Darmo', footprint: { w: 7, h: 2 }, draw: function (cv) { house(cv, { w: 112, h: 96, wallH: 40, roof: 'roof', wall: 'plaster', roofKind: 'joglo', door: 18, sign: darmoSign }); } });
-  P('house_inn', { w: 128, h: 96, name: 'Penginapan Bu Sari', footprint: { w: 8, h: 2 }, draw: function (cv) { house(cv, { w: 128, h: 96, wallH: 40, roof: 'roof', wall: 'plank', roofKind: 'kampung', door: 18, sign: innSign }); } });
+  P('house_darmo', { w: 112, h: 96, name: 'Rumah Mbah Darmo', footprint: { w: 7, h: 2 }, draw: function (cv) { house(cv, { w: 112, h: 96, wallH: 40, roof: 'roof', wall: 'plaster', roofKind: 'joglo', door: 18, sign: darmoSign, smoke: [22, 17] }); } });
+  P('house_inn', { w: 128, h: 96, name: 'Penginapan Bu Sari', footprint: { w: 8, h: 2 }, draw: function (cv) { house(cv, { w: 128, h: 96, wallH: 40, roof: 'roof', wall: 'plank', roofKind: 'kampung', door: 18, sign: innSign, smoke: [-34, 3] }); } });
   P('house_shop', { w: 112, h: 96, name: 'Toko Pak Kerto', footprint: { w: 7, h: 2 }, draw: function (cv) { house(cv, { w: 112, h: 96, wallH: 40, roof: 'thatch', wall: 'bamboo', roofKind: 'pelana', door: 20, sign: shopSign }); } });
   P('hut_laras', { w: 96, h: 88, name: 'Pondok Nyi Laras', footprint: { w: 6, h: 2 }, draw: hut });
   // berkeadaan: semak berduri (gerbang parang) dan jembatan (gerbang Pak Wiryo)
@@ -428,6 +432,120 @@
   ['w', 'e'].forEach(function (p) { P('bridge_end_' + p, { w: 16, h: 16, name: 'Jembatan ujung ' + (p === 'w' ? 'barat' : 'timur'), footprint: null, draw: function (cv) { bridge(cv, p, false); } }); });
   S('bridge_mid', 'intact', 'bridge_mid', { w: 16, h: 16, state: 'intact', name: 'Jembatan tengah', footprint: null, draw: function (cv) { bridge(cv, 'mid', false); } });
   S('bridge_mid', 'broken', 'bridge_mid_broken', { w: 16, h: 16, state: 'broken', name: 'Jembatan tengah (rusak)', footprint: BLOCK1, draw: function (cv) { bridge(cv, 'mid', true); } });
+
+  /* ---------- 1.20 (--godot --hutan --lights): light props and chapter 1 objects ----------
+     Every light is noted where it is drawn (cv.shines, cv.pane, cv.smokeAt), as the portfolio village does; the colours of fire and
+     jade are defined only here, so the 1.18 items keep their palette. since: 20 keeps them out of the 1.18 atlas. */
+  function lampPost(cv) {
+    shadow(cv, 8, 46, 5, 1.6);
+    var base = cv.mask().rect(5, 43, 6, 4); cv.commit(base, 'stone', { hi: 'top', sh: 'br' });
+    var post = cv.mask().rect(7, 17, 3, 27); cv.commit(post, 'bark', { hi: 'l', sh: 'r' });
+    var cap = cv.mask().poly([[3, 9], [8, 3], [13, 9]]); cv.commit(cap, 'wood', { hi: 'tl', sh: 'br' });
+    var box = cv.mask().rect(4, 9, 9, 9); cv.commit(box, 'dark', { lv: 2 });
+    var gl = cv.mask().rect(5, 10, 7, 7); cv.commit(gl, 'lamp', { lv: 3 });
+    cv.hdots(7, 9, 12, 'lamp', 4); cv.hdots(7, 9, 13, 'lamp', 4); cv.dot(8, 14, 'lamp', 4);
+    var foot = cv.mask().rect(4, 17, 9, 2); cv.commit(foot, 'wood', { hi: 'top', sh: 'b' });
+    cv.pane(5, 10, 7, 7); cv.shines(8, 13, 16, 14, 0.5, GLOW); cv.shines(8, 46, 26, 14, 0.4, GLOW);
+  }
+  // a flame on (cx, base): height h, its tip leaning `lean` px; orange body, pale core
+  function flame(cv, cx, base, h, lean, w) {
+    cv.def('fire', FIRE);
+    var fm = cv.mask().poly([[cx - w, base], [cx + w, base], [cx + w * 0.7, base - h * 0.45], [cx + lean, base - h], [cx - w * 0.7, base - h * 0.45]]);
+    cv.commit(fm, 'fire', { hi: 'none', sh: 'none', lv: 3, cast: false });
+    var core = cv.mask().poly([[cx - w * 0.45, base], [cx + w * 0.45, base], [cx + lean * 0.5, base - h * 0.55]]);
+    cv.commit(core, 'lamp', { lv: 4, cast: false, over: true });
+  }
+  var TORCH = [[7, 0], [6, 1], [8, 0], [6, -1]];
+  function torch(cv, f) {
+    shadow(cv, 8, 30, 3, 1.2);
+    var pole = cv.mask().rect(7, 12, 3, 19); cv.commit(pole, 'bamboo', { hi: 'l', sh: 'r' });
+    cv.hdots(7, 9, 19, 'bamboo', 2, true); cv.hdots(7, 9, 25, 'bamboo', 2, true);
+    var cup = cv.mask().poly([[5, 9], [11, 9], [10, 13], [6, 13]]); cv.commit(cup, 'bark', { hi: 'tl', sh: 'br' });
+    flame(cv, 8, 9, TORCH[f][0], TORCH[f][1], 2.6);
+    cv.shines(8, 5, 20, 18, 0.55, FIRE); cv.shines(8, 30, 22, 10, 0.35, FIRE);
+  }
+  var FIRE4 = [[10, 0], [9, 1], [12, 0], [9, -1]];
+  function campfire(cv, f) {
+    shadow(cv, 16, 21, 13, 2);
+    [[6, 19], [9, 21], [14, 21.5], [19, 21.5], [24, 21], [27, 19], [24, 16], [8, 16]].forEach(function (p) { var s = cv.mask().ell(p[0], p[1], 2.4, 1.8); cv.commit(s, 'stone', { hi: 'tl', sh: 'br' }); });
+    var logs = cv.mask().seg(9, 21, 23, 16, 1.6).seg(9, 16, 23, 21, 1.6); cv.commit(logs, 'bark', { hi: 'top', sh: 'b' });
+    flame(cv, 16, 19, FIRE4[f][0], FIRE4[f][1], 4.2);
+    [[12, 20], [20, 19], [15, 21]].forEach(function (p, i) { cv.dot(p[0] + (f + i) % 2, p[1], 'fire', 4); });
+    cv.shines(16, 12, 34, 26, 0.6, FIRE); cv.smokeAt(16 + FIRE4[f][1], 19 - FIRE4[f][0] - 1);
+  }
+  // Batu Ukir: a rough standing andesite stone (not a gravestone: no plinth, uneven crown, moss), a kawung relief in its face and a
+  // spiral above it; lit, the carving glows jade (4 frames, the glow breathing)
+  function batuUkir(cv, lit, f) {
+    shadow(cv, 16, 38, 12, 1.8);
+    var st = cv.mask().poly([[7, 38], [5, 27], [6, 15], [10, 6], [17, 3], [23, 5], [27, 13], [28, 26], [26, 38]]);
+    cv.commit(st, 'stone', { hi: 'tl', sh: 'br', deep: true });
+    for (var y = 9; y < 37; y += 5) cv.dot(y % 2 ? 9 : 24, y, 'stone', 2, true);
+    cv.def('jade', JADE);
+    var C = lit ? 'jade' : 'stone', on = lit ? (f === 1 || f === 2 ? 4 : 3) : 1;
+    var k = cv.mask();
+    [[16.5, 16.5, 2, 3], [16.5, 25.5, 2, 3], [12, 21, 3, 2], [21, 21, 3, 2]].forEach(function (e) { k.ell(e[0], e[1], e[2], e[3]); });
+    cv.commit(k, C, { lv: on, cast: false, over: true });
+    cv.dot(16, 21, C, lit ? 4 : 1, true);
+    [[15, 8], [16, 8], [17, 9], [17, 10], [16, 11], [15, 10], [15, 9]].forEach(function (p) { cv.dot(p[0], p[1], C, lit ? 3 : 2, true); });
+    [[11, 6, 4, 2], [8, 31, 3, 2.2], [24, 34, 3, 2]].forEach(function (m) { var mm = cv.mask().ell(m[0], m[1], m[2], m[3]); cv.commit(mm, 'moss', { hi: 'top', sh: 'b', over: true }); });
+    [[4, 37], [29, 37]].forEach(function (p) { var pb = cv.mask().ell(p[0], p[1], 2, 1.4); cv.commit(pb, 'stone', { hi: 'tl', sh: 'br' }); });
+    if (lit) cv.shines(16, 20, 30, 26, 0.5, JADE);
+  }
+  function papan(cv, posted) {
+    shadow(cv, 16, 30, 13, 1.6);
+    [5, 25].forEach(function (x) { var p = cv.mask().rect(x, 9, 3, 22); cv.commit(p, 'bark', { hi: 'l', sh: 'r' }); });
+    var bd = cv.mask().rect(3, 9, 26, 14); cv.commit(bd, 'plank', { hi: 'tl', sh: 'br' });
+    cv.hdots(4, 27, 15, 'plank', 2, true);
+    var rf = cv.mask().poly([[1, 9], [16, 3], [31, 9]]); cv.commit(rf, 'roof', { hi: 'top', sh: 'b' });
+    if (!posted) return;
+    [[6, 11, 7, 8], [15, 12, 6, 7], [22, 11, 5, 9]].forEach(function (n, i) {
+      var m = cv.mask().rect(n[0], n[1], n[2], n[3]); cv.commit(m, 'flower', { hi: 'tl', sh: 'br' });
+      for (var y = n[1] + 2; y < n[1] + n[3] - 1; y += 2) cv.hdots(n[0] + 1, n[0] + n[2] - 2, y, 'dark', 3, true);
+      cv.dot(n[0] + (n[2] >> 1), n[1], i === 1 ? 'gold' : 'berry', 4);
+    });
+  }
+  // the seal of Gua Lumut: a rock arch with moss; sealed, a slab across it carries a jade ring; open, the slab lies broken at its feet
+  function segelGua(cv, open) {
+    shadow(cv, 24, 46, 21, 2);
+    var arch = cv.mask().ell(24, 30, 22, 26).clipY(0, 46);
+    cv.commit(arch, 'rock', { hi: 'tl', sh: 'br', deep: true });
+    [[10, 12], [17, 7], [26, 5], [34, 9], [40, 15]].forEach(function (p) { var m = cv.mask().ell(p[0], p[1], 4, 2.2); cv.commit(m, 'moss', { hi: 'top', sh: 'b' }); });
+    var hole = cv.mask().ell(24, 33, 13, 16).clipY(0, 46);
+    cv.commit(hole, 'dark', { lv: 1, cast: false });
+    cv.def('jade', JADE);
+    if (open) {
+      [[[9, 46], [16, 40], [19, 46]], [[30, 46], [33, 41], [40, 46]]].forEach(function (pp) { var m = cv.mask().poly(pp); cv.commit(m, 'stone', { hi: 'tl', sh: 'br' }); });
+      [[20, 30], [27, 34], [23, 38]].forEach(function (p) { cv.dot(p[0], p[1], 'jade', 3); });
+      cv.shines(24, 36, 20, 16, 0.3, JADE);
+      return;
+    }
+    var slab = cv.mask().rrect(12, 19, 24, 28, 3); cv.commit(slab, 'stone', { hi: 'tl', sh: 'br' });
+    var ring = cv.mask().ell(24, 31, 6.5, 6.5); ring.cut().ell(24, 31, 4.6, 4.6); ring.add();
+    cv.commit(ring, 'jade', { lv: 4, cast: false, over: true });
+    [[24, 22], [24, 40], [15, 31], [33, 31]].forEach(function (p) { cv.dot(p[0], p[1], 'jade', 3, true); });
+    cv.dot(24, 31, 'jade', 4, true);
+    cv.shines(24, 31, 30, 26, 0.5, JADE);
+  }
+  // glowing moss: low clumps with jade tips that brighten in turn (4 frames)
+  function lumut(cv, f) {
+    cv.def('jade', JADE);
+    [[4, 12, 3.6, 2.6], [10, 13, 4.2, 2.4], [7, 10, 3, 2.2], [12, 10, 2.6, 2]].forEach(function (b) { var m = cv.mask().ell(b[0], b[1], b[2], b[3]); cv.commit(m, 'moss', { hi: 'top', sh: 'b' }); });
+    [[3, 10], [6, 8], [9, 11], [11, 8], [13, 11], [5, 13], [8, 9], [14, 9]].forEach(function (p, i) { var b = (i + f) % 4 === 0; cv.dot(p[0], p[1], 'jade', b ? 4 : 3); if (b || i % 3 === 0) cv.dot(p[0], p[1] - 1, 'jade', b ? 3 : 2); });
+    cv.shines(8, 10, 14, 10, 0.4, JADE);
+  }
+  var V20 = {};
+  function L(name, o) { o.since = 20; P(name, o); V20['hutan_' + name] = 1; }
+  function LS(obj, state, id, o) { o.since = 20; S(obj, state, id, o); V20['hutan_' + id] = 1; }
+  L('street_lamp', { w: 16, h: 48, name: 'Lampu jalan', footprint: BLOCK1, draw: lampPost });
+  L('torch', { w: 16, h: 32, name: 'Obor bambu', frames: 4, ms: [120, 120, 120, 120], loop: true, flicker: 1, footprint: null, draw: torch });
+  L('campfire', { w: 32, h: 24, name: 'Api unggun', frames: 4, ms: [110, 110, 110, 110], loop: true, flicker: 1, footprint: { w: 2, h: 1 }, draw: campfire });
+  LS('batu_ukir', 'dim', 'batu_ukir_dim', { w: 32, h: 40, state: 'dim', name: 'Batu Ukir (padam)', footprint: { w: 2, h: 1 }, draw: function (cv) { batuUkir(cv, false, 0); } });
+  LS('batu_ukir', 'lit', 'batu_ukir_lit', { w: 32, h: 40, state: 'lit', name: 'Batu Ukir (menyala)', frames: 4, ms: [220, 220, 220, 220], loop: true, footprint: { w: 2, h: 1 }, draw: function (cv, f) { batuUkir(cv, true, f); } });
+  LS('papan', 'blank', 'papan_blank', { w: 32, h: 32, state: 'blank', name: 'Papan pengumuman (kosong)', footprint: { w: 2, h: 1 }, draw: function (cv) { papan(cv, false); } });
+  LS('papan', 'posted', 'papan_posted', { w: 32, h: 32, state: 'posted', name: 'Papan pengumuman (ada pesan)', footprint: { w: 2, h: 1 }, draw: function (cv) { papan(cv, true); } });
+  LS('segel_gua', 'sealed', 'segel_gua_sealed', { w: 48, h: 48, state: 'sealed', name: 'Segel Gua Lumut', footprint: { w: 3, h: 1 }, draw: function (cv) { segelGua(cv, false); } });
+  LS('segel_gua', 'open', 'segel_gua_open', { w: 48, h: 48, state: 'open', name: 'Segel Gua Lumut (terbuka)', footprint: null, draw: function (cv) { segelGua(cv, true); } });
+  LS('lumut', 'glow', 'lumut_glow', { w: 16, h: 16, state: 'glow', name: 'Lumut bercahaya', frames: 4, ms: [260, 260, 260, 260], loop: true, footprint: null, draw: lumut });
 
   /* Satu layar contoh 30x17 tile (480x270) untuk galeri dan bukti: desa di barat, jalan, sungai dengan jembatan rusak, tebing dengan
      tangga di utara, hutan di timur -> { cols, rows, ground: [{ id, col, row }], props: [{ id, col, row }] } (row = baris anchor) */
@@ -468,6 +586,7 @@
   // pojok kiri-atas gambar sebuah item yang anchor-nya di tile (col, row), col = tile paling kiri (seperti gua)
   function place(id, col, row) { var it = ITEMS[id]; return { x: col * 16, y: (row + 1) * 16 - it.h }; }
 
-  SE.Env.addKit('hutan', { name: 'Hutan Tepi', mats: mats, items: ITEMS });
-  SE.EnvHutan = { TILES: TILES, OBJECTS: OBJECTS, NAMES: NAMES, nbOf: nbOf, sampleMap: sampleMap, place: place };
+  // list (the 1.18 atlas, --env hutan) leaves out the 1.20 items; --lights packs them too
+  SE.Env.addKit('hutan', { name: 'Hutan Tepi', mats: mats, items: ITEMS, list: Object.keys(ITEMS).filter(function (id) { return !V20[id]; }) });
+  SE.EnvHutan = { TILES: TILES, OBJECTS: OBJECTS, NAMES: NAMES, nbOf: nbOf, sampleMap: sampleMap, place: place, V20: Object.keys(V20) };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

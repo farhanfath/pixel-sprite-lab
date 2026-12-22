@@ -80,6 +80,14 @@ jobs:
           ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --hutan --vfx none --out badhutan
           test ! -e badhutan
           node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --godot --vfx none --out nohutan && test ! -e nohutan/env-hutan-godot.png && grep -q '"minorVersion": 11' nohutan/manifest.json
+      - name: skill CLI exports the ELYVANE chapter 1 lights and objects (1.20, --godot --hutan --lights)
+        run: |
+          cd "$RUNNER_TEMP"
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --godot --hutan --lights --vfx none --out lit
+          grep -q '"minorVersion": 20' lit/manifest.json && grep -q '"batu_ukir"' lit/manifest.json && grep -q '"panes"' lit/manifest.json && grep -q '"flicker": 1' lit/manifest.json
+          ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --godot --lights --vfx none --out badlit
+          test ! -e badlit
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --godot --hutan --vfx none --out unlit && grep -q '"minorVersion": 18' unlit/manifest.json && ! grep -q '"panes"' unlit/manifest.json
       - name: skill CLI exports the ELYVANE chapter 1 map walks Jamur and Babi (1.19, --map-foes chapter1)
         run: |
           cd "$RUNNER_TEMP"
