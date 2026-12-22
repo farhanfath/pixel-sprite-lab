@@ -152,7 +152,7 @@ export function parseMapFoes(list) {
   return ids.map((id) => {
     const F = SE.Foes.byId(id);
     if (!F) throw new Error(`--map-foes: unknown foe "${id}" (one of: ${SE.Foes.list.join(', ')})`);
-    if (!SE.MapFoes.supports(F)) throw new Error(`--map-foes: ${id} has no map walk yet (so far: ${SE.MapFoes.all.join(', ')})`);
+    if (!SE.MapFoes.supports(F)) throw new Error(`--map-foes: ${id} has no map walk yet (so far: ${[...SE.MapFoes.all, ...SE.MapFoes.boss].join(', ')})`);
     return F;
   });
 }
@@ -345,6 +345,8 @@ export function portraitOf(p) {
   return scale2x(o, c.w, c.h);
 }
 function buildPortraits(list) {
+  const seen = new Set();
+  for (const e of list) { if (seen.has(e.id)) throw new Error(`--portraits: two faces named "${e.id}" (a character id is also a villager's; rename it)`); seen.add(e.id); }
   const S = PORTRAIT.size, per = 8, img = new SE.Atlas.Image(Math.min(list.length, per) * S, Math.ceil(list.length / per) * S), faces = {};
   list.forEach((e, i) => { const x = (i % per) * S, y = Math.floor(i / per) * S; img.blit(portraitOf(e.preset), S, S, x, y, 1); faces[e.id] = { name: e.name, x, y, w: S, h: S }; });
   return { img, block: { sheet: 'portraits.png', sheetW: img.w, sheetH: img.h, size: S, faces } };

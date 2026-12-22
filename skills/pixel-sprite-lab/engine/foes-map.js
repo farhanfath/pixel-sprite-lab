@@ -45,7 +45,7 @@
   });
 
   function buildSheet(F) {
-    if (!supports(F)) throw new Error(F.id + ': no map walk for this foe yet (roaming foes so far: blobs, quadrupeds without a crown)');
+    if (!supports(F)) throw new Error(F.id + ': no map walk for this foe yet (roaming foes so far: blobs and quadrupeds)');
     var d = Foes.dims(F.size), names = [];
     Object.keys(POSES).forEach(function (p) { DIRS.forEach(function (dir) { names.push([p, dir]); }); });
     var maxF = 0; Object.keys(POSES).forEach(function (p) { maxF = Math.max(maxF, POSES[p].frames.length); });

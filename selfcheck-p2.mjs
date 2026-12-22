@@ -110,6 +110,8 @@ export function checkP2(T) {
   need(!('moss' in plain.manifest.mapFoes[boss]) && !plain.files[man.mapFoes[boss].moss.sheet] && !('moss' in plain.manifest.conventions), 'without --moss: no moss layer');
   let threw = ''; try { build(rpg, { foes: 'babi-hutan', moss: true }); } catch (e) { threw = e.message; }
   need(/--moss needs/.test(threw), '--moss without the boss: not refused');
+  threw = ''; try { build([{ ...rpg[0], id: SE.EnvHutan.VILLAGERS[3].preset.id }], { npcs: true, portraits: true }); } catch (e) { threw = e.message; }
+  need(/two faces named/.test(threw), '--portraits: a character id equal to a villager id not refused');
   // the 1.19 map walks and every older export stay as they were: --map-foes chapter1 alone is still 1.19 without the boss
   const c1 = build([], { map: 'chapter1' }).manifest;
   need(c1.minorVersion === 19 && !(boss in c1.mapFoes) && !c1.conventions.mapWalk.includes(boss), '--map-foes chapter1: no longer the 1.19 export');
