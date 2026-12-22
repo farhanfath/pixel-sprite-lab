@@ -26,7 +26,8 @@ export function validateP2(man, need, pngSize, SE) {
     const d = obj(P) && pngSize(P.sheet), F = obj(P) && obj(P.faces) ? P.faces : {};
     need(obj(P) && P.sheet === 'portraits.png' && P.size === 48 && d && d.w === P.sheetW && d.h === P.sheetH, 'portraits: sheet portraits.png, size 48 and its pixel size');
     const want = [...Object.keys(man.characters || {}), ...Object.keys(man.villagers || {})];
-    need(Object.keys(F).join() === want.join(), `portraits: a face for each character${'villagers' in man ? ' and villager' : ''}, in their order (${want.join(', ')})`);
+    let j = 0; const keys = Object.keys(F);  // all of them, or the ones --portraits lists, in their order
+    need(keys.length > 0 && keys.every((k) => (j = want.indexOf(k, j) + 1) > 0), `portraits: faces of characters${'villagers' in man ? ' and villagers' : ''} only, in their order (${want.join(', ')})`);
     const at = new Set();
     for (const [id, f] of Object.entries(F)) {
       need(obj(f) && typeof f.name === 'string' && f.w === 48 && f.h === 48 && f.x % 48 === 0 && f.y % 48 === 0 && f.x >= 0 && f.y >= 0 && f.x + 48 <= P.sheetW && f.y + 48 <= P.sheetH && !at.has(`${f.x},${f.y}`), `portrait ${id}: a 48x48 cell of its own on the sheet`);
@@ -51,11 +52,11 @@ export function validateP2(man, need, pngSize, SE) {
 }
 
 export function checkP2(T) {
-  const { SE, HERE, need, vErrors, buildAll, loadChars, loadFoes, parseMapFoes, parseVfx, scale2x, PORTRAIT } = T;
+  const { SE, HERE, need, vErrors, buildAll, loadChars, loadFoes, parseMapFoes, parseVfx, scale2x, PORTRAIT, PLATES, plateAt } = T;
   const none = parseVfx('none'), MUT = [], boss = SE.MapFoes.boss[0];
   // buildAll(presets, vfx, opt, skills, fxSheets, foes, envKits, mapFoes, godot, floors, body, icons, village, battleBg, hutan, lights, ambient, npcs, portraits, moss)
   const build = (chars, o = {}) => buildAll(chars, none, undefined, null, null, o.foes ? loadFoes(o.foes) : null, null, o.map ? parseMapFoes(o.map) : null,
-    false, false, false, null, false, false, false, false, false, !!o.npcs, !!o.portraits, !!o.moss);
+    false, false, false, null, false, false, false, false, false, !!o.npcs, o.portraits || false, !!o.moss);
   const dims = (b) => (rel) => (b.files[rel] ? { w: b.files[rel].w, h: b.files[rel].h } : null);
   const cut = (img, f) => { const o = new Uint8ClampedArray(f.w * f.h * 4); for (let y = 0; y < f.h; y++) o.set(img.data.subarray(((f.y + y) * img.w + f.x) * 4, ((f.y + y) * img.w + f.x + f.w) * 4), y * f.w * 4); return o; };
   const rpg = loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples/rpg.json'));
@@ -72,14 +73,26 @@ export function checkP2(T) {
     let src;
     if (ch) { const s = ch.sizes['32x48'], fr = s.animations.idle_down.frames[0]; src = cut(B.files[s.sheet], { x: fr.x + c.x, y: fr.y + c.y, w: c.w, h: c.h }); }
     else { const r = SE.renderCharacter(v.cls ? SE.Rpg.applyClass(v.preset, v.cls) : v.preset, { size: 'L', pose: 'idle', dir: 'down', frame: 0 }); src = cut(r, { ...c }); }
-    const got = cut(sheet, f), want = scale2x(src, c.w, c.h), cols = (d) => { const s = new Set(); for (let i = 0; i < d.length; i += 4) if (d[i + 3]) s.add(d.slice(i, i + 4).join()); return s; };
-    need(Buffer.from(got).equals(Buffer.from(want)), `portrait ${id}: not its sprite's head doubled with Scale2x`);
-    const sc = cols(src); need([...cols(got)].every((k) => sc.has(k)), `portrait ${id}: a colour its sprite does not have`);
+    const fig = scale2x(src, c.w, c.h), cols = (d) => { const s = new Set(); for (let i = 0; i < d.length; i += 4) if (d[i + 3]) s.add(d.slice(i, i + 4).join()); return s; };
+    // where the figure is transparent: its class plate (fill, 1 px edge, the corners cut)
+    const cls = ch ? (rpg.find((p) => p.id === id) || {}).class : v.cls, pl = (PLATES[cls] || PLATES.none).map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).concat(255));
+    const want = Uint8ClampedArray.from(fig), got = cut(sheet, f);
+    for (let i = 0; i < want.length; i += 4) { const k = plateAt((i / 4) % 48, Math.floor(i / 192)); if (!fig[i + 3] && k >= 0) want.set(pl[k], i); }
+    need(Buffer.from(got).equals(Buffer.from(want)), `portrait ${id}: not its sprite's head doubled with Scale2x on its ${cls || 'grey'} plate`);
+    const sc = cols(src); need([...cols(fig)].every((k) => sc.has(k)), `portrait ${id}: a colour its sprite does not have`);
     const n = (d) => { let k = 0; for (let i = 3; i < d.length; i += 4) if (d[i] === 255) k++; return k; };
-    need(n(got) >= 3.6 * n(src) && n(got) <= 4.4 * n(src), `portrait ${id}: ${n(got)} px for ${n(src)} in the sprite`);
+    need(n(fig) >= 3.6 * n(src) && n(fig) <= 4.4 * n(src), `portrait ${id}: ${n(fig)} px for ${n(src)} in the sprite`);
     faces++;
   }
   need(faces === rpg.length + SE.EnvHutan.VILLAGERS.length, `portraits: ${faces} faces`);
+  // the hero classes that share one look get plates far apart; a list keeps those ids in their order and refuses an unknown one
+  { const at = (id) => { const f = man.portraits.faces[id], i = ((f.y + 24) * sheet.w + f.x + 1) * 4; return Array.from(sheet.data.subarray(i, i + 3)); };
+    const d = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]), [w, m, a] = ['farhan-warrior', 'farhan-wizard', 'farhan-archer'].map(at);
+    need(d(w, a) >= 60 && d(w, m) >= 60 && d(a, m) >= 60, 'portraits: the Warrior, Mage and Archer plates too alike');
+    const ids = ['farhan-warrior', 'farhan-wizard', 'tole'], L = build(rpg, { npcs: true, portraits: ids }).manifest;
+    need(Object.keys(L.portraits.faces).join() === 'farhan-wizard,farhan-warrior,tole' && L.portraits.sheetW === 3 * 48, `--portraits ${ids}: ${Object.keys(L.portraits.faces)}`);
+    let t = ''; try { build(rpg, { portraits: ['tole'] }); } catch (e) { t = e.message; }
+    need(/no character "tole"/.test(t), '--portraits tole without --npcs: not refused'); }
   // Scale2x on its own: a flat image stays flat, a 45-degree step gets its corner filled from the matching neighbours
   { const A = [10, 20, 30, 255], Z = [0, 0, 0, 0], img = (px) => Uint8ClampedArray.from(px.flat());
     need(Buffer.from(scale2x(img([A, A, A, A]), 2, 2)).equals(Buffer.from(img(Array(16).fill(A)))), 'scale2x: a flat image changed');
@@ -132,7 +145,8 @@ export function checkP2(T) {
   const bad = (what, f) => { const m = JSON.parse(JSON.stringify(man)); f(m); MUT.push([what, vErrors(m, dims(B), rpg.length).join()]); };
   bad('1.23 labelled 1.22', (m) => { m.minorVersion = 22; });
   bad('portraits without conventions.portraits', (m) => { delete m.conventions.portraits; });
-  bad('a character without a portrait', (m) => { delete m.portraits.faces['farhan-archer']; });
+  bad('a portrait of someone not exported', (m) => { m.portraits.faces.nobody = { ...m.portraits.faces.tole, x: 0, y: 48 }; delete m.portraits.faces.tole; });
+  bad('portraits out of order', (m) => { const t = m.portraits.faces['farhan-wizard']; delete m.portraits.faces['farhan-wizard']; m.portraits.faces['farhan-wizard'] = t; });
   bad('a portrait of 40 px', (m) => { m.portraits.faces.tole.w = 40; });
   bad('two portraits in one cell', (m) => { m.portraits.faces.tole.x = m.portraits.faces['nyi-laras'].x; m.portraits.faces.tole.y = m.portraits.faces['nyi-laras'].y; });
   bad('a portrait off its sheet', (m) => { m.portraits.faces['farhan-wizard'].y = 9999; });

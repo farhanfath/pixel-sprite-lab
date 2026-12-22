@@ -72,8 +72,8 @@ const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] 
            manifest.ambient: sprites smoke_puff_s|smoke_puff|smoke_puff_l, butterfly_pink|gold|blue, bird; critters chicken and cat (idle and walk, left and right).
   --npcs  ELYVANE chapter 1 villagers, opt-in (1.22): villagers-<WxH>/<id>.png + manifest.villagers: ${SE.EnvHutan.VILLAGERS.map((v) => v.preset.id).join(', ')}
            (idle and walk, four directions, both sizes; Tole a child), and animals/si-belang.png + manifest.animals (Tole's goat, 24x24).
-  --portraits  dialogue portraits, opt-in (1.23): portraits.png + manifest.portraits, a 48x48 head and shoulders of every exported
-           character (and, with --npcs, every villager), from its own 32x48 sprite.
+  --portraits [id,id]  dialogue portraits, opt-in (1.23): portraits.png + manifest.portraits, a 48x48 head and shoulders of every exported
+           character (and, with --npcs, every villager), from its own 32x48 sprite, on a plate in its class colour; a list keeps only those ids.
   --moss   the glowing moss on the back of ${SE.MapFoes.boss.join(', ')}, opt-in (1.23), as its own layer over the foe's sheets: needs that foe
            in --foes or --map-foes; writes <sheet>-moss.png beside its sheet and a moss entry with it.
   Status overlays (${SE.Status.list.join(', ')}) are always written: status-32x48.png and status-24x32.png.`;
@@ -342,7 +342,19 @@ export function scale2x(src, w, h) {
 export function portraitOf(p) {
   const r = SE.renderCharacter(p, { size: 'L', pose: 'idle', dir: 'down', frame: 0 }), c = PORTRAIT.crop, o = new Uint8ClampedArray(c.w * c.h * 4);
   for (let y = 0; y < c.h; y++) o.set(r.data.subarray(((c.y + y) * r.w + c.x) * 4, ((c.y + y) * r.w + c.x + c.w) * 4), y * c.w * 4);
-  return scale2x(o, c.w, c.h);
+  return onPlate(scale2x(o, c.w, c.h), p.class);
+}
+// the plate behind a face tells the classes apart where the heroes share one look (ELYVANE's Warrior and Archer are both Farhan):
+// fill and a 1 px edge in the class colour where the figure is transparent, the four corners cut
+export const PLATES = { warrior: ['#4a2428', '#8a4048'], wizard: ['#262c52', '#4a5aa0'], archer: ['#22402a', '#447a4c'], none: ['#34303a', '#5a5462'] };
+export function plateAt(x, y, S = PORTRAIT.size) {
+  const cx = Math.min(x, S - 1 - x), cy = Math.min(y, S - 1 - y);
+  return cx + cy < 2 ? -1 : Math.min(cx, cy) === 0 || cx + cy === 2 ? 1 : 0;  // -1 cut corner, 1 edge, 0 fill
+}
+function onPlate(face, cls) {
+  const S = PORTRAIT.size, P = (PLATES[cls] || PLATES.none).map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).concat(255));
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const i = (y * S + x) * 4, k = plateAt(x, y); if (!face[i + 3] && k >= 0) face.set(P[k], i); }
+  return face;
 }
 function buildPortraits(list) {
   const seen = new Set();
@@ -538,7 +550,7 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
       ...(ui && { uiSheets: 'fxSheets[id] with skill null and no events (level-up): a UI effect, not a hit; level-up plays once with its anchor on the hero\'s foot anchor, drawn over the hero (light rising, small stars above the head, no text: the game writes "Level Up!" itself)' }),
       ...(icons && { icons: 'icons[group]: 16x16 HUD icons in one row of sheet; icons[id] = { x, y, w, h } in it. skill.lindungi: the shield over the ally a Paladin guards (Lindungi) for the round, drawn above that ally\'s head' + (wave2 ? '. weapon, armor, accessory: ELYVANE\'s equipment by item id (data/equipment.json); node: its skill tree by node id (data/skill_tree.json), plus fireball and arrow (start skills) and plus (a plus sign standing alone, larger than the one on an upgrade and without its plate); an upgrade node is its skill\'s icon with a small plus on a dark plate in the bottom right corner' : '') }),
       ...(village && { village: 'village: ELYVANE\'s hub: sheet = one opaque w x h backdrop, drawn at (0, 0) 1:1 on a 480x270 screen; spots[npc id] = where that villager\'s foot anchor goes on it. npcs[id]: a villager, the shape of characters[id].sizes with the idle pose only (row = direction, animations "idle_<dir>", loop)' }),
-      ...(portraits && { portraits: 'portraits (--portraits, 1.23): dialogue portraits in one sheet, faces[id] = { name, x, y, w, h } (48x48, transparent around the figure); id = a character\'s id in manifest.characters' + (npcs ? ' or a villager\'s in manifest.villagers' : '') + '. The head and shoulders of its 32x48 idle_down frame, doubled with Scale2x (no new colours), so it matches the sprite on the map; draw it 1:1 beside the dialogue box (nearest), the face looking at the viewer' }),
+      ...(portraits && { portraits: 'portraits (--portraits, 1.23): dialogue portraits in one sheet, faces[id] = { name, x, y, w, h } (48x48: the figure on a plate in its class colour, warrior red, wizard blue, archer green, others grey, corners cut); id = a character\'s id in manifest.characters' + (npcs ? ' or a villager\'s in manifest.villagers' : '') + '. The head and shoulders of its 32x48 idle_down frame, doubled with Scale2x (no new colours), so it matches the sprite on the map; draw it 1:1 beside the dialogue box (nearest), the face looking at the viewer' }),
       ...(moss && { moss: 'moss (--moss, 1.23): the glowing moss on the back of ' + MOSS_FOES.join(', ') + ' (ELYVANE chapter 1) as its own layer. foes[id].sizes[size].moss and mapFoes[id].moss = { sheet }: the same size and frame rects as that entry\'s sheet, holding only the moss (and the body pixels it covers), transparent elsewhere; draw frame i of it over frame i of the body with the same position and anchor. Hide it when the moss falls off (the boss beaten); the body sheet alone is the foe without moss. Its glow points are jade (#8ff0cc); a light of the Gua Lumut jade (#5fd0b8) over the back suits the night' }),
       ...(npcs && { villagers: 'villagers[id] (--npcs, 1.22): ELYVANE chapter 1 villagers, { name, role, accent, sizes }; sizes as a character\'s, with the poses idle and walk only: rows idle_<dir> then walk_<dir> (directions down, up, left, right), animations "idle_<dir>" and "walk_<dir>" (loop). Tole is a child: his large frames hold the small body on the same foot anchor, so he stands two thirds as tall (in the small size everyone has the small body). animals[id]: { name, sheet, sheetW, sheetH, frameW, frameH, anchor, animations } with the same eight animations; si-belang is Tole\'s goat, 24x24. Separate from village and npcs (--village)' }),
       ...(ambient && { ambient: 'ambient (--ambient, 1.21): ambient.png holds things that move about on their own; the game places, moves and spawns them. sprites[name] = { item, w, h, anchor, loop, frames [{ x, y, w, h, duration }] }: smoke_puff_s, smoke_puff and smoke_puff_l (5, 8 and 14 px, one frame each; rise a puff from a smoke point, swap it for the next size as it grows, fade it), butterfly_pink|gold|blue (wings open and folded, 110 ms) and bird (wings up and down, 160 ms), to move along a path. critters[name] = { sheet, frameW, frameH, anchor, animations { idle_left, idle_right, walk_left, walk_right: { item, loop, frames } } }: chicken and cat; the game walks them a few px per walk frame and lets them idle. None of them blocks or carries a light. env.hutan also gains props for density and the forest trees tree_pakis (tree fern, for the forest screens instead of tree_kelapa) and the mossy tree_pakis_mossy, tree_rindang_mossy, tree_cemara_mossy (near the moss\'s source), all with an outline and a soft ground shadow (footprint as given, null = walkable); grass_tuft sways in 3 frames (animations.grass_tuft)' }),
@@ -605,8 +617,13 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
     manifest.animals = { 'si-belang': { name: 'Si Belang', sheet: 'animals/si-belang.png', sheetW: g.image.w, sheetH: g.image.h, frameW: g.frameW, frameH: g.frameH, anchor: g.anchor, animations: g.animations } };
   }
   if (portraits) {
-    const list = [...presets.map((p) => ({ id: p.id, name: p.name, preset: p })),
+    let list = [...presets.map((p) => ({ id: p.id, name: p.name, preset: p })),
       ...(npcs ? SE.EnvHutan.VILLAGERS.map((v) => ({ id: v.preset.id, name: v.preset.name, preset: v.cls ? SE.Rpg.applyClass(v.preset, v.cls) : v.preset })) : [])];
+    if (Array.isArray(portraits)) {
+      for (const id of portraits) if (!list.some((e) => e.id === id)) throw new Error(`--portraits: no character${npcs ? ' or villager' : ''} "${id}"`);
+      list = list.filter((e) => portraits.includes(e.id));
+      if (!list.length) throw new Error('--portraits: an empty list');
+    }
     const pt = buildPortraits(list);
     files['portraits.png'] = pt.img;
     manifest.portraits = pt.block;
@@ -713,7 +730,7 @@ function main(argv) {
     if (a === '--lights') { lights = true; continue; }
     if (a === '--ambient') { ambient = true; continue; }
     if (a === '--npcs') { npcs = true; continue; }
-    if (a === '--portraits') { portraits = true; continue; }
+    if (a === '--portraits') { portraits = argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[++i].split(',').filter(Boolean) : true; continue; }
     if (a === '--moss') { moss = true; continue; }
     if ((a === '--out' || a === '--chars' || a === '--vfx' || a === '--class' || a === '--skills' || a === '--fx-sheets' || a === '--foes' || a === '--env' || a === '--map-foes' || a === '--icons') && argv[i + 1] && !argv[i + 1].startsWith('--')) {
       if (a === '--icons') iconsArg = argv[++i]; else if (a === '--env') envArg = argv[++i]; else if (a === '--map-foes') mapArg = argv[++i];
