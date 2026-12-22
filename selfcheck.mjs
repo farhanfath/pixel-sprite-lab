@@ -70,6 +70,8 @@ import { checkBody } from './selfcheck-body.mjs';
 import { checkElyvane } from './selfcheck-elyvane.mjs';
 import { checkWave2 } from './selfcheck-wave2.mjs';
 import { checkBattleBg } from './selfcheck-battle-bg.mjs';
+import { checkHutan, validateHutan } from './selfcheck-hutan.mjs';
+import { checkMapWalk } from './selfcheck-mapwalk.mjs';
 
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -737,7 +739,7 @@ for (const id of SE.Env.list) {
 // hitbox: true = every frame must have one (--hitbox), false = none may (default export), undefined = either (1.0 fixture)
 function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbox) {
   const need = (c, m) => { checks++; if (!c) fail(`${label}: ${m}`); };
-  need(man.format === 'pixel-sprite-atlas' && man.version === 1 && [undefined, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17].includes(man.minorVersion), 'format/version');
+  need(man.format === 'pixel-sprite-atlas' && man.version === 1 && [undefined, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21].includes(man.minorVersion), 'format/version');
   const poses = man.conventions.poses;
   need(poses.every((p) => SE.Poses.POSES[p]), 'unknown pose in conventions');
   need(Object.keys(man.characters).length === nChars, 'character count');
@@ -901,13 +903,20 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
   // are icons and nothing of 1.16. 1.17 (--battle-bg): the battle backdrop, which wins over both
   const W2 = 'village' in man || 'npcs' in man || Object.keys(man.icons || {}).some((g) => SE.Icons.named.includes(g));
   const BG = 'battleBg' in man;
-  need((man.minorVersion === 17) === BG && BG === (typeof man.conventions.battleBg === 'string'), `minorVersion ${man.minorVersion} with${BG ? '' : 'out'} battleBg (1.17, battleBg and conventions.battleBg come together)`);
+  // 1.18 (--godot --hutan): the chapter 1 kit, which wins over all of them
+  const HUT = obj(man.env) && man.env.hutan !== undefined;
+  validateHutan(man, need, pngSize, SE);
+  // 1.19 (--map-foes chapter1): Jamur Racun or Babi Hutan among the map foes, with conventions.mapWalk; it wins over all of them
+  const LIT = man.conventions.lights !== undefined;  // 1.20 (--lights), checked in validateHutan; it wins over all of them
+  const CH1 = obj(man.mapFoes) && Object.keys(man.mapFoes).some((id) => SE.MapFoes.chapter1.includes(id));
+  need((man.minorVersion === 19) === (CH1 && !LIT) && CH1 === (typeof man.conventions.mapWalk === 'string'), `minorVersion ${man.minorVersion} with${CH1 ? '' : 'out'} a chapter 1 map foe (1.19, a chapter 1 map foe and conventions.mapWalk come together)`);
+  need((man.minorVersion === 17) === (BG && !HUT && !CH1 && !LIT) && BG === (typeof man.conventions.battleBg === 'string'), `minorVersion ${man.minorVersion} with${BG ? '' : 'out'} battleBg (1.17, battleBg and conventions.battleBg come together)`);
   if (BG) {
     const b = man.battleBg, bd = obj(b) && typeof b.sheet === 'string' && pngSize(b.sheet);
     need(obj(b) && b.id === SE.BattleBg.id && b.sheet === `battle-${b.id}.png` && b.w === 480 && b.h === 270 && b.floorY === SE.BattleBg.floorY && bd && bd.w === b.w && bd.h === b.h, 'battleBg: id, sheet, size or floorY');
   }
-  need((man.minorVersion === 16) === (W2 && !BG), `minorVersion ${man.minorVersion} with${W2 ? '' : 'out'} a wave 2 icon group or the village (1.16 exactly then)`);
-  need((man.minorVersion === 15) === ('icons' in man && !W2 && !BG), `minorVersion ${man.minorVersion} with${'icons' in man ? '' : 'out'} icons (1.15 exactly when --icons)`);
+  need((man.minorVersion === 16) === (W2 && !BG && !HUT && !CH1 && !LIT), `minorVersion ${man.minorVersion} with${W2 ? '' : 'out'} a wave 2 icon group or the village (1.16 exactly then)`);
+  need((man.minorVersion === 15) === ('icons' in man && !W2 && !BG && !HUT && !CH1 && !LIT), `minorVersion ${man.minorVersion} with${'icons' in man ? '' : 'out'} icons (1.15 exactly when --icons)`);
   need(('village' in man) === ('npcs' in man) && ('village' in man) === (typeof man.conventions.village === 'string'), 'village, npcs and conventions.village come together');
   if (obj(man.village) && obj(man.npcs)) {
     const v = man.village, vd = pngSize(v.sheet), S = obj(v.spots) ? v.spots : {};
@@ -1795,15 +1804,20 @@ function caveErrors(r) {
     const E = mut(fn); caveMutations++;
     need(E.some((e) => re.test(e)), `cave mutation not caught: ${what} (${E.join('; ') || 'no error'})`);
   }
-  // Lendir map walk: own rules on every frame of the sheet's poses
-  const L = SE.Foes.byId('lendir-lumut'), { w, h } = SE.Foes.dims(L.size);
-  need(SE.MapFoes.list.join() === 'lendir-lumut' && !SE.MapFoes.supports(SE.Foes.byId('jamur-racun')), 'map foes: only the Lendir roams so far');
+  // map walks (Lendir Lumut since 1.10; chapter 1, 1.19: Jamur Racun, Babi Hutan): own rules on every frame of each sheet's poses
+  need(SE.MapFoes.list.join() === 'lendir-lumut' && SE.MapFoes.chapter1.join() === 'jamur-racun,babi-hutan' && SE.MapFoes.all.join() === 'lendir-lumut,jamur-racun,babi-hutan' && !SE.MapFoes.supports(SE.Foes.byId('babi-hutan-raja')), 'map foes: builtin = the Lendir, chapter1 = Jamur and Babi, no boss yet');
+  // the Lendir's map sheet as it was on main before 1.19 (sha1 of its pixels), so the chapter 1 views cannot leak into it
+  need(crypto.createHash('sha1').update(SE.MapFoes.buildSheet(SE.Foes.byId('lendir-lumut')).image.data).digest('hex').slice(0, 12) === 'ce7ee39624bd', 'map lendir: the sheet changed');
+  for (const L of SE.MapFoes.all.map((id) => SE.Foes.byId(id))) {
+  const { w, h } = SE.Foes.dims(L.size), blob = L.family === 'blob', nm = `map ${L.id}`;
   const top = (r) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (r.data[(y * w + x) * 4 + 3] === 255) return y; return h; };
-  const eyePx = (r) => { const e = SE.color.ramp(L.colors.eye)[1].join(); let n = 0; for (let i = 0; i < r.data.length; i += 4) if (r.data[i + 3] === 255 && r.data.slice(i, i + 3).join() === e) n++; return n; };
+  const EYE = new Set(SE.color.ramp(L.colors.eye).slice(1).map((c) => c.join()));
+  const isEye = (d, i) => EYE.has(`${d[i]},${d[i + 1]},${d[i + 2]}`);
+  const eyePx = (r) => { let n = 0; for (let i = 0; i < r.data.length; i += 4) if (r.data[i + 3] === 255 && isEye(r.data, i)) n++; return n; };
   for (const pose of Object.keys(SE.MapFoes.POSES)) for (const d of SE.MapFoes.DIRS) {
     const R = (f) => SE.Foes.render(L, { pose: `map_${pose}_${d}`, frame: f }), n = SE.MapFoes.POSES[pose].frames.length, sigs = new Set();
     for (let f = 0; f < n; f++) {
-      const r = R(f), tag = `map lendir ${pose}_${d}#${f}`; mapFrames++;
+      const r = R(f), tag = `${nm} ${pose}_${d}#${f}`; mapFrames++;
       const legal = new Set(r.palette.map((c) => (c[0] << 16) | (c[1] << 8) | c[2]));
       let off = 0, edge = 0, feet = 0;
       for (let i = 0; i < r.data.length; i += 4) {
@@ -1815,28 +1829,36 @@ function caveErrors(r) {
       }
       need(!off && !edge && !r.oob, `${tag}: ${off} off-palette, ${edge} on the frame edge, ${r.oob} outside`);
       need(r.w === w && r.h === h && r.anchor.x === w >> 1 && r.anchor.y === h - 2, `${tag}: size/anchor`);
-      if (pose === 'idle' || f === 0 || f === 3) need(feet > 0, `${tag}: feet not on the anchor`);
+      if (pose === 'idle' || f === 0 || f === 3 || !blob) need(feet > 0, `${tag}: feet not on the anchor`);
       need((d === 'up') === (eyePx(r) === 0), `${tag}: ${d === 'up' ? 'the back view shows a face' : 'no face'}`);
       sigs.add(crypto.createHash('sha1').update(r.data).digest('hex'));
     }
-    need(sigs.size === n, `map lendir ${pose}_${d}: frames not all different`);
-    if (pose === 'walk') need(top(R(0)) - top(R(2)) >= 4, `map lendir walk_${d}: the hop lifts it only ${top(R(0)) - top(R(2))} px`);
+    need(sigs.size === n, `${nm} ${pose}_${d}: frames not all different`);
+    if (pose === 'walk' && blob) need(top(R(0)) - top(R(2)) >= 4, `${nm} walk_${d}: the hop lifts it only ${top(R(0)) - top(R(2))} px`);
   }
   const side = (d) => crypto.createHash('sha1').update(SE.Foes.render(L, { pose: `map_walk_${d}`, frame: 1 }).data).digest('hex');
-  need(new Set(SE.MapFoes.DIRS.map(side)).size === 4, 'map lendir: the four directions should look different');
-  // walking left or right it leans the way it goes, and its eyes sit on that side of the body (down: in the middle)
-  const cx = (r, eyes) => { const e = SE.color.ramp(L.colors.eye)[1].join(); let t = 0, n = 0; for (let i = 0; i < r.data.length; i += 4) if (r.data[i + 3] === 255 && (!eyes || r.data.slice(i, i + 3).join() === e)) { t += (i / 4) % w; n++; } return n ? t / n : NaN; };
-  for (const f of [1, 2]) {
+  need(new Set(SE.MapFoes.DIRS.map(side)).size === 4, `${nm}: the four directions should look different`);
+  // walking left or right a blob leans the way it goes (down: in the middle); every foe's eyes sit on the side it faces
+  const cx = (r, eyes) => { let t = 0, n = 0; for (let i = 0; i < r.data.length; i += 4) if (r.data[i + 3] === 255 && (!eyes || isEye(r.data, i))) { t += (i / 4) % w; n++; } return n ? t / n : NaN; };
+  if (blob) for (const f of [1, 2]) {
     const W = (d) => SE.Foes.render(L, { pose: 'map_walk_' + d, frame: f }), base = cx(W('down'));
-    need(cx(W('right')) - base >= 0.5 && base - cx(W('left')) >= 0.5, `map lendir walk#${f}: does not lean the way it walks (left ${(cx(W('left')) - base).toFixed(2)}, right ${(cx(W('right')) - base).toFixed(2)})`);
+    need(cx(W('right')) - base >= 0.5 && base - cx(W('left')) >= 0.5, `${nm} walk#${f}: does not lean the way it walks (left ${(cx(W('left')) - base).toFixed(2)}, right ${(cx(W('right')) - base).toFixed(2)})`);
   }
   for (const pose of Object.keys(SE.MapFoes.POSES)) {
     const R = (d) => SE.Foes.render(L, { pose: `map_${pose}_${d}`, frame: 0 }), off = (d) => cx(R(d), true) - cx(R(d));
-    need(off('right') >= 1.5 && off('left') <= -1.5 && Math.abs(off('down')) <= 1, `map lendir ${pose}: face on the wrong side (eyes off the body centre: left ${off('left').toFixed(2)}, down ${off('down').toFixed(2)}, right ${off('right').toFixed(2)})`);
+    need(off('right') >= 1.5 && off('left') <= -1.5 && Math.abs(off('down')) <= 1 && Math.abs(off('right') + off('left')) <= 1.2, `${nm} ${pose}: face on the wrong side or not mirrored (eyes off the body centre: left ${off('left').toFixed(2)}, down ${off('down').toFixed(2)}, right ${off('right').toFixed(2)})`);
+  }
+  // a quadruped's left is its right drawn on a mirrored plan: the same outline, mirrored, give or take a column
+  if (!blob) for (const pose of Object.keys(SE.MapFoes.POSES)) {
+    const a = (d) => { const r = SE.Foes.render(L, { pose: `map_${pose}_${d}`, frame: 0 }); return (x, y) => x >= 0 && x < w && r.data[(y * w + x) * 4 + 3] === 255; };
+    const Lf = a('left'), Rt = a('right'); let diff = 0, all = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (Rt(x, y)) { all++; if (!Lf(w - 1 - x, y) && !Lf(w - 2 - x, y) && !Lf(w - x, y)) diff++; }
+    need(diff <= all * 0.02, `${nm} ${pose}: left is not the right view mirrored (${diff} of ${all} px)`);
   }
   const msh = SE.MapFoes.buildSheet(L);
-  offPalette('sheet map-foes/lendir-lumut', msh.image.data, msh.image.w, msh.image.palette);
-  need(msh.image.w === 4 * w && msh.image.h === 8 * h, 'map lendir: sheet size');
+  offPalette(`sheet map-foes/${L.id}`, msh.image.data, msh.image.w, msh.image.palette);
+  need(msh.image.w === 4 * w && msh.image.h === 8 * h, `${nm}: sheet size`);
+  }
   // battle foe sheets stay as they were on main (b81b6bd; naga-gua as #13 put it on main, ee287f0): pixels pinned, so the map
   // poses cannot leak into them
   const PIN = {
@@ -1899,7 +1921,7 @@ function caveErrors(r) {
     }
   }
   // --env / --map-foes: refuse unknown names; write 1.10 only when used
-  let threw = 0; try { parseEnvKits('cave,nope'); } catch (e) { threw++; } try { parseMapFoes('jamur-racun'); } catch (e) { threw++; } try { parseMapFoes('nope'); } catch (e) { threw++; } try { parseEnvKits(''); } catch (e) { threw++; }
+  let threw = 0; try { parseEnvKits('cave,nope'); } catch (e) { threw++; } try { parseMapFoes('babi-hutan-raja'); } catch (e) { threw++; } try { parseMapFoes('nope'); } catch (e) { threw++; } try { parseEnvKits(''); } catch (e) { threw++; }
   need(threw === 4, '--env/--map-foes: unknown or unsupported names should be refused');
   // names every object answers to are not kits, foes or items: refused with the field named, at parse time and in buildAll
   for (const name of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
@@ -2334,6 +2356,11 @@ const WAVE2 = checkWave2({ SE, HERE, need: (c, m) => { checks++; if (!c) fail(m)
 const BATTLEBG = checkBattleBg({ SE, HERE, need: (c, m) => { checks++; if (!c) fail(m); }, buildAll, loadChars, parseVfx, parseIcons,
   vErrors: (man, size, n) => { capture = []; try { validateManifest(man, size, 'mutant', n, false); } catch (e) { capture.push('CRASH ' + e.message); } const E = capture; capture = null; return E; } });
 
+const MAPWALK = checkMapWalk({ SE, HERE, need: (c, m) => { checks++; if (!c) fail(m); }, buildAll, loadChars, parseVfx, parseMapFoes,
+  vErrors: (man, size, n) => { capture = []; try { validateManifest(man, size, 'mutant', n, false); } catch (e) { capture.push('CRASH ' + e.message); } const E = capture; capture = null; return E; } });
+const HUTAN = checkHutan({ SE, HERE, need: (c, m) => { checks++; if (!c) fail(m); }, buildAll, loadChars, parseVfx,
+  vErrors: (man, size, n) => { capture = []; try { validateManifest(man, size, 'mutant', n, false); } catch (e) { capture.push('CRASH ' + e.message); } const E = capture; capture = null; return E; } });
+
 const outDir = path.join(HERE, 'export'), mf = path.join(outDir, 'manifest.json');
 let disk = 'not present (run export-sheet.mjs)';
 if (fs.existsSync(mf)) {
@@ -2359,13 +2386,15 @@ console.log(`  palette: ${palettePx} pixels of frames and exported sheets checke
 console.log(`  status: ${SE.Status.list.length} overlays x 4 directions x 2 sizes = ${statusFrames} frames rendered (on the mascot and Nova); skills: ${SE.Skills.BUILTIN.length} built-in presets; battle: ${battleTurns} simulated turns; sfx: ${sfxCount} sounds rendered and checked as WAV`);
 console.log(`  sheet effects: ${SE.VfxSheet.pixelfx.length} from pixelfx + ${SE.VfxSheet.own.length} original (${(fxSheetPx / 1e6).toFixed(2)} Mpx) passed the VFX sheet rules; the originals drawn again by fx-forge.mjs (${fxOwnFrames} frames), byte for byte; ${fxMutations} mutations each caught`);
 console.log(`  foes: ${SE.Foes.BUILTIN.length} built-in (${Object.keys(SE.Foes.FAMILIES).join(', ')}) = ${foeFrames} frames checked against the foe frame rules; ${foeMutations} mutations each caught; ${SE.Foes.SKILLS.length} foe skill presets; ${SE.Foes.ROSTERS.length} battle line-ups, each played to a winner on 10 seeds`);
-console.log(`  environment: ${SE.Env.list.length} items, ${envFrames} frames; cave kit (opt-in): ${SE.Env.kits.cave.list.length} items, ${caveFrames} frames checked against the kit rules, ${caveMutations} render and ${manifestMutations} manifest mutations each caught; map walk: ${mapFrames} Lendir frames`);
+console.log(`  environment: ${SE.Env.list.length} items, ${envFrames} frames; cave kit (opt-in): ${SE.Env.kits.cave.list.length} items, ${caveFrames} frames checked against the kit rules, ${caveMutations} render and ${manifestMutations} manifest mutations each caught; map walk: ${mapFrames} frames of ${SE.MapFoes.all.join(", ")}`);
 console.log(`  godot (1.11, --godot): cave rock and objects ${SE.EnvCave.extra.length} items, ${propFrames} frames checked against the prop rules, ${propMutations} render mutations each caught; ${GODOT_TILES.length} tiles and ${GODOT_OBJECTS.length} objects by the game's names (pixels tied to their items), sheet JSON copies, fx_sheet.gd and the 1.11 manifest: ${godotMutations} mutations each caught`);
 console.log(`  advanced classes (1.13): ${SE.Rpg.advancedList.length} classes (${SE.Rpg.advancedList.join(', ')}) = ${ADVANCED.frames} frames checked (every pose on 5 characters and examples/advanced.json, idle on every preset); exactly one head piece each (preset head pieces replaced), drawn on the head in every direction and size, face kept, only its own head piece drawing, nothing on the top row, Archmage in the stage 13 concept hat (pointed, wide brim, tall peak), the Mage's silhouette (XOR 0) in another colour (220/100+ px) on every character, Thief accents and key colours; 1.13 export (own weapon ok, gear refused, prototype names unknown) and sample; ${ADVANCED.mutations} mutations each caught`);
 console.log(`  map foe bodies (1.14, --body): ${BODYCHECK.foes} map foes and a bigger test slime checked against their opaque idle pixels; ${BODYCHECK.mutations} mutations each caught; opt-in (1.11 and older exports unchanged)`);
 console.log(`  ELYVANE wave 2 (GDD v0.5 6c): ${ELYVANE.variants} variant sheets (${ELYVANE.frames} frames) + Panah Api / Panah Es (the fire / ice arrows) = the GDD's 15, each its base's frames in the GDD's colour, named only; Lindungi icon (--icons, 1.15); ${ELYVANE.effects} new effects (pilar-cahaya rises from the ground, sinar-turun comes down from above) for the cahaya / kebangkitan presets; ${ELYVANE.mutations} mutations each caught`);
 console.log(`  ELYVANE wave 2 (1.16): ${WAVE2.icons} icons with the game's ids (12 weapons, 12 armours, 5 accessories, 48 nodes, fireball, arrow, plus), the closest pair ${WAVE2.closest[1]} ${WAVE2.closest[0]} px apart; Desa Watu backdrop 480x270 and ${SE.Village.NPCS.length} villagers (${WAVE2.npcFrames} idle frames); named only; ${WAVE2.mutations} mutations each caught`);
 console.log(`  battle backdrop (1.17, --battle-bg): ${SE.BattleBg.id} 480x270, ${BATTLEBG.colors} colours, floor ${BATTLEBG.floor} and wall ${BATTLEBG.wall} in luminance (0-255); the dark foes\' outlines differ from it by ${BATTLEBG.contrast}; ${BATTLEBG.mutations} mutations each caught`);
+console.log(`  Hutan Tepi (1.18, --godot --hutan): ${HUTAN.tiles} tiles and ${HUTAN.objects} objects by the game's names (${HUTAN.items} items, ${HUTAN.frames} frames, sheet ${HUTAN.sheet}): ground opaque, props on their feet, path and river edges joined, cliff faces aligned, the river moving and its banks still; ${HUTAN.mutations} mutations each caught; with --lights (1.20): ${HUTAN.lit} more items (lamp, torch, campfire, batu_ukir, papan, segel_gua, lumut), ${HUTAN.lamps} lights and ${HUTAN.panes} panes noted while drawing, panes on bright glass, sheet ${HUTAN.sheet20}, the 1.18 sheet pinned; with --ambient (1.21): ${HUTAN.amb} props for density and forest trees (sheet ${HUTAN.sheet21}) and ambient.png ${HUTAN.ambSheet} with ${HUTAN.sprites} sprites and ${HUTAN.critters} critters, every frame its item and moving`);
+console.log(`  chapter 1 map walks (1.19, --map-foes chapter1): ${MAPWALK.foes} map foes in one export, Jamur Racun and Babi Hutan beside the Lendir unchanged; ${MAPWALK.mutations} manifest mutations caught`);
 console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.0'))}, 1.1 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.1.json') || f.includes('1.1 rect'))}, 1.2 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.2') || f.includes('1.2 rect'))}, 1.3 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.3') || f.includes('1.3 rect'))}, 1.4 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.4') || f.includes('1.4 rect'))}, 1.5 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.5'))}, 1.6 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.6'))}, 1.7 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.7'))}, 1.8 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.8'))}, 1.9 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.9'))}, 1.11 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.11'))}, 1.12 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.12'))}, 1.13 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.13'))}, 1.14 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.14'))}, 1.15 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.15'))}, --hitbox valid=${!fails.some((f) => f.startsWith('manifest --hitbox'))} (default is ${(hitboxRatio * 100).toFixed(0)}% of its size), disk ${disk}`);
 console.log(`  checks: ${checks}, failed: ${fails.length}, time ${ms} ms`);
 console.log(fails.length ? 'RESULT: FAIL' : 'RESULT: PASS');

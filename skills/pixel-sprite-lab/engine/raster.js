@@ -189,6 +189,11 @@
     if (this.m[i] < 0) { this.p[i] = ++this.np; this.noCast[this.p[i]] = 1; }
     this.m[i] = this.mi(mat); this.l[i] = lv;
   };
+  // light metadata (manifest 1.20), noted while drawing in frame px (the item's ox/oy applied); pixels do not change:
+  // shines = a light the game adds after dark (rx/ry may reach past the frame), pane = glass that stays lit, smokeAt = where smoke rises
+  CP.shines = function (x, y, rx, ry, a, c) { (this.lights || (this.lights = [])).push({ x: Math.round(x + this.ox), y: Math.round(y + this.oy), rx: rx, ry: ry, a: a, c: c }); };
+  CP.pane = function (x, y, w, h) { (this.panes || (this.panes = [])).push({ x: x + this.ox, y: y + this.oy, w: w, h: h }); };
+  CP.smokeAt = function (x, y) { this.smoke = { x: Math.round(x + this.ox), y: Math.round(y + this.oy) }; };
   CP.hdots = function (x0, x1, y, mat, lv, occ) { for (var x = Math.round(x0); x <= Math.round(x1); x++) this.dot(x, y, mat, lv, occ); };
   CP.vdots = function (x, y0, y1, mat, lv, occ) { for (var y = Math.round(y0); y <= Math.round(y1); y++) this.dot(x, y, mat, lv, occ); };
   // ubah tingkat piksel yang sudah ada (koordinat logis); onlyMat opsional

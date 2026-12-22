@@ -270,7 +270,8 @@
     cv.flip = false;
     var data = cv.render({ outline: !flat, ao: !flat });
     var an = it.anchor || { x: 0, y: 0 };
-    var r = { id: id, pad: pad, w: cv.w, h: cv.h, data: data, kind: it.kind, anchor: { x: an.x + pad, y: an.y + pad }, footprint: it.footprint || null, seats: it.seats || null, frames: it.frames || 1, oob: cv.oob, name: it.name, onDesk: !!it.onDesk, palette: cv.palette(), kit: kit ? KIT_OF[id] : null, side: it.side || null, state: it.state || null };
+    var r = { id: id, pad: pad, w: cv.w, h: cv.h, data: data, kind: it.kind, anchor: { x: an.x + pad, y: an.y + pad }, footprint: it.footprint || null, seats: it.seats || null, frames: it.frames || 1, oob: cv.oob, name: it.name, onDesk: !!it.onDesk, palette: cv.palette(), kit: kit ? KIT_OF[id] : null, side: it.side || null, state: it.state || null,
+      lights: cv.lights || null, panes: cv.panes || null, smoke: cv.smoke || null, flicker: it.flicker ? 1 : 0 };
     cache[key] = r;
     return r;
   }

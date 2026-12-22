@@ -12,7 +12,8 @@ A small, dependency-free engine that builds layered pixel-art characters, foes, 
 - **18 poses in 4 directions**: from `idle` and `walk` to the actions `cast`, `attack`, `hurt`, `jump` and `ko`, with key frames marked in the manifest. RPG classes (wizard, warrior, archer) and six advanced classes grown from them (paladin, berserker, archmage, priest, hunter, thief) add a weapon, class gear and a head piece to any character.
 - **Foes**: seven built-in non-human enemies (slime, mushroom, boar, elite boar, cave bat, temple golem and a two-phase cave serpent boss), drawn native at their own frame size, plus the Golem Penjaga floor boss, exported by id.
 - **Skill effects**: fireball, explosion, slash, arrow, ice spike, thunder, poison rain and heal in five elements or any colour; five status effects; a procedural sound for every skill and status; skills as JSON presets you can edit and play in a turn-based battle; optional big one-shot sheet effects, including a level-up effect.
-- **Cave kit and map**: an opt-in 16 px cave tileset (floors, walls, corners, doors, and stairs down with `--floors`) with a sample room, and the map walk of a roaming foe.
+- **Village and forest kit**: an opt-in 16 px tileset for ELYVANE chapter 1 (grass, dirt paths, an animated river, cliffs, three trees, bushes, thorn bushes, fences, a bridge, a well, three houses and a hunter's hut), with paths, water and cliffs named by position so a map picks each tile from its neighbours.
+- **Cave kit and map**: an opt-in 16 px cave tileset (floors, walls, corners, doors, and stairs down with `--floors`) with a sample room, and the map walk of the roaming foes (the dungeon's Lendir Lumut; chapter 1's Jamur Racun and Babi Hutan with `--map-foes chapter1`).
 - **Godot exporter**: `--godot` adds what a Godot 4 game needs to load the export folder at run time (PNG and JSON only); `--godot --floors` adds the three-floor adventure (stairs down, floor bosses, map collision boxes). See [docs/godot-mapping.md](docs/godot-mapping.md).
 
 ## Quick start
@@ -68,6 +69,19 @@ node skills/pixel-sprite-lab/export-sheet.mjs --icons all,weapon,armor,accessory
 
 # ELYVANE battle backdrop Gua Lumut, 480x270, one for every cave floor (manifest 1.17)
 node skills/pixel-sprite-lab/export-sheet.mjs --battle-bg --godot --out out/battle
+
+# ELYVANE chapter 1 Hutan Tepi: the 16 px village and forest tileset by the game's names (manifest 1.18)
+# (the houses, the hut and the well have a side wall, eave shadow, shutters, stone steps and a lit and shaded roof slope; same names, sizes and footprints)
+node skills/pixel-sprite-lab/export-sheet.mjs --godot --hutan --out out/hutan
+
+# ... with its lights (street lamp, torch, campfire, lit windows) and chapter 1 objects (Batu Ukir, notice board, cave seal, glowing moss), manifest 1.20
+node skills/pixel-sprite-lab/export-sheet.mjs --godot --hutan --lights --out out/hutan
+
+# ... plus props for density (bench, crates, rocks, fallen log, grass tufts...), the tree fern and mossy trees for the forest, and ambient.png: butterflies, a bird, smoke puffs, a hen and a cat, manifest 1.21
+node skills/pixel-sprite-lab/export-sheet.mjs --godot --hutan --lights --ambient --out out/hutan
+
+# ELYVANE chapter 1 roamers on the map: Jamur Racun (hops) and Babi Hutan (trots; front and back views), manifest 1.19
+node skills/pixel-sprite-lab/export-sheet.mjs --map-foes chapter1 --godot --out out/chapter1
 
 # every flag
 node skills/pixel-sprite-lab/export-sheet.mjs --help

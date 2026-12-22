@@ -1,8 +1,11 @@
 /* Sprite Lab — foes-map.js
  * Map walk for foes that roam the ELYVANE dungeon map (GDD v0.4 4a), opt-in. Drawn by the family's own battle drawing at the
  * foe's own frame size (Lendir Lumut: 32x24, two tiles wide against a 32x48 character), so the map shows the same creature the
- * battle does. Four directions, each with a short idle and a 4-frame hop (squash, take off, top, land), in the light of the
- * battle sprite (top left) for every direction: "down" faces the viewer, "up" shows its back, "left" moves the face only.
+ * battle does. Four directions, each with a short idle and a 4-frame walk, in the light of the battle sprite (top left) for every
+ * direction. Blobs (Lendir Lumut; chapter 1: Jamur Racun) hop (squash, take off, top, land): "down" faces the viewer, "up" shows
+ * the back, "left" moves the face only. Quadrupeds (chapter 1: Babi Hutan, 48x32) trot: "right" is the battle side view, "left"
+ * the same plan mirrored (the light stays top left), "down" and "up" a front and a back view with a diagonal pair of hooves
+ * lifted per step. A boss (crown) has no map walk yet.
  * Its poses are registered on SE.Foes.POSES and the family's poses as "map_<pose>_<dir>", outside SE.Foes.ORDER, so battle
  * presets, sheets and validation never see them.
  * MapFoes.supports(F); MapFoes.buildSheet(F, opt) -> { image, frameW, frameH, anchor, animations } (row = pose x direction,
@@ -18,10 +21,16 @@
   var FRAMES = {
     slime: {
       idle: [{}, { sx: 1.05, sy: 0.92 }],
-      walk: [{ sx: 1.14, sy: 0.82 }, { sx: 0.9, sy: 1.12, dy: -2, lean: 1 }, { sx: 0.96, sy: 1.04, dy: -4, lean: 1 }, { sx: 1.18, sy: 0.8 }]
+      // cap (the mushroom's cap swell; the slime has none): flatter on landing, so the mushroom's take-off and landing differ too
+      walk: [{ sx: 1.14, sy: 0.82 }, { sx: 0.9, sy: 1.12, dy: -2, lean: 1 }, { sx: 0.96, sy: 1.04, dy: -4, lean: 1 }, { sx: 1.18, sy: 0.8, cap: 0.92 }]
+    },
+    quadruped: {
+      idle: [{}, { by: 1, hy: 1 }],
+      walk: [{ fl: 2, bl: -2 }, { by: -1, hy: -1, fl: 1, bl: -1 }, { fl: -2, bl: 2 }, { by: -1, hy: -1, fl: -1, bl: 1, tail: 1 }]
     }
   };
-  function kind(F) { return F && F.family === 'blob' && (F.parts || {}).cap !== 'dome' ? 'slime' : null; }
+  // the mushroom is a blob too and hops like the slime (the blob family has one pose table)
+  function kind(F) { return !F ? null : F.family === 'blob' ? 'slime' : F.family === 'quadruped' && (F.parts || {}).crown !== 'gold' ? 'quadruped' : null; }
   function supports(F) { return !!kind(F); }
 
   Object.keys(FRAMES).forEach(function (k) {
@@ -36,7 +45,7 @@
   });
 
   function buildSheet(F) {
-    if (!supports(F)) throw new Error(F.id + ': no map walk for this foe yet (roaming foes so far: slimes)');
+    if (!supports(F)) throw new Error(F.id + ': no map walk for this foe yet (roaming foes so far: blobs, quadrupeds without a crown)');
     var d = Foes.dims(F.size), names = [];
     Object.keys(POSES).forEach(function (p) { DIRS.forEach(function (dir) { names.push([p, dir]); }); });
     var maxF = 0; Object.keys(POSES).forEach(function (p) { maxF = Math.max(maxF, POSES[p].frames.length); });
@@ -54,6 +63,9 @@
     return { image: img, frameW: d.w, frameH: d.h, anchor: Foes.marks(F).anchor, animations: anims };
   }
 
+  // list = "--map-foes builtin" (the dungeon's roamer, unchanged since 1.10); chapter1 = "--map-foes chapter1" (1.19); all = every
+  // built-in foe with a map walk
+  var all = Foes.BUILTIN.filter(supports).map(function (f) { return f.id; });
   SE.MapFoes = { DIRS: DIRS, POSES: POSES, supports: supports, buildSheet: buildSheet,
-    list: Foes.BUILTIN.filter(supports).map(function (f) { return f.id; }) };
+    list: ['lendir-lumut'], chapter1: ['jamur-racun', 'babi-hutan'], all: all };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
