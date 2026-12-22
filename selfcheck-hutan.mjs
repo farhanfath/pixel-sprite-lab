@@ -23,20 +23,28 @@ const PROPS = { tree_rindang: [64, 88, 1, 1], tree_cemara: [40, 80, 1, 1], tree_
   bridge_end_w: [16, 16], bridge_end_e: [16, 16], bridge_mid: [16, 16], bridge_mid_broken: [16, 16, 1, 1],
   // 1.20 (--lights)
   street_lamp: [16, 48, 1, 1], torch: [16, 32], campfire: [32, 24, 2, 1], batu_ukir_dim: [32, 40, 2, 1], batu_ukir_lit: [32, 40, 2, 1], papan_blank: [32, 32, 2, 1],
-  papan_posted: [32, 32, 2, 1], segel_gua_sealed: [48, 48, 3, 1], segel_gua_lit: [48, 48, 3, 1], lumut_glow: [16, 16] };
+  papan_posted: [32, 32, 2, 1], segel_gua_sealed: [48, 48, 3, 1], segel_gua_lit: [48, 48, 3, 1], lumut_glow: [16, 16],
+  // 1.21 (--ambient): props for density
+  bench: [32, 16, 2, 1], crate: [16, 16, 1, 1], barrel: [16, 24, 1, 1], pot: [16, 16, 1, 1], woodpile: [32, 16, 2, 1], stump: [16, 16, 1, 1], rock: [16, 16, 1, 1],
+  rock_big: [32, 24, 2, 1], mushrooms: [16, 16], fallen_log: [48, 16, 3, 1], flowerbed: [32, 32, 2, 2], stepping_stones: [16, 16], grass_tuft: [16, 16], wildflowers: [16, 16] };
 const OBJECTS = { thorn_bush: { closed: 'thorn_bush_closed', cut: 'thorn_bush_cut' }, bridge_mid: { intact: 'bridge_mid', broken: 'bridge_mid_broken' } };
 // 1.20 (--godot --hutan --lights): the light props and the chapter 1 objects, agreed in jawaban-kontrak-ambien-spritelab.md
 export const LIGHT_TILES = ['street_lamp', 'torch', 'campfire', 'batu_ukir_dim', 'batu_ukir_lit', 'papan_blank', 'papan_posted', 'segel_gua_sealed', 'segel_gua_lit', 'lumut_glow'];
 const OBJECTS20 = { batu_ukir: { dim: 'batu_ukir_dim', lit: 'batu_ukir_lit' }, papan: { blank: 'papan_blank', posted: 'papan_posted' }, segel_gua: { sealed: 'segel_gua_sealed', lit: 'segel_gua_lit' }, lumut: { glow: 'lumut_glow' } };
 const FIRE = ['torch', 'campfire'];
+// 1.21 (--godot --hutan --lights --ambient): props for density in env.hutan, and manifest.ambient (ambient.png)
+export const AMB_TILES = ['bench', 'crate', 'barrel', 'pot', 'woodpile', 'stump', 'rock', 'rock_big', 'mushrooms', 'fallen_log', 'flowerbed', 'stepping_stones', 'grass_tuft', 'wildflowers'];
+const SPRITES = { smoke_puff: 1, butterfly_pink: 2, butterfly_gold: 2, butterfly_blue: 2, bird: 2 }, CRITTERS = ['chicken', 'cat'];
 
 // the env.hutan block of a manifest (called by validateManifest for every manifest): 1.18 exactly when it is there
 export function validateHutan(man, need, pngSize, SE) {
   const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v), own = (o, k) => obj(o) && Object.prototype.hasOwnProperty.call(o, k), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const H = obj(man.env) ? man.env.hutan : undefined, on = H !== undefined;
   const ch1 = !!man.mapFoes && typeof man.mapFoes === 'object' && Object.keys(man.mapFoes).some((id) => SE.MapFoes.chapter1.includes(id));
-  const lit = man.conventions.lights !== undefined;
-  need((man.minorVersion === 20) === lit && (!lit || (on && typeof man.conventions.lights === 'string')), `minorVersion ${man.minorVersion} with${lit ? '' : 'out'} conventions.lights (1.20 exactly with --lights, which needs env.hutan)`);
+  const lit = man.conventions.lights !== undefined, amb = man.conventions.ambient !== undefined;
+  need((man.minorVersion === 21) === amb && amb === ('ambient' in man) && (!amb || (lit && on && typeof man.conventions.ambient === 'string')), `minorVersion ${man.minorVersion} with${amb ? '' : 'out'} conventions.ambient (1.21 exactly with --ambient: manifest.ambient, conventions.ambient, and the lights)`);
+  if (amb) validateAmbient(man.ambient, need, pngSize, SE);
+  need((man.minorVersion === 20) === (lit && !amb) && (!lit || (on && typeof man.conventions.lights === 'string')), `minorVersion ${man.minorVersion} with${lit ? '' : 'out'} conventions.lights (1.20 exactly with --lights, which needs env.hutan)`);
   need((man.minorVersion === 18) === (on && !ch1 && !lit) && on === (typeof man.conventions.hutan === 'string') && (!on || 'godot' in man), `minorVersion ${man.minorVersion} with${on ? '' : 'out'} env.hutan (1.18, env.hutan, conventions.hutan and godot come together)`);
   if (!on) return;
   const dim = obj(H) && typeof H.sheet === 'string' && pngSize(H.sheet), K = SE.Env.kits.hutan;
@@ -44,7 +52,7 @@ export function validateHutan(man, need, pngSize, SE) {
   if (!obj(H)) return;
   const tiles = obj(H.tiles) ? H.tiles : {}, objs = obj(H.objects) ? H.objects : {}, anims = obj(H.animations) ? H.animations : {}, rects = [];
   const inSheet = (f) => obj(f) && f.x >= 0 && f.y >= 0 && f.w > 0 && f.h > 0 && f.x + f.w <= H.sheetW && f.y + f.h <= H.sheetH;
-  const NAMES = lit ? HUTAN_TILES.concat(LIGHT_TILES) : HUTAN_TILES, OBJ = lit ? { ...OBJECTS, ...OBJECTS20 } : OBJECTS;
+  const NAMES = HUTAN_TILES.concat(lit ? LIGHT_TILES : [], amb ? AMB_TILES : []), OBJ = lit ? { ...OBJECTS, ...OBJECTS20 } : OBJECTS;
   need(Object.keys(tiles).slice().sort().join() === NAMES.slice().sort().join(), `env.hutan: tiles should be exactly the agreed names (${Object.keys(tiles).length} of ${NAMES.length})`);
   // light metadata (1.20): only with --lights, and then exactly what the engine noted while drawing the item (frame 0)
   const lightsOf = (where, t, item) => {
@@ -60,7 +68,7 @@ export function validateHutan(man, need, pngSize, SE) {
     need(!!D && t.item === `hutan_${name}`, `env.hutan tile ${name}: not its item of the Hutan Tepi kit`); if (!D) continue;
     const m = /^(path|water|cliff)_(.+)$/.exec(name), P = PROPS[name], fp = t.footprint;
     const tall = m && m[1] === 'cliff' && TALL.includes(m[2]);
-    const ok = /^grass_/.test(name) ? D.kind === 'tile' && D.w === 16 && D.h === 16 && fp === null
+    const ok = /^grass_/.test(name) && !P ? D.kind === 'tile' && D.w === 16 && D.h === 16 && fp === null
       : name === 'cliff_stairs' ? D.kind === 'tile' && D.w === 16 && D.h === 32 && fp === null
       : m && m[1] === 'path' ? D.kind === 'tile' && D.w === 16 && D.h === 16 && fp === null
       : m && m[1] === 'water' ? D.kind === 'tile' && D.w === 16 && D.h === 16 && same(fp, { w: 1, h: 1 }) && D.frames === 4
@@ -91,6 +99,41 @@ export function validateHutan(man, need, pngSize, SE) {
   for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
     const [a, b] = [rects[i][1], rects[j][1]];
     if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) need(false, `env.hutan: ${rects[i][0]} overlaps ${rects[j][0]}`);
+  }
+}
+
+// manifest.ambient (1.21): sprites and critters on ambient.png, each frame the pixels of its item, none overlapping
+function validateAmbient(A, need, pngSize, SE) {
+  const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v), own = (o, k) => obj(o) && Object.prototype.hasOwnProperty.call(o, k), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const K = SE.Env.kits.hutan, dim = obj(A) && typeof A.sheet === 'string' && pngSize(A.sheet), rects = [];
+  need(obj(A) && A.sheet === 'ambient.png' && dim && dim.w === A.sheetW && dim.h === A.sheetH, 'ambient: not an object, or sheet size');
+  if (!obj(A)) return;
+  const inSheet = (f) => obj(f) && f.x >= 0 && f.y >= 0 && f.w > 0 && f.h > 0 && f.x + f.w <= A.sheetW && f.y + f.h <= A.sheetH;
+  const run = (where, item, fr, from, n) => {
+    const D = own(K.items, item) ? K.items[item] : null;
+    need(!!D && Array.isArray(fr) && fr.length === n, `${where}: item or frame count`); if (!D || !Array.isArray(fr)) return D;
+    fr.forEach((f, i) => { need(inSheet(f) && f.w === D.w && f.h === D.h && f.duration === ((D.frames || 1) > 1 ? D.ms[from + i] : 100), `${where}: frame ${i} rect or duration`); if (inSheet(f)) rects.push([where, f]); });
+    return D;
+  };
+  const sp = obj(A.sprites) ? A.sprites : {}, cr = obj(A.critters) ? A.critters : {};
+  need(Object.keys(sp).join() === Object.keys(SPRITES).join() && Object.keys(cr).join() === CRITTERS.join(), `ambient: sprites should be ${Object.keys(SPRITES).join(', ')} and critters ${CRITTERS.join(', ')}`);
+  for (const [name, s] of Object.entries(sp)) {
+    if (!obj(s)) { need(false, `ambient sprite ${name}: not an object`); continue; }
+    const D = run(`ambient sprite ${name}`, s.item, s.frames, 0, SPRITES[name] || 0);
+    need(s.item === `hutan_amb_${name}` && !!D && s.w === D.w && s.h === D.h && same(s.anchor, { x: D.w >> 1, y: D.h - 1 }) && s.loop === ((D.frames || 1) > 1), `ambient sprite ${name}: item, size, anchor or loop`);
+  }
+  for (const [name, c] of Object.entries(cr)) {
+    const an = obj(c) && obj(c.animations) ? c.animations : {};
+    need(obj(c) && c.frameW === 16 && c.frameH === 16 && same(c.anchor, { x: 8, y: 15 }) && Object.keys(an).sort().join() === 'idle_left,idle_right,walk_left,walk_right', `ambient critter ${name}: size, anchor or animations`);
+    for (const [k, a] of Object.entries(an)) {
+      const [pose, dir] = k.split('_');
+      need(obj(a) && a.item === `hutan_amb_${name}_${dir}` && a.loop === true, `ambient critter ${name} ${k}: item or loop`);
+      if (obj(a)) run(`ambient critter ${name} ${k}`, a.item, a.frames, pose === 'idle' ? 0 : 2, pose === 'idle' ? 2 : 4);
+    }
+  }
+  for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
+    const [a, b] = [rects[i][1], rects[j][1]];
+    if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) need(false, `ambient: ${rects[i][0]} overlaps ${rects[j][0]}`);
   }
 }
 
@@ -295,6 +338,44 @@ export function checkHutan(T) {
   badL('a lit seal you can walk into', (_, h) => { h.objects.segel_gua.states.lit.footprint = null; });
   badL('a torch of 3 frames', (_, h) => { h.animations.torch.frames.pop(); });
   bad('light metadata in the 1.18 kit', (_, h) => { h.tiles.house_inn.panes = [{ x: 32, y: 63, w: 12, h: 12 }]; });
+  // the 1.21 export (--ambient): on top of --lights only, 1.21 exactly, valid, every prop and ambient frame its item, the critters and
+  // butterflies move, the 1.21 sample, the command line
+  const buildA = (chars = []) => buildAll(chars, none, undefined, null, null, null, null, null, true, false, false, null, false, false, true, true, true);
+  const A21 = buildA(), AB = A21.manifest.env.hutan, AM = A21.manifest.ambient;
+  need(A21.manifest.minorVersion === 21 && Object.keys(AB.tiles).length === HUTAN_TILES.length + LIGHT_TILES.length + AMB_TILES.length && Object.keys(AB.objects).join() === Object.keys(LB.objects).join() && AB.animations.grass_tuft.frames.length === 3, `--ambient: version ${A21.manifest.minorVersion}, names or the grass tuft`);
+  const e21 = vErrors(A21.manifest, dims(A21), 0); need(e21.length === 0, `--ambient export: ${e21.slice(0, 3).join('; ')}`);
+  let refusedA = ''; try { buildAll([], none, undefined, null, null, null, null, null, true, false, false, null, false, false, true, false, true); } catch (e) { refusedA = e.message; }
+  need(/--ambient needs --godot --hutan --lights/.test(refusedA), '--ambient without --lights was not refused');
+  const cutA = (sh, f) => { const o = new Uint8ClampedArray(f.w * f.h * 4); for (let y = 0; y < f.h; y++) o.set(sh.data.subarray(((f.y + y) * sh.w + f.x) * 4, ((f.y + y) * sh.w + f.x + f.w) * 4), y * f.w * 4); return Buffer.from(o); };
+  const isItem = (sh, f, item, i) => cutA(sh, f).equals(Buffer.from(SE.Env.render(item, i).data));
+  for (const n of AMB_TILES) { const t = AB.tiles[n]; (t.animation ? AB.animations[t.animation].frames : [t]).forEach((f, i) => need(isItem(A21.files['env-hutan-godot.png'], f, t.item, i), `env-hutan-godot.png (1.21): ${n} frame ${i} is not its item`)); }
+  const ash = A21.files['ambient.png'];
+  for (const [n, sp] of Object.entries(AM.sprites)) sp.frames.forEach((f, i) => need(isItem(ash, f, sp.item, i), `ambient.png: sprite ${n} frame ${i} is not its item`));
+  for (const [n, c] of Object.entries(AM.critters)) for (const [k, a] of Object.entries(c.animations)) a.frames.forEach((f, i) => need(isItem(ash, f, a.item, (k.startsWith('walk') ? 2 : 0) + i), `ambient.png: ${n} ${k} frame ${i} is not its item`));
+  const moves = (fr, sh = ash) => new Set(fr.map((f) => cutA(sh, f).toString('base64'))).size === fr.length;
+  need(Object.values(AM.critters).every((c) => Object.values(c.animations).every((a) => moves(a.frames))) && ['butterfly_pink', 'butterfly_gold', 'butterfly_blue', 'bird'].every((n) => moves(AM.sprites[n].frames)) && moves(AB.animations.grass_tuft.frames, A21.files['env-hutan-godot.png']), 'ambient: a critter, butterfly, bird or the grass tuft has two frames the same');
+  need(JSON.stringify(JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures/manifest-v1.21.json'), 'utf8'))) === JSON.stringify(A21.manifest), 'fixtures/manifest-v1.21.json differs from the current --godot --hutan --lights --ambient export (regenerate it if the change is intended)');
+  const outA = path.join(os.tmpdir(), `psl-ambient-${process.pid}`);
+  fs.mkdirSync(outA, { recursive: true }); fs.writeFileSync(path.join(outA, 'one.json'), JSON.stringify(oneL));
+  const cliA = (extra) => spawnSync(process.execPath, [path.join(HERE, 'skills/pixel-sprite-lab/export-sheet.mjs'), '--chars', path.join(outA, 'one.json'), '--vfx', 'none', ...extra, '--out', path.join(outA, 'x')], { cwd: os.tmpdir(), encoding: 'utf8' });
+  const okA = cliA(['--godot', '--hutan', '--lights', '--ambient']);
+  need(okA.status === 0 && fs.existsSync(path.join(outA, 'x/ambient.png')) && JSON.stringify(JSON.parse(fs.readFileSync(path.join(outA, 'x/manifest.json'), 'utf8'))) === JSON.stringify(buildA(oneL).manifest), `--godot --hutan --lights --ambient from the command line: exit ${okA.status} ${okA.stderr}`);
+  fs.rmSync(path.join(outA, 'x'), { recursive: true, force: true });
+  const bareA = cliA(['--godot', '--hutan', '--ambient']); need(bareA.status !== 0 && /--ambient needs --godot --hutan --lights/.test(bareA.stderr) && !fs.existsSync(path.join(outA, 'x')), `--ambient without --lights from the command line: exit ${bareA.status}`);
+  fs.rmSync(outA, { recursive: true, force: true });
+  const badA = (what, f) => { const m = JSON.parse(JSON.stringify(A21.manifest)); f(m, m.env.hutan, m.ambient); MUT.push([what, vErrors(m, dims(A21), 0).join()]); };
+  badA('the ambient labelled 1.20', (m) => { m.minorVersion = 20; });
+  badA('1.21 without manifest.ambient', (m) => { delete m.ambient; });
+  badA('1.21 without conventions.ambient', (m) => { delete m.conventions.ambient; });
+  badA('a butterfly with one frame', (_, h, a) => { a.sprites.butterfly_pink.frames.pop(); });
+  badA('a cat walking on the hen\'s frames', (_, h, a) => { a.critters.cat.animations.walk_left = a.critters.chicken.animations.walk_left; });
+  badA('a cat that cannot idle right', (_, h, a) => { delete a.critters.cat.animations.idle_right; });
+  badA('a bird off its sheet', (_, h, a) => { a.sprites.bird.frames[0].x = a.sheetW; });
+  badA('a smoke puff on the bird', (_, h, a) => { Object.assign(a.sprites.smoke_puff.frames[0], { x: a.sprites.bird.frames[0].x, y: a.sprites.bird.frames[0].y }); });
+  badA('a bench you walk through', (_, h) => { h.tiles.bench.footprint = null; });
+  badA('a still grass tuft', (_, h) => { delete h.tiles.grass_tuft.animation; });
+  badA('the density props missing', (_, h) => { delete h.tiles.fallen_log; });
+  badA('a butterfly too slow', (_, h, a) => { a.sprites.butterfly_gold.frames[1].duration = 400; });
   for (const [what, err] of MUT) need(!!err, `Hutan Tepi mutation not caught: ${what}`);
-  return { tiles: Object.keys(HB.tiles).length, objects: Object.keys(HB.objects).length, items: Object.keys(K.items).length, frames: ground.length + props.length, sheet: `${HB.sheetW}x${HB.sheetH}`, mutations: MUT.length, lit: LIGHT_TILES.length, panes, lamps, sheet20: `${LB.sheetW}x${LB.sheetH}` };
+  return { tiles: Object.keys(HB.tiles).length, objects: Object.keys(HB.objects).length, items: Object.keys(K.items).length, frames: ground.length + props.length, sheet: `${HB.sheetW}x${HB.sheetH}`, mutations: MUT.length, lit: LIGHT_TILES.length, panes, lamps, sheet20: `${LB.sheetW}x${LB.sheetH}`, amb: AMB_TILES.length, sprites: Object.keys(AM.sprites).length, critters: Object.keys(AM.critters).length, ambSheet: `${AM.sheetW}x${AM.sheetH}`, sheet21: `${AB.sheetW}x${AB.sheetH}` };
 }

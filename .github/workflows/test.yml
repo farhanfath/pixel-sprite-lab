@@ -88,6 +88,14 @@ jobs:
           ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --godot --lights --vfx none --out badlit
           test ! -e badlit
           node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --godot --hutan --vfx none --out unlit && grep -q '"minorVersion": 18' unlit/manifest.json && ! grep -q '"panes"' unlit/manifest.json
+      - name: skill CLI exports the ELYVANE chapter 1 props and ambient sprites (1.21, --godot --hutan --lights --ambient)
+        run: |
+          cd "$RUNNER_TEMP"
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --godot --hutan --lights --ambient --vfx none --out amb
+          test -s amb/ambient.png && grep -q '"minorVersion": 21' amb/manifest.json && grep -q '"fallen_log"' amb/manifest.json && grep -q '"walk_left"' amb/manifest.json && grep -q '"butterfly_pink"' amb/manifest.json
+          ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --godot --hutan --ambient --vfx none --out badamb
+          test ! -e badamb
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --godot --hutan --lights --vfx none --out noamb && grep -q '"minorVersion": 20' noamb/manifest.json && test ! -e noamb/ambient.png && ! grep -q '"fallen_log"' noamb/manifest.json
       - name: skill CLI exports the ELYVANE chapter 1 map walks Jamur and Babi (1.19, --map-foes chapter1)
         run: |
           cd "$RUNNER_TEMP"

@@ -548,6 +548,168 @@
   LS('segel_gua', 'lit', 'segel_gua_lit', { w: 48, h: 48, state: 'lit', name: 'Segel Gua Lumut (menyala)', frames: 4, ms: [240, 240, 240, 240], loop: true, footprint: { w: 3, h: 1 }, draw: function (cv, f) { segelGua(cv, true, f); } });
   LS('lumut', 'glow', 'lumut_glow', { w: 16, h: 16, state: 'glow', name: 'Lumut bercahaya', frames: 4, ms: [260, 260, 260, 260], loop: true, footprint: null, draw: lumut });
 
+  /* ---------- 1.21 (--godot --hutan --lights --ambient): props for density and the ambient sprites ----------
+     The props join env.hutan by name (since 21); the ambient ones (smoke puff, butterflies, bird, chicken, cat) go to their own
+     sheet and block (manifest.ambient), not to the map tiles. */
+  function bench(cv) {
+    shadow(cv, 16, 14, 13, 1.5);
+    [5, 25].forEach(function (x) { var l = cv.mask().rect(x, 9, 2, 5); cv.commit(l, 'bark', { hi: 'l', sh: 'r' }); });
+    var seat = cv.mask().rect(3, 5, 26, 5); cv.commit(seat, 'wood', { hi: 'top', sh: 'b' });
+    cv.hdots(4, 27, 7, 'wood', 2, true);
+  }
+  function crate(cv) {
+    shadow(cv, 8, 15, 7, 1.2);
+    var b = cv.mask().rect(2, 3, 12, 12); cv.commit(b, 'plank', { hi: 'tl', sh: 'br' });
+    cv.hdots(3, 12, 7, 'plank', 2, true); cv.hdots(3, 12, 11, 'plank', 2, true);
+    for (var i = 0; i < 10; i++) cv.dot(3 + i, 4 + i, 'wood', 2, true);
+  }
+  function barrel(cv) {
+    shadow(cv, 8, 23, 6, 1.4);
+    var b = cv.mask().rrect(3, 5, 10, 18, 3); cv.commit(b, 'wood', { hi: 'l', sh: 'r' });
+    [8, 13, 19].forEach(function (y) { cv.hdots(3, 12, y, 'bark', 1, true); });
+    var top = cv.mask().ell(8, 5, 5, 2); cv.commit(top, 'plank', { lv: 3 });
+    cv.dot(6, 5, 'plank', 4);
+  }
+  function pot(cv) {
+    shadow(cv, 8, 15, 5, 1.2);
+    var p = cv.mask().poly([[4, 10], [12, 10], [11, 15], [5, 15]]); cv.commit(p, 'roof', { hi: 'l', sh: 'r' });
+    var rim = cv.mask().rect(3, 9, 10, 2); cv.commit(rim, 'roof', { hi: 'top', sh: 'b' });
+    canopy(cv, [[8, 6, 5, 3.5], [5, 5, 2.5, 2.5], [11, 5, 2.5, 2.5]], 'leaf');
+    [[5, 4, 'flower2'], [9, 3, 'berry'], [11, 6, 'flower2']].forEach(function (f) { cv.dot(f[0], f[1], f[2], 4, true); });
+  }
+  function woodpile(cv) {
+    shadow(cv, 16, 14, 14, 1.5);
+    [[7, 10], [15, 10], [23, 10], [11, 5], [19, 5]].forEach(function (c) {
+      var e = cv.mask().ell(c[0], c[1], 4, 3.6); cv.commit(e, 'bark', { hi: 'tl', sh: 'br' });
+      var ring = cv.mask().ell(c[0] - 0.5, c[1] - 0.5, 2.4, 2.2); cv.commit(ring, 'plank', { lv: 3, over: true });
+      cv.dot(c[0] - 1, c[1] - 1, 'plank', 4);
+    });
+  }
+  function stump(cv) {
+    shadow(cv, 8, 14, 7, 1.4);
+    var b = cv.mask().rect(3, 8, 10, 6).seg(2, 13, 4, 11, 1).seg(13, 13, 12, 11, 1); cv.commit(b, 'bark', { hi: 'l', sh: 'r' });
+    var top = cv.mask().ell(8, 8, 5, 2.6); cv.commit(top, 'plank', { lv: 3 });
+    cv.hdots(6, 9, 8, 'plank', 2); cv.dot(8, 8, 'plank', 4);
+  }
+  function rock(cv, big) {
+    if (!big) { shadow(cv, 8, 14, 7, 1.4); blob(cv, [[8, 10, 6, 4.5]], 'rock'); cv.dot(6, 7, 'moss', 3, true); cv.dot(7, 7, 'moss', 4, true); return; }
+    shadow(cv, 16, 22, 14, 1.8);
+    blob(cv, [[17, 15, 13, 7.5], [10, 12, 7, 6]], 'rock', { hi: 'tl', sh: 'br', deep: true });
+    blob(cv, [[9, 7, 4, 2], [16, 9, 3, 1.6]], 'moss', { hi: 'top', sh: 'b', over: true });
+    cv.hdots(20, 26, 17, 'rock', 2, true);
+  }
+  function mushrooms(cv) {
+    [[4, 14, 4], [9, 13, 6], [13, 15, 3]].forEach(function (m) {
+      var st = cv.mask().rect(m[0] - 1, m[1] - m[2] + 2, 2, m[2] - 1); cv.commit(st, 'flower', { hi: 'l', sh: 'r' });
+      var cap = cv.mask().ell(m[0], m[1] - m[2] + 2, m[2] * 0.6 + 1, m[2] * 0.4 + 0.6); cv.commit(cap, 'berry', { hi: 'tl', sh: 'br' });
+      cv.dot(m[0] - 1, m[1] - m[2] + 1, 'flower', 4, true);
+    });
+  }
+  function fallenLog(cv) {
+    shadow(cv, 24, 14, 22, 1.6);
+    var l = cv.mask().rrect(4, 5, 41, 9, 4); cv.commit(l, 'bark', { hi: 'top', sh: 'b', deep: true });
+    for (var x = 8; x < 44; x += 5) cv.dot(x, 8 + (x % 2), 'bark', 2, true);
+    var end = cv.mask().ell(4, 9.5, 2.6, 4.4); cv.commit(end, 'plank', { hi: 'tl', sh: 'br' }); cv.dot(4, 9, 'plank', 4);
+    blob(cv, [[22, 5, 5, 1.8], [36, 6, 4, 1.6]], 'moss', { hi: 'top', sh: 'b', over: true });
+    var br = cv.mask().seg(30, 6, 33, 1, 1.2); cv.commit(br, 'bark', { lv: 2 });
+  }
+  function flowerbed(cv) {
+    shadow(cv, 16, 30, 14, 1.6);
+    var soil = cv.mask().rrect(2, 6, 28, 24, 3); cv.commit(soil, 'bank', { hi: 'tl', sh: 'br' });
+    var C = ['flower2', 'berry', 'flower', 'gold'], k = 0;
+    [10, 16, 21, 26].forEach(function (y, r) { for (var x = 6 + (r % 2) * 3; x < 27; x += 6) {
+      var c = C[k++ % 4];
+      blob(cv, [[x, y + 1.5, 2.6, 1.6]], 'leaf', { hi: 'top', sh: 'b', over: true });
+      [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(function (d) { cv.dot(x + d[0], y + d[1], c, 3, true); });
+      cv.dot(x, y, 'gold', 4, true);
+    } });
+  }
+  function steppingStones(cv) {
+    [[4, 5, 3, 2], [11, 8, 3.4, 2.2], [5, 12, 3, 2]].forEach(function (s) { var m = cv.mask().ell(s[0], s[1], s[2], s[3]); cv.commit(m, 'stone', { hi: 'tl', sh: 'br' }); });
+  }
+  // a tuft of tall grass swaying (portfolio: 3 frames of 420 ms, one blade bent per frame further)
+  function grassTuft(cv, f) {
+    var sway = [0, 1, 2][f], m = cv.mask().ell(8, 14, 6, 1.8);
+    // tapered blades, the tips leaning further each frame (the lean grows with height, so the roots stay put)
+    [[3, 7, -2], [6, 11, -1], [8, 12, 0.5], [10, 10, 1.5], [13, 6, 2]].forEach(function (b) {
+      var top = 15 - b[1], tip = Math.max(1, Math.min(14, b[0] + b[2] + sway * (b[1] / 12)));
+      m.poly([[b[0] - 1.5, 15], [b[0] + 1.5, 15], [tip + 0.5, top], [tip - 0.5, top]]);
+    });
+    cv.commit(m, 'grass', { hi: 'top', sh: 'b' });
+  }
+  function wildflowers(cv) {
+    [[3, 12, 'flower2'], [7, 10, 'flower'], [11, 13, 'berry'], [13, 9, 'flower2'], [6, 14, 'flower']].forEach(function (p) {
+      cv.vdots(p[0], p[1] + 1, Math.min(14, p[1] + 3), 'leaf', 2); cv.dot(p[0], p[1], p[2], 4); cv.dot(p[0] - 1, p[1], p[2], 3); cv.dot(p[0] + 1, p[1], p[2], 3);
+    });
+  }
+  // ambient: a smoke puff (the game scales and fades it), butterflies (portfolio: wings open and folded), a bird, a hen and a cat
+  function smokePuff(cv) { cv.def('smoke', '#d9d4cc'); blob(cv, [[4, 4.5, 3, 2.6], [3, 3.5, 2, 2], [5, 3.5, 2, 2]], 'smoke', { hi: 'tl', sh: 'br', cast: false }); }
+  var BF = { pink: '#ea93a4', gold: '#efbf52', blue: '#90a9c6' };
+  function butterfly(cv, col, f) {
+    cv.def('wing', BF[col]);
+    var s = f ? 1 : 3;
+    for (var d = -1; d <= 1; d += 2) for (var i = 1; i <= s; i++) { cv.dot(4 + d * i, i > 1 ? 1 : 2, 'wing', 4); cv.dot(4 + d * i, 3, 'wing', 3); if (i < 3) cv.dot(4 + d * i, 4, 'wing', 2); }
+    cv.vdots(4, 2, 5, 'dark', 2);
+  }
+  function bird(cv, f) {
+    var m = cv.mask().ell(5, 4, 2, 1.4);
+    if (f) m.seg(1, 4, 5, 4, 1).seg(5, 4, 9, 4, 1); else m.seg(1, 1, 5, 4, 1).seg(5, 4, 9, 1, 1);
+    cv.commit(m, 'dark', { hi: 'top', sh: 'b' });
+  }
+  // hen and cat, 16x16, seen from the side like the boar: s = 1 faces right, -1 the plan mirrored (light stays top left);
+  // frames 0-1 idle (hen: pecks; cat: tail flicks), 2-5 walk (legs apart and together, body bobs)
+  function hen(cv, s, f) {
+    var X = function (x) { return 8 + s * (x - 8); }, walk = f >= 2, k = f - 2, bob = walk && k % 2 ? -1 : 0, peck = f === 1 ? 2 : 0;
+    shadow(cv, 8, 15, 5, 1.2);
+    var legs = cv.mask();
+    var la = walk ? [1, 0, -1, 0][k] : 0, lift = walk ? [0, 1, 0, 2][k] : 0;  // stride, then a passing step on one foot lifted
+    legs.seg(X(7) - s * la, lift === 1 ? 14 : 15, X(7), 11, 1).seg(X(10) + s * la, lift === 2 ? 14 : 15, X(10), 11, 1); cv.commit(legs, 'gold', { lv: 3 });
+    var b = cv.mask().ell(X(8), 9 + bob, 5, 3.6).poly([[X(3), 9 + bob], [X(1), 5 + bob], [X(4), 7 + bob]]); cv.commit(b, 'flower', { hi: 'tl', sh: 'br' });
+    var h = cv.mask().ell(X(12), 5 + bob + peck, 2.2, 2.4); cv.commit(h, 'flower', { hi: 'tl', sh: 'br' });
+    cv.dot(X(12), 2 + bob + peck, 'berry', 4); cv.dot(X(13), 3 + bob + peck, 'berry', 3); cv.dot(X(13), 7 + bob + peck, 'berry', 3);
+    cv.dot(X(14), 5 + bob + peck, 'gold', 4); cv.dot(X(12) + s, 4 + bob + peck, 'dark', 1);
+    cv.dot(X(7), 9 + bob, 'flower', 2, true); cv.dot(X(8), 10 + bob, 'flower', 2, true);
+  }
+  function cat(cv, s, f) {
+    cv.def('fur', '#e0954a');
+    var X = function (x) { return 8 + s * (x - 8); }, walk = f >= 2, k = f - 2, bob = walk && k % 2 ? -1 : 0, flick = f === 1 ? 1 : 0;
+    shadow(cv, 8, 15, 6, 1.2);
+    var la = walk ? [1, 0, -1, 0][k] : 0, lift = walk ? [0, 1, 0, 2][k] : 0, legs = cv.mask();
+    [[4, -la, 1], [6, la, 2], [10, la, 2], [12, -la, 1]].forEach(function (l) { legs.rect(X(l[0]) + l[1] - (s < 0 ? 1 : 0), 12, 1, lift === l[2] ? 2 : 3); });
+    cv.commit(legs, 'fur', { lv: 2 });
+    var tail = cv.mask().seg(X(3), 10 + bob, X(1), 7 - flick, 1).seg(X(1), 7 - flick, X(1) + s * flick, 4 - flick, 1); cv.commit(tail, 'fur', { hi: 'tl', sh: 'br' });
+    var b = cv.mask().rrect(Math.min(X(3), X(12)), 8 + bob, 10, 5, 2); cv.commit(b, 'fur', { hi: 'tl', sh: 'br' });
+    var hd = cv.mask().ell(X(12.5), 7 + bob, 2.8, 2.5).poly([[X(10.5), 6 + bob], [X(11), 3 + bob], [X(12.5), 5 + bob]]).poly([[X(13), 5 + bob], [X(14.5), 3 + bob], [X(15), 6 + bob]]);
+    cv.commit(hd, 'fur', { hi: 'tl', sh: 'br' });
+    [5, 8, 11].forEach(function (x) { cv.dot(X(x), 9 + bob, 'fur', 2, true); });
+    cv.dot(X(13.5), 7 + bob, 'dark', 1); cv.dot(X(15), 8 + bob, 'berry', 3, true);
+  }
+  var V21 = {}, AMB = {};
+  function D(name, o) { o.since = 21; P(name, o); V21['hutan_' + name] = 1; }
+  function A(name, o) { o.since = 21; o.kind = 'prop'; o.pad = 0; o.anchor = { x: o.w >> 1, y: o.h - 1 }; ITEMS['hutan_amb_' + name] = o; AMB[name] = 'hutan_amb_' + name; }
+  D('bench', { w: 32, h: 16, name: 'Bangku', footprint: { w: 2, h: 1 }, draw: bench });
+  D('crate', { w: 16, h: 16, name: 'Peti', footprint: BLOCK1, draw: crate });
+  D('barrel', { w: 16, h: 24, name: 'Tong', footprint: BLOCK1, draw: barrel });
+  D('pot', { w: 16, h: 16, name: 'Pot bunga', footprint: BLOCK1, draw: pot });
+  D('woodpile', { w: 32, h: 16, name: 'Tumpukan kayu', footprint: { w: 2, h: 1 }, draw: woodpile });
+  D('stump', { w: 16, h: 16, name: 'Tunggul', footprint: BLOCK1, draw: stump });
+  D('rock', { w: 16, h: 16, name: 'Batu', footprint: BLOCK1, draw: function (cv) { rock(cv, false); } });
+  D('rock_big', { w: 32, h: 24, name: 'Batu besar', footprint: { w: 2, h: 1 }, draw: function (cv) { rock(cv, true); } });
+  D('mushrooms', { w: 16, h: 16, name: 'Jamur liar', footprint: null, draw: mushrooms });
+  D('fallen_log', { w: 48, h: 16, name: 'Kayu tumbang', footprint: { w: 3, h: 1 }, draw: fallenLog });
+  D('flowerbed', { w: 32, h: 32, name: 'Petak bunga', footprint: { w: 2, h: 2 }, draw: flowerbed });
+  D('stepping_stones', { w: 16, h: 16, name: 'Batu loncatan', footprint: null, draw: steppingStones });
+  D('grass_tuft', { w: 16, h: 16, name: 'Rumpun rumput', frames: 3, ms: [420, 420, 420], loop: true, footprint: null, draw: grassTuft });
+  D('wildflowers', { w: 16, h: 16, name: 'Bunga liar', footprint: null, draw: wildflowers });
+  A('smoke_puff', { w: 8, h: 8, name: 'Kepul asap', draw: smokePuff });
+  ['pink', 'gold', 'blue'].forEach(function (c) { A('butterfly_' + c, { w: 9, h: 7, name: 'Kupu-kupu ' + c, frames: 2, ms: [110, 110], loop: true, draw: function (cv, f) { butterfly(cv, c, f); } }); });
+  A('bird', { w: 11, h: 7, name: 'Burung', frames: 2, ms: [160, 160], loop: true, draw: bird });
+  [['chicken', hen, 'Ayam'], ['cat', cat, 'Kucing']].forEach(function (c) {
+    ['left', 'right'].forEach(function (d) {
+      A(c[0] + '_' + d, { w: 16, h: 16, name: c[2] + ' ' + (d === 'left' ? 'kiri' : 'kanan'), frames: 6, ms: [420, 420, 140, 140, 140, 140], loop: true, draw: function (cv, f) { c[1](cv, d === 'left' ? -1 : 1, f); } });
+    });
+  });
+
   /* Satu layar contoh 30x17 tile (480x270) untuk galeri dan bukti: desa di barat, jalan, sungai dengan jembatan rusak, tebing dengan
      tangga di utara, hutan di timur -> { cols, rows, ground: [{ id, col, row }], props: [{ id, col, row }] } (row = baris anchor) */
   function sampleMap() {
@@ -587,7 +749,7 @@
   // pojok kiri-atas gambar sebuah item yang anchor-nya di tile (col, row), col = tile paling kiri (seperti gua)
   function place(id, col, row) { var it = ITEMS[id]; return { x: col * 16, y: (row + 1) * 16 - it.h }; }
 
-  // list (the 1.18 atlas, --env hutan) leaves out the 1.20 items; --lights packs them too
-  SE.Env.addKit('hutan', { name: 'Hutan Tepi', mats: mats, items: ITEMS, list: Object.keys(ITEMS).filter(function (id) { return !V20[id]; }) });
-  SE.EnvHutan = { TILES: TILES, OBJECTS: OBJECTS, NAMES: NAMES, nbOf: nbOf, sampleMap: sampleMap, place: place, V20: Object.keys(V20) };
+  // list (the 1.18 atlas, --env hutan) leaves out the 1.20 and 1.21 items; --lights and --ambient pack them too
+  SE.Env.addKit('hutan', { name: 'Hutan Tepi', mats: mats, items: ITEMS, list: Object.keys(ITEMS).filter(function (id) { return !V20[id] && !V21[id] && !ITEMS[id].since; }) });
+  SE.EnvHutan = { TILES: TILES, OBJECTS: OBJECTS, NAMES: NAMES, nbOf: nbOf, sampleMap: sampleMap, place: place, V20: Object.keys(V20), V21: Object.keys(V21), AMBIENT: AMB };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
