@@ -1,6 +1,7 @@
 /* Sprite Lab — battle-bg-hutan.js (manifest 1.24, opt-in with --battle-bg-hutan)
- * Hutan Tepi by day seen from the side: the battle backdrop for ELYVANE chapter 1's forest screens, 480x270, original.
- * BattleBgHutan.render() -> { w, h, data } (opaque, always the same pixels). The trees, bushes and rocks are the approved kit's own sprites
+ * The battle backdrops for ELYVANE chapter 1's forest screens, 480x270, original: hutan-tepi, the forest's edge by day, and hutan-gelap,
+ * the deep forest, which is the finished day picture graded dark with a little glowing moss (the kit's jade) laid over it.
+ * BattleBgHutan.render(id) -> { w, h, data } (opaque, always the same pixels). The trees, bushes and rocks are the approved kit's own sprites
  * (env-hutan.js) at 1:1, in four layers: each layer further back is mixed more towards the haze. Light from the top left, as in the kit.
  * As in Gua Lumut the back ends at floorY (110) and the floor below it is flat. The floor under the fighters is pale dry earth: neither
  * bright green (Lendir Lumut, poison) nor dark brown (Babi Hutan Raja); the grass is muted and stays behind and beside them.
@@ -100,11 +101,44 @@
   }
 
   /* ---------- the floor ---------- */
-  // < 1: bare earth. A wide clearing where the units stand, and the trail in from the gap
+  // < 1: bare earth, trodden where the units stand, with trails out to the bright gap and to both sides; inside it, short turf
+  var FEET = [[196, 146], [148, 168], [100, 190], [310, 146], [332, 168], [354, 190]];  // battle.gd's rows (the foes' x varies a little)
+  var TURF = [[255, 187, 23, 5], [287, 199, 13, 3], [232, 139, 13, 3], [412, 152, 15, 4], [48, 171, 13, 4], [198, 199, 14, 3]];
+  function free(x, y) { return FEET.every(function (f) { return Math.pow((x - f[0]) / 36, 2) + Math.pow((y - f[1] + 2) / 10, 2) > 1; }); }
   function clearing(x, y) {
-    var u = Math.abs(x - 238) / 222, v = Math.abs(y - 172) / 58, d = Math.pow(u, 2.6) + Math.pow(v, 2.6);
-    if (y < 132) d = Math.min(d, Math.abs(x - 240) / (17 + (y - FLOOR) * 1.7));
-    return d + (noise(x, y, 30, 9, 1) - 0.5) * 0.9 + (noise(x, y, 7, 3, 2) - 0.5) * 0.2;
+    var d = Math.pow(Math.abs(x - 228) / 184, 2.4) + Math.pow(Math.abs(y - 173) / 52, 2.4);
+    if (y < 140) d = Math.min(d, Math.abs(x - 240 - (y - FLOOR) * 0.25) / (15 + (y - FLOOR) * 1.5));
+    if (x < 150) d = Math.min(d, Math.abs(y - 147 - x * 0.13) / (12 + x * 0.12));
+    if (x > 330) d = Math.min(d, Math.abs(y - 170 - (x - 330) * 0.05) / (12 + (480 - x) * 0.12));
+    FEET.forEach(function (f) { d = Math.min(d, 0.75 * (Math.pow((x - f[0]) / 32, 2) + Math.pow((y - f[1] + 8) / 21, 2))); });  // always bare behind a unit
+    TURF.forEach(function (t) { var u = (x - t[0]) / t[2], v = (y - t[1]) / t[3]; if (u * u + v * v < 0.55 + noise(x, y, 6, 3, 13) * 0.8) d = 1.4; });
+    return d + (noise(x, y, 30, 9, 1) - 0.5) * 0.7 + (noise(x, y, 7, 3, 2) - 0.5) * 0.3;
+  }
+  // the trail goes on into the light, narrower and paler
+  function trail(a) {
+    a.rect(210, 97, 60, FLOOR - 97, function (x, y) {
+      var k = (FLOOR - y) / 13, e = Math.abs(x - 240 + 7 * k * k) / (15 - 10 * k) + (noise(x, y, 5, 2, 15) - 0.5) * 0.3;
+      return e > 1 ? null : mix(M.dirt[e > 0.8 ? 2 : 3], HAZE, 0.12 + 0.5 * k);
+    });
+  }
+  // roots of the two old trunks, low in the grass, thinner towards the tip
+  function roots(a) {
+    [[[22, 114], [36, 120], [47, 119], [63, 126]], [[17, 116], [28, 127], [30, 134], [41, 139]], [[459, 112], [446, 118], [435, 117], [420, 123]], [[464, 113], [456, 124], [457, 132], [445, 139]]].forEach(function (P) {
+      for (var s = 0; s < 3; s++) for (var k = 0; k <= 16; k++) {
+        var x = Math.round(P[s][0] + (P[s + 1][0] - P[s][0]) * k / 16), y = Math.round(P[s][1] + (P[s + 1][1] - P[s][1]) * k / 16), w = 3 - s;
+        a.rect(x, y + w, 2, 1, M.grass[1]).rect(x, y, 2, w, function (px, py) { return py === y ? M.bark[4] : M.bark[py === y + w - 1 ? 1 : 2]; });
+      }
+    });
+  }
+  // fallen leaves in loose drifts, never under a unit's feet
+  function leaves(a) {
+    var C = [hex('#c98a3c'), hex('#a8683a'), hex('#8f9a4a'), hex('#d8ab58')];
+    [[262, 168, 24, 8, 9], [240, 126, 18, 5, 6], [60, 150, 26, 7, 8], [420, 172, 30, 9, 10], [70, 186, 20, 6, 5], [396, 134, 22, 6, 6], [286, 190, 18, 6, 5], [30, 128, 20, 6, 5]].forEach(function (g, i) {
+      for (var k = 0; k < g[4]; k++) {
+        var x = Math.round(g[0] + (rnd(k, i + 400) * 2 - 1) * g[2]), y = Math.round(g[1] + (rnd(k, i + 440) * 2 - 1) * g[3]), c = C[Math.floor(rnd(k, i + 480) * 4)];
+        if (free(x, y)) a.rect(x, y, 2, 1, c).px(x + (k % 2 ? 2 : -1), y - 1, c).px(x + 1, y + 1, M.dirt[1]);
+      }
+    });
   }
   // small flat marks, larger towards the viewer: blades in the grass (also over its edge), cracks and clods in the earth
   function marks(a) {
@@ -140,6 +174,7 @@
       if (k % 3) a.px(x, y, M.dirt[1]).px(x + 1, y, M.moss[2]).px(x + 1, y - 1, M.moss[3]);
       else a.rect(x, y, 3, 1, M.rock[2]).rect(x, y - 1, 2, 1, M.rock[4]).px(x + 2, y - 1, M.rock[3]).rect(x, y + 1, 3, 1, M.dirt[2]);
     }
+    roots(a); leaves(a);
     // small flowers in the grass at the sides
     [[14, 132], [30, 150], [9, 176], [22, 204], [468, 136], [452, 126], [471, 168], [458, 200], [70, 120], [402, 121]].forEach(function (p, i) {
       if (clearing(p[0], p[1]) > 1.1) a.px(p[0], p[1], i % 2 ? '#e8e2cc' : '#dcb060').px(p[0] + 2, p[1] + 1, i % 2 ? '#dcb060' : '#e8e2cc').px(p[0], p[1] + 1, M.grass[1]).px(p[0] + 2, p[1] + 2, M.grass[1]);
@@ -152,9 +187,37 @@
     MID.forEach(function (t, i) { put(a, t[0], t[1], t[2], HAZE, 0.42, i % 2); });
     shafts(a);
     NEAR.forEach(function (t, i) { put(a, t[0], t[1], t[2], BACK, 0.24, i % 2); });
-    hedge(a); floor(a); trunks(a); overhead(a);
+    hedge(a); trail(a); floor(a); trunks(a); overhead(a);
     return a.d;
   }
-  var cache = null;
-  SE.BattleBgHutan = { id: 'hutan-tepi', name: 'Hutan Tepi', W: W, H: H, floorY: FLOOR, render: function () { if (!cache) cache = paint(); return { w: W, h: H, data: new Uint8ClampedArray(cache) }; } };
+
+  /* ---------- hutan-gelap: from the finished day picture ---------- */
+  var JADE = hex('#5fd0b8'), NIGHT = hex('#1d2a38');
+  // where the kit's glowing moss sits (its centre bottom) and how far its light reaches; none near the units
+  var GLOWS = [[12, 74, 26], [16, 110, 30], [118, 110, 24], [219, 106, 26], [350, 110, 22], [468, 88, 28], [440, 112, 26], [30, 140, 20], [462, 150, 20]];
+  function dark(day) {
+    var a = new V.Art(); a.d.set(day);
+    for (var i = 0; i < a.d.length; i += 4) {
+      var y = Math.floor(i / 4 / W), l = 0.3 * a.d[i] + 0.59 * a.d[i + 1] + 0.11 * a.d[i + 2], k = y < FLOOR ? 0.48 + 0.12 * Math.max(0, l - 130) / 100 : 0.62;
+      // less colour, cooler, darker; the floor less so, for the dark foes' sake
+      (y < FLOOR ? [0.82, 1, 1.06] : [0.98, 1, 0.98]).forEach(function (t, c) { var v = (a.d[i + c] * 0.72 + l * 0.28) * t * k; a.d[i + c] = Math.round(v + (NIGHT[c] - v) * 0.12); });
+    }
+    GLOWS.forEach(function (p) {
+      a.ell(p[0], p[1] - 5, p[2], p[2] * 0.7, function (x, y) {
+        var q = (1 - Math.sqrt(Math.pow((x - p[0]) / p[2], 2) + Math.pow((y - p[1] + 5) / (p[2] * 0.7), 2))) * 3.2, n = Math.floor(q), j = (y * W + x) * 4;
+        if ((q - n - 0.6) / 0.4 > dith(x, y)) n++;
+        return mix([a.d[j], a.d[j + 1], a.d[j + 2]], JADE, 0.09 * n);
+      });
+    });
+    GLOWS.forEach(function (p, i) { put(a, 'lumut_glow', p[0], p[1], NIGHT, 0.1, i % 2); });
+    return a.d;
+  }
+  var cache = {}, NAMES = { 'hutan-tepi': 'Hutan Tepi', 'hutan-gelap': 'Hutan Gelap' };
+  function render(id) {
+    if (!NAMES[id]) throw new Error('unknown battle backdrop: ' + id);
+    if (!cache['hutan-tepi']) cache['hutan-tepi'] = paint();
+    if (!cache[id]) cache[id] = dark(cache['hutan-tepi']);
+    return { w: W, h: H, data: new Uint8ClampedArray(cache[id]) };
+  }
+  SE.BattleBgHutan = { names: NAMES, list: Object.keys(NAMES), W: W, H: H, floorY: FLOOR, render: render };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

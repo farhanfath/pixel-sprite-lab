@@ -741,7 +741,7 @@ for (const id of SE.Env.list) {
 // hitbox: true = every frame must have one (--hitbox), false = none may (default export), undefined = either (1.0 fixture)
 function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbox) {
   const need = (c, m) => { checks++; if (!c) fail(`${label}: ${m}`); };
-  need(man.format === 'pixel-sprite-atlas' && man.version === 1 && [undefined, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23].includes(man.minorVersion), 'format/version');
+  need(man.format === 'pixel-sprite-atlas' && man.version === 1 && [undefined, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24].includes(man.minorVersion), 'format/version');
   const poses = man.conventions.poses;
   need(poses.every((p) => SE.Poses.POSES[p]), 'unknown pose in conventions');
   need(Object.keys(man.characters).length === nChars, 'character count');
@@ -2361,7 +2361,7 @@ const WAVE2 = checkWave2({ SE, HERE, need: (c, m) => { checks++; if (!c) fail(m)
   vErrors: (man, size, n) => { capture = []; try { validateManifest(man, size, 'mutant', n, false); } catch (e) { capture.push('CRASH ' + e.message); } const E = capture; capture = null; return E; } });
 const BATTLEBG = checkBattleBg({ SE, HERE, need: (c, m) => { checks++; if (!c) fail(m); }, buildAll, loadChars, parseVfx, parseIcons,
   vErrors: (man, size, n) => { capture = []; try { validateManifest(man, size, 'mutant', n, false); } catch (e) { capture.push('CRASH ' + e.message); } const E = capture; capture = null; return E; } });
-const BATTLEBGHUTAN = checkBattleBgHutan({ SE, need: (c, m) => { checks++; if (!c) fail(m); }, buildAll, parseVfx,
+const BATTLEBGHUTAN = checkBattleBgHutan({ SE, HERE, need: (c, m) => { checks++; if (!c) fail(m); }, buildAll, parseVfx,
   vErrors: (man, size, n) => { capture = []; try { validateManifest(man, size, 'mutant', n, false); } catch (e) { capture.push('CRASH ' + e.message); } const E = capture; capture = null; return E; } });
 
 const MAPWALK = checkMapWalk({ SE, HERE, need: (c, m) => { checks++; if (!c) fail(m); }, buildAll, loadChars, parseVfx, parseMapFoes,
@@ -2404,7 +2404,7 @@ console.log(`  advanced classes (1.13): ${SE.Rpg.advancedList.length} classes ($
 console.log(`  map foe bodies (1.14, --body): ${BODYCHECK.foes} map foes and a bigger test slime checked against their opaque idle pixels; ${BODYCHECK.mutations} mutations each caught; opt-in (1.11 and older exports unchanged)`);
 console.log(`  ELYVANE wave 2 (GDD v0.5 6c): ${ELYVANE.variants} variant sheets (${ELYVANE.frames} frames) + Panah Api / Panah Es (the fire / ice arrows) = the GDD's 15, each its base's frames in the GDD's colour, named only; Lindungi icon (--icons, 1.15); ${ELYVANE.effects} new effects (pilar-cahaya rises from the ground, sinar-turun comes down from above) for the cahaya / kebangkitan presets; ${ELYVANE.mutations} mutations each caught`);
 console.log(`  ELYVANE wave 2 (1.16): ${WAVE2.icons} icons with the game's ids (12 weapons, 12 armours, 5 accessories, 48 nodes, fireball, arrow, plus), the closest pair ${WAVE2.closest[1]} ${WAVE2.closest[0]} px apart; Desa Watu backdrop 480x270 and ${SE.Village.NPCS.length} villagers (${WAVE2.npcFrames} idle frames); named only; ${WAVE2.mutations} mutations each caught`);
-console.log(`  forest battle backdrop (1.24, --battle-bg-hutan): floor ${BATTLEBGHUTAN.floor} in luminance; outlines differ from it by ${BATTLEBGHUTAN.contrast}; ${BATTLEBGHUTAN.mutations} mutations each caught`);
+console.log(`  forest battle backdrops (1.24): luminance of the floor, mean RGB distance of each foe (the worst spot, poison included): hutan-tepi ${BATTLEBGHUTAN['hutan-tepi']}; hutan-gelap ${BATTLEBGHUTAN['hutan-gelap']}; crit plate and EXP icon; ${BATTLEBGHUTAN.mutations} mutations each caught`);
 console.log(`  battle backdrop (1.17, --battle-bg): ${SE.BattleBg.id} 480x270, ${BATTLEBG.colors} colours, floor ${BATTLEBG.floor} and wall ${BATTLEBG.wall} in luminance (0-255); the dark foes\' outlines differ from it by ${BATTLEBG.contrast}; ${BATTLEBG.mutations} mutations each caught`);
 console.log(`  Hutan Tepi (1.18, --godot --hutan): ${HUTAN.tiles} tiles and ${HUTAN.objects} objects by the game's names (${HUTAN.items} items, ${HUTAN.frames} frames, sheet ${HUTAN.sheet}): ground opaque, props on their feet, path and river edges joined, cliff faces aligned, the river moving and its banks still; ${HUTAN.mutations} mutations each caught; with --lights (1.20): ${HUTAN.lit} more items (lamp, torch, campfire, batu_ukir, papan, segel_gua, lumut), ${HUTAN.lamps} lights and ${HUTAN.panes} panes noted while drawing, panes on bright glass, sheet ${HUTAN.sheet20}, the 1.18 sheet pinned; with --ambient (1.21): ${HUTAN.amb} props for density and forest trees (sheet ${HUTAN.sheet21}) and ambient.png ${HUTAN.ambSheet} with ${HUTAN.sprites} sprites and ${HUTAN.critters} critters, every frame its item and moving`);
 console.log(`  chapter 1 villagers (1.22, --npcs): ${VILLAGERS.villagers} villagers with idle and walk in four directions and both sizes (${VILLAGERS.frames} frames, each its render), Tole ${VILLAGERS.ratio} of Mbah Darmo's height, Si Belang 24x24; --village unchanged beside it; ${VILLAGERS.mutations} mutations caught`);
