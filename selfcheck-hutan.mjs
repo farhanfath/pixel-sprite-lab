@@ -15,8 +15,8 @@ export const HUTAN_TILES = ['grass_a', 'grass_b', 'grass_flower', ...SIDES.map((
   'tree_rindang', 'tree_cemara', 'tree_kelapa', 'bush', 'fence_h', 'fence_v', 'fence_h_broken', 'well', 'house_darmo', 'house_inn', 'house_shop', 'hut_laras',
   'thorn_bush_closed', 'thorn_bush_cut', 'bridge_end_w', 'bridge_end_e', 'bridge_mid', 'bridge_mid_broken'];
 // what each prop is: size, and footprint (null = walkable); houses block their bottom two rows across their width
-const PROPS = { tree_rindang: [48, 64, 1, 1], tree_cemara: [32, 64, 1, 1], tree_kelapa: [48, 80, 1, 1], bush: [16, 16, 1, 1], fence_h: [16, 16, 1, 1], fence_v: [16, 16, 1, 1], fence_h_broken: [16, 16],
-  well: [32, 32, 2, 1], house_darmo: [80, 72, 5, 2], house_inn: [96, 72, 6, 2], house_shop: [80, 72, 5, 2], hut_laras: [64, 64, 4, 2], thorn_bush_closed: [16, 16, 1, 1], thorn_bush_cut: [16, 16],
+const PROPS = { tree_rindang: [64, 88, 1, 1], tree_cemara: [40, 80, 1, 1], tree_kelapa: [48, 96, 1, 1], bush: [16, 16, 1, 1], fence_h: [16, 16, 1, 1], fence_v: [16, 16, 1, 1], fence_h_broken: [16, 16],
+  well: [32, 32, 2, 1], house_darmo: [112, 96, 7, 2], house_inn: [128, 96, 8, 2], house_shop: [112, 96, 7, 2], hut_laras: [96, 88, 6, 2], thorn_bush_closed: [16, 16, 1, 1], thorn_bush_cut: [16, 16],
   bridge_end_w: [16, 16], bridge_end_e: [16, 16], bridge_mid: [16, 16], bridge_mid_broken: [16, 16, 1, 1] };
 const OBJECTS = { thorn_bush: { closed: 'thorn_bush_closed', cut: 'thorn_bush_cut' }, bridge_mid: { intact: 'bridge_mid', broken: 'bridge_mid_broken' } };
 
@@ -156,7 +156,7 @@ export function checkHutan(T) {
   // render mutants
   const copy = (x, f) => { const d = Uint8ClampedArray.from(x.data); f(d, x.w); return { ...x, data: d }; };
   MUT.push(['a hole in a grass tile', ruleOpaque([['grass_a', copy(r('grass_a'), (d) => { d[3 + 4 * 37] = 0; })]])]);
-  MUT.push(['a floating tree', ruleProps([['tree_cemara', copy(r('tree_cemara'), (d, w) => { for (let i = (64 - 6) * w * 4; i < d.length; i++) d[i] = 0; })]])]);
+  MUT.push(['a floating tree', ruleProps([['tree_cemara', copy(r('tree_cemara'), (d, w) => { for (let i = (80 - 6) * w * 4; i < d.length; i++) d[i] = 0; })]])]);
   MUT.push(['a bush drawn as a block', ruleProps([['bush', copy(r('bush'), (d) => { for (let i = 0; i < d.length; i += 4) { d[i] = 95; d[i + 1] = 156; d[i + 2] = 72; d[i + 3] = 255; } })]])]);
   const shifted = (n) => copy(r(n), (d, w) => { d.copyWithin(w * 4 * 3, 0, d.length - w * 4 * 3); });
   MUT.push(['a path edge 3 px off', ruleSeams(compose('path', RING, { path_n: shifted('path_n') }), ['dirt', 'stone'])]);
