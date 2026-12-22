@@ -101,3 +101,78 @@ export function checkBattleBg(T) {
   return { colors: colors.size, floor: stats(bg, STAND).mean.toFixed(0), wall: stats(bg, [0, 0, W, 110]).mean.toFixed(0), mutations: MUT.length,
     contrast: Object.entries(DARK_FOES).map(([id, s]) => `${id} ${Math.min(...s.map((p) => contrast(bg, id, p))).toFixed(0)}`).join(', ') };
 }
+
+// ---------- 1.24: the forest's backdrops (--battle-bg-hutan, manifest.battleBgs), the crit plate and EXP icon (--battle-ui) ----------
+export function validateBattleBgs(man, need, pngSize, SE) {
+  const on = 'battleBgs' in man, ui = 'battleUi' in man, B = SE.BattleBgHutan, U = SE.BattleUi, obj = (v) => !!v && typeof v === 'object';
+  need((man.minorVersion === 24) === (on || ui) && on === (typeof man.conventions.battleBgs === 'string') && ui === (typeof man.conventions.battleUi === 'string'), `minorVersion ${man.minorVersion} with${on ? '' : 'out'} battleBgs, with${ui ? '' : 'out'} battleUi (1.24, each with its convention)`);
+  if (on) {
+    need(obj(man.battleBgs) && Object.keys(man.battleBgs).join() === B.list.join(), 'battleBgs: ids');
+    for (const [id, b] of Object.entries(man.battleBgs || {})) { const d = obj(b) && typeof b.sheet === 'string' && pngSize(b.sheet); need(obj(b) && b.id === id && b.sheet === `battle-${id}.png` && b.w === 480 && b.h === 270 && b.floorY === 110 && d && d.w === 480 && d.h === 270, `battleBgs ${id}: id, sheet, size or floorY`); }
+  }
+  if (ui) {
+    const b = man.battleUi, d = obj(b) && typeof b.sheet === 'string' && pngSize(b.sheet), S = obj(b) && obj(b.sprites) ? b.sprites : {};
+    need(d && d.w === b.sheetW && d.h === b.sheetH && Object.keys(S).join() === U.list.join() && U.list.every((id) => S[id].w === U.items[id].w && S[id].h === U.items[id].h && S[id].x >= 0 && S[id].y >= 0 && S[id].x + S[id].w <= b.sheetW && S[id].y + S[id].h <= b.sheetH), 'battleUi: sheet, ids or rects');
+    const p = S.crit_plate || {}, t = p.text;
+    need(obj(t) && t.x >= 0 && t.y >= 0 && t.x + t.w <= p.w && t.y + t.h <= p.h, 'battleUi crit_plate: text box');
+  }
+}
+// The foes of the forest where the game puts them. A foe reads by hue as well as by light, so the measure is the mean RGB distance between
+// each of its pixels and the backdrop pixel it covers; also with the game's poison tint (UnitView.set_statuses: 45% #5f9a3e).
+export function checkBattleBgHutan({ SE, HERE, need, buildAll, parseVfx, vErrors }) {
+  const B = SE.BattleBgHutan, W = 480, H = 270, MUT = [], day = B.render('hutan-tepi').data, out = {};
+  const SPOTS = [[204, 146], [148, 168], [92, 190]], FOES = ['lendir-lumut', 'jamur-racun', 'babi-hutan', 'babi-hutan-raja'], TINT = [95, 154, 62].map((v) => 1 + (v / 255 - 1) * 0.45);
+  const UNITS = PARTY.concat([[188, 146], [196, 146], [148, 168], [108, 190], [100, 190]]);
+  const LIMIT = { 'hutan-tepi': 70, 'hutan-gelap': 40 };  // the dark floor is nearer to the dark foes; the cave's own Raja measures 53
+  const lum = (d, i) => 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
+  const mean = (d, [x0, y0, w, h]) => { let s = 0, q = 0; for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) { const v = lum(d, (y * W + x) * 4); s += v; q += v * v; } const n = w * h; return { mean: s / n, sd: Math.sqrt(q / n - (s / n) ** 2) }; };
+  function apart(d, id, [fx, fy], poison) {
+    const s = SE.Foes.render(SE.Foes.BUILTIN.find((f) => f.id === id), { pose: 'idle', frame: 0 });
+    let n = 0, sum = 0;
+    for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (s.data[(y * s.w + x) * 4 + 3] === 255) {
+      const i = (y * s.w + x) * 4, j = ((fy - s.anchor.y + y) * W + fx - s.anchor.x + x) * 4;
+      n++; sum += Math.hypot(...[0, 1, 2].map((c) => s.data[i + c] * (poison ? TINT[c] : 1) - d[j + c]));
+    }
+    return sum / n;
+  }
+  const worst = (d, id) => Math.min(...SPOTS.flatMap((p) => [apart(d, id, p, false), apart(d, id, p, true)]));
+  function rule(id, d) {
+    for (let i = 3; i < d.length; i += 4) if (d[i] !== 255) return 'a hole';
+    for (const [x, y] of UNITS) {  // calm behind every unit; turf, roots and leaves lie between them
+      const st = mean(d, [x - 22, y - 24, 44, 30]);
+      if (st.sd > 13) return `busy behind the unit at ${x}, ${y} (${st.sd.toFixed(1)})`;
+    }
+    const all = mean(d, [84, 136, 292, 60]).mean;  // as in Gua Lumut's ruleBar
+    if (HP_BAR.some((h) => Math.abs(all - lum(SE.color.hex2rgb(h), 0)) < 25)) return `an HP bar colour sinks into the floor (${all.toFixed(0)})`;
+    if (mean(d, [0, 114, W, 12]).mean - mean(d, [0, 96, W, 12]).mean < 5) return 'no edge at floorY';
+    for (const f of FOES) if (worst(d, f) < LIMIT[id]) return `${f} is only ${worst(d, f).toFixed(0)} from the backdrop`;
+    return '';
+  }
+  need(B.list.join() === 'hutan-tepi,hutan-gelap' && B.floorY === 110, 'forest backdrops: ids or floorY');
+  for (const id of B.list) {
+    const r = B.render(id), e = rule(id, r.data);
+    need(e === '' && r.w === W && r.h === H, `${id}: ${e}`);
+    need(Buffer.from(B.render(id).data).equals(Buffer.from(r.data)), `${id}: not the same twice`);
+    out[id] = `floor ${mean(r.data, [84, 136, 292, 60]).mean.toFixed(0)}, ` + FOES.map((f) => `${f} ${worst(r.data, f).toFixed(0)}`).join(', ');
+  }
+  need(mean(B.render('hutan-gelap').data, [0, 0, W, H]).mean < mean(day, [0, 0, W, H]).mean * 0.7, 'hutan-gelap is not clearly darker than hutan-tepi');
+  const floor = (hex) => { const d = Uint8ClampedArray.from(day), c = SE.color.hex2rgb(hex); for (let i = 110 * W * 4; i < d.length; i += 4) for (let k = 0; k < 3; k++) d[i + k] = c[k]; return d; };
+  MUT.push(['a bright green floor', rule('hutan-tepi', floor('#79ad4c'))], ['a dark brown floor', rule('hutan-gelap', floor('#4a3228'))], ['a hole', rule('hutan-tepi', Uint8ClampedArray.from(day, (v, i) => (i === 43 ? 0 : v)))]);
+  for (const id of SE.BattleUi.list) need(SE.BattleUi.render(id).oob === 0, `battle UI ${id}: drawn outside its frame`);
+
+  const build = (bgs, ui, cave) => buildAll([], parseVfx('none'), undefined, null, null, null, null, null, false, false, false, null, false, cave, false, false, false, false, false, false, bgs, ui);
+  const dims = (b) => (rel) => (b.files[rel] ? { w: b.files[rel].w, h: b.files[rel].h } : null), bgFiles = B.list.map((id) => `battle-${id}.png`);
+  for (const [bgs, ui, cave, files] of [[true, false, false, bgFiles], [false, true, false, ['battle-ui.png']], [true, true, true, [...bgFiles, 'battle-ui.png']]]) {
+    const on = build(bgs, ui, cave), off = build(false, false, cave), e = vErrors(on.manifest, dims(on), 0), c = JSON.parse(JSON.stringify(on.manifest));
+    need(on.manifest.minorVersion === 24 && e.length === 0, `1.24 export: ${on.manifest.minorVersion} ${e.slice(0, 3).join('; ')}`);
+    c.minorVersion = off.manifest.minorVersion; for (const k of ['battleBgs', 'battleUi']) { delete c[k]; delete c.conventions[k]; }
+    need(JSON.stringify(c) === JSON.stringify(off.manifest) && Object.keys(on.files).filter((f) => !off.files[f]).sort().join() === files.slice().sort().join() && Object.keys(off.files).every((f) => Buffer.from(off.files[f].data).equals(Buffer.from(on.files[f].data))), '--battle-bg-hutan or --battle-ui changed something outside its own keys and files');
+    if (bgs) for (const id of B.list) need(Buffer.from(on.files[`battle-${id}.png`].data).equals(Buffer.from(B.render(id).data)), `battle-${id}.png is not the backdrop`);
+  }
+  const on = build(true, true, false);
+  need(JSON.stringify(JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures/manifest-v1.24.json'), 'utf8'))) === JSON.stringify(on.manifest), 'fixtures/manifest-v1.24.json differs from the current export (regenerate it if the change is intended)');
+  for (const [what, f] of [['1.24 labelled 1.23', (m) => { m.minorVersion = 23; }], ['1.24 without its parts', (m) => { delete m.battleBgs; delete m.battleUi; }], ['another floor line', (m) => { m.battleBgs['hutan-gelap'].floorY = 120; }],
+    ['a backdrop missing', (m) => { delete m.battleBgs['hutan-gelap']; }], ['a rect past the sheet', (m) => { m.battleUi.sprites.exp.x = 60; }], ['a text box past the plate', (m) => { m.battleUi.sprites.crit_plate.text.w = 60; }]]) { const m = JSON.parse(JSON.stringify(on.manifest)); f(m); MUT.push([what, vErrors(m, dims(on), 0).join()]); }
+  for (const [what, err] of MUT) need(!!err, `1.24 mutation not caught: ${what}`);
+  return { ...out, mutations: MUT.length };
+}

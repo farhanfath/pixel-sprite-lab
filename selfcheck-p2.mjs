@@ -11,6 +11,9 @@ import { spawnSync } from 'node:child_process';
 const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
 // 1.23 is there when one of its parts is
+// 1.23 or 1.24 (--battle-bg-hutan: manifest.battleBgs; --battle-ui: manifest.battleUi): they win over every version below
+export const is24 = (man) => 'battleBgs' in man || 'battleUi' in man;
+export const winsAll = (man, SE) => isP23(man, SE) || is24(man);
 export function isP23(man, SE) {
   return 'portraits' in man || (obj(man.conventions) && 'moss' in man.conventions) || (obj(man.mapFoes) && SE.MapFoes.boss.some((id) => id in man.mapFoes));
 }
@@ -18,7 +21,7 @@ export function isP23(man, SE) {
 // manifest.portraits, the moss layers and the boss's map walk (called by validateManifest for every manifest)
 export function validateP2(man, need, pngSize, SE) {
   const on = isP23(man, SE), C = man.conventions || {};
-  need((man.minorVersion === 23) === on, `minorVersion ${man.minorVersion} with${on ? '' : 'out'} a 1.23 part (portraits, the moss layer or the boss's map walk: 1.23 exactly then)`);
+  need((man.minorVersion === 23) === (on && !is24(man)), `minorVersion ${man.minorVersion} with${on ? '' : 'out'} a 1.23 part (portraits, the moss layer or the boss's map walk: 1.23 exactly then)`);
   // portraits: one 48x48 face per character (and villager), on the sheet's 48 px grid
   const P = man.portraits;
   need(('portraits' in man) === (typeof C.portraits === 'string'), 'portraits and conventions.portraits come together');

@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { isP23 } from './selfcheck-p2.mjs';
+import { winsAll } from './selfcheck-p2.mjs';
 
 const SIZES = { L: '32x48', S: '24x32' }, POSES = ['idle', 'walk'];
 
@@ -15,7 +15,7 @@ const SIZES = { L: '32x48', S: '24x32' }, POSES = ['idle', 'walk'];
 export function validateVillagers(man, need, pngSize, SE) {
   const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const on = 'villagers' in man, DIRS = SE.Poses.DIRS, names = POSES.flatMap((p) => DIRS.map((d) => `${p}_${d}`));
-  need((man.minorVersion === 22) === (on && !isP23(man, SE)) && on === ('animals' in man) && on === (typeof man.conventions.villagers === 'string'), `minorVersion ${man.minorVersion} with${on ? '' : 'out'} villagers (1.22, villagers, animals and conventions.villagers come together)`);
+  need((man.minorVersion === 22) === (on && !winsAll(man, SE)) && on === ('animals' in man) && on === (typeof man.conventions.villagers === 'string'), `minorVersion ${man.minorVersion} with${on ? '' : 'out'} villagers (1.22, villagers, animals and conventions.villagers come together)`);
   if (!on) return;
   const V = man.villagers, ids = SE.EnvHutan.VILLAGERS.map((v) => v.preset.id);
   need(obj(V) && Object.keys(V).join() === ids.join(), `villagers: should be exactly ${ids.join(', ')}`);
