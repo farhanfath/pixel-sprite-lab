@@ -76,6 +76,7 @@
       pull: [0, 1, 0, 0], arrow: [1, 1, 0, 0],
       stow: { front: { at: [3.4, 3], dir: [0.8, 0.6] }, side: { at: [3, 3], dir: [1, 0.15] } },
       draw: function (cv, M, h, d, st) {
+        if (st && st.big) return this.drawBig(cv, h, d, st);
         var u = U(M), p = [-d[1], d[0]], pull = st && st.pull || 0;
         var tA = add(add(h, p, 6 * u), d, -2 * u), mA = add(add(h, p, 3.4 * u), d, -0.3 * u);
         var tB = add(add(h, p, -6 * u), d, -2 * u), mB = add(add(h, p, -3.4 * u), d, -0.3 * u);
@@ -89,6 +90,19 @@
           cv.dot(head[0], head[1], 'blade', 4); cv.dot(nock[0], nock[1], 'red', 3);
         }
         return add(h, d, 2 * u);
+      },
+      // pose battle: busur 19 px, kayu gelap, tali tanpa garis luar supaya celah di antara tali dan kayu tetap terbuka
+      drawBig: function (cv, h, d, st) {
+        var p = [-d[1], d[0]], nock = add(h, d, -3.4 - (st.pull || 0));
+        function at(s, b) { return add(add(h, p, s), d, -b); }
+        cv.commit(cv.mask().path([at(8.6, 3.4), nock, at(-8.6, 3.4)], 1), 'paper', { lv: 3, cast: false, line: false });
+        if (st.arrow) {
+          var head = add(h, d, 2.2);
+          cv.commit(cv.mask().seg(nock[0], nock[1], head[0], head[1], 1), 'paper', { lv: 4, cast: false });
+          cv.dot(head[0], head[1], 'blade', 4); cv.dot(nock[0], nock[1], 'red', 3);
+        }
+        cv.commit(cv.mask().path([at(9.4, 2.6), at(8, 2.8), at(4.4, 0.6), h, at(-4.4, 0.6), at(-8, 2.8), at(-9.4, 2.6)], 1.5), 'belt', { hi: 'l', sh: 'br', cast: false });
+        return add(h, d, 2);
       }
     }
   };
@@ -96,6 +110,9 @@
   // Di mana dan ke arah mana senjata digambar untuk satu frame: {mode:'hand'|'stow', at, d, st} (koordinat logis)
   function place(W, M, V, rig, pose, f) {
     var view = V.side ? 'side' : V.back ? 'back' : 'front', u = U(M);
+    // pose battle dengan pisau di tangan (rig.knife): busur besar tersandang di punggung, ikut badan
+    if (rig.knife) return { mode: 'stow', at: [M.cx + 8.4 + (rig.shift || 0) + (rig.lean || 0) * 0.2, M.torso.y + 4], d: norm([1, 0.24]), st: { big: true } };
+    if (rig.blade) return { mode: 'hand', at: SE.Body.handPos(rig.hold), d: norm(rig.blade), st: rig.draw };  // pose battle
     var inHand = (HOLD.indexOf(pose) >= 0 || (W.hold && W.hold.indexOf(pose) >= 0)) && !(W.stowIn && W.stowIn.indexOf(pose) >= 0);
     if (pose === 'ko' && f > 0) inHand = false;
     if (!inHand) {
@@ -168,7 +185,7 @@
       name: 'Pelindung bahu', layer: 'arms',
       draw: function (cv, M, V, rig) {
         var big = M.big, y = M.shoulderY + rig.body - (big ? 0.6 : 0.4), mk = cv.mask(), rx = big ? 2.6 : 1.7, ry = big ? 1.9 : 1.2;
-        if (V.side) mk.ell(M.cx + 0.4, y, rx, ry);
+        if (V.side) mk.ell(M.cx + 0.4 + (rig.shift || 0) + (rig.lean || 0), y, rx, ry);
         else mk.ell(M.torso.x - 0.2, y, rx, ry).ell(M.torso.x + M.torso.w + 0.2, y, rx, ry);
         cv.commit(mk, 'armor', { hi: 'tl', sh: 'br' });
       }
@@ -252,9 +269,16 @@
     return tip;
   }
 
+  // pisau pendek: pedang yang dipotong; bukan senjata kelas, jadi tidak ada di WEAPONS
+  function drawKnife(cv, M, rig) {
+    var tip = WEAPONS.sword.draw.call({ reach: 8 }, cv, M, SE.Body.handPos(rig.hold), norm(rig.blade));
+    SE.Body.drawHand(cv, M, rig.hold);
+    return tip;
+  }
+
   SE.Rpg = {
     weapons: WEAPONS, gear: GEAR, classes: CLASSES, skills: SKILLS, HOLD: HOLD,
     weaponList: Object.keys(WEAPONS), gearList: Object.keys(GEAR), classList: Object.keys(CLASSES), skillList: Object.keys(SKILLS),
-    place: place, drawWeapon: drawWeapon, applyClass: applyClass
+    place: place, drawWeapon: drawWeapon, drawKnife: drawKnife, applyClass: applyClass
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

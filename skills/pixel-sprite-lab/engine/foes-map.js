@@ -44,6 +44,17 @@
     });
   });
 
+  // battle, melee foes: out to the target (run, facing right, 260 ms, the last 80 braking) and home (facing left, 300 ms, the last
+  // frame back in the fighting direction). Blobs hop with their map walk; the boars' map trot swings 2 px, too little to see at
+  // this speed, so they gallop: gather, stretch, gather, brake
+  var GALLOP = [{ by: 1, hy: 1, fl: -4, bl: 4 }, { by: -1, hy: -1, fl: 5, bl: -5, up: 3, tail: 1 }, { by: -1, hy: 0, fl: -4, bl: 4, up: 1, tail: 1 }, { bx: -1, by: 1, hy: 2, fl: 3, bl: 2, tail: 1 }];
+  Object.keys(Foes.BATTLE).forEach(function (id) {
+    var hop = kind(Foes.byId(id)) === 'slime', q = hop ? FRAMES.slime.walk : GALLOP;
+    function go(side) { return function (f) { return Object.assign({}, f, { view: side < 0 ? 'left' : 'right' }, f.lean ? { dx: f.lean * side } : {}); }; }
+    Foes.BATTLE[id].run = { frames: [60, 60, 60, 80], loop: false, rigs: q.map(go(1)) };
+    Foes.BATTLE[id].home = { frames: [70, 75, 75, 80], loop: false, dir: 'left', rigs: q.slice(0, 3).map(go(-1)).concat(go(1)(q[3])) };
+  });
+
   function buildSheet(F) {
     if (!supports(F)) throw new Error(F.id + ': no map walk for this foe yet (roaming foes so far: blobs and quadrupeds)');
     var d = Foes.dims(F.size), names = [];

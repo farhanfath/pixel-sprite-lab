@@ -8,11 +8,13 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { FPS, PIECES, SIZE } from './skills/pixel-sprite-lab/fx-dasar.mjs';
 import { decodePNG, sha1 } from './skills/pixel-sprite-lab/fx-sheets.mjs';
-import { is25 } from './selfcheck-p2.mjs';
+import { is25, is26 } from './selfcheck-p2.mjs';
 
 const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v), STEP = 1000 / FPS;
 // sha1 over every strip's name, size and pixels: the art Farhan approved
 const ART = 'b0a6e8d73dd45572f41766e0336de3d3cd490845';
+// sha1 of the icons' pixels, approved with it
+const ICONS = { koin: 'aa66162e6c3ce238a9a8cc37d739ffa89b705a39', ramuan: 'f29a27ec4c366b83cf581243a733be28db088082' };
 // piece -> [at, the fields it needs]
 const SHAPE = { cast: ['hand', []], fly: ['projectile', ['loopFrom']], ground: ['target', ['lead']], ground_party: ['target', ['lead']] };
 const NEED = { fireball: 'cast,fly,ground', icespike: 'cast,ground', thunder: 'cast,ground,ground_party', poisonrain: 'cast,ground,ground_party' };
@@ -22,7 +24,7 @@ const hits = (SE, id) => { const h = SE.Skills.timeline(SE.Skills.byId(id)).hits
 // manifest.fxBasic and icons.hud (called by validateManifest for every manifest)
 export function validateFxBasic(man, need, pngSize, SE) {
   const on = 'fxBasic' in man, X = man.fxBasic, C = man.conventions || {};
-  need((man.minorVersion === 25) === is25(man) && on === (typeof C.fxBasic === 'string'), `minorVersion ${man.minorVersion} with${on ? '' : 'out'} fxBasic (1.25: fxBasic with its convention, or icons.hud)`);
+  need((man.minorVersion === 25) === (is25(man) && !is26(man)) && on === (typeof C.fxBasic === 'string'), `minorVersion ${man.minorVersion} with${on ? '' : 'out'} fxBasic (1.25: fxBasic with its convention, or icons.hud)`);
   if (!on) return;
   const S = obj(X) && obj(X.skills) ? X.skills : {};
   need(X.fps === FPS && Object.keys(S).join() === Object.keys(NEED).join(), 'fxBasic: fps or skills');
@@ -51,7 +53,7 @@ export function validateFxBasic(man, need, pngSize, SE) {
 export function checkFxBasic({ SE, HERE, need, buildAll, parseVfx, parseIcons, vErrors }) {
   const MUT = [], none = parseVfx('none');
   // ..., icons, village, battleBg, hutan, lights, ambient, npcs, portraits, moss, battleBgHutan, battleUi, fxBasic
-  const build = (fx, icons = null, o = {}) => buildAll([], none, undefined, o.skills || null, o.sheets || null, null, null, null, false, false, false, icons, false, !!o.bg, false, false, false, false, false, false, false, !!o.ui, fx);
+  const build = (fx, icons = null, o = {}) => buildAll([], none, undefined, o.skills || null, o.sheets || null, o.foes || null, null, null, false, false, false, icons, false, !!o.bg, false, false, false, !!o.npcs, !!o.npcs, !!o.foes, false, !!o.ui, fx);
   // fx-sheets PNGs are copied as bytes, so their size is in the header
   const dims = (b) => (rel) => (b.files[rel] ? { w: b.files[rel].w, h: b.files[rel].h } : b.sounds[rel] ? { w: b.sounds[rel].readUInt32BE(16), h: b.sounds[rel].readUInt32BE(20) } : null), errs = (b, m = b.manifest) => vErrors(m, dims(b), 0);
   const hud = parseIcons('hud'), B = build(true, hud), man = B.manifest, X = man.fxBasic, strips = Object.keys(B.files).filter((f) => f.startsWith('fx-basic/'));
@@ -83,7 +85,8 @@ export function checkFxBasic({ SE, HERE, need, buildAll, parseVfx, parseIcons, v
   }
   // opt-in: beside every other part, --fx-basic and --icons hud only add their own keys and files (the presets and fxSheets included)
   const skills = Object.fromEntries(SE.Skills.BUILTIN.map((s) => [s.id, s]));
-  for (const o of [{}, { bg: true, ui: true }, { skills, sheets: ['fireball-blast'] }]) {
+  for (const o of [{}, { bg: true, ui: true }, { skills, sheets: ['fireball-blast'] }, { npcs: true, foes: [SE.Foes.byId('babi-hutan-raja')] }]) {
+    // the last one: the villagers, their portraits and the boss's moss (1.22, 1.23)
     const on = build(true, hud, o), off = build(false, null, o), c = JSON.parse(JSON.stringify(on.manifest)), e = errs(on);
     need(e.length === 0 && on.manifest.minorVersion === 25 && off.manifest.minorVersion < 25, `1.25 beside ${Object.keys(o)}: ${e.slice(0, 3).join('; ')}`);
     c.minorVersion = off.manifest.minorVersion; delete c.fxBasic; delete c.conventions.fxBasic; delete c.icons; delete c.conventions.icons;
@@ -95,6 +98,7 @@ export function checkFxBasic({ SE, HERE, need, buildAll, parseVfx, parseIcons, v
   // the icons: inside the frame, each easy to tell from the other and from the EXP star beside them
   { const px = (r) => { const s = []; for (let i = 0; i < 256; i++) s.push(r.data[i * 4 + 3] ? [r.data[i * 4], r.data[i * 4 + 1], r.data[i * 4 + 2]] : null); return s; };
     const L = [px(SE.Icons.render('hud', 'koin')), px(SE.Icons.render('hud', 'ramuan')), px(SE.BattleUi.render('exp'))];
+    for (const [id, want] of Object.entries(ICONS)) { const got = sha1(Buffer.from(SE.Icons.render('hud', id).data)); need(got === want, `hud icon ${id} changed (sha1 ${got}); if that is intended, look at it and update ICONS`); }
     for (const p of L) need(p.filter(Boolean).length >= 60, 'hud icon: nearly empty');
     for (const [a, b] of [[0, 1], [0, 2], [1, 2]]) { let n = 0; for (let i = 0; i < 256; i++) if (!L[a][i] !== !L[b][i] || (L[a][i] && Math.hypot(...[0, 1, 2].map((c) => L[a][i][c] - L[b][i][c])) > 60)) n++; need(n >= 90, `hud icons ${a} and ${b}: only ${n} px apart`); } }
   need(JSON.stringify(JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures/manifest-v1.25.json'), 'utf8'))) === JSON.stringify(man), 'fixtures/manifest-v1.25.json differs from the current export (regenerate it if the change is intended)');

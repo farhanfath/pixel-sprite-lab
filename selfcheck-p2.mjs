@@ -11,10 +11,11 @@ import { spawnSync } from 'node:child_process';
 const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
 // 1.23 is there when one of its parts is
-// 1.23, 1.24 or 1.25 (--fx-basic: manifest.fxBasic; --icons hud: icons.hud): they win over every version below. 1.24 (--battle-bg-hutan: manifest.battleBgs; --battle-ui: manifest.battleUi)
+// 1.26 (--battle-poses: manifest.battlePoses) wins over 1.25, that over 1.24, that over 1.23; 1.23 to 1.25 (--fx-basic: manifest.fxBasic; --icons hud: icons.hud): they win over every version below. 1.24 (--battle-bg-hutan: manifest.battleBgs; --battle-ui: manifest.battleUi)
 export const is24 = (man) => 'battleBgs' in man || 'battleUi' in man;
+export const is26 = (man) => 'battlePoses' in man;
 export const is25 = (man) => 'fxBasic' in man || (obj(man.icons) && 'hud' in man.icons);
-export const winsAll = (man, SE) => isP23(man, SE) || is24(man) || is25(man);
+export const winsAll = (man, SE) => isP23(man, SE) || is24(man) || is25(man) || is26(man);
 export function isP23(man, SE) {
   return 'portraits' in man || (obj(man.conventions) && 'moss' in man.conventions) || (obj(man.mapFoes) && SE.MapFoes.boss.some((id) => id in man.mapFoes));
 }
@@ -22,7 +23,7 @@ export function isP23(man, SE) {
 // manifest.portraits, the moss layers and the boss's map walk (called by validateManifest for every manifest)
 export function validateP2(man, need, pngSize, SE) {
   const on = isP23(man, SE), C = man.conventions || {};
-  need((man.minorVersion === 23) === (on && !is24(man) && !is25(man)), `minorVersion ${man.minorVersion} with${on ? '' : 'out'} a 1.23 part (portraits, the moss layer or the boss's map walk: 1.23 exactly then)`);
+  need((man.minorVersion === 23) === (on && !is24(man) && !is25(man) && !is26(man)), `minorVersion ${man.minorVersion} with${on ? '' : 'out'} a 1.23 part (portraits, the moss layer or the boss's map walk: 1.23 exactly then)`);
   // portraits: one 48x48 face per character (and villager), on the sheet's 48 px grid
   const P = man.portraits;
   need(('portraits' in man) === (typeof C.portraits === 'string'), 'portraits and conventions.portraits come together');

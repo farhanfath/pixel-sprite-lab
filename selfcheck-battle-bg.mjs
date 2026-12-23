@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { decodePNG, sha1 } from './skills/pixel-sprite-lab/fx-sheets.mjs';
-import { is25 } from './selfcheck-p2.mjs';
+import { is25, is26 } from './selfcheck-p2.mjs';
 
 const PARTY = [[310, 146], [332, 168], [354, 190]];
 // the foe's feet: the middle one at x 148, the others beside it (foe_spot)
@@ -107,7 +107,7 @@ export function checkBattleBg(T) {
 // ---------- 1.24: the forest's backdrops (--battle-bg-hutan, manifest.battleBgs), the crit plate and EXP icon (--battle-ui) ----------
 export function validateBattleBgs(man, need, pngSize, SE) {
   const on = 'battleBgs' in man, ui = 'battleUi' in man, B = SE.BattleBgHutan, U = SE.BattleUi, obj = (v) => !!v && typeof v === 'object';
-  need((man.minorVersion === 24) === ((on || ui) && !is25(man)) && on === (typeof man.conventions.battleBgs === 'string') && ui === (typeof man.conventions.battleUi === 'string'), `minorVersion ${man.minorVersion} with${on ? '' : 'out'} battleBgs, with${ui ? '' : 'out'} battleUi (1.24, each with its convention)`);
+  need((man.minorVersion === 24) === ((on || ui) && !is25(man) && !is26(man)) && on === (typeof man.conventions.battleBgs === 'string') && ui === (typeof man.conventions.battleUi === 'string'), `minorVersion ${man.minorVersion} with${on ? '' : 'out'} battleBgs, with${ui ? '' : 'out'} battleUi (1.24, each with its convention)`);
   if (on) {
     need(obj(man.battleBgs) && Object.keys(man.battleBgs).join() === B.list.join(), 'battleBgs: ids');
     for (const [id, b] of Object.entries(man.battleBgs || {})) { const d = obj(b) && typeof b.sheet === 'string' && pngSize(b.sheet); need(obj(b) && b.id === id && b.sheet === `battle-${id}.png` && b.w === 480 && b.h === 270 && b.floorY === 110 && d && d.w === 480 && d.h === 270, `battleBgs ${id}: id, sheet, size or floorY`); }

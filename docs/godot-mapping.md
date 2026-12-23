@@ -212,6 +212,18 @@ When to start each piece, in ms after the wind-up starts (`hit` = the preset's f
 - **Texture memory**: all strips together are about 45 MB uncompressed (540 KB as PNG). Load the skills the fight can use, not all four.
 - `icons.hud.icons.koin` and `ramuan` (`--icons hud`): one `AtlasTexture` each, like the other icons.
 
+## 3d. Battle frames (`--battle-poses`, 1.26)
+
+`manifest.battlePoses` holds more frames for the battle stage (fields: [reference](reference.md#battle-frames-and-the-mages-bolt-126---battle-poses)). None of this has run in a game yet.
+
+- **Which sheet.** In battle, build a unit's `SpriteFrames` from `battlePoses.characters[id]` or `foes[id]` and add the poses it lacks (ko; a foe's hurt) from the usual sheet. Frame size and anchor are the same. The map and the village keep the usual sheets.
+- **Phases.** Before the timeline is built, `preset.phases = skillPhases[skill][pose]` if it is there, else `unit.phases[pose]`, else the preset's own. Do this per caster: a foe without battle frames casts the same preset with 4 frames. A pose frame index is then the frame's number in the animation, as before.
+- **Stab.** For the thief, a skill that hits in melee (`attack` + `hit`) plays `stab` in place of `attack`; its phases are `phases.stab`.
+- **Run and home.** `run_<dir>` while the unit moves to its target, `home_<dir>` while it moves back, both once. `<dir>` is the way it moves: a party member that fights facing left goes `run_left`, then `home_right`. The last home frame faces the enemy again, so do not flip it. A foe has `run_right` and `home_left` only, so look both names up exactly.
+- **Missing poses.** A foe without `cast` casts with `attack`, and the other way round.
+- **Peluru Sihir.** `skills.magicbolt` for wizard, archmage and priest: projectile and spark come from the preset. Look its animations up in the sheet of the preset's own element (`7fd8ff`): the other colours do not have them. At the trigger, play `flash` once with its anchor on the release event.
+- **The boss's moss** (`--moss`): `battlePoses.foes["babi-hutan-raja"].moss.sheet` goes over the battle frames, frame by frame, with the same animations.
+
 ## 4. Suggested scene for a turn-based battle
 
 ```

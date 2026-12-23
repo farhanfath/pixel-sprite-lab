@@ -11,12 +11,13 @@
   function Mask(cv) {
     this.cv = cv; this.w = cv.w; this.h = cv.h;
     this.d = new Uint8Array(cv.w * cv.h);
-    this.v = 1; this.flip = cv.flip; this.ox = cv.ox; this.oy = cv.oy;
+    this.v = 1; this.flip = cv.flip; this.ox = cv.ox; this.oy = cv.oy; this.skew = cv.skew;
     this.out = {};
   }
   var MP = Mask.prototype;
   MP.set = function (x, y) {
     x = x + this.ox; y = y + this.oy;
+    if (this.skew) x += this.skew(y);
     if (this.flip) x = this.w - 1 - x;
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) {
       var k = x + ',' + y;
@@ -121,8 +122,9 @@
     this.p = new Int16Array(n).fill(-1);
     this.gs = new Uint8Array(n);
     this.mats = []; this.idx = {};
-    this.np = 0; this.noCast = {}; this.noRecv = {};
+    this.np = 0; this.noCast = {}; this.noRecv = {}; this.noLine = {};
     this.flip = false; this.ox = 0; this.oy = 0;
+    this.skew = null;  // baris kanvas -> geser x (badan membungkuk, kepala miring); null = tegak
     this.oob = 0;
   }
   var CP = Canvas.prototype;
@@ -139,19 +141,20 @@
   };
   CP.mask = function () { return new Mask(this); };
   CP.at = function (x, y) { return x >= 0 && y >= 0 && x < this.w && y < this.h && this.m[y * this.w + x] >= 0; };
-  CP.X = function (x) { x = x + this.ox; return this.flip ? this.w - 1 - x : x; };
+  CP.X = function (x, y) { x = x + this.ox + (this.skew && y !== undefined ? this.skew(this.Y(y)) : 0); return this.flip ? this.w - 1 - x : x; };
   CP.Y = function (y) { return y + this.oy; };
 
   /* commit: tulis mask dengan shading otomatis.
      o.lv: tingkat tetap; o.dl: geser tingkat (mis. -1 untuk lengan jauh);
      o.hi: 'top' | 'tl' | 'none'; o.sh: 'br' | 'b' | 'none'; o.deep: sudut kanan-bawah tingkat 1;
      o.behind: hanya isi piksel kosong; o.over: hanya di atas piksel terisi;
-     o.cast:false = tidak memberi bayangan AO; o.recv:false = tidak menerima AO */
+     o.cast:false = tidak memberi bayangan AO; o.recv:false = tidak menerima AO; o.line:false = tanpa garis luar */
   CP.commit = function (mk, mat, o) {
     o = o || {};
     var mi = this.mi(mat), pid = ++this.np, w = this.w, h = this.h, d = mk.d;
     if (o.cast === false) this.noCast[pid] = 1;
     if (o.recv === false) this.noRecv[pid] = 1;
+    if (o.line === false) this.noLine[pid] = 1;
     var hi = o.hi || 'top', sh = o.sh || 'br';
     function inM(x, y) { return x >= 0 && y >= 0 && x < w && y < h && d[y * w + x] === 1; }
     var n = 0;
@@ -182,7 +185,7 @@
   };
   // titik detail (koordinat logis). occ: hanya bila sudah terisi.
   CP.dot = function (x, y, mat, lv, occ) {
-    x = this.X(Math.round(x)); y = this.Y(Math.round(y));
+    x = this.X(Math.round(x), Math.round(y)); y = this.Y(Math.round(y));
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) { if (!occ) this.oob++; return; }
     var i = y * this.w + x;
     if (occ && this.m[i] < 0) return;
@@ -198,7 +201,7 @@
   CP.vdots = function (x, y0, y1, mat, lv, occ) { for (var y = Math.round(y0); y <= Math.round(y1); y++) this.dot(x, y, mat, lv, occ); };
   // ubah tingkat piksel yang sudah ada (koordinat logis); onlyMat opsional
   CP.shade = function (x, y, dl, onlyMat) {
-    x = this.X(Math.round(x)); y = this.Y(Math.round(y));
+    x = this.X(Math.round(x), Math.round(y)); y = this.Y(Math.round(y));
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
     var i = y * this.w + x;
     if (this.m[i] < 0) return;
@@ -206,7 +209,7 @@
     var v = this.l[i] + dl; this.l[i] = v < 1 ? 1 : v > 4 ? 4 : v;
   };
   CP.matAt = function (x, y) {
-    x = this.X(Math.round(x)); y = this.Y(Math.round(y));
+    x = this.X(Math.round(x), Math.round(y)); y = this.Y(Math.round(y));
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return null;
     var m = this.m[y * this.w + x];
     return m < 0 ? null : this.mats[m].name;
@@ -274,7 +277,7 @@
         if (m[q] >= 0) continue;
         var best = -1, bp = -1;
         var nb = [yy > 0 ? q - w : -1, yy < h - 1 ? q + w : -1, xx > 0 ? q - 1 : -1, xx < w - 1 ? q + 1 : -1];
-        for (var t = 0; t < 4; t++) { var j = nb[t]; if (j >= 0 && m[j] >= 0 && p[j] > bp) { bp = p[j]; best = j; } }
+        for (var t = 0; t < 4; t++) { var j = nb[t]; if (j >= 0 && m[j] >= 0 && p[j] > bp && !this.noLine[p[j]]) { bp = p[j]; best = j; } }
         if (best >= 0) {
           var oc = this.mats[m[best]].ramp[0];
           out[q * 4] = oc[0]; out[q * 4 + 1] = oc[1]; out[q * 4 + 2] = oc[2]; out[q * 4 + 3] = 255;

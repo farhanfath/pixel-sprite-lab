@@ -1,6 +1,7 @@
 /* Sprite Lab — character.js
  * Menyusun satu frame karakter: material dari preset, urutan lapisan, lalu render RGBA.
  * renderCharacter(preset, {size:'L'|'S', pose, dir, frame}) -> {w,h,data,anchor,oob,edge}
+ * battle: true = frame gerakan battle kelas itu (Poses.BATTLE: idle, attack, hurt; tampak samping, L)
  */
 (function (g) {
   'use strict';
@@ -61,13 +62,14 @@
     if (!M) throw new Error('unknown size: ' + o.size);
     var cv = new SE.Canvas(M.W, M.H);
     defMats(cv, P);
-    var dir = o.dir || 'down';
+    var dir = o.dir || 'down', pose = o.pose || 'idle', frame = o.frame || 0;
+    var BT = o.battle ? SE.Poses.battle(P.class, pose, M, dir === 'left' || dir === 'right') : null;
+    if (BT && BT.rigs[frame % BT.frames.length].turn) dir = dir === 'left' ? 'right' : 'left';
     var V = { dir: dir, front: dir === 'down', back: dir === 'up', side: dir === 'left' || dir === 'right', flip: dir === 'right' };
-    var pose = o.pose || 'idle', frame = o.frame || 0;
     var W = P.weapon ? SE.Rpg.weapons[P.weapon] : null;
     if (P.weapon && !W) throw new Error('unknown weapon: ' + P.weapon + ' (one of: ' + SE.Rpg.weaponList.join(', ') + ')');
-    var rig = SE.Poses.rig(M, pose, dir, frame, { grip: W ? W.grip : 'swing' });
-    var PD = SE.Poses.POSES[pose]; frame = frame % PD.frames.length;
+    var rig = BT ? SE.Poses.battleRig(M, BT, dir, frame) : SE.Poses.rig(M, pose, dir, frame, { grip: W ? W.grip : 'swing' });
+    var PD = BT || SE.Poses.POSES[pose]; frame = frame % PD.frames.length;
     var wp = W ? SE.Rpg.place(W, M, V, rig, pose, frame) : null, tip = null;
     function weapon(stage) { if (wp) tip = SE.Rpg.drawWeapon(cv, M, V, rig, W, wp, stage) || tip; }
     var top = SE.Outfit.tops[P.top.style], bot = SE.Outfit.bottoms[P.bottom.style];
@@ -78,23 +80,29 @@
       .concat((P.acc || []).map(function (id) { var a = SE.Acc.items[id]; if (!a) throw new Error('unknown accessory: ' + id); return a; }));
     var sleeve = Object.assign({}, top.sleeve, P.top.sleeve || {});
     cv.flip = V.flip;
-    function off(dy, dx) { cv.oy = dy || 0; cv.ox = dx || 0; }
+    function off(dy, dx) { cv.oy = dy || 0; cv.ox = dx || 0; cv.skew = null; }
+    // pose battle: pinggul bergeser (shift), badan condong dari pinggang (lean, bahu paling jauh), kepala miring (tilt, ubun-ubun paling jauh)
+    var sh = rig.shift || 0, lean = rig.lean || 0, tilt = rig.tilt || 0;
+    function ramp(y0, y1, d) { return d ? function (y) { return Math.round(d * Math.max(0, Math.min(1, (y1 - y) / (y1 - y0)))); } : null; }
+    function onTorso() { off(rig.body, sh); cv.skew = ramp(M.torso.y + rig.body, M.torso.y + M.torso.h - 1 + rig.body, lean); }
+    function onHead() { var dy = rig.body + rig.head[1]; off(dy, rig.head[0] + sh + lean); cv.skew = ramp(M.head.y + dy, M.head.y + M.head.h + dy, tilt); }
     function layer(name) { accs.forEach(function (a) { if (a.layer === name) a.draw(cv, M, V, rig, P); }); }
     function arms(z) { rig.arms.forEach(function (a) { if (a.z === z) SE.Body.drawArm(cv, M, a, sleeve); }); }
 
     // 1. bayangan tanah
     cv.groundShadow(M.cx, M.shadow.cy, V.side ? M.shadow.rx * 0.8 : M.shadow.rx, M.shadow.ry, 84);
     // 2. rambut belakang
-    off(rig.body + rig.head[1], rig.head[0]); SE.Hair.draw(cv, M, V, P, 'behind');
+    onHead(); SE.Hair.draw(cv, M, V, P, 'behind');
     // 3. lengan jauh / di belakang badan
     off(0); arms('back'); weapon('behind');
     // 4. kaki + sepatu (berselang: kaki jauh, sepatunya, kaki dekat, sepatunya)
+    off(0, sh);
     var shH = SE.Outfit.shoeH(P.shoes.style, M);
     rig.onLeg = function (lg) { SE.Outfit.drawShoe(cv, M, V, lg, P.shoes.style); };
     bot.draw(cv, M, V, rig, shH);
     if (bot.over) bot.over(cv, M, V, rig);
     // 5. badan
-    off(rig.body);
+    onTorso();
     top.base(cv, M, V, P.top);
     layer('inner');
     if (top.over) top.over(cv, M, V, P.top);
@@ -106,10 +114,10 @@
     // 6. lengan depan
     off(0); arms('front'); layer('arms');
     // 7. leher, kepala, wajah, rambut, aksesori kepala
-    off(rig.body);
+    off(rig.body, sh + lean);
     SE.Body.drawNeck(cv, M, V);
     if (top.outer) top.outer(cv, M, V);
-    off(rig.body + rig.head[1], rig.head[0]);
+    onHead();
     layer('neck');
     SE.Body.drawHead(cv, M, V);
     SE.Body.drawFace(cv, M, V, rig, P);
@@ -124,7 +132,9 @@
       rig.arms.forEach(function (a) { if (a.z === 'front') SE.Body.drawHand(cv, M, a); });
     }
     if (top.post) top.post(cv, M, V, rig);
+    if (rig.smear) cv.commit(cv.mask().poly(rig.smear), 'blade', { lv: 4, cast: false });
     weapon('front');
+    if (rig.knife) tip = SE.Rpg.drawKnife(cv, M, rig);
     cv.ox = 0; cv.oy = 0;
     var data = cv.render();
     // event frame (mis. proyektil lepas dari tangan), koordinat fisik dari kiri-atas frame
@@ -139,9 +149,9 @@
       events.push(e);
     }
     if (rig.release) ev('release', rig.release);
-    if (pose === 'attack' && frame === PD.hit) {
+    else if ((pose === 'attack' || pose === 'stab') && frame === PD.hit) {
       var hand = SE.Body.handPos(rig.hold);
-      if (W && W.grip === 'shoot') ev('release', tip || hand);
+      if (W && W.grip === 'shoot' && !rig.knife) ev('release', tip || hand);
       else {
         // titik kontak: 3/4 panjang senjata dari tangan (tanpa senjata: kepalan); kotak kena = senjata + 2 px
         var el = rig.hold.pts[rig.hold.pts.length - 2], fd = [hand[0] - el[0], hand[1] - el[1]], fl = Math.hypot(fd[0], fd[1]) || 1;

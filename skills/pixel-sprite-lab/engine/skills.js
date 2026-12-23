@@ -56,6 +56,13 @@
     P({ id: 'kebangkitan', name: 'Kebangkitan', element: '#b9c2d2', target: 'ally', area: { stagger: 120 }, pose: 'cast', trigger: 'release', effect: { id: 'heal', at: 'target', delay: 507, frames: [80, 80, 90, 100, 110, 130] }, hitStop: 0, shake: { amp: 0, ms: 0 }, damage: { kind: 'heal', power: 25, crit: 0 }, react: 'heal' }, CAST, 'light')
   ];
 
+  /* The Mage family's basic attack with the battle frames (export --battle-poses, 1.26): a small bolt from the staff. Opt-in: its
+     effects (magicbolt, spark) are only in the #7fd8ff sheet of that export. */
+  var BATTLE = [
+    P({ id: 'magicbolt', name: 'Peluru Sihir', element: '#7fd8ff', target: 'enemy', pose: 'attack', trigger: 'release', weapon: 'staff', projectile: { effect: 'magicbolt', speed: 400 }, effect: { id: 'spark', at: 'contact', delay: 0, frames: [50, 60, 70] }, hitStop: 40, shake: { amp: 1, ms: 100 }, damage: { kind: 'damage', power: 12, crit: 0.1 }, react: 'hit' }, ATTACK, 'ice')
+  ];
+  BATTLE[0].sfx.cast.volume = BATTLE[0].sfx.impact.volume = 0.3;  // softer than the ice skills: it sounds every turn
+
   // allowed values; ranges are inclusive [min, max]
   var LIMIT = { frame: [16, 2000], delay: [0, 2000], rest: [0, 3000], hitStop: [0, 500], amp: [0, 8], shakeMs: [0, 1500], speed: [40, 800], power: [0, 999], turns: [1, 9],
     stagger: [0, 1000], count: [2, 8], every: [40, 1000], moves: [1, 12], moveAt: [0, 5000], moveXY: [-64, 64], moveMs: [0, 2000] };
@@ -104,7 +111,7 @@
     if (!T || S.pose === 'ko') err('pose', JSON.stringify(S.pose) + ' must be a pose with a trigger frame: cast, attack');
     else if (T.events.indexOf(S.trigger) < 0) err('trigger', JSON.stringify(S.trigger) + ' is not raised by ' + S.pose + ' (one of: ' + T.events.join(', ') + ')');
     if (S.weapon !== undefined && !SE.Rpg.weapons[S.weapon]) err('weapon', JSON.stringify(S.weapon) + ' must be one of: ' + SE.Rpg.weaponList.join(', '));
-    if (S.pose === 'attack' && S.trigger === 'release' && S.weapon !== 'bow') err('weapon', 'an attack that releases needs "weapon": "bow"');
+    if (S.pose === 'attack' && S.trigger === 'release' && ['bow', 'staff'].indexOf(S.weapon) < 0) err('weapon', 'an attack that releases needs "weapon": "bow" or "staff"');
     if (obj(S.phases, 'phases')) {
       keys(S.phases, KEYS.phases, 'phases');
       var n = 0;
@@ -275,8 +282,8 @@
   }
 
   SE.Skills = {
-    FORMAT: FORMAT, VERSION: VERSION, BUILTIN: BUILTIN, OPTIN: OPTIN, ELYVANE: ELYVANE, LIMIT: LIMIT, TARGETS: TARGETS, ATS: ATS, KINDS: KINDS, REACTS: REACTS, PATHS: PATHS, MOVES: MOVES,
-    byId: function (id) { return BUILTIN.concat(OPTIN, ELYVANE).filter(function (s) { return s.id === id; })[0] || null; },
+    FORMAT: FORMAT, VERSION: VERSION, BUILTIN: BUILTIN, OPTIN: OPTIN, ELYVANE: ELYVANE, BATTLE: BATTLE, LIMIT: LIMIT, TARGETS: TARGETS, ATS: ATS, KINDS: KINDS, REACTS: REACTS, PATHS: PATHS, MOVES: MOVES,
+    byId: function (id) { return BUILTIN.concat(OPTIN, ELYVANE, BATTLE).filter(function (s) { return s.id === id; })[0] || null; },
     validate: validate, parse: parse, timeline: timeline, clock: clock, wall: wall, poseFrame: poseFrame, hitCount: hitCount, eventFrames: eventFrames
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
