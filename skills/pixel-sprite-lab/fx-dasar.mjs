@@ -26,9 +26,10 @@ export const PAL = {
 for (const k in PAL) PAL[k] = PAL[k].map(hex);
 
 export class Art {
-  constructor() { this.d = new Uint8Array(W * H * 4); }
+  // its own size and origin: the area skills (fx-lanjutan.mjs) need a wider canvas
+  constructor(w = W, h = H, ox = OX, oy = OY) { Object.assign(this, { w, h, ox, oy, d: new Uint8Array(w * h * 4) }); }
   px(x, y, c, a = 255) {
-    x = Math.floor(x + OX); y = Math.floor(y + OY); if (x < 0 || y < 0 || x >= W || y >= H) return;
+    const W = this.w; x = Math.floor(x + this.ox); y = Math.floor(y + this.oy); if (x < 0 || y < 0 || x >= W || y >= this.h) return;
     const o = (y * W + x) * 4, k = a / 255, b = this.d[o + 3] / 255, A = k + b * (1 - k); if (!A) return;
     for (let i = 0; i < 3; i++) this.d[o + i] = Math.round((c[i] * k + this.d[o + i] * b * (1 - k)) / A);
     this.d[o + 3] = Math.round(A * 255);
@@ -58,11 +59,11 @@ export class Art {
   }
   // one coloured outline pixel around everything opaque drawn so far
   outline(c) {
-    const s = this.d.slice(), on = (x, y) => x >= 0 && y >= 0 && x < W && y < H && s[(y * W + x) * 4 + 3] > 200;
+    const { w: W, h: H, ox: OX, oy: OY } = this, s = this.d.slice(), on = (x, y) => x >= 0 && y >= 0 && x < W && y < H && s[(y * W + x) * 4 + 3] > 200;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!on(x, y) && (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) this.px(x - OX, y - OY, c);
     return this;
   }
-  add(b, a = 1) { for (let p = 0; p < W * H; p++) if (b.d[p * 4 + 3]) this.px(p % W - OX, Math.floor(p / W) - OY, b.d.subarray(p * 4, p * 4 + 3), b.d[p * 4 + 3] * a); return this; }
+  add(b, a = 1, dx = 0, dy = 0) { const { w: W, h: H, ox: OX, oy: OY } = b; for (let p = 0; p < W * H; p++) if (b.d[p * 4 + 3]) this.px(p % W - OX + dx, Math.floor(p / W) - OY + dy, b.d.subarray(p * 4, p * 4 + 3), b.d[p * 4 + 3] * a); return this; }
   // light in three flat steps, no gradient
   halo(cx, cy, rx, ry, c, a) { for (const k of [1, 0.74, 0.48]) this.ell(cx, cy, rx * k, ry * k, c, a); return this; }
 }
@@ -88,7 +89,7 @@ function field(A, [x0, y0, x1, y1], cols, cuts, fn, a) {
 }
 // a dark edge only where there is mass behind it: loose tongues and scraps stay bare
 function edge(A, c, min = 17) {
-  const s = A.d.slice(), on = (x, y) => x >= 0 && y >= 0 && x < W && y < H && s[(y * W + x) * 4 + 3] > 200;
+  const { w: W, h: H, ox: OX, oy: OY } = A, s = A.d.slice(), on = (x, y) => x >= 0 && y >= 0 && x < W && y < H && s[(y * W + x) * 4 + 3] > 200;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     if (on(x, y) || !(on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) continue;
     let n = 0; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) n += on(x + i, y + j);
@@ -545,3 +546,6 @@ export function buildFxBasic() {
   }
   return (built = { files, block: { fps: FPS, skills } });
 }
+
+// the drawing kit, for fx-lanjutan.mjs
+export { bolt, clamp, crooked, edge, field, flake, flamelet, glass, glow, hash, hot, lerp, mist, noise, shard, shock, strike, HEAT, CUT };
