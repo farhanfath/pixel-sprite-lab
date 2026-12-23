@@ -132,14 +132,24 @@ export const rantai_petir = {
 /* ---------- fire ---------- */
 // a rock: broken faces (every pixel belongs to its nearest seed), dark on top, lit by the fire under it, cracks alight between
 // some of them; r its radius, warm = how hot the cracks still are
-function rock(A, x, y, r, k, warm = 1) {
+// rim: the colour of a lit upper edge
+function rock(A, x, y, r, k, warm = 1, rim = null) {
   const G = wide(), n = r > 6 ? 10 : 6, V = Array.from({ length: n }, (_, i) => { const a = (i + hash(i, 1, k) * 0.6) / n * TAU, l = r * (0.8 + 0.42 * hash(i, 2, k)); return [x + Math.cos(a) * l, y + Math.sin(a) * l]; }), q = r > 6 ? 13 : 4;
   const P = Array.from({ length: q }, (_, i) => { const a = i * 2.4 + hash(i, 5, k), l = r * Math.sqrt((i + 0.4) / q); return [x + Math.cos(a) * l, y + Math.sin(a) * l, (Math.sin(a) * l) / r + (hash(i, 6, k) - 0.5) * 0.5]; });
   G.poly(V, S[1]); for (let py = Math.floor(y - r * 1.4); py < y + r * 1.4; py++) for (let px = Math.floor(x - r * 1.4); px < x + r * 1.4; px++) {
     const o = ((py + G.oy) * G.w + px + G.ox) * 4; if (px < -G.ox || px >= G.w - G.ox || !G.d[o + 3]) continue; const D = P.map(([a, b, low], i) => [Math.hypot(px + 0.5 - a, py + 0.5 - b), low, i]).sort((a, b) => a[0] - b[0]), low = D[0][1];
     G.px(px, py, r > 6 && D[1][0] - D[0][0] < 1.1 && hash(Math.min(D[0][2], D[1][2]), Math.max(D[0][2], D[1][2]), k) < 0.55 * Math.min(1, warm * 1.6) ? hot(warm * (low > 0 ? 0.8 : 0.45)) : low > 0.7 ? (warm > 0.4 ? F[3] : F[1]) : low > 0.42 ? F[1] : low > 0.05 ? S[2] : low > -0.5 ? S[1] : S[0]);
   }
+  if (rim) { const on = (px, py) => G.d[((py + G.oy) * G.w + px + G.ox) * 4 + 3] > 0, E = []; for (let py = Math.floor(y - r * 1.4); py < y + r * 0.3; py++) for (let px = Math.floor(x - r * 1.4); px < x + r * 1.4; px++) if (on(px, py) && !(on(px, py - 1) && on(px - 1, py) && on(px + 1, py))) E.push([px, py]); E.forEach(([a, b]) => G.px(a, b, rim)); }
   A.add(edge(G, F[0], 1));
+}
+// drops what hangs loose: only fire that still touches the box [x0, y0, x1, y1] stays
+function rooted(A, [x0, y0, x1, y1]) {
+  const seen = new Uint8Array(A.w * A.h), Q = [], see = (x, y) => { const o = y * A.w + x; if (x >= 0 && y >= 0 && x < A.w && y < A.h && !seen[o] && A.d[o * 4 + 3]) { seen[o] = 1; Q.push([x, y]); } };
+  for (let y = Math.floor(y0); y <= y1; y++) for (let x = Math.floor(x0); x <= x1; x++) see(x + A.ox, y + A.oy);
+  while (Q.length) { const [x, y] = Q.pop(); see(x - 1, y); see(x + 1, y); see(x, y - 1); see(x, y + 1); }
+  for (let o = 0; o < seen.length; o++) if (!seen[o]) A.d[o * 4 + 3] = 0;
+  return A;
 }
 // the fire a falling thing drags: from its head back along the unit vector d, len long, w half-wide
 function tail(A, x, y, d, len, w, t, k) {
@@ -195,20 +205,24 @@ export const meteor = {
     // the flash where it strikes: one uneven star, gone on the next frame
     if (f === 0) for (const [k, c] of [[1, F[4]], [0.82, F[5]], [0.6, F[6]]]) back.poly(Array.from({ length: 24 }, (_, i) => { const a = i * TAU / 24 + 0.1, l = (i % 2 ? 34 + hash(i, 1, 7) * 50 : 20 + hash(i, 2, 7) * 6) * k * big; return [px + Math.cos(a) * l * 1.25, py - 12 + Math.sin(a) * l * (Math.sin(a) > 0 ? 0.35 : 1)]; }), c);
     if (f < 5) tail(back, px - DOWN[0] * R * (0.7 + f * 0.9), Y - DOWN[1] * R * (0.7 + f * 0.9), [-DOWN[0], -DOWN[1]], 130 * (1 - f / 6), R * (0.98 - 0.13 * f), t, 75);
-    // the blast: lumps of fire thrown on the way it fell (far and flat ahead, short and steep behind), torn apart by rising noise
-    const r = rng(27), T = []; for (let i = 0; i < 76; i++) {
+    // the blast: lumps of fire thrown on the way it fell (far and flat ahead, short and steep behind), torn by rising noise. Then it sinks
+    // back into the crater (sink) and the fire dies from its far ends, never off its root
+    const r = rng(27), T = [], sink = clamp((t - 0.17) / 0.55), home = 1 - 0.62 * sink; for (let i = 0; i < 76; i++) {
       const v = r(), ahead = r() < 0.6, a = ahead ? -Math.PI * (0.03 + 0.42 * v) : -Math.PI * (0.5 + 0.4 * v), reach = (ahead ? 0.2 + r() * 1.05 : 0.15 + r() * 0.6), life = 0.3 + r() * 0.5, e = 1 - Math.exp(-(t + 0.035) * (8 + r() * 5)), up = -Math.sin(a), k = 1 - t / life; if (k <= 0.12) { r(); r(); continue; }
-      const D = [Math.cos(a) * rx * 1.15 * reach, -(14 + 78 * up) * big * (0.6 + reach * 0.7)], l = Math.hypot(...D); T.push([px + D[0] * e + 14 * t, py - 7 + D[1] * e - 20 * t + r() * 5, (5.5 + r() ** 1.5 * 9.5) * big * clamp(0.6 + t * 8) * clamp(k * 2.2) ** 0.5, D[0] / l, D[1] / l, k]);
+      const D = [Math.cos(a) * rx * 1.15 * reach, -(14 + 78 * up) * big * (0.6 + reach * 0.7)], l = Math.hypot(...D); T.push([px + (D[0] * e + 14 * t) * home, py - 7 + (D[1] * e - 20 * t) * home + r() * 5, (5.5 + r() ** 1.5 * 9.5) * big * clamp(0.6 + t * 8) * clamp(k * 2.2) ** 0.5, D[0] / l, D[1] / l, k]);
     }
     if (T.length) { const B = wide(), low = clamp(1.2 - t / 0.6), flat = (20 + 30 * low) * big; field(B, [cx - rx * 1.5, py - 180 * big, cx + rx * 1.6, py + 6], HEAT, CUT, (x, y) => {
       const wx = x + (noise(x / 11, y / 9 + t * 8, 81) - 0.5) * 9, wy = y + (noise(x / 9, y / 11 + t * 8, 82) - 0.5) * 7; let S0 = 0, ST = 0;
       for (const [bx, by, q, ax, ay, h] of T) { const dx = wx - bx, dy = wy - by; if (Math.abs(dx) > q * 3 || Math.abs(dy) > q * 3) continue; const u = (dx * ax + dy * ay) / 2.3, p = (-dx * ay + dy * ax) / Math.max(0.35, 1 - 0.5 * u / q), g = 1 - (u * u + p * p) / (q * q); if (g > 0) { S0 += g * g; ST += g * g * h; } }
-      const base = clamp(1 - Math.hypot((x - px - 8) / (rx * 0.62), (y - py + 4) / (y > py - 4 ? 9 : flat))) * 1.7 * low; S0 += base; ST += base * low; if (S0 < 0.02) return null; S0 *= clamp(1.4 - Math.max(0, y - py + 6) / 9 * (0.6 + 0.8 * noise(x / 6 + 40, 3, 86)));
-      const n = noise(wx / 7, y / 12 + t * 9, 83) * 0.6 + noise(wx / 3.4, y / 6.5 + t * 15, 84) * 0.4, v = 1 - Math.abs(noise(wx / 8.5 + 40, wy / 15 + t * 7, 85) * 2 - 1); return Math.min(1, S0 * 1.3) * (0.52 + 0.7 * ST / S0) - n * (0.58 + 0.7 * t) - v ** 4 * (0.46 + 0.5 * t); });
+      // as it sinks every lump hangs on a stem from the crater, so no part breaks off
+      if (sink) { let m = 0; for (const [bx, by, q] of T) { const X = bx - px, Y0 = by - py, u = clamp(((wx - px) * X + (wy - py) * Y0) / (X * X + Y0 * Y0)), g = 1 - Math.hypot(wx - px - X * u, wy - py - Y0 * u) / (q * (1.25 - 0.45 * u)); if (g > m) m = g; } m *= 1.5 * Math.min(1, sink * 9); S0 += m; ST += m * (0.75 - 0.35 * sink); }
+      const base = clamp(1 - Math.hypot((x - px - 8) / (rx * 0.62), (y - py + 4) / (y > py - 4 ? 9 : flat))) * 1.7 * low + (sink ? clamp(1 - Math.hypot((x - px) / (rx * 0.42 * (1 - 0.5 * sink)), (y - py) / ((y > py ? 9 : 84 - 62 * sink) * big))) * 1.5 * Math.min(1, sink * 5) : 0); S0 += base; ST += base * low; if (S0 < 0.02) return null; S0 *= clamp(1.4 - Math.max(0, y - py + 6) / 9 * (0.6 + 0.8 * noise(x / 6 + 40, 3, 86)));
+      const n = noise(wx / 7, y / 12 + t * 9, 83) * 0.6 + noise(wx / 3.4, y / 6.5 + t * 15, 84) * 0.4, v = 1 - Math.abs(noise(wx / 8.5 + 40, wy / 15 + t * 7, 85) * 2 - 1); return Math.min(1, S0 * 1.3) * (0.52 + 0.7 * ST / S0) - n * (0.58 + 0.7 * Math.min(t, 0.25)) - v ** 4 * (0.46 + 0.5 * Math.min(t, 0.25)) * (1 - sink) - sink * 0.95 * Math.hypot((x - px) / rx, (y - py) / (90 * big)) - clamp((sink - 0.55) / 0.45) * 0.55; });
+      if (sink) rooted(B, [px - R, py - R * 1.6, px + R, py + 6]);
       back.add(edge(B, F[0], 21)); }
     smoke(back, px, py - 18, rx * 1.1, 14, t, 0.18, 66);
-    // the rock itself stays in its crater, cools and crumbles
-    if (f < 42) { const G = layers(); rock(G.back, px, Y + Math.min(3, f), R, 41, clamp(1 - f / 34)); back.add(melt(G.back, clamp((f - 30) / 11))); }
+    // the rock itself stays in its crater, keeps its cracks and a lit rim (it must not melt into a brown foe before it), and crumbles
+    if (f < 42) { const G = layers(); rock(G.back, px, Y + Math.min(3, f), R, 41, Math.max(0.55, 1 - f / 34), F[f < 14 ? 4 : f < 26 ? 3 : 2]); back.add(melt(G.back, clamp((f - 30) / 11))); }
     if (f < 26) for (let i = 0; i < 7; i++) { const o = (i / 6 - 0.5) * 2; blaze(back, px + o * R * 1.25, py + 3 - Math.abs(o) * 2, (8 + 11 * hash(i, 1, 48)) * burn(f - (i % 2), 15 + 11 * hash(i, 2, 48)), 4.4, t, 180 + i); }
     // fire on the rim: it catches as the wave gets there, taller ahead than behind
     for (let i = 0, n = Math.round(rx / 5); i < n; i++) { const h = (q) => hash(i, q, 43); if (h(5) < 0.28) continue; const a = (i + h(1) * 0.8) / n * TAU, q = 0.8 + 0.24 * h(6), x = cx + Math.cos(a) * rx * q, y = cy + Math.sin(a) * ry * q, near = Math.sin(a) > 0.1, late = Math.hypot((x - px) / rx, (y - py) / ry) * 4.5; blaze(near ? front : back, x, y, (near ? 7 + 9 * h(2) : 9 + 24 * h(2) ** 2) * (Math.cos(a) > 0 ? 1.15 : 0.8) * burn(f - late, 14 + 22 * h(3)), (near ? 3.6 : 5) * (0.7 + 0.8 * h(4)), t, 90 + i); }
