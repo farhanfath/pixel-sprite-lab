@@ -186,6 +186,7 @@
       draw: function (cv, M, V, rig) {
         var big = M.big, y = M.shoulderY + rig.body - (big ? 0.6 : 0.4), mk = cv.mask(), rx = big ? 2.6 : 1.7, ry = big ? 1.9 : 1.2;
         if (V.side) mk.ell(M.cx + 0.4 + (rig.shift || 0) + (rig.lean || 0), y, rx, ry);
+        else if (rig.pads) rig.pads.forEach(function (p, i) { mk.ell(p[0] + (i ? -1.1 : 1.1), p[1] - 0.6, rx, ry); });  // real-time: ikut bahu
         else mk.ell(M.torso.x - 0.2, y, rx, ry).ell(M.torso.x + M.torso.w + 0.2, y, rx, ry);
         cv.commit(mk, 'armor', { hi: 'tl', sh: 'br' });
       }
@@ -259,7 +260,7 @@
 
   // Gambar senjata satu frame. stage: 'behind' (sebelum badan), 'mid' (punggung), 'front' (paling depan, lalu tangan di atasnya)
   function drawWeapon(cv, M, V, rig, W, wp, stage) {
-    var want = wp.mode === 'stow' ? (V.front ? 'behind' : 'mid') : (V.back ? 'behind' : 'front');
+    var want = wp.mode === 'stow' ? (V.front ? 'behind' : 'mid') : (rig.wz || (V.back ? 'behind' : 'front'));
     if (want !== stage) return null;
     var ox = cv.ox, oy = cv.oy;
     cv.ox = 0; cv.oy = wp.mode === 'stow' ? rig.body : 0;

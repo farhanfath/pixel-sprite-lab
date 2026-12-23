@@ -1,0 +1,173 @@
+// node scripts/rt-contoh.mjs <folder hasil> [adegan]: GIF 1x dan 3x (480x270, 50 fps) dan lembar pose kunci dari engine/rt.js. Butuh ffmpeg.
+// Contoh gaya saja: debu, uap, keringat, bayangan gerak, dan tanda lantai di sini menggantikan yang nanti digambar game.
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+const rq = createRequire(import.meta.url), SE = rq('../skills/pixel-sprite-lab/engine/node-load.cjs');
+rq('../skills/pixel-sprite-lab/engine/rt.js');
+const RT = SE.RT, OUT = process.argv[2], ONLY = process.argv[3], W = 480, H = 270, TICK = 20;
+if (!OUT) throw new Error('usage: node scripts/rt-contoh.mjs <out dir> [scene]');
+fs.mkdirSync(OUT, { recursive: true });
+const HERO = JSON.parse(fs.readFileSync(new URL('../skills/pixel-sprite-lab/examples/rpg.json', import.meta.url), 'utf8')).find((c) => c.id === 'farhan-warrior');
+// angka dari prototipe-realtime-angka.md
+const RUN = 95, DODGE = 56, LUNGE = { light1: 6, light2: 6, light3: 10 }, CHARGE = 130, LANE = [150, 28];
+const memo = new Map(), once = (k, f) => { if (!memo.has(k)) memo.set(k, f()); return memo.get(k); };
+const sum = (a) => a.reduce((s, x) => s + x, 0);
+const heroSet = (pose, dir) => RT.WARRIOR[dir === 'down' ? 'down' : 'side'][pose];
+const heroImg = (pose, dir, frame) => once(`h${pose}${dir}${frame}`, () => SE.renderCharacter(HERO, { rt: true, pose, dir, frame }));
+const slash = (pose, dir, f) => once(`s${pose}${dir}${f}`, () => RT.slash(pose, dir, f));
+const PIG = SE.Foes.byId('babi-hutan'), REST = SE.Foes.BATTLE['babi-hutan'].idle;
+// diam: gambar babi yang sudah ada (menghadap kanan; kiri = cermin)
+const boarImg = (pose, dir, f) => once(`b${pose}${dir}${f}`, () => {
+  if (pose !== 'idle') return RT.boar(pose, dir, f);
+  const r = SE.Foes.render(PIG, { pose: 'idle', frame: f, battle: true });
+  if (dir === 'right') return r;
+  const d = new Uint8ClampedArray(r.data.length);
+  for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) d.set(r.data.subarray((y * r.w + x) * 4, (y * r.w + x) * 4 + 4), (y * r.w + r.w - 1 - x) * 4);
+  return { ...r, data: d, anchor: { x: r.w - r.anchor.x, y: r.anchor.y } };
+});
+const at = (ms, t, loop) => { if (loop) t %= sum(ms); let i = 0; while (i < ms.length - 1 && t >= ms[i]) t -= ms[i++]; return i; };
+
+/* ---------- gambar ke layar 480x270 ---------- */
+let S = null;
+const px = (x, y, c, a = 1) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= W || y >= H) return; const i = (y * W + x) * 3; for (let k = 0; k < 3; k++) S[i + k] = Math.round(S[i + k] * (1 - a) + c[k] * a); };
+const blit = (r, x, y, o = {}) => { x = Math.round(x); y = Math.round(y); for (let j = 0; j < r.h; j++) for (let i = 0; i < r.w; i++) { const k = (j * r.w + i) * 4, a = r.data[k + 3]; if (!a || (o.solid && a < 255)) continue; px(x + i, y + j, o.tint || [r.data[k], r.data[k + 1], r.data[k + 2]], (o.a ?? 1) * a / 255); } };
+const stand = (r, x, y, o) => blit(r, Math.round(x) - r.anchor.x, Math.round(y) - r.anchor.y, o);
+const disc = (x, y, r, c, a) => { for (let j = -Math.ceil(r); j <= r; j++) for (let i = -Math.ceil(r); i <= r; i++) if (i * i + j * j <= r * r + 0.3) px(x + i, y + j, c, a); };
+
+const SHADE = [0.7, 0.8, 0.79];  // rumput kit -> warna hutan di prototipe (diukur dari GIF titik cek 2)
+const env = (id) => once(id, () => { const r = SE.Env.render(id, 0), d = r.data.slice(); for (let i = 0; i < d.length; i++) if (i % 4 < 3) d[i] *= SHADE[i % 4]; return { ...r, data: d }; });
+let ground = null;  // digambar sekali
+function stage() {
+  if (ground) return (S = ground.slice());
+  S = new Uint8Array(W * H * 3);
+  for (let r = 0; r < 17; r++) for (let c = 0; c < 30; c++) {
+    const p = r === 5 ? 'path_n' : r === 6 ? 'path_s' : `grass_${(c * 7 + r * 3) % 11 === 0 ? 'flower' : (c + r * 2) % 5 === 0 ? 'a' : 'b'}`;
+    blit(env('hutan_' + p), c * 16, r * 16);
+  }
+  ground = S.slice();
+}
+const PROPS = [['hutan_tree_rindang_mossy', 0, 2], ['hutan_tree_cemara_mossy', 5, 1], ['hutan_tree_pakis_mossy', 9, 1], ['hutan_tree_rindang', 15, 1], ['hutan_tree_cemara', 20, 1], ['hutan_tree_rindang_mossy', 25, 2], ['hutan_bush', 4, 3], ['hutan_bush', 23, 3],
+  ['hutan_tree_cemara_mossy', 0, 9], ['hutan_tree_pakis', 26, 10], ['hutan_bush', 3, 15], ['hutan_bush', 28, 13], ['hutan_tree_rindang', -1, 17]];
+
+/* ---------- satu adegan: daftar langkah menghasilkan keadaan tiap 20 ms ---------- */
+const TAN = [[196, 176, 128], [150, 128, 88]], MIST = [[236, 240, 240], [196, 208, 212]], DROP = [[190, 232, 255], [110, 170, 226]];
+class Scene {
+  constructor(hero, boar) { this.t = 0; this.hero = hero; this.boar = boar; this.bits = []; this.ghosts = []; this.frames = []; this.n = 0; }
+  rnd() { const v = Math.sin(++this.n * 127.1) * 43758.5453; return v - Math.floor(v); }
+  puff(x, y, n, dx, kind = 'dust') { for (let i = 0; i < n; i++) this.bits.push({ kind, x: x + (this.rnd() - 0.5) * 8, y: y - this.rnd() * 2, vx: dx * (0.4 + this.rnd()) + (this.rnd() - 0.5) * 14, vy: -6 - this.rnd() * 16, r: 1.4 + this.rnd() * 1.8, t0: this.t, life: 260 + this.rnd() * 220 }); }
+  steam(x, y, d) { for (let i = 0; i < 4; i++) this.bits.push({ kind: 'mist', x, y, vx: d * (22 + this.rnd() * 26), vy: 4 - this.rnd() * 16, r: 1 + this.rnd() * 1.3, t0: this.t, life: 240 + this.rnd() * 160 }); }
+  sweat(x, y) { for (const s of [-1, 1]) this.bits.push({ kind: 'drop', x: x + s * 3, y, vx: s * (16 + this.rnd() * 14), vy: -34 - this.rnd() * 12, g: 150, t0: this.t, life: 380 }); }
+  snap(o = {}) {
+    const { hero: h, boar: b } = this; stage();
+    const acts = PROPS.map(([id, c, r]) => { const p = SE.EnvHutan.place(id, c, r); return { y: (r + 1) * 16, d: () => blit(env(id), p.x, p.y) }; });
+    if (b && b.lane !== undefined) {  // tanda lantai: jalur, terisi sampai penuh; berkedip saat mengunci
+      const s = b.dir === 'right' ? 1 : -1, x0 = b.x0 + s * 16;
+      for (let i = 0; i < LANE[0]; i++) for (let j = 0; j < LANE[1]; j++) { const edge = i === 0 || j === 0 || i === LANE[0] - 1 || j === LANE[1] - 1; px(x0 + s * i, b.y - LANE[1] / 2 + j - 4, b.blink ? [255, 240, 200] : [240, 140, 40], edge ? 0.8 : i / LANE[0] < b.lane ? 0.42 : 0.16); }
+    }
+    if (h) acts.push({ y: h.y, d: () => { this.ghosts.forEach((g) => { const age = this.t - g.t0; if (age < 120 && g.who === 'h') stand(g.img, g.x, g.y, { solid: true, tint: [126, 176, 226], a: 0.42 * (1 - age / 120) }); }); stand(heroImg(h.pose, h.dir, h.f), h.x, h.y); } });
+    if (b) acts.push({ y: b.y, d: () => { this.ghosts.forEach((g) => { const age = this.t - g.t0; if (age < 100 && g.who === 'b') stand(g.img, g.x, g.y, { solid: true, tint: [92, 52, 40], a: 0.4 * (1 - age / 100) }); });
+      if (b.streak) for (let i = 0; i < 7; i++) { const y = b.y - 5 - i * 4, l = 26 + ((i * 37) % 40), s = b.dir === 'right' ? -1 : 1; for (let k = 0; k < l; k++) px(b.x + s * (16 + ((i * 23) % 13) + k), y, [240, 232, 208], 0.75 * (1 - k / l)); }
+      stand(boarImg(b.pose, b.dir, b.f), b.x, b.y, o.flash ? { tint: [255, 255, 255] } : undefined); } });
+    acts.sort((p, q) => p.y - q.y).forEach((a) => a.d());
+    if (h) { const s = slash(h.pose, h.dir, h.f); if (s) stand(s, h.x, h.y); }
+    for (const p of this.bits) { const age = this.t - p.t0; if (age < 0 || age > p.life) continue; const u = age / p.life, s = age / 1000, x = p.x + p.vx * s, y = p.y + p.vy * s + (p.g || 0) * s * s; if (p.kind === 'drop') { px(x, y, DROP[0]); px(x, y + 1, DROP[1]); } else { const c = p.kind === 'mist' ? MIST : TAN, r = p.r * (1 - u * 0.6); disc(x, y + 0.6, r, c[1], 0.8); disc(x - 0.4, y - 0.2, r - 0.7, c[0], 0.9); } }
+    this.frames.push(Buffer.from(S));
+  }
+  tick(o) { this.snap(o); this.t += TICK; }
+  // dorong satu langkah: aksi hero dan babi berjalan bersamaan; masing-masing generator yang dipanggil tiap 20 ms
+  play(...acts) { let live = acts.map((a) => a[Symbol.iterator]()); for (;;) { live = live.filter((a) => !a.next().done); if (!live.length) return; this.tick(); if (this.stop) { for (let i = 0; i < this.stop; i += TICK) this.snap({ flash: true }); this.stop = 0; } } }
+
+  * act(pose, dir, ms, vx = 0, vy = 0) {  // idle / run
+    const P = heroSet(pose, dir), h = this.hero; let last = -1;
+    for (let t = 0; t < ms; t += TICK) { h.pose = pose; h.dir = dir; h.f = at(P.ms, t, true); if (pose === 'run' && h.f !== last && h.f % 4 === 0) this.puff(h.x, h.y, 2, -Math.sign(vx) * 10); last = h.f; h.x += vx * TICK / 1000; h.y += vy * TICK / 1000; yield; }
+  }
+  * hit(pose, dir, onHit) {
+    const P = heroSet(pose, dir), h = this.hero, len = sum(P.ms), wind = sum(P.ms.slice(0, P.hit)), step = LUNGE[pose] / wind * TICK, d = { left: [-1, 0], right: [1, 0], down: [0, 1] }[dir];
+    for (let t = 0; t < len; t += TICK) { h.pose = pose; h.dir = dir; h.f = at(P.ms, t); if (t < wind) { h.x += d[0] * step; h.y += d[1] * step; } if (t === wind) { this.puff(h.x + d[0] * 8, h.y, pose === 'light3' ? 9 : 3, d[0] * 22); if (onHit) onHit(pose); } yield; }
+  }
+  * combo(dir, onHit) { for (const p of ['light1', 'light2', 'light3']) yield* this.hit(p, dir, onHit); }
+  * dodge(dir) {
+    const P = heroSet('dodge', dir), h = this.hero, len = sum(P.ms), mv = sum(P.ms.slice(0, P.move)), x = h.x, y = h.y, d = { left: [-1, 0], right: [1, 0], down: [0, 1] }[dir];
+    this.puff(h.x, h.y, 6, -d[0] * 26);
+    for (let t = 0; t < len; t += TICK) { h.pose = 'dodge'; h.dir = dir; h.f = at(P.ms, t); const k = DODGE * (1 - Math.pow(1 - Math.min(1, t / mv), 1.35)); h.x = x + d[0] * k; h.y = y + d[1] * k; if (t < mv && t % 40 === 0) this.ghosts.push({ who: 'h', img: heroImg('dodge', dir, h.f), x: h.x, y: h.y, t0: this.t }); if (t === mv) this.puff(h.x, h.y, 5, d[0] * 20); yield; }
+  }
+  * rest(ms) { const b = this.boar; for (let t = 0; t < ms; t += TICK) { b.pose = 'idle'; b.f = at(REST.frames, t, true); yield; } }
+  * charge() {
+    const b = this.boar, WU = RT.BOAR.windup, DA = RT.BOAR.dash, TI = RT.BOAR.tired, s = b.dir === 'right' ? 1 : -1, wu = sum(WU.ms), all = wu + sum(DA.ms), lock = sum(WU.ms.slice(0, WU.lock)); let last = -1;
+    b.x0 = b.x;
+    for (let t = 0; t < all; t += TICK) {
+      b.lane = (t + TICK) / all; b.blink = t >= lock && t < lock + 60;
+      if (t < wu) { b.pose = 'windup'; b.f = at(WU.ms, t); if (b.f !== last) { if (b.f === 3 || b.f === 5) this.puff(b.x + s * 2, b.y, 7, -s * 46); if (b.f === 1 || b.f === 6 || b.f === 8) { const n = boarImg('windup', b.dir, b.f); this.steam(b.x - n.anchor.x + n.snout[0] + s * 3, b.y - n.anchor.y + n.snout[1], s); } } last = b.f; }
+      else { b.pose = 'dash'; b.streak = true; b.f = at(DA.ms, t - wu); b.x = b.x0 + s * CHARGE * Math.min(1, (t - wu + TICK) / 150); this.ghosts.push({ who: 'b', img: boarImg('dash', b.dir, b.f), x: b.x - s * 14, y: b.y, t0: this.t }); this.puff(b.x - s * 12, b.y, 4, -s * 30); }
+      yield;
+    }
+    b.lane = undefined; b.streak = false; last = -1;
+    for (let t = 0; t < sum(TI.ms); t += TICK) {
+      b.pose = 'tired'; b.f = at(TI.ms, t);
+      if (b.f < 2) { b.x += s * (b.f ? 0.6 : 1.6); this.puff(b.x + s * 10, b.y, 2, s * 34); }
+      if (b.f !== last && b.f >= 3 && b.f <= 10) { const n = boarImg('tired', b.dir, b.f), nx = b.x - n.anchor.x + n.snout[0]; if (b.f % 2) this.sweat(b.x + s * 5, b.y - 25); else this.steam(nx + s * 3, b.y - n.anchor.y + n.snout[1] + 1, s * 0.7); }
+      last = b.f; yield;
+    }
+  }
+}
+
+const SCENES = {
+  '1-warrior-samping'() {
+    const s = new Scene({ x: 90, y: 168 });
+    s.play(s.act('idle', 'right', 880)); s.play(s.act('run', 'right', 960, RUN)); s.play(s.combo('right')); s.play(s.act('idle', 'right', 440));
+    s.play(s.act('run', 'right', 480, RUN)); s.play(s.dodge('right')); s.play(s.hit('light1', 'right')); s.play(s.act('idle', 'right', 440));
+    s.play(s.act('run', 'left', 960, -RUN)); s.play(s.combo('left')); s.play(s.dodge('left')); s.play(s.act('run', 'left', 220, -RUN)); s.play(s.act('idle', 'left', 440));
+    return s;
+  },
+  '2-warrior-bawah'() {
+    const s = new Scene({ x: 240, y: 84 });
+    s.play(s.act('idle', 'down', 880)); s.play(s.act('run', 'down', 480, 0, RUN)); s.play(s.combo('down')); s.play(s.act('idle', 'down', 300)); s.play(s.dodge('down')); s.play(s.hit('light1', 'down')); s.play(s.act('idle', 'down', 880));
+    return s;
+  },
+  '3-babi-hutan'() {
+    const s = new Scene(null, { x: 150, y: 176, dir: 'right' });
+    s.play(s.rest(800)); s.play(s.charge()); s.play(s.rest(500)); s.boar.dir = 'left'; s.play(s.rest(500)); s.play(s.charge()); s.play(s.rest(300));
+    return s;
+  },
+  '4-gabungan'() {
+    const s = new Scene({ x: 262, y: 160, pose: 'idle', dir: 'left', f: 0 }, { x: 150, y: 164, dir: 'right' });
+    const strike = () => { s.stop = 40; };
+    s.play(s.act('idle', 'left', 700), s.rest(700));
+    s.play(s.charge(), (function* () {
+      yield* s.act('idle', 'left', 560); yield* s.dodge('down');
+      yield* s.act('run', 'left', 460, -45, -83); yield* s.act('run', 'right', 120, 30, -90);
+      yield* s.combo('right', strike); yield* s.act('idle', 'right', 400);
+    })());
+    s.play(s.act('idle', 'right', 440), s.rest(440));
+    return s;
+  }
+};
+
+const ff = (args, feed) => new Promise((ok, no) => { const p = spawn('ffmpeg', ['-v', 'error', '-y', ...args], { stdio: ['pipe', 'inherit', 'inherit'] }); p.on('error', no); p.on('close', (c) => c ? no(new Error('ffmpeg ' + c)) : ok()); (async () => { for (const b of feed) if (!p.stdin.write(b)) await new Promise((r) => p.stdin.once('drain', r)); p.stdin.end(); })(); });
+const raw = (w, h, fps) => ['-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${w}x${h}`, ...(fps ? ['-r', fps] : []), '-i', '-'];
+for (const [name, make] of Object.entries(SCENES)) {
+  if (ONLY && !name.startsWith(ONLY)) continue;
+  const s = make();
+  await ff([...raw(W, H, 50), '-filter_complex', 'split[a][b];[a]palettegen=reserve_transparent=0[p];[b][p]paletteuse=dither=none:diff_mode=rectangle,split[x][y];[y]scale=iw*3:-1:flags=neighbor[z]', '-map', '[x]', path.join(OUT, `${name}-1x.gif`), '-map', '[z]', path.join(OUT, `${name}-3x.gif`)], s.frames);
+  console.log(name, s.frames.length * TICK + ' ms');
+}
+
+// lembar pose: satu baris per gerakan, satu kolom per frame, durasi di bawahnya; bingkai kuning = frame kena atau tanda mengunci
+async function sheet(name, rows, cw, ch, foot, z) {
+  if (ONLY && ONLY !== 'pose') return;
+  const n = Math.max(...rows.map((r) => r.cells.length)), w = cw * n, h = (ch + 8) * rows.length, buf = new Uint8Array(w * h * 3), text = [];
+  for (let i = 0; i < w * h; i++) buf.set((Math.floor(i / w) % (ch + 8)) >= ch ? [30, 34, 30] : (Math.floor((i % w) / cw)) % 2 ? [84, 138, 60] : [92, 148, 66], i * 3);
+  rows.forEach((r, j) => r.cells.forEach((c, i) => {
+    c.imgs.filter(Boolean).forEach((m) => { for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { const k = (y * m.w + x) * 4, a = m.data[k + 3] / 255, X = cw / 2 + x - m.anchor.x, Y = foot + y - m.anchor.y; if (!a || X < 0 || X >= cw || Y < 0 || Y >= ch) continue; const q = ((j * (ch + 8) + Y) * w + i * cw + X) * 3; for (let e = 0; e < 3; e++) buf[q + e] = buf[q + e] * (1 - a) + m.data[k + e] * a; } });
+    if (c.mark) for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) if (!x || !y || x === cw - 1 || y === ch - 1) buf.set([255, 220, 90], ((j * (ch + 8) + y) * w + i * cw + x) * 3);
+    text.push(`drawtext=fontfile='C\\:/Windows/Fonts/arial.ttf':fontsize=16:fontcolor=${c.mark ? '0xffdc5a' : 'white'}:x=${(i * cw + 3) * z}:y=${(j * (ch + 8) + ch) * z + 4}:text='${(i ? '' : r.name + '  ') + c.ms + ' ms' + (c.mark ? ' ' + c.mark : '')}'`);
+  }));
+  await ff([...raw(w, h), '-vf', [`scale=iw*${z}:-1:flags=neighbor`, ...text].join(','), '-frames:v', '1', path.join(OUT, name)], [Buffer.from(buf)]);
+}
+const heroRows = (dir) => Object.entries(RT.WARRIOR[dir === 'down' ? 'down' : 'side']).map(([pose, P]) => ({ name: { idle: 'diam', run: 'lari', light1: 'ringan 1', light2: 'ringan 2', light3: 'ringan 3', dodge: 'hindar' }[pose], cells: P.ms.map((ms, f) => ({ ms, mark: f === P.hit ? 'KENA' : '', imgs: [heroImg(pose, dir, f), slash(pose, dir, f)] })) }));
+await sheet('pose-warrior-samping.png', heroRows('right'), 96, 88, 72, 3);
+await sheet('pose-warrior-bawah.png', heroRows('down'), 96, 96, 62, 3);
+const boarRows = Object.entries(RT.BOAR).flatMap(([pose, P]) => { const c = P.ms.map((ms, f) => ({ ms, mark: f === P.lock ? 'KUNCI' : '', imgs: [boarImg(pose, 'right', f)] })), out = []; for (let i = 0; i < c.length; i += 7) out.push({ name: { windup: 'bersiap', dash: 'seruduk', tired: 'lelah' }[pose], cells: c.slice(i, i + 7) }); return out; });
+await sheet('pose-babi.png', boarRows, 80, 48, 44, 3);

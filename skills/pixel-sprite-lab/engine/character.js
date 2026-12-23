@@ -58,18 +58,21 @@
 
   function renderCharacter(P, o) {
     if (P.class && !P.gear) P = SE.Rpg.applyClass(P, P.class);
-    var M = SE.METRICS[o.size || 'L'];
+    var RT = o.rt ? SE.RT.frame(P.class, o.pose, o.dir, o.frame || 0) : null;  // gerakan real-time (rt.js)
+    var M = RT ? RT.M : SE.METRICS[o.size || 'L'];
     if (!M) throw new Error('unknown size: ' + o.size);
     var cv = new SE.Canvas(M.W, M.H);
     defMats(cv, P);
     var dir = o.dir || 'down', pose = o.pose || 'idle', frame = o.frame || 0;
+    if (RT) dir = RT.dir;
     var BT = o.battle ? SE.Poses.battle(P.class, pose, M, dir === 'left' || dir === 'right') : null;
     if (BT && BT.rigs[frame % BT.frames.length].turn) dir = dir === 'left' ? 'right' : 'left';
     var V = { dir: dir, front: dir === 'down', back: dir === 'up', side: dir === 'left' || dir === 'right', flip: dir === 'right' };
     var W = P.weapon ? SE.Rpg.weapons[P.weapon] : null;
     if (P.weapon && !W) throw new Error('unknown weapon: ' + P.weapon + ' (one of: ' + SE.Rpg.weaponList.join(', ') + ')');
-    var rig = BT ? SE.Poses.battleRig(M, BT, dir, frame) : SE.Poses.rig(M, pose, dir, frame, { grip: W ? W.grip : 'swing' });
-    var PD = BT || SE.Poses.POSES[pose]; frame = frame % PD.frames.length;
+    if (RT && W) W = Object.assign({}, W, { reach: RT.reach });
+    var rig = RT ? RT.rig : BT ? SE.Poses.battleRig(M, BT, dir, frame) : SE.Poses.rig(M, pose, dir, frame, { grip: W ? W.grip : 'swing' });
+    var PD = RT ? {} : BT || SE.Poses.POSES[pose]; frame = frame % (RT ? RT.count : PD.frames.length);
     var wp = W ? SE.Rpg.place(W, M, V, rig, pose, frame) : null, tip = null;
     function weapon(stage) { if (wp) tip = SE.Rpg.drawWeapon(cv, M, V, rig, W, wp, stage) || tip; }
     var top = SE.Outfit.tops[P.top.style], bot = SE.Outfit.bottoms[P.bottom.style];
@@ -136,6 +139,7 @@
     weapon('front');
     if (rig.knife) tip = SE.Rpg.drawKnife(cv, M, rig);
     cv.ox = 0; cv.oy = 0;
+    if (rig.spin || rig.air) SE.RT.settle(cv, rig.spin || 0, rig.air, M.footY, V.flip);
     var data = cv.render();
     // event frame (mis. proyektil lepas dari tangan), koordinat fisik dari kiri-atas frame
     var events = [];
