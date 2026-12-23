@@ -104,6 +104,13 @@ export/
   battle-gua-lumut.png     # with --battle-bg: the 480x270 battle backdrop (manifest.battleBg)
   env-hutan-godot.png      # with --godot --hutan: the chapter 1 village and forest kit by the game's names (manifest.env.hutan), 256 px wide
   npcs-<WxH>/<id>.png      # with --village: a villager's idle, 4 rows (down, up, left, right) x 4 frames (manifest.npcs)
+  battle-hutan-tepi.png    # with --battle-bg-hutan: the forest's 480x270 battle backdrops, day and dark (manifest.battleBgs)
+  battle-hutan-gelap.png
+  battle-ui.png            # with --battle-ui: the crit plate and the EXP icon in one row (manifest.battleUi)
+  fx-basic/<skill>-<piece>-<layer>.png  # with --fx-basic: 20 fps strips of fireball, icespike, thunder and poisonrain; piece = cast, fly,
+                           #          ground or ground_party, layer = back or front (manifest.fxBasic)
+  chars-battle-32x48/<id>.png    # with --battle-poses: a character's battle frames, left and right, up to 7 columns (manifest.battlePoses)
+  foes-battle-<WxH>/<id>.png     # with --battle-poses: a chapter 1 foe's battle frames (and <id>-moss.png with --moss)
 ```
 
 ### Character definition (`--chars`)
@@ -173,7 +180,7 @@ A skill preset is one JSON object (`skills/pixel-sprite-lab/examples/skills.json
 | `id`, `name` | yes | id: lowercase letters, digits, `-` (up to 32); name: 1 to 32 characters |
 | `element` | yes | `fire`, `ice`, `electric`, `poison`, `light` or a hex colour: the effect colour (the vfx sheet to use) and the damage number colour |
 | `target` | yes | `enemy` (damage), `ally` or `self` (heal) |
-| `pose`, `trigger` | yes | `cast` + `release`, or `attack` + `hit` (`release` with `"weapon": "bow"`) |
+| `pose`, `trigger` | yes | `cast` + `release`, or `attack` + `hit` (`release` with `"weapon": "bow"` or `"staff"`) |
 | `weapon` | no | `sword`, `staff`, `bow`: the weapon the move needs (lent to a caster without it) |
 | `phases` | yes | `windup.frames` (exactly the frames before the trigger: 2 for `cast` and `attack`), `impact.frames` and `recovery.frames` (at least 1 each; together all 4 frames of the pose), `recovery.rest`; every frame 16 to 2000 ms, `rest` 0 to 3000 |
 | `projectile` | one of the two | `{ effect: "fireball" \| "arrow", speed: 40..800 px/s }`; needs `trigger: "release"` |
@@ -320,6 +327,28 @@ Two opt-in parts; either one makes the export 1.25.
   - Skills that borrow one of these presets (Rantai Petir, Badai Es, Panah Api, Panah Es, Napas Api) are not covered: `vfx`, `fxSheets` and `skills` are the same with and without `--fx-basic`.
   - `icespike` and `fireball` have no narrow version: no foe casts them.
 - **Icons** (`--icons hud`, by name only): `icons-hud.png` and `manifest.icons.hud` with `koin` (a gold coin) and `ramuan` (one potion, a red flask), 16×16.
+
+#### Battle frames and the Mage's bolt (1.26, `--battle-poses`)
+
+More frames for the battle stage, on sheets of their own. The character, foe and map sheets are the same with and without the flag, so the battle stance (sword drawn, knees bent) never shows on the map or in the village.
+
+- `manifest.battlePoses` = `{ characters, foes, skillPhases }`. A unit is `{ sheet, sheetW, sheetH, frameW, frameH, anchor, animations, phases }`, with the frame size, anchor and events of its other sheet; a character also has `class`, a foe `size` and, with `--moss`, `moss: { sheet }`.
+
+  | Units | Poses (frames) |
+  |---|---|
+  | warrior, paladin, berserker | idle 6, attack 7, hurt 4, run 5, home 6, cast 7 |
+  | wizard, archmage, priest, archer, hunter | idle 6, attack 7, cast 7, hurt 4 |
+  | thief | the archer's, and stab 7 (a knife thrust, the bow on the back), run 5, home 6 |
+  | `lendir-lumut` | idle 6, attack 7, run 4, home 4 |
+  | `jamur-racun`, `babi-hutan`, `babi-hutan-raja` | idle 6, attack 7, cast 7, run 4, home 4 |
+
+  - Every exported character with one of these classes is in it. The frames are drawn for the mascot of `examples/rpg.json` and `advanced.json`; on other characters big hair or a hat can lose a few pixels at the frame's edge.
+  - Characters have every pose in `_left` and `_right`. `home_<dir>` runs towards that side, away from the fight, and faces the enemy again on its last frame. Foes have `_right`, and `home_left`. A foe's hurt and ko stay in `foes[id]`.
+  - The attack and stab hit (or release) on frame 3, 200 ms in; the cast releases on frame 3, 320 ms in. `run` lasts 260 ms (characters and foes), `home` 300 ms.
+- `phases[pose]` (attack, cast, stab) = the `phases` of a skill preset for these 7 frames. Put them in place of the preset's: every hit, release and turn length stays the same. `skillPhases[skill id][pose]` wins over it (`flashcut`, whose hit frame is held through the four cuts). Units without battle frames keep the preset's own phases.
+- **Peluru Sihir** (`magicbolt`, `SE.Skills.BATTLE`), the basic attack of wizard, archmage and priest, comes with the flag: `manifest.skills.magicbolt`, its sounds in `sfx/`, and the effects `magicbolt_<dir>`, `spark` and `flash` as extra rows of the `vfx` sheet `7fd8ff` (no other colour has them). `flash` is not in the preset: play it once at the release event.
+- `--battle-poses` without a character with a class or one of these foes is an error (exit 1).
+- How a game plays them: [godot-mapping](godot-mapping.md#3d-battle-frames---battle-poses-126).
 
 #### Hutan Tepi, the chapter 1 kit (1.18, `--godot --hutan`)
 
@@ -499,7 +528,7 @@ How they are made (`npm run fx-sheets -- --pixelfx <clone>`, `scripts/render-fx-
 
 `manifest.json` as written by `export-sheet.mjs`:
 
-- `format`: `"pixel-sprite-atlas"`; `version`: `1`; `minorVersion`: `8` (`9` when a foe has a phase 2, `10` with `--env` or `--map-foes`, `11` with `--godot`, `12` with `--godot --floors`, `--fx-sheets` naming `level-up` or `--foes` naming `golem-penjaga`, `13` with an advanced class, `14` with `--body`, `15` with `--icons`, `16` with the icon groups `weapon`, `armor`, `accessory` or `node` or with `--village`, `17` with `--battle-bg`, `18` with `--godot --hutan`, `19` with `--map-foes chapter1`, `20` with `--godot --hutan --lights`, `21` with `--godot --hutan --lights --ambient`, `22` with `--npcs`, `23` with `--portraits`, `--moss` or `babi-hutan-raja` in `--map-foes`, `24` with `--battle-bg-hutan` or `--battle-ui`, `25` with `--fx-basic` or `--icons hud`; the highest wins); `generator`: `"export-sheet.mjs"`.
+- `format`: `"pixel-sprite-atlas"`; `version`: `1`; `minorVersion`: `8` (`9` when a foe has a phase 2, `10` with `--env` or `--map-foes`, `11` with `--godot`, `12` with `--godot --floors`, `--fx-sheets` naming `level-up` or `--foes` naming `golem-penjaga`, `13` with an advanced class, `14` with `--body`, `15` with `--icons`, `16` with the icon groups `weapon`, `armor`, `accessory` or `node` or with `--village`, `17` with `--battle-bg`, `18` with `--godot --hutan`, `19` with `--map-foes chapter1`, `20` with `--godot --hutan --lights`, `21` with `--godot --hutan --lights --ambient`, `22` with `--npcs`, `23` with `--portraits`, `--moss` or `babi-hutan-raja` in `--map-foes`, `24` with `--battle-bg-hutan` or `--battle-ui`, `25` with `--fx-basic` or `--icons hud`, `26` with `--battle-poses`; the highest wins); `generator`: `"export-sheet.mjs"`.
   Minor versions only add optional fields and append rows at the end of each sheet, so every rect an older reader uses is unchanged. 1.1 added the `cast` pose, `hitbox`, `events` and `vfx`; 1.2 adds the `attack`, `hurt`, `jump` and `ko` poses, the `hit`, `takeoff` and `land` events, `hold`, the `slash` and `arrow` effects, and `class` and `weapon` per character; 1.3 adds the element skills `icespike`, `thunder`, `poisonrain` and `heal` with their `impact` and `tick` events, the `light` element and `conventions.vfxAnchor`; 1.4 adds `status` (the status overlays, in their own sheets) and, with `--skills`, `skills`; 1.5 adds, with `--fx-sheets`, `fxSheets`; 1.6 lets `fxSheets` hold our original sheets (`source.lib: "pixel-sprite-lab"`); 1.7 adds `fxSheets[id].at: "group"` and, in `skills` presets, the optional `area`, `multiHit`, `moves` and `projectile.path`; 1.8 adds, with `--foes`, `foes`; 1.9 adds a foe's phase 2 (the `phase2` pose, `<pose>_p2_right` animations with `phase: 2`), written only when a foe has one, so an export without the boss stays 1.8; 1.10 adds, with `--env` and `--map-foes`, `envKits` and `mapFoes` (written only when one of them is asked for, and then it wins over 9: a 1.10 reader knows phase 2); 1.11 adds, with `--godot`, `env.cave`, `status.icons`, `godot`, `mapFoes[id].footprint` and `at` on every `fxSheets` entry (written only with `--godot`, and then it wins over 10, 9 and 8; the ternary below it is unchanged). A 1.0 manifest has no `minorVersion`; it stays valid, and so do 1.1 to 1.4 ones (`fixtures/manifest-v1.0.json` to `manifest-v1.4.json` are unchanged exports that `npm test` validates; the 1.1 to 1.4 rects, frames and events must also match a current export; `manifest-v1.5.json` is a 1.5 export with every pixelfx sheet effect, `manifest-v1.6.json` a 1.6 export with all of them, `manifest-v1.7.json` a 1.7 export with every sheet effect, `manifest-v1.8.json` a 1.8 export with the four built-in foes and `manifest-v1.9.json` a 1.9 export with every built-in foe, the boss included, `manifest-v1.10.json` a 1.10 export with the cave kit and the Lendir's map walk and `manifest-v1.11.json` a 1.11 export with `--godot`, the Lendir's map walk and two sheet effects, `manifest-v1.12.json` a 1.12 export with `--godot --floors`, `level-up` and the floor bosses Golem Penjaga and Babi Hutan Raja, `manifest-v1.13.json` a 1.13 export with the advanced Thief alone, `--vfx none`). 1.12 adds, each only when asked, the stairs, foe footprints and `godot.floors` (`--floors`), the UI sheet `level-up` (`skill: null`, no events, `conventions.uiSheets`) and the floor boss `golem-penjaga`. Readers should ignore fields they do not know.
 
   1.13 adds `characters[id].baseClass` for an advanced class (`paladin`, `berserker`, `archmage`, `priest`, `hunter`, `thief`; see [Advanced classes](#advanced-classes-manifest-113)), written only when a character has one; then it wins over 12 and below (a 1.13 reader knows them all). 1.14 adds `mapFoes[id].body` and `conventions.body`, written only with `--godot --map-foes --body`; then it wins over 13 and below, so an export without `--body` stays what it was (`fixtures/manifest-v1.14.json`: the map foes alone, no characters). 1.15 adds `icons[group]` and `conventions.icons`, written only with `--icons`; then it wins over 14 and below, and with `--body` too the file has both (`fixtures/manifest-v1.15.json`: the icons alone, no characters). 1.16 adds the icon groups `weapon`, `armor`, `accessory` and `node`, and `village`, `npcs` and `conventions.village`, written only when a group is named or with `--village`; then it wins over 15 and below, and `--icons all` alone stays 1.15 (`fixtures/manifest-v1.16.json`: every icon group and the village, no characters).
@@ -549,6 +578,7 @@ How they are made (`npm run fx-sheets -- --pixelfx <clone>`, `scripts/render-fx-
 - 1.17: `battleBg` (only with `--battle-bg`): see [Battle backdrop Gua Lumut](#battle-backdrop-gua-lumut-117---battle-bg).
 - 1.18: `env.hutan` and `conventions.hutan` (only with `--godot --hutan`): see [Hutan Tepi](#hutan-tepi-the-chapter-1-kit-118---godot---hutan).
 - 1.20: in `env.hutan`, the light props, the chapter 1 objects and `lights` / `panes` / `smoke` / `flicker`, with `conventions.lights` (only with `--godot --hutan --lights`): see [Lights and chapter 1 objects](#lights-and-chapter-1-objects-120---godot---hutan---lights).
+- 1.26: `battlePoses` and `conventions.battlePoses`, `skills.magicbolt` and its effect rows in `vfx["7fd8ff"]` (only with `--battle-poses`): see [Battle frames](#battle-frames-and-the-mages-bolt-126---battle-poses).
 - 1.25: `fxBasic` and `conventions.fxBasic` (with `--fx-basic`), `icons.hud` (with `--icons hud`): see [Basic skill effects](#basic-skill-effects-koin-and-potion-icons-125---fx-basic---icons-hud).
 - 1.24: `battleBgs` and `conventions.battleBgs` (with `--battle-bg-hutan`), `battleUi` and `conventions.battleUi` (with `--battle-ui`): see [Forest battle backdrops](#forest-battle-backdrops-crit-plate-and-exp-icon-124---battle-bg-hutan---battle-ui).
 - 1.23: `portraits` and `conventions.portraits` (with `--portraits`), the boss `babi-hutan-raja` in `mapFoes`, and `moss` in its `foes` and `mapFoes` entries with `conventions.moss` (with `--moss`): see [Chapter 1 P2](#chapter-1-p2-portraits-the-boss-on-the-map-its-moss-123).
@@ -648,8 +678,8 @@ Everything the exporter needs lives in `skills/pixel-sprite-lab/` (the folder an
 | `skills/pixel-sprite-lab/engine/battle-bg-hutan.js` | the forest's battle backdrops: `BattleBgHutan.list`, `BattleBgHutan.render(id)` |
 | `skills/pixel-sprite-lab/engine/battle-ui.js` | the crit plate and the EXP icon: `BattleUi.list`, `BattleUi.render(id)` |
 | `skills/pixel-sprite-lab/fx-dasar.mjs` | the basic skill effects: `buildFxBasic()` (the sheets and `manifest.fxBasic`), `PIECES` |
-| `selfcheck-fx-dasar.mjs` | the 1.25 checks (`checkFxBasic`: strips, damage events on the presets' hits, the pinned art, opt-in, icons, fixture, command line, mutants), called by `selfcheck.mjs` |
-| `selfcheck-battle-poses.mjs` | the battle frames of the three base and six advanced classes (`renderCharacter` with `battle: true`, `Poses.BATTLE`; side view, 32x48; the Thief's `stab` is a knife thrust) and of Lendir, Jamur, Babi Hutan and Babi Hutan Raja (`Foes.render` with `battle: true`, `Foes.BATTLE`, with a `run` and a mirrored `home`), none in the exporter yet, and the Mage's bolt effect: frame counts, hit and release at the same ms as before, nothing cut by the frame, palette, mirror; run on import by `selfcheck.mjs` |
+| `selfcheck-fx-dasar.mjs` | the 1.25 checks (`checkFxBasic`: strips, damage events on the presets' hits, the pinned art and icons, opt-in beside 1.22 to 1.24, fixture, command line, mutants), called by `selfcheck.mjs` |
+| `selfcheck-battle-poses.mjs` | the battle frames of the three base and six advanced classes (`renderCharacter` with `battle: true`, `Poses.BATTLE`; side view, 32x48; the Thief's `stab` is a knife thrust) and of Lendir, Jamur, Babi Hutan and Babi Hutan Raja (`Foes.render` with `battle: true`, `Foes.BATTLE`, with a `run` and a mirrored `home`) and the Mage's bolt effect: frame counts, hit and release at the same ms as before, nothing cut by the frame, palette, mirror; run on import by `selfcheck.mjs`, which also calls its 1.26 checks (`checkBattlePoses`: the sheets against the drawn frames, the moss layer, phases that keep every preset's hits and turn length, opt-in, fixture, command line, mutants) |
 | `docs/godot/fx_basic.gd` | Godot 4 example player for `manifest.fxBasic` |
 | `selfcheck-battle-bg.mjs` | the 1.24 checks (`checkBattleBgHutan`: foes against the pictures, pinned pictures and HUD pieces, 1.23 and 1.24 in one export, the command line) and the 1.17 checks (size, darkness, a calm floor and turn queue, the dark foes' outlines at the game's spots, the export), called by `selfcheck.mjs` |
 | `skills/pixel-sprite-lab/engine/env-hutan.js` | the chapter 1 kit Hutan Tepi (`SE.Env.kits.hutan`): `EnvHutan.TILES`, `OBJECTS` (the game's names), `sampleMap()`, `place(id, col, row)` |

@@ -1,7 +1,13 @@
 // node selfcheck-battle-poses.mjs : the battle frames of the classes (Poses.BATTLE) and the chapter 1 foes (Foes.BATTLE): frame counts, the timing the game keeps, frame bounds, palette, mirror.
+// selfcheck.mjs (npm test) also calls validateBattlePoses and checkBattlePoses: the export (--battle-poses, manifest 1.26).
 import assert from 'node:assert';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { decodePNG } from './skills/pixel-sprite-lab/fx-sheets.mjs';
+import { is26 } from './selfcheck-p2.mjs';
 const SE = createRequire(import.meta.url)('./skills/pixel-sprite-lab/engine/node-load.cjs');
 const chars = ['rpg', 'advanced'].flatMap((f) => JSON.parse(fs.readFileSync(new URL(`./skills/pixel-sprite-lab/examples/${f}.json`, import.meta.url), 'utf8')));
 const OLD = SE.Poses.POSES, sum = (a) => a.reduce((s, x) => s + x, 0), eventOf = (B, pose) => (B.release ?? B.hit);
@@ -94,3 +100,110 @@ for (const [id, poses] of Object.entries(FOES)) for (const glow of id === 'babi-
 assert.throws(() => SE.Foes.render(SE.Foes.byId('lendir-lumut'), { pose: 'cast', battle: true }), /no battle frames/);
 assert.throws(() => SE.Foes.render(SE.Foes.byId('golem-batu-candi'), { pose: 'idle', battle: true }), /no battle frames/);
 console.log('selfcheck-battle-poses OK');
+
+// manifest.battlePoses (called by validateManifest for every manifest)
+export function validateBattlePoses(man, need, pngSize, S) {
+  const on = is26(man), X = man.battlePoses;
+  need((man.minorVersion === 26) === on && on === (typeof man.conventions.battlePoses === 'string') && on === !!(man.skills && man.skills.magicbolt), `minorVersion ${man.minorVersion} with${on ? '' : 'out'} battlePoses (1.26, with its convention and the skill magicbolt)`);
+  if (!on) return;
+  const units = [...Object.entries(X.characters).map(([id, e]) => [id, e, S.Poses.BATTLE[e.class], (man.characters[id] || { sizes: {} }).sizes['32x48'], ['left', 'right']]),
+    ...Object.entries(X.foes).map(([id, e]) => [id, e, S.Foes.BATTLE[id], ((man.foes || {})[id] || { sizes: {} }).sizes[e.size]])];
+  need(units.length > 0, 'battlePoses: empty');
+  need(Object.keys(X.characters).join() === Object.keys(man.characters).filter((id) => Object.hasOwn(S.Poses.BATTLE, man.characters[id].class)).join() && Object.keys(X.foes).join() === Object.keys(man.foes || {}).filter((id) => Object.hasOwn(S.Foes.BATTLE, id)).join(), 'battlePoses: not every unit that has battle frames');
+  for (const [id, e, B, base, dirs] of units) {
+    const d = pngSize(e.sheet), m = e.moss && pngSize(e.moss.sheet);
+    if (!B || !base) { need(false, `battlePoses ${id}: no such unit`); continue; }
+    need(d && d.w === e.sheetW && d.h === e.sheetH && e.frameW === base.frameW && e.frameH === base.frameH && JSON.stringify(e.anchor) === JSON.stringify(base.anchor), `battlePoses ${id}: sheet size, or not the frame and anchor of its other sheet`);
+    need(!!e.moss === !!base.moss && (!e.moss || (m && m.w === e.sheetW && m.h === e.sheetH)), `battlePoses ${id}: moss`);
+    need(Object.keys(e.animations).join() === Object.keys(B).flatMap((p) => (dirs || [B[p].dir || 'right']).map((x) => `${p}_${x}`)).join(), `battlePoses ${id}: animations`);
+    const used = new Set();
+    for (const [name, a] of Object.entries(e.animations)) {
+      const P = B[a.pose], at = P && (P.release ?? P.hit);
+      need(P && name === `${a.pose}_${a.dir}` && a.loop === P.loop && a.frames.map((f) => f.duration).join() === P.frames.join(), `battlePoses ${id} ${name}: frames`);
+      a.frames.forEach((f, i) => {
+        need(f.w === e.frameW && f.h === e.frameH && f.x >= 0 && f.y >= 0 && f.x + f.w <= e.sheetW && f.y + f.h <= e.sheetH && !used.has(`${f.x},${f.y}`), `battlePoses ${id} ${name} ${i}: rect`);
+        need((f.events || []).length === (i === at ? 1 : 0) && (f.events || []).every((v) => ['hit', 'release'].includes(v.type) && v.x >= 0 && v.x < f.w && v.y >= 0 && v.y < f.h), `battlePoses ${id} ${name} ${i}: events`);
+        used.add(`${f.x},${f.y}`);
+      });
+    }
+    need(Object.keys(e.phases).join() === Object.keys(B).filter((p) => (B[p].release ?? B[p].hit) !== undefined).join(), `battlePoses ${id}: phases`);
+    for (const [pose, p] of Object.entries(e.phases)) need(p.windup.frames.length === (B[pose].release ?? B[pose].hit) && sum(p.windup.frames) === sum(OLD[pose === 'stab' ? 'attack' : pose].frames.slice(0, 2)) && p.windup.frames.length + p.impact.frames.length + p.recovery.frames.length === B[pose].frames.length, `battlePoses ${id} ${pose}: phases do not hold its frames or move the hit`);
+  }
+}
+
+export function checkBattlePoses({ SE: S, HERE, need, buildAll, loadChars, parseVfx, parseIcons, vErrors }) {
+  const none = parseVfx('none'), adv = loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples/advanced.json')), rpg = loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples/rpg.json'));
+  const raja = S.Foes.byId('babi-hutan-raja'), foes = Object.keys(S.Foes.BATTLE).map(S.Foes.byId), MUT = [];
+  // ..., icons, village, battleBg, hutan, lights, ambient, npcs, portraits, moss, battleBgHutan, battleUi, fxBasic, battlePoses
+  const build = (cs, fs2, on, o = {}) => buildAll(cs, o.vfx || none, { hitbox: !!o.hitbox }, o.skills || null, null, fs2, null, null, false, false, false, o.all ? parseIcons('hud') : null, false, false, false, false, false, !!o.all, !!o.all, !!o.moss, false, !!o.all, !!o.all, on);
+  const dims = (b) => (rel) => (b.files[rel] ? { w: b.files[rel].w, h: b.files[rel].h } : null), errs = (b, n, m = b.manifest) => vErrors(m, dims(b), n);
+  const cut = (img, f) => { const o = Buffer.alloc(f.w * f.h * 4); for (let y = 0; y < f.h; y++) o.set(img.data.subarray(((f.y + y) * img.w + f.x) * 4, ((f.y + y) * img.w + f.x + f.w) * 4), y * f.w * 4); return o; };
+  const cs = [...rpg, ...adv], all = build(cs, foes, true, { moss: true });
+  { const e = errs(all, cs.length); need(e.length === 0, `1.26 export: ${e.slice(0, 3).join('; ')}`); }
+  // every cell is the frame the engine draws, and the moss layer over the boss is the boss with its moss
+  let frames = 0;
+  const X = all.manifest.battlePoses;
+  for (const c of cs) for (const [n, a] of Object.entries(X.characters[c.id].animations)) a.frames.forEach((f, frame) => {
+    frames++; need(cut(all.files[X.characters[c.id].sheet], f).equals(Buffer.from(S.renderCharacter(c, { battle: true, pose: a.pose, dir: a.dir, frame }).data)), `battlePoses ${c.id} ${n} ${frame}: other pixels`);
+  });
+  for (const F of foes) for (const [n, a] of Object.entries(X.foes[F.id].animations)) a.frames.forEach((f, frame) => {
+    const e = X.foes[F.id], body = cut(all.files[e.sheet], f); frames++;
+    need(body.equals(Buffer.from(S.Foes.render(F, { battle: true, pose: a.pose, frame }).data)), `battlePoses ${F.id} ${n} ${frame}: other pixels`);
+    if (!e.moss) return;
+    const over = cut(all.files[e.moss.sheet], f); let px = 0;
+    for (let i = 0; i < over.length; i += 4) if (over[i + 3]) { over.copy(body, i, i, i + 4); px++; }
+    need(px > 0 && body.equals(Buffer.from(S.Foes.render({ ...F, parts: { ...F.parts, moss: 'glow' } }, { battle: true, pose: a.pose, frame }).data)), `battlePoses ${F.id} ${n} ${frame}: the moss layer`);
+  });
+  // the phases keep every preset's moments: hits, trigger, moves and turn length, near and far
+  for (const P of S.Skills.BUILTIN.concat(S.Skills.OPTIN, S.Skills.ELYVANE, S.Skills.BATTLE)) for (const e of [...Object.values(X.characters), ...Object.values(X.foes)]) for (const pose of P.pose === 'attack' ? ['attack', 'stab'] : ['cast']) {
+    const ph = (X.skillPhases[P.id] || {})[pose] || e.phases[pose];
+    if (ph) for (const travel of [20, 160, 260]) { const t = (p) => { const l = S.Skills.timeline({ ...P, phases: p }, { travel, targets: 3 }); return JSON.stringify([l.trigger, l.strikes, l.moves, l.poseIdle, l.total]); }; need(t(ph) === t(P.phases), `battlePoses phases ${pose} move the preset ${P.id}`); }
+  }
+  // opt-in: alone and beside the newest other parts it only adds its own keys, files and the bolt (its skill, sounds and effect rows)
+  const thief = [adv.find((c) => c.id === 'farhan-thief')], elem = S.Skills.BATTLE[0].element, name = elem.slice(1);
+  for (const [what, cs2, fs2, o] of [['alone', thief, null, {}], ['1.22 to 1.25', [], [raja], { all: true, moss: true }], ['the bolt\'s colour already there', [], foes.slice(0, 1), { vfx: parseVfx(`fire,${name}=${elem}`) }]]) {
+    const on = build(cs2, fs2, true, o), off = build(cs2, fs2, false, o), m = JSON.parse(JSON.stringify(on.manifest)), w = off.manifest, e = errs(on, cs2.length);
+    need(e.length === 0 && m.minorVersion === 26 && w.minorVersion < 26, `--battle-poses, ${what}: ${e.slice(0, 3).join('; ')}`);
+    m.minorVersion = w.minorVersion; delete m.battlePoses; delete m.conventions.battlePoses; delete m.skills.magicbolt;
+    if (!w.skills) { delete m.skills; delete m.sfx; delete m.conventions.skills; delete m.conventions.sfx; } else for (const k of Object.keys(m.sfx.sounds)) if (k.startsWith('magicbolt_')) delete m.sfx.sounds[k];
+    const sheets = [];
+    for (const [k, z] of Object.entries(m.vfx[name].sizes)) {
+      const old = w.vfx && w.vfx[name] && w.vfx[name].sizes[k]; sheets.push(z.sheet);
+      if (old) { for (const a of Object.keys(z.animations)) if (!old.animations[a]) delete z.animations[a]; z.sheetH = old.sheetH; const a = off.files[z.sheet], b = on.files[z.sheet]; need(a.w === b.w && Buffer.from(b.data.subarray(0, a.data.length)).equals(Buffer.from(a.data)), `--battle-poses, ${what}: an old effect row moved`); }
+    }
+    if (!w.vfx) delete m.vfx; else if (!w.vfx[name]) delete m.vfx[name];
+    need(JSON.stringify(m) === JSON.stringify(w), `--battle-poses, ${what}: the manifest changed outside its own keys`);
+    const other = Object.entries({ ...off.files, ...off.sounds }).filter(([f]) => !sheets.includes(f)), now = { ...on.files, ...on.sounds };
+    need(other.every(([f, v]) => now[f] && Buffer.from(v.data || v).equals(Buffer.from(now[f].data || now[f]))), `--battle-poses, ${what}: a file changed`);
+    need(Object.keys(now).filter((f) => !off.files[f] && !off.sounds[f]).every((f) => /^(chars|foes)-battle-|^sfx\/magicbolt_/.test(f) || (!w.skills && f.startsWith('sfx/status_')) || sheets.includes(f)), `--battle-poses, ${what}: other new files`);
+  }
+  { const h = build(thief, null, true, { hitbox: true }).manifest.battlePoses.characters['farhan-thief']; need(Object.values(h.animations).every((a) => a.frames.every((f) => f.hitbox && f.hitbox.w > 0)) && h.animations.stab_left.frames[3].events[0].hitbox, '--battle-poses --hitbox: hitboxes'); }
+  for (const [cs2, fs2] of [[[], null], [S.PRESETS.slice(0, 1), [S.Foes.byId('naga-kecil') || S.Foes.byId('golem-batu-candi')]]]) { let m = ''; try { build(cs2, fs2, true); } catch (e) { m = e.message; } need(/^--battle-poses needs/.test(m), '--battle-poses with nothing to draw is refused'); }
+  { let m = ''; try { build(thief, null, true, { skills: { magicbolt: { ...S.Skills.byId('magicbolt'), hitStop: 41 } } }); } catch (e) { m = e.message; } need(/would replace/.test(m), '--skills with another magicbolt is refused'); }
+  // the sample and the command line
+  const B = build(thief, [raja], true, { moss: true }), man = B.manifest;
+  need(JSON.stringify(JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures/manifest-v1.26.json'), 'utf8'))) === JSON.stringify(man), 'fixtures/manifest-v1.26.json differs from the current export (regenerate it if the change is intended)');
+  { const out = fs.mkdtempSync(path.join(os.tmpdir(), 'psl-bp-')), one = path.join(out, 'one.json'); fs.writeFileSync(one, JSON.stringify(JSON.parse(fs.readFileSync(path.join(HERE, 'skills/pixel-sprite-lab/examples/advanced.json'), 'utf8')).filter((c) => c.id === 'farhan-thief')));
+    const r = spawnSync(process.execPath, [path.join(HERE, 'skills/pixel-sprite-lab/export-sheet.mjs'), '--chars', one, '--vfx', 'none', '--foes', 'babi-hutan-raja', '--moss', '--battle-poses', '--out', out], { cwd: os.tmpdir(), encoding: 'utf8' });
+    need(r.status === 0 && fs.readFileSync(path.join(out, 'manifest.json'), 'utf8') === JSON.stringify(man, null, 1), `1.26 from the command line: exit ${r.status} ${r.stderr}`);
+    if (r.status === 0) for (const f of Object.keys(B.files).filter((x) => x.includes('-battle-'))) need(Buffer.from(decodePNG(fs.readFileSync(path.join(out, f))).data).equals(Buffer.from(B.files[f].data)), `${f} from the command line: other pixels`);
+    fs.rmSync(out, { recursive: true, force: true }); }
+  // the rules on mutants
+  const bad = (what, f) => { const m = JSON.parse(JSON.stringify(man)); f(m, m.battlePoses.characters['farhan-thief'], m.battlePoses.foes['babi-hutan-raja']); MUT.push([what, errs(B, 1, m).join()]); };
+  bad('1.26 labelled 1.25', (m) => { m.minorVersion = 25; });
+  bad('1.26 without battlePoses', (m) => { delete m.battlePoses; delete m.conventions.battlePoses; });
+  bad('no convention', (m) => { delete m.conventions.battlePoses; });
+  bad('no magicbolt', (m) => { delete m.skills.magicbolt; });
+  bad('a unit missing', (m) => { delete m.battlePoses.foes['babi-hutan-raja']; });
+  bad('another anchor', (m, c) => { c.anchor.y--; });
+  bad('no moss', (m, c, f) => { delete f.moss; });
+  bad('no stab', (m, c) => { delete c.animations.stab_left; });
+  bad('the hit a frame early', (m, c) => { const f = c.animations.stab_left.frames; f[2].events = f[3].events; delete f[3].events; });
+  bad('a frame twice', (m, c) => { const f = c.animations.idle_left.frames; f[1].x = f[0].x; });
+  bad('another duration', (m, c, f) => { f.animations.attack_right.frames[0].duration++; });
+  bad('phases that move the hit', (m, c, f) => { f.phases.attack.windup.frames[0]++; });
+  bad('phases with a frame missing', (m, c) => { c.phases.cast.recovery.frames.pop(); });
+  bad('no bolt in the effects', (m) => { delete m.vfx[name].sizes['32x48'].animations.magicbolt_left; });
+  for (const [what, err] of MUT) need(!!err, `1.26 mutation not caught: ${what}`);
+  return { units: Object.keys(X.characters).length + Object.keys(X.foes).length, frames, mutations: MUT.length };
+}

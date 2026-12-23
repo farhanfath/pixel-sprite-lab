@@ -92,6 +92,9 @@ node skills/pixel-sprite-lab/export-sheet.mjs --godot --battle-bg --battle-bg-hu
 # ELYVANE's four basic skills redrawn (Fireball, Ice Spike, Thunder, Poison Rain: 20 fps, a layer behind and one over the units) and the Koin and potion icons, manifest 1.25
 node skills/pixel-sprite-lab/export-sheet.mjs --godot --fx-basic --icons hud --out out/basic
 
+# battle frames for the classes and the chapter 1 foes (stance, wind-up, run and home, the Thief's stab), with the Mage's bolt, manifest 1.26
+node skills/pixel-sprite-lab/export-sheet.mjs --chars skills/pixel-sprite-lab/examples/advanced.json --foes builtin --moss --godot --battle-poses --out out/battle-poses
+
 # ELYVANE chapter 1 roamers on the map: Jamur Racun (hops) and Babi Hutan (trots; front and back views), manifest 1.19
 node skills/pixel-sprite-lab/export-sheet.mjs --map-foes chapter1 --godot --out out/chapter1
 

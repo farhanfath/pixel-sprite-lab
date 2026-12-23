@@ -122,6 +122,13 @@ jobs:
           node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --fx-basic --icons hud --vfx none --out fxb
           test -s fxb/fx-basic/thunder-ground_party-front.png && test -s fxb/fx-basic/fireball-fly-front.png && test -s fxb/icons-hud.png && grep -q '"minorVersion": 25' fxb/manifest.json && grep -q '"loopFrom": 12' fxb/manifest.json
           node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --icons all --vfx none --out nofxb && test ! -e nofxb/fx-basic && test ! -e nofxb/icons-hud.png && grep -q '"minorVersion": 15' nofxb/manifest.json
+      - name: skill CLI exports the battle frames and the Mage's bolt (1.26, --battle-poses)
+        run: |
+          cd "$RUNNER_TEMP"
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --chars "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/examples/advanced.json" --foes builtin --moss --battle-poses --vfx none --out bp
+          test -s bp/chars-battle-32x48/farhan-thief.png && test -s bp/foes-battle-64x40/babi-hutan-raja-moss.png && test -s bp/vfx-32x48/7fd8ff.png && test -s bp/sfx/magicbolt_cast.wav && grep -q '"minorVersion": 26' bp/manifest.json && grep -q '"stab_left"' bp/manifest.json && grep -q '"magicbolt_left"' bp/manifest.json
+          ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --battle-poses --vfx none --out badbp
+          test ! -e badbp
       - name: skill CLI exports the ELYVANE chapter 1 map walks Jamur and Babi (1.19, --map-foes chapter1)
         run: |
           cd "$RUNNER_TEMP"
