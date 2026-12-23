@@ -104,6 +104,7 @@
     rig.onLeg = function (lg) { SE.Outfit.drawShoe(cv, M, V, lg, P.shoes.style); };
     bot.draw(cv, M, V, rig, shH);
     if (bot.over) bot.over(cv, M, V, rig);
+    if (RT) { off(rig.body, sh); SE.RT.tails(cv, V, rig); }
     // 5. badan
     onTorso();
     top.base(cv, M, V, P.top);
@@ -124,7 +125,9 @@
     layer('neck');
     SE.Body.drawHead(cv, M, V);
     SE.Body.drawFace(cv, M, V, rig, P);
+    if (RT) { var hd = rig.body + rig.head[1]; cv.oy += rig.hair[1]; cv.skew = ramp(M.head.y - 3 + hd, M.head.y + 6 + hd, rig.hair[0]); }  // rambut tertinggal dari kepala
     SE.Hair.draw(cv, M, V, P, 'front');
+    if (RT) onHead();
     layer('head');
     // 7b. lengan terangkat di depan kepala (sorak/peregangan tampak samping)
     off(0); arms('over');

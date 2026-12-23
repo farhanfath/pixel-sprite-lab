@@ -8,9 +8,9 @@ const RT = SE.RT, sum = (a) => a.reduce((s, x) => s + x, 0), P = JSON.parse(fs.r
 const ACTIVE = 2;  // jumlah frame fase kena
 const LIGHT = { light1: [80, 80, 160], light2: [80, 80, 160], light3: [120, 100, 280] };  // ancang-ancang, kena, pulih (ms)
 for (const [view, T] of Object.entries(RT.WARRIOR)) {
-  for (const [pose, want] of Object.entries(LIGHT)) { const { ms, hit } = T[pose]; assert.deepEqual([sum(ms.slice(0, hit)), sum(ms.slice(hit, hit + ACTIVE)), sum(ms.slice(hit + ACTIVE))], want, `${view} ${pose}`); assert(RT.FX[view][pose].steps[hit] && !RT.FX[view][pose].steps[hit - 1], `${view} ${pose}: sapuan mulai di frame kena`); }
+  for (const [pose, want] of Object.entries(LIGHT)) { const { ms, hit } = T[pose]; assert.deepEqual([sum(ms.slice(0, hit)), sum(ms.slice(hit, hit + ACTIVE)), sum(ms.slice(hit + ACTIVE))], want, `${view} ${pose}`); }
   assert.deepEqual([sum(T.dodge.ms.slice(0, T.dodge.move)), sum(T.dodge.ms.slice(T.dodge.move))], [220, 100], `${view} hindar`);
-  for (const [pose, Q] of Object.entries(T)) for (const dir of view === 'side' ? ['left', 'right'] : ['down']) {
+  for (const [pose, Q] of Object.entries(T)) for (const dir of view === 'side' ? ['left', 'right'] : [view]) {
     assert.equal(Q.ms.length, Q.rigs.length);
     let prev = '';
     Q.ms.forEach((_, frame) => {
@@ -18,6 +18,23 @@ for (const [view, T] of Object.entries(RT.WARRIOR)) {
       assert(!r.oob && !r.edge, `${at}: keluar bingkai`); assert.notEqual(now, prev, `${at}: sama dengan frame sebelumnya`); prev = now;
     });
   }
+}
+// jalan: kaki tumpuan mundur sama rata tiap frame, sejauh hero maju (95 px/detik)
+const px = [];
+for (const [view, back] of [['side', 0], ['down', -1], ['up', 1]]) for (const leg of [0, 1]) {
+  const { ms, rigs } = RT.WARRIOR[view].run, at = rigs.map((q) => { const f = q.feet[leg]; return !f.length ? f : f[1] || back === 0 ? null : f[2]; });
+  let n = 0; at.forEach((y, i) => { const z = at[i + 1]; if (y == null || z == null) return; const d = back ? (z - y) * back : z - y; assert(Math.abs(d / ms[i] * 1000 - 95) < 1, `${view} kaki ${leg} frame ${i}: ${d} px`); px.push(d); n++; });
+  assert.equal(n, 2, `${view} kaki ${leg}: tiga frame menapak`);
+}
+assert.equal(new Set(px).size, 1);
+// sapuan: tepi luar di jangkauan (1 px), tidak pernah lewat, ujungnya di batas busur saat kena, frame terakhir kosong
+const RD = { light1: [37, 110], light2: [37, 110], light3: [41, 130] };  // reach + 7 dan arc dari data/realtime.json elyvane
+for (const [pose, [reach, arc]] of Object.entries(RD)) for (let f = 0; f < RT.FX[pose].frames; f++) {
+  const r = RT.slash(pose, f); let far = 0, lo = 0, hi = 0, n = 0;
+  for (let i = 0; i < r.w * r.h; i++) { const a = r.data[i * 4 + 3]; assert(a === 0 || a === 255); if (!a) continue; n++; const x = i % r.w - r.anchor.x, y = Math.floor(i / r.w) - r.anchor.y, d = Math.atan2(y, x) * 180 / Math.PI; far = Math.max(far, Math.hypot(x, y)); if (Math.hypot(x, y) > reach - 3) { lo = Math.min(lo, d); hi = Math.max(hi, d); } }
+  assert(far <= reach + 1, `${pose} ${f}: ${far}`);
+  if (f === 0) assert(far >= reach - 1 && Math.abs(lo + arc / 2) < 2.5 && Math.abs(hi - arc / 2) < 2.5, `${pose}: ${far} ${lo} ${hi}`);
+  assert.equal(n === 0, f === RT.FX[pose].frames - 1);
 }
 const { windup, dash, tired } = RT.BOAR;
 assert.deepEqual([sum(windup.ms) + sum(dash.ms), sum(dash.ms), sum(windup.ms.slice(windup.lock)) + sum(dash.ms), sum(tired.ms)], [850, 150, 350, 1500], 'babi: tanda, melesat, terkunci, istirahat');

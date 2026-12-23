@@ -440,7 +440,7 @@
     cv.commit(mk, 'shoe', { hi: 'tl', sh: 'br', dl: dl });
     var solMat = style === 'sneakers' ? 'sole' : 'shoe', solLv = style === 'sneakers' ? 3 : 1;
     cv.hdots(sx, sx + w - 1, fy, solMat, solLv + dl, true);
-    if (style === 'sneakers' && M.big) { var lx = V.side ? sx + 3 : sx + 2; cv.dot(lx, top, 'sole', 4 + dl, true); cv.dot(lx + 1, top, 'sole', 3 + dl, true); }
+    if (style === 'sneakers' && M.big) { var lx = V.side ? sx + 3 : sx + 2; cv.dot(lx, top, 'sole', Math.min(4, 4 + dl), true); cv.dot(lx + 1, top, 'sole', 3 + dl, true); }
     if (style === 'formal') cv.dot(sx + 1, top + (M.big ? 1 : 0), 'shoe', 4, true);
     if (style === 'boots') cv.hdots(sx + (V.side ? 2 : 0), sx + w - 1, top, 'shoe', 4 + dl, true);
   }

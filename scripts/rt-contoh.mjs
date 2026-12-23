@@ -1,4 +1,4 @@
-// node scripts/rt-contoh.mjs <folder hasil> [adegan]: GIF 1x dan 3x (480x270, 50 fps) dan lembar pose kunci dari engine/rt.js. Butuh ffmpeg.
+// node scripts/rt-contoh.mjs <folder hasil> [1|2|3|4|pose|pasang|warrior] (warrior = lembar pose dan lembar game Warrior saja): GIF 1x dan 3x (480x270, 50 fps) dan lembar pose kunci dari engine/rt.js. Butuh ffmpeg.
 // Contoh gaya saja: debu, uap, keringat, bayangan gerak, dan tanda lantai di sini menggantikan yang nanti digambar game.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,9 +14,15 @@ const HERO = JSON.parse(fs.readFileSync(new URL('../skills/pixel-sprite-lab/exam
 const RUN = 95, DODGE = 56, LUNGE = { light1: 6, light2: 6, light3: 10 }, CHARGE = 130, LANE = [150, 28];
 const memo = new Map(), once = (k, f) => { if (!memo.has(k)) memo.set(k, f()); return memo.get(k); };
 const sum = (a) => a.reduce((s, x) => s + x, 0);
-const heroSet = (pose, dir) => RT.WARRIOR[dir === 'down' ? 'down' : 'side'][pose];
+const heroSet = (pose, dir) => RT.WARRIOR[dir === 'down' || dir === 'up' ? dir : 'side'][pose];
 const heroImg = (pose, dir, frame) => once(`h${pose}${dir}${frame}`, () => SE.renderCharacter(HERO, { rt: true, pose, dir, frame }));
-const slash = (pose, dir, f) => once(`s${pose}${dir}${f}`, () => RT.slash(pose, dir, f));
+// sapuan diputar seperti di game: poros 11 px di atas kaki, kiri = cermin
+const slash = (pose, dir, f) => once(`s${pose}${dir}${f}`, () => {
+  const r = RT.slash(pose, f - heroSet(pose, dir).hit); if (!r) return null;
+  const n = r.w, d = new Uint8ClampedArray(r.data.length), c = r.anchor.x;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const k = (y * n + x) * 4; if (!r.data[k + 3]) continue; const u = x - c, v = y - c, [a, b] = { right: [u, v], left: [-u, v], down: [-v, u], up: [v, -u] }[dir]; d.set(r.data.subarray(k, k + 4), ((b + c) * n + a + c) * 4); }
+  return { ...r, data: d, anchor: { x: c, y: c + 11 } };
+});
 const PIG = SE.Foes.byId('babi-hutan'), REST = SE.Foes.BATTLE['babi-hutan'].idle;
 // diam: gambar babi yang sudah ada (menghadap kanan; kiri = cermin)
 const boarImg = (pose, dir, f) => once(`b${pose}${dir}${f}`, () => {
@@ -84,12 +90,12 @@ class Scene {
     for (let t = 0; t < ms; t += TICK) { h.pose = pose; h.dir = dir; h.f = at(P.ms, t, true); if (pose === 'run' && h.f !== last && h.f % 4 === 0) this.puff(h.x, h.y, 2, -Math.sign(vx) * 10); last = h.f; h.x += vx * TICK / 1000; h.y += vy * TICK / 1000; yield; }
   }
   * hit(pose, dir, onHit) {
-    const P = heroSet(pose, dir), h = this.hero, len = sum(P.ms), wind = sum(P.ms.slice(0, P.hit)), step = LUNGE[pose] / wind * TICK, d = { left: [-1, 0], right: [1, 0], down: [0, 1] }[dir];
+    const P = heroSet(pose, dir), h = this.hero, len = sum(P.ms), wind = sum(P.ms.slice(0, P.hit)), step = LUNGE[pose] / wind * TICK, d = { left: [-1, 0], right: [1, 0], down: [0, 1], up: [0, -1] }[dir];
     for (let t = 0; t < len; t += TICK) { h.pose = pose; h.dir = dir; h.f = at(P.ms, t); if (t < wind) { h.x += d[0] * step; h.y += d[1] * step; } if (t === wind) { this.puff(h.x + d[0] * 8, h.y, pose === 'light3' ? 9 : 3, d[0] * 22); if (onHit) onHit(pose); } yield; }
   }
   * combo(dir, onHit) { for (const p of ['light1', 'light2', 'light3']) yield* this.hit(p, dir, onHit); }
   * dodge(dir) {
-    const P = heroSet('dodge', dir), h = this.hero, len = sum(P.ms), mv = sum(P.ms.slice(0, P.move)), x = h.x, y = h.y, d = { left: [-1, 0], right: [1, 0], down: [0, 1] }[dir];
+    const P = heroSet('dodge', dir), h = this.hero, len = sum(P.ms), mv = sum(P.ms.slice(0, P.move)), x = h.x, y = h.y, d = { left: [-1, 0], right: [1, 0], down: [0, 1], up: [0, -1] }[dir];
     this.puff(h.x, h.y, 6, -d[0] * 26);
     for (let t = 0; t < len; t += TICK) { h.pose = 'dodge'; h.dir = dir; h.f = at(P.ms, t); const k = DODGE * (1 - Math.pow(1 - Math.min(1, t / mv), 1.35)); h.x = x + d[0] * k; h.y = y + d[1] * k; if (t < mv && t % 40 === 0) this.ghosts.push({ who: 'h', img: heroImg('dodge', dir, h.f), x: h.x, y: h.y, t0: this.t }); if (t === mv) this.puff(h.x, h.y, 5, d[0] * 20); yield; }
   }
@@ -156,7 +162,7 @@ for (const [name, make] of Object.entries(SCENES)) {
 
 // lembar pose: satu baris per gerakan, satu kolom per frame, durasi di bawahnya; bingkai kuning = frame kena atau tanda mengunci
 async function sheet(name, rows, cw, ch, foot, z) {
-  if (ONLY && ONLY !== 'pose') return;
+  if (ONLY && ONLY !== 'pose' && !(ONLY === 'warrior' && name.includes('warrior'))) return;
   const n = Math.max(...rows.map((r) => r.cells.length)), w = cw * n, h = (ch + 8) * rows.length, buf = new Uint8Array(w * h * 3), text = [];
   for (let i = 0; i < w * h; i++) buf.set((Math.floor(i / w) % (ch + 8)) >= ch ? [30, 34, 30] : (Math.floor((i % w) / cw)) % 2 ? [84, 138, 60] : [92, 148, 66], i * 3);
   rows.forEach((r, j) => r.cells.forEach((c, i) => {
@@ -166,34 +172,40 @@ async function sheet(name, rows, cw, ch, foot, z) {
   }));
   await ff([...raw(w, h), '-vf', [`scale=iw*${z}:-1:flags=neighbor`, ...text].join(','), '-frames:v', '1', path.join(OUT, name)], [Buffer.from(buf)]);
 }
-const heroRows = (dir) => Object.entries(RT.WARRIOR[dir === 'down' ? 'down' : 'side']).map(([pose, P]) => ({ name: { idle: 'diam', run: 'lari', light1: 'ringan 1', light2: 'ringan 2', light3: 'ringan 3', dodge: 'hindar' }[pose], cells: P.ms.map((ms, f) => ({ ms, mark: f === P.hit ? 'KENA' : '', imgs: [heroImg(pose, dir, f), slash(pose, dir, f)] })) }));
+const heroRows = (dir) => Object.entries(RT.WARRIOR[dir === 'right' ? 'side' : dir]).map(([pose, P]) => ({ name: { idle: 'diam', run: 'lari', light1: 'ringan 1', light2: 'ringan 2', light3: 'ringan 3', dodge: 'hindar' }[pose], cells: P.ms.map((ms, f) => ({ ms, mark: f === P.hit ? 'KENA' : '', imgs: [heroImg(pose, dir, f), slash(pose, dir, f)] })) }));
 await sheet('pose-warrior-samping.png', heroRows('right'), 96, 88, 72, 3);
-await sheet('pose-warrior-bawah.png', heroRows('down'), 96, 96, 62, 3);
+await sheet('pose-warrior-bawah.png', heroRows('down'), 96, 100, 58, 3);
+await sheet('pose-warrior-atas.png', heroRows('up'), 96, 88, 72, 3);
 const boarRows = Object.entries(RT.BOAR).flatMap(([pose, P]) => { const c = P.ms.map((ms, f) => ({ ms, mark: f === P.lock ? 'KUNCI' : '', imgs: [boarImg(pose, 'right', f)] })), out = []; for (let i = 0; i < c.length; i += 7) out.push({ name: { windup: 'bersiap', dash: 'seruduk', tired: 'lelah' }[pose], cells: c.slice(i, i + 7) }); return out; });
 await sheet('pose-babi.png', boarRows, 80, 48, 44, 3);
 
-// lembar untuk game (fath-game-design/format-animasi-realtime.md): kolom = frame, baris = arah, tanpa bayangan dan tanpa sapuan (keduanya digambar kode)
-if (!ONLY || ONLY === 'pasang') {
+// lembar untuk game (fath-game-design/format-animasi-realtime.md): kolom = frame, baris = arah, tanpa bayangan dan tanpa sapuan (sapuan punya lembar sendiri)
+if (!ONLY || ONLY === 'pasang' || ONLY === 'warrior') {
   const share = (ms) => { const all = sum(ms); let t = 0; return ms.map((d) => { const a = Math.round(t / all * 1000) / 1000; t += d; return a; }); };
   const phase = (ms, from, to) => ({ frames: ms.slice(from, to).map((_, i) => from + i), at: share(ms.slice(from, to)) });
   const units = {};
-  async function put(unit, action, rows, anchor, phases) {
+  async function put(unit, action, rows, anchor, phases, group = 'actions') {
     const n = rows[0].imgs.length, { w, h } = rows[0].imgs[0], buf = Buffer.alloc(n * w * rows.length * h * 4), dir = path.join(OUT, 'assets/realtime', unit);
     rows.forEach((r, j) => r.imgs.forEach((m, i) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = (y * w + x) * 4; if (m.data[k + 3] === 255) buf.set(m.data.subarray(k, k + 4), ((j * h + y) * n * w + i * w + x) * 4); } }));
     fs.mkdirSync(dir, { recursive: true });
     await ff(['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${n * w}x${rows.length * h}`, '-i', '-', '-frames:v', '1', '-pix_fmt', 'rgba', path.join(dir, action + '.png')], [buf]);
-    ((units[unit] ??= { actions: {} }).actions[action] = { new: { sheet: `${unit}/${action}.png`, size: [w, h], anchor: [anchor.x, anchor.y], rows: rows.map((r) => r.dir), phases } });
+    const entry = { sheet: `${unit}/${action}.png`, size: [w, h], anchor: [anchor.x, anchor.y] }, u = units[unit] ??= { actions: {} };
+    if (group === 'actions') u.actions[action] = { new: { ...entry, rows: rows.map((r) => r.dir), phases } };
+    else (u.sapuan ??= {})[action.replace('sapuan_', '')] = { ...entry, reach: group.r, arc: group.arc, phases };
   }
   for (const [pose, name] of [['idle', 'diam'], ['run', 'jalan'], ['light1', 'ringan_1'], ['light2', 'ringan_2'], ['light3', 'ringan_3'], ['dodge', 'hindar']]) {
-    const { ms, hit, move } = heroSet(pose, 'right'), rows = ['right', 'down'].map((dir) => ({ dir, imgs: ms.map((_, f) => heroImg(pose, dir, f)) }));
+    const { ms, hit, move } = heroSet(pose, 'right'), F = RT.FX[pose], rows = ['right', 'down', 'up'].map((dir) => ({ dir, imgs: ms.map((_, f) => heroImg(pose, dir, f)) }));
     await put('farhan-warrior', name, rows, rows[0].imgs[0].anchor, hit ? { windup: phase(ms, 0, hit), active: phase(ms, hit, hit + 2), recover: phase(ms, hit + 2, ms.length) }
       : move ? { active: phase(ms, 0, move), recover: phase(ms, move, ms.length) } : { loop: { frames: ms.map((_, i) => i), ms } });
+    if (F) { const after = phase(ms, hit + 2, hit + F.frames); await put('farhan-warrior', 'sapuan_' + name, [{ imgs: Array.from({ length: F.frames }, (_, f) => RT.slash(pose, f)) }], RT.slash(pose, 0).anchor, { active: { frames: [0, 1] }, recover: { frames: after.frames.map((f) => f - hit), at: after.at } }, F); }
   }
+  if (ONLY !== 'warrior') {
   // seruduk: 0-9 bersiap, 10-12 lari, 13-15 mengerem. recover mulai dengan frame lari terakhir (taring terentang): di situ damage jatuh
   const { windup: A, dash: D, tired: T } = RT.BOAR, pig = (pose, a = 0, b) => RT.BOAR[pose].ms.slice(a, b).map((_, i) => boarImg(pose, 'right', a + i)), all = [...pig('windup'), ...pig('dash'), ...pig('tired', 0, 3)];
   await put('babi-hutan', 'seruduk', [{ dir: 'right', imgs: all }], all[0].anchor, { windup: phase(A.ms, 0, A.ms.length), active: { frames: [10, 11, 12], at: share(D.ms) }, recover: { frames: [12, 13, 14, 15], at: share([40, 80, 80, 100]) } });
   // istirahat: 0-7 terengah (berulang), 8-9 bangkit di 0,20 detik terakhir
   const rest = pig('tired', 3), breath = T.ms.slice(3, 11), rise = T.ms.slice(11);
   await put('babi-hutan', 'istirahat', [{ dir: 'right', imgs: rest }], rest[0].anchor, { loop: { frames: breath.map((_, i) => i), ms: breath }, bangkit: { frames: rise.map((_, i) => breath.length + i), at: share(rise) } });
+  }
   fs.writeFileSync(path.join(OUT, 'anim_realtime.usulan.json'), JSON.stringify({ units }, null, 1).replace(/\[[^[\]{}]*\]/g, (s) => s.replace(/\s+/g, ' ')) + '\n');
 }
