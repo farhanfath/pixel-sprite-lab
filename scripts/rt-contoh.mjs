@@ -72,12 +72,12 @@ class Scene {
       const s = b.dir === 'right' ? 1 : -1, x0 = b.x0 + s * 16;
       for (let i = 0; i < LANE[0]; i++) for (let j = 0; j < LANE[1]; j++) { const edge = i === 0 || j === 0 || i === LANE[0] - 1 || j === LANE[1] - 1; px(x0 + s * i, b.y - LANE[1] / 2 + j - 4, b.blink ? [255, 240, 200] : [240, 140, 40], edge ? 0.8 : i / LANE[0] < b.lane ? 0.42 : 0.16); }
     }
-    if (h) acts.push({ y: h.y, d: () => { this.ghosts.forEach((g) => { const age = this.t - g.t0; if (age < 120 && g.who === 'h') stand(g.img, g.x, g.y, { solid: true, tint: [126, 176, 226], a: 0.42 * (1 - age / 120) }); }); stand(heroImg(h.pose, h.dir, h.f), h.x, h.y); } });
+    if (h) acts.push({ y: h.y, d: () => { this.ghosts.forEach((g) => { const age = this.t - g.t0; if (age < 120 && g.who === 'h') stand(g.img, g.x, g.y, { solid: true, tint: [126, 176, 226], a: 0.42 * (1 - age / 120) }); }); const s = h.dir === 'up' && slash(h.pose, h.dir, h.f); if (s) stand(s, h.x, h.y); stand(heroImg(h.pose, h.dir, h.f), h.x, h.y); } });
     if (b) acts.push({ y: b.y, d: () => { this.ghosts.forEach((g) => { const age = this.t - g.t0; if (age < 100 && g.who === 'b') stand(g.img, g.x, g.y, { solid: true, tint: [92, 52, 40], a: 0.4 * (1 - age / 100) }); });
       if (b.streak) for (let i = 0; i < 7; i++) { const y = b.y - 5 - i * 4, l = 26 + ((i * 37) % 40), s = b.dir === 'right' ? -1 : 1; for (let k = 0; k < l; k++) px(b.x + s * (16 + ((i * 23) % 13) + k), y, [240, 232, 208], 0.75 * (1 - k / l)); }
       stand(boarImg(b.pose, b.dir, b.f), b.x, b.y, o.flash ? { tint: [255, 255, 255] } : undefined); } });
     acts.sort((p, q) => p.y - q.y).forEach((a) => a.d());
-    if (h) { const s = slash(h.pose, h.dir, h.f); if (s) stand(s, h.x, h.y); }
+    if (h && h.dir !== 'up') { const s = slash(h.pose, h.dir, h.f); if (s) stand(s, h.x, h.y); }
     for (const p of this.bits) { const age = this.t - p.t0; if (age < 0 || age > p.life) continue; const u = age / p.life, s = age / 1000, x = p.x + p.vx * s, y = p.y + p.vy * s + (p.g || 0) * s * s; if (p.kind === 'drop') { px(x, y, DROP[0]); px(x, y + 1, DROP[1]); } else { const c = p.kind === 'mist' ? MIST : TAN, r = p.r * (1 - u * 0.6); disc(x, y + 0.6, r, c[1], 0.8); disc(x - 0.4, y - 0.2, r - 0.7, c[0], 0.9); } }
     this.frames.push(Buffer.from(S));
   }
@@ -172,10 +172,10 @@ async function sheet(name, rows, cw, ch, foot, z) {
   }));
   await ff([...raw(w, h), '-vf', [`scale=iw*${z}:-1:flags=neighbor`, ...text].join(','), '-frames:v', '1', path.join(OUT, name)], [Buffer.from(buf)]);
 }
-const heroRows = (dir) => Object.entries(RT.WARRIOR[dir === 'right' ? 'side' : dir]).map(([pose, P]) => ({ name: { idle: 'diam', run: 'lari', light1: 'ringan 1', light2: 'ringan 2', light3: 'ringan 3', dodge: 'hindar' }[pose], cells: P.ms.map((ms, f) => ({ ms, mark: f === P.hit ? 'KENA' : '', imgs: [heroImg(pose, dir, f), slash(pose, dir, f)] })) }));
-await sheet('pose-warrior-samping.png', heroRows('right'), 96, 88, 72, 3);
-await sheet('pose-warrior-bawah.png', heroRows('down'), 96, 100, 58, 3);
-await sheet('pose-warrior-atas.png', heroRows('up'), 96, 88, 72, 3);
+const heroRows = (dir) => Object.entries(RT.WARRIOR[dir === 'right' ? 'side' : dir]).map(([pose, P]) => ({ name: { idle: 'diam', run: 'lari', light1: 'ringan 1', light2: 'ringan 2', light3: 'ringan 3', heavy: 'berat', spin: 'tebas putar', thrust: 'tusukan', dodge: 'hindar' }[pose], cells: P.ms.map((ms, f) => ({ ms, mark: f === P.hit ? 'KENA' : '', imgs: dir === 'up' ? [slash(pose, dir, f), heroImg(pose, dir, f)] : [heroImg(pose, dir, f), slash(pose, dir, f)] })) }));
+await sheet('pose-warrior-samping.png', heroRows('right'), 104, 112, 66, 2);
+await sheet('pose-warrior-bawah.png', heroRows('down'), 104, 112, 60, 2);
+await sheet('pose-warrior-atas.png', heroRows('up'), 104, 112, 72, 2);
 const boarRows = Object.entries(RT.BOAR).flatMap(([pose, P]) => { const c = P.ms.map((ms, f) => ({ ms, mark: f === P.lock ? 'KUNCI' : '', imgs: [boarImg(pose, 'right', f)] })), out = []; for (let i = 0; i < c.length; i += 7) out.push({ name: { windup: 'bersiap', dash: 'seruduk', tired: 'lelah' }[pose], cells: c.slice(i, i + 7) }); return out; });
 await sheet('pose-babi.png', boarRows, 80, 48, 44, 3);
 
@@ -191,9 +191,9 @@ if (!ONLY || ONLY === 'pasang' || ONLY === 'warrior') {
     await ff(['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${n * w}x${rows.length * h}`, '-i', '-', '-frames:v', '1', '-pix_fmt', 'rgba', path.join(dir, action + '.png')], [buf]);
     const entry = { sheet: `${unit}/${action}.png`, size: [w, h], anchor: [anchor.x, anchor.y] }, u = units[unit] ??= { actions: {} };
     if (group === 'actions') u.actions[action] = { new: { ...entry, rows: rows.map((r) => r.dir), phases } };
-    else (u.sapuan ??= {})[action.replace('sapuan_', '')] = { ...entry, reach: group.r, arc: group.arc, phases };
+    else (u.sapuan ??= {})[action.replace('sapuan_', '')] = { ...entry, reach: group.r, ...(group.width ? { width: group.width } : { arc: group.arc }), phases };
   }
-  for (const [pose, name] of [['idle', 'diam'], ['run', 'jalan'], ['light1', 'ringan_1'], ['light2', 'ringan_2'], ['light3', 'ringan_3'], ['dodge', 'hindar']]) {
+  for (const [pose, name] of [['idle', 'diam'], ['run', 'jalan'], ['light1', 'ringan_1'], ['light2', 'ringan_2'], ['light3', 'ringan_3'], ['heavy', 'berat'], ['spin', 'tebas_putar'], ['thrust', 'tusukan'], ['dodge', 'hindar']]) {
     const { ms, hit, move } = heroSet(pose, 'right'), F = RT.FX[pose], rows = ['right', 'down', 'up'].map((dir) => ({ dir, imgs: ms.map((_, f) => heroImg(pose, dir, f)) }));
     await put('farhan-warrior', name, rows, rows[0].imgs[0].anchor, hit ? { windup: phase(ms, 0, hit), active: phase(ms, hit, hit + 2), recover: phase(ms, hit + 2, ms.length) }
       : move ? { active: phase(ms, 0, move), recover: phase(ms, move, ms.length) } : { loop: { frames: ms.map((_, i) => i), ms } });

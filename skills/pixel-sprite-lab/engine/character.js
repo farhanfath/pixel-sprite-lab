@@ -143,6 +143,7 @@
     weapon('front');
     if (rig.knife) tip = SE.Rpg.drawKnife(cv, M, rig);
     cv.ox = 0; cv.oy = 0;
+    if (rig.glint && tip) [[0, 0, 4], [-1, 0, 4], [1, 0, 4], [0, -1, 4], [0, 1, 4], [-2, 0, 3], [2, 0, 3], [0, -2, 3], [0, 2, 3]].forEach(function (g) { cv.dot(tip[0] + g[0], tip[1] + g[1], 'blade', g[2], true); });  // kilat di ujung pedang: ancang-ancang berat
     if (rig.spin || rig.air) SE.RT.settle(cv, rig.spin || 0, rig.air, M.footY, V.flip);
     var data = cv.render();
     // event frame (mis. proyektil lepas dari tangan), koordinat fisik dari kiri-atas frame
