@@ -247,25 +247,45 @@
     return m;
   }
 
-  // peluru sihir (serangan dasar Mage): bola 4 px, ekor dua titik; jauh lebih kecil daripada fireball
+  // peluru sihir (serangan dasar Mage): kepala 9 px bertepi gelap dengan inti putih, ekor meruncing yang berkedip
+  function gem(cv) { cv.def('gem', '#2f9bf0'); cv.def('white', '#ffffff'); }  // biru permata tongkat, inti putih
   function magicbolt(cv, k, f, d) {
-    var c = [cv.w / 2 + 2 * k * d[0], cv.h / 2 + 2 * k * d[1]], n = [2, 3, 1][f];
-    cv.commit(cv.mask().seg(c[0], c[1], c[0] - d[0] * (3 + n) * k, c[1] - d[1] * (3 + n) * k, 1), 'fx', { lv: 3, line: false });
-    cv.commit(cv.mask().ell(c[0] - d[0] * 2 * k, c[1] - d[1] * 2 * k, 1.2 * k, 1.2 * k), 'fx', { lv: 2, line: false });
-    cv.commit(cv.mask().ell(c[0], c[1], 2 * k, 2 * k), 'fx', { lv: 3 });
-    cv.commit(cv.mask().ell(c[0], c[1], k, k), 'core', { lv: 4 });
-    return { anchor: { x: Math.round(c[0]), y: Math.round(c[1]) }, hitbox: circleBox(c[0], c[1], 2 * k) };
+    var m = cv.w / 2 + 0.5, c = [m + 7 * k * d[0] - (d[0] > 0 ? 1 : 0), m + 7 * k * d[1] - (d[1] > 0 ? 1 : 0)], n = [d[1], d[0]], len = [16, 18, 14][f], w = [1, -1, 0][f];
+    function at(back, side) { return [c[0] - d[0] * back * k + n[0] * side * k, c[1] - d[1] * back * k + n[1] * side * k]; }
+    var t = at(len - 5, w), e = at(len - 1, w);
+    gem(cv);
+    cv.commit(cv.mask().poly([at(0, -3.2), at(6, -2 + w / 2), at(len - 4, w), at(6, 2 + w / 2), at(0, 3.2)]).seg(t[0], t[1], e[0], e[1], 1), 'gem', { lv: 3 });
+    cv.commit(cv.mask().ell(c[0], c[1], 3.5 * k, 3.5 * k), 'gem', { lv: 3 });
+    cv.commit(cv.mask().poly([at(0, -2), at(len - 6, w / 2), at(0, 2)]).ell(c[0], c[1], 2.6 * k, 2.6 * k), 'fx', { lv: 3, line: false });
+    cv.commit(cv.mask().ell(c[0], c[1], 1.6 * k, 1.6 * k), 'white', { lv: 4, line: false });
+    return { anchor: { x: Math.floor(c[0]), y: Math.floor(c[1]) }, hitbox: circleBox(c[0], c[1], 3.5 * k) };
   }
-  // percikan saat peluru sihir kena: kilat kecil, lalu enam titik menyebar
-  function spark(cv, k, f) {
-    var C = cv.w / 2, r = [3.4, 5, 6.4][f] * k;
-    if (f < 2) cv.commit(cv.mask().ell(C, C, (f ? 1 : 2.1) * k, (f ? 1 : 2.1) * k), 'core', { lv: 4, line: false });
-    for (var i = 0; i < 6; i++) {
-      var a = (i + 0.5) * Math.PI / 3, x = Math.cos(a), y = Math.sin(a);
-      if (f < 2) cv.commit(cv.mask().seg(C + x * (r - 1.5 * k), C + y * (r - 1.5 * k), C + x * r, C + y * r, 1), f ? 'fx' : 'core', { lv: f ? 3 : 4, line: false });
-      else cv.commit(cv.mask().px(C + x * r - 0.5, C + y * r - 0.5), 'fx', { lv: 3, line: false });
+  // bintang: badan bulat r, empat sudut tegak panjang R dan empat sudut miring q yang lebih pendek; inti putih di dalamnya
+  function star(cv, C, r, R, q) {
+    function mk(r, R, q) {
+      var s = cv.mask().ell(C, C, r, r).poly([[C - R, C], [C, C - r * 0.6], [C + R, C], [C, C + r * 0.6]]).poly([[C, C - R], [C + r * 0.6, C], [C, C + R], [C - r * 0.6, C]]);
+      return s.seg(C - R + 0.5, C, C + R - 0.5, C, 1).seg(C, C - R + 0.5, C, C + R - 0.5, 1).seg(C - q, C - q, C + q, C + q, 1.4).seg(C - q, C + q, C + q, C - q, 1.4);
     }
-    return { events: f ? [] : [ev('impact', C, C)] };
+    cv.commit(mk(r, R, q), 'gem', { lv: 3 });
+    cv.commit(mk(r * 0.75, R * 0.8, q * 0.7), 'fx', { lv: 3, line: false });
+    cv.commit(cv.mask().ell(C, C, r * 0.6, r * 0.6), 'white', { lv: 4, line: false });
+  }
+  // kilatan di ujung tongkat saat peluru lepas
+  function flash(cv, k, f) {
+    var C = cv.w / 2 + 0.5;
+    gem(cv); star(cv, C, (f ? 1.5 : 2.2) * k, (f ? 2 : 3) * k, (f ? 0.5 : 1.6) * k);
+    return { anchor: { x: Math.floor(C), y: Math.floor(C) } };
+  }
+  // percikan saat peluru sihir kena: bintang 19 px bertepi gelap, lalu serpihan tak beraturan yang menyebar dan hilang
+  function spark(cv, k, f) {
+    var C = cv.w / 2 + 0.5;
+    gem(cv);
+    if (f < 2) star(cv, C, (f ? 2.4 : 4.4) * k, (f ? 4.5 : 8) * k, (f ? 1 : 4.4) * k);
+    if (f) [[-0.5, 1, 3], [0.65, 0.85, 2], [1.9, 1.05, 2], [2.75, 0.9, 3], [3.9, 1.1, 2]].forEach(function (p) {
+      var r = (f === 1 ? 8 : 10.5) * p[1] * k, l = f === 1 ? p[2] * k : k, x = Math.cos(p[0]), y = Math.sin(p[0]);
+      cv.commit(cv.mask().seg(C + x * (r - l), C + y * (r - l), C + x * r, C + y * r, f === 1 ? 2 * k : 1.5 * k), 'fx', { lv: 3 });
+    });
+    return { anchor: { x: Math.floor(C), y: Math.floor(C) }, events: f ? [] : [ev('impact', C, C)] };
   }
 
   /* Daftar efek (registry). Ukuran frame mengikuti skala karakter: L (32x48) dan S (24x32).
@@ -282,8 +302,9 @@
     thunder: { frames: [70, 60, 70, 90, 120], loop: false, dirs: false, ground: true, size: { L: 32, S: 24 }, h: { L: 64, S: 48 }, draw: thunder },
     poisonrain: { frames: [90, 90, 100, 100, 120, 150], loop: false, dirs: false, ground: true, size: { L: 48, S: 36 }, h: { L: 60, S: 45 }, draw: poisonrain },
     heal: { frames: [80, 80, 90, 100, 110, 130], loop: false, dirs: false, ground: true, size: { L: 32, S: 24 }, h: { L: 48, S: 36 }, draw: heal },
-    magicbolt: { frames: [60, 60, 60], loop: true, dirs: true, projectile: true, opt: true, size: { L: 16, S: 12 }, draw: magicbolt },
-    spark: { frames: [50, 60, 70], loop: false, dirs: false, opt: true, size: { L: 16, S: 12 }, draw: spark }
+    magicbolt: { frames: [60, 60, 60], loop: true, dirs: true, projectile: true, opt: true, size: { L: 32, S: 24 }, draw: magicbolt },
+    spark: { frames: [50, 60, 70], loop: false, dirs: false, opt: true, size: { L: 32, S: 24 }, draw: spark },
+    flash: { frames: [40, 50], loop: false, dirs: false, opt: true, size: { L: 16, S: 12 }, draw: flash }
   };
 
   var LIST = Object.keys(EFFECTS).filter(function (fx) { return !EFFECTS[fx].opt; });

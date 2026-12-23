@@ -44,12 +44,14 @@ for (const [cls, want] of Object.entries(WANT)) {
 }
 const W = (o) => () => SE.renderCharacter(chars.find((c) => c.id === 'farhan-warrior'), { battle: true, ...o });
 for (const o of [{ dir: 'down', pose: 'idle' }, { dir: 'left', pose: 'walk' }, { dir: 'left', pose: 'idle', size: 'S' }]) assert.throws(W(o), /no battle frames/);
-// the Mage's basic attack: a small bolt and its spark, opt-in so that no older sheet changes
-for (const fx of ['magicbolt', 'spark']) {
+// the Mage's basic attack: a small bolt, the flash at the staff and its spark, opt-in so that no older sheet changes
+for (const fx of ['magicbolt', 'spark', 'flash']) {
   assert(!SE.Vfx.list.includes(fx) && !Object.keys(SE.Vfx.buildSheet('fire', 'L').animations).some((a) => a.startsWith(fx)), `${fx}: only on request`);
   assert(Object.keys(SE.Vfx.buildSheet('#7fd8ff', 'L', { extra: true }).animations).some((a) => a.startsWith(fx)), `${fx}: on request`);
   for (const size of ['L', 'S']) for (const dir of SE.Poses.DIRS) SE.Vfx.EFFECTS[fx].frames.forEach((_, frame) => { const r = SE.Vfx.render(fx, { element: '#7fd8ff', size, dir, frame }); assert(!r.oob && !r.edge, `${fx} ${size} ${dir} ${frame}: outside the frame`); });
 }
-const body = (fx, el) => SE.Vfx.render(fx, { element: el, dir: 'left' }).data.filter((v, i) => i % 4 === 3 && v === 255).length;
-assert(body('magicbolt', '#7fd8ff') * 2 < body('fireball', 'fire'), 'the bolt is less than half a fireball');
+const span = (fx, frame) => { const r = SE.Vfx.render(fx, { element: '#7fd8ff', dir: 'left', frame }), on = [...Array(r.w * r.h).keys()].filter((i) => r.data[i * 4 + 3]), w = (a) => Math.max(...a) - Math.min(...a) + 1; return [w(on.map((i) => i % r.w)), w(on.map((i) => Math.floor(i / r.w)))]; };
+// readable at 1x on the forest floor, and still far below the 50 px fireball the game shows
+for (const f of [0, 1, 2]) { const [w, h] = span('magicbolt', f); assert(w >= 19 && w <= 24 && h === 9, `magicbolt ${f}: ${w}x${h}`); }
+assert.deepEqual([span('spark', 0), span('flash', 0)], [[19, 19], [9, 9]]);
 console.log('selfcheck-battle-poses OK');
