@@ -110,6 +110,8 @@
   // Di mana dan ke arah mana senjata digambar untuk satu frame: {mode:'hand'|'stow', at, d, st} (koordinat logis)
   function place(W, M, V, rig, pose, f) {
     var view = V.side ? 'side' : V.back ? 'back' : 'front', u = U(M);
+    // pose battle dengan pisau di tangan (rig.knife): busur besar tersandang di punggung, ikut badan
+    if (rig.knife) return { mode: 'stow', at: [M.cx + 8.4 + (rig.shift || 0) + (rig.lean || 0) * 0.2, M.torso.y + 4], d: norm([1, 0.24]), st: { big: true } };
     if (rig.blade) return { mode: 'hand', at: SE.Body.handPos(rig.hold), d: norm(rig.blade), st: rig.draw };  // pose battle
     var inHand = (HOLD.indexOf(pose) >= 0 || (W.hold && W.hold.indexOf(pose) >= 0)) && !(W.stowIn && W.stowIn.indexOf(pose) >= 0);
     if (pose === 'ko' && f > 0) inHand = false;
@@ -267,9 +269,16 @@
     return tip;
   }
 
+  // pisau pendek: pedang yang dipotong; bukan senjata kelas, jadi tidak ada di WEAPONS
+  function drawKnife(cv, M, rig) {
+    var tip = WEAPONS.sword.draw.call({ reach: 8 }, cv, M, SE.Body.handPos(rig.hold), norm(rig.blade));
+    SE.Body.drawHand(cv, M, rig.hold);
+    return tip;
+  }
+
   SE.Rpg = {
     weapons: WEAPONS, gear: GEAR, classes: CLASSES, skills: SKILLS, HOLD: HOLD,
     weaponList: Object.keys(WEAPONS), gearList: Object.keys(GEAR), classList: Object.keys(CLASSES), skillList: Object.keys(SKILLS),
-    place: place, drawWeapon: drawWeapon, applyClass: applyClass
+    place: place, drawWeapon: drawWeapon, drawKnife: drawKnife, applyClass: applyClass
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -134,6 +134,7 @@
     if (top.post) top.post(cv, M, V, rig);
     if (rig.smear) cv.commit(cv.mask().poly(rig.smear), 'blade', { lv: 4, cast: false });
     weapon('front');
+    if (rig.knife) tip = SE.Rpg.drawKnife(cv, M, rig);
     cv.ox = 0; cv.oy = 0;
     var data = cv.render();
     // event frame (mis. proyektil lepas dari tangan), koordinat fisik dari kiri-atas frame
@@ -148,9 +149,9 @@
       events.push(e);
     }
     if (rig.release) ev('release', rig.release);
-    else if (pose === 'attack' && frame === PD.hit) {
+    else if ((pose === 'attack' || pose === 'stab') && frame === PD.hit) {
       var hand = SE.Body.handPos(rig.hold);
-      if (W && W.grip === 'shoot') ev('release', tip || hand);
+      if (W && W.grip === 'shoot' && !rig.knife) ev('release', tip || hand);
       else {
         // titik kontak: 3/4 panjang senjata dari tangan (tanpa senjata: kepalan); kotak kena = senjata + 2 px
         var el = rig.hold.pts[rig.hold.pts.length - 2], fd = [hand[0] - el[0], hand[1] - el[1]], fl = Math.hypot(fd[0], fd[1]) || 1;
