@@ -1,4 +1,4 @@
-// node scripts/rt-contoh.mjs <folder hasil> [1|2|3|4|pose|pasang|warrior|jalan] (warrior = lembar pose dan lembar game Warrior saja, jalan = jalan dan debu saja): GIF 1x dan 3x (480x270, 50 fps) dan lembar pose kunci dari engine/rt.js. Butuh ffmpeg.
+// node scripts/rt-contoh.mjs <folder hasil> [1|2|3|4|pose|pasang|warrior|jalan] (warrior = lembar pose dan lembar game Warrior saja, jalan = jalan dan debu saja) [nama lembar, mis. tangkis,api: hanya itu yang dibuat untuk game]: GIF 1x dan 3x (480x270, 50 fps) dan lembar pose kunci dari engine/rt.js. Butuh ffmpeg.
 // Contoh gaya saja: debu, uap, keringat, bayangan gerak, dan tanda lantai di sini menggantikan yang nanti digambar game.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 const rq = createRequire(import.meta.url), SE = rq('../skills/pixel-sprite-lab/engine/node-load.cjs');
 rq('../skills/pixel-sprite-lab/engine/rt.js');
-const RT = SE.RT, OUT = process.argv[2], ONLY = process.argv[3], W = 480, H = 270, TICK = 20;
+const RT = SE.RT, OUT = process.argv[2], ONLY = process.argv[3], PICK = process.argv[4]?.split(','), W = 480, H = 270, TICK = 20;
 if (!OUT) throw new Error('usage: node scripts/rt-contoh.mjs <out dir> [scene]');
 fs.mkdirSync(OUT, { recursive: true });
 const HERO = JSON.parse(fs.readFileSync(new URL('../skills/pixel-sprite-lab/examples/rpg.json', import.meta.url), 'utf8')).find((c) => c.id === 'farhan-warrior');
@@ -172,7 +172,7 @@ async function sheet(name, rows, cw, ch, foot, z) {
   }));
   await ff([...raw(w, h), '-vf', [`scale=iw*${z}:-1:flags=neighbor`, ...text].join(','), '-frames:v', '1', path.join(OUT, name)], [Buffer.from(buf)]);
 }
-const heroRows = (dir) => Object.entries(RT.WARRIOR[dir === 'right' ? 'side' : dir]).map(([pose, P]) => ({ name: { idle: 'diam', run: 'lari', light1: 'ringan 1', light2: 'ringan 2', light3: 'ringan 3', heavy: 'berat', spin: 'tebas putar', thrust: 'tusukan', dodge: 'hindar' }[pose], cells: P.ms.map((ms, f) => ({ ms, mark: f === P.hit ? 'KENA' : '', imgs: dir === 'up' ? [slash(pose, dir, f), heroImg(pose, dir, f)] : [heroImg(pose, dir, f), slash(pose, dir, f)] })) }));
+const heroRows = (dir) => Object.entries(RT.WARRIOR[dir === 'right' ? 'side' : dir]).map(([pose, P]) => ({ name: { idle: 'diam', run: 'lari', light1: 'ringan 1', light2: 'ringan 2', light3: 'ringan 3', heavy: 'berat', spin: 'tebas putar', thrust: 'tusukan', dodge: 'hindar', parry: 'tangkis', cast: 'api', hurt: 'kena', die: 'mati' }[pose], cells: P.ms.map((ms, f) => ({ ms, mark: f === P.hit ? 'KENA' : pose === 'cast' && f === P.parts.windup ? 'API' : pose === 'parry' && f < P.parts.window ? 'JAGA' : '', imgs: dir === 'up' ? [slash(pose, dir, f), heroImg(pose, dir, f)] : [heroImg(pose, dir, f), slash(pose, dir, f)] })) }));
 await sheet('pose-warrior-samping.png', heroRows('right'), 104, 112, 66, 2);
 await sheet('pose-warrior-bawah.png', heroRows('down'), 104, 112, 60, 2);
 await sheet('pose-warrior-atas.png', heroRows('up'), 104, 112, 72, 2);
@@ -196,17 +196,20 @@ if (!ONLY || ['pasang', 'warrior', 'jalan'].includes(ONLY)) {
     if (group === 'actions') u.actions[action] = { new: { ...entry, rows: rows.map((r) => r.dir), phases } };
     else (u.sapuan ??= {})[action.replace('sapuan_', '')] = { ...entry, reach: group.r, ...(group.width ? { width: group.width } : { arc: group.arc }), phases };
   }
-  for (const [pose, name] of [['idle', 'diam'], ['run', 'jalan'], ['light1', 'ringan_1'], ['light2', 'ringan_2'], ['light3', 'ringan_3'], ['heavy', 'berat'], ['spin', 'tebas_putar'], ['thrust', 'tusukan'], ['dodge', 'hindar']]) {
-    if (ONLY === 'jalan' && pose !== 'run') continue;
-    const { ms, hit, move } = heroSet(pose, 'right'), F = RT.FX[pose], rows = ['right', 'down', 'up'].map((dir) => ({ dir, imgs: ms.map((_, f) => heroImg(pose, dir, f)) }));
-    await put('farhan-warrior', name, rows, rows[0].imgs[0].anchor, hit ? { windup: phase(ms, 0, hit), active: phase(ms, hit, hit + 2), recover: phase(ms, hit + 2, ms.length) }
+  for (const [pose, name] of [['idle', 'diam'], ['run', 'jalan'], ['light1', 'ringan_1'], ['light2', 'ringan_2'], ['light3', 'ringan_3'], ['heavy', 'berat'], ['spin', 'tebas_putar'], ['thrust', 'tusukan'], ['dodge', 'hindar'], ['parry', 'tangkis'], ['cast', 'api'], ['hurt', 'kena'], ['die', 'mati']]) {
+    if (ONLY === 'jalan' && pose !== 'run' || PICK && !PICK.includes(name)) continue;
+    const { ms, hit, move, parts, hold } = heroSet(pose, 'right'), F = RT.FX[pose], rows = ['right', 'down', 'up'].map((dir) => ({ dir, imgs: ms.map((_, f) => heroImg(pose, dir, f)) }));
+    let from = 0; const split = parts && Object.fromEntries(Object.entries(parts).map(([k, n]) => [k, hold ? { frames: ms.map((_, i) => i), ms, loop: false } : phase(ms, from, from += n)]));
+    await put('farhan-warrior', name, rows, rows[0].imgs[0].anchor, split ? split : hit ? { windup: phase(ms, 0, hit), active: phase(ms, hit, hit + 2), recover: phase(ms, hit + 2, ms.length) }
       : move ? { active: phase(ms, 0, move), recover: phase(ms, move, ms.length) } : { loop: { frames: ms.map((_, i) => i), ms } });
     if (F) { const after = phase(ms, hit + 2, hit + F.frames); await put('farhan-warrior', 'sapuan_' + name, [{ imgs: Array.from({ length: F.frames }, (_, f) => RT.slash(pose, f)) }], RT.slash(pose, 0).anchor, { active: { frames: [0, 1] }, recover: { frames: after.frames.map((f) => f - hit), at: after.at } }, F); }
   }
   // debu langkah (format bagian 11): satu kepulan tiap kaki menapak, tinggal di lantai
+  if (!PICK) {
   const D = RT.DUST, ROWS = ['right', 'down', 'up'];
   await put('farhan-warrior', 'debu_jalan', ROWS.map((dir) => ({ dir, imgs: D.ms.map((_, f) => RT.dust(dir, f)) })), { x: D.x, y: D.y }, { play: { frames: D.ms.map((_, f) => f), ms: D.ms } });
   { const u = units['farhan-warrior'], { phases, ...e } = u.actions.debu_jalan.new; delete u.actions.debu_jalan; u.debu = { ...e, steps: D.steps, phases }; }
+  }
   if (ONLY !== 'warrior' && ONLY !== 'jalan') {
   // seruduk: 0-9 bersiap, 10-12 lari, 13-15 mengerem. recover mulai dengan frame lari terakhir (taring terentang): di situ damage jatuh
   const { windup: A, dash: D, tired: T } = RT.BOAR, pig = (pose, a = 0, b) => RT.BOAR[pose].ms.slice(a, b).map((_, i) => boarImg(pose, 'right', a + i)), all = [...pig('windup'), ...pig('dash'), ...pig('tired', 0, 3)];

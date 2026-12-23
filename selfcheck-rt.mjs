@@ -10,6 +10,10 @@ const LIGHT = { light1: [80, 80, 160], light2: [80, 80, 160], light3: [120, 100,
 for (const [view, T] of Object.entries(RT.WARRIOR)) {
   for (const [pose, want] of Object.entries(LIGHT)) { const { ms, hit } = T[pose]; assert.deepEqual([sum(ms.slice(0, hit)), sum(ms.slice(hit, hit + ACTIVE)), sum(ms.slice(hit + ACTIVE))], want, `${view} ${pose}`); }
   assert.deepEqual([sum(T.dodge.ms.slice(0, T.dodge.move)), sum(T.dodge.ms.slice(T.dodge.move))], [220, 100], `${view} hindar`);
+  // tangkis (jendela, pulih), api (ancang-ancang, pulih), kena, mati (6 x 150 ms, lalu ditahan)
+  for (const [pose, want] of Object.entries({ parry: [180, 300], cast: [250, 250], hurt: [250], die: [900] })) { let i = 0; const { ms, parts } = T[pose]; assert.deepEqual(Object.values(parts).map((n) => sum(ms.slice(i, i += n))), want, `${view} ${pose}`); assert.equal(i, ms.length); }
+  // hadap bawah/atas: mulai dan selesai dengan lengan rapat; tangkis dan kena rapat terus
+  if (view !== 'side') { for (const pose of ['parry', 'cast', 'hurt']) for (const q of [T[pose].rigs[0], T[pose].rigs.at(-1)]) assert(q.tuck, `${view} ${pose}: lengan`); assert(T.die.rigs[0].tuck && [...T.parry.rigs, ...T.hurt.rigs].every((q) => q.tuck), `${view}: lengan rapat`); }
   for (const [pose, Q] of Object.entries(T)) for (const dir of view === 'side' ? ['left', 'right'] : [view]) {
     assert.equal(Q.ms.length, Q.rigs.length);
     let prev = '';
