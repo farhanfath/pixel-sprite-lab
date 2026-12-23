@@ -76,10 +76,11 @@
       pull: [0, 1, 0, 0], arrow: [1, 1, 0, 0],
       stow: { front: { at: [3.4, 3], dir: [0.8, 0.6] }, side: { at: [3, 3], dir: [1, 0.15] } },
       draw: function (cv, M, h, d, st) {
-        var u = U(M), p = [-d[1], d[0]], pull = st && st.pull || 0, sp = st && st.span || 0;  // span: busur direntang penuh (pose battle)
-        var tA = add(add(h, p, (6 + sp) * u), d, -(2 + sp) * u), mA = add(add(h, p, 3.4 * u), d, -0.3 * u);
-        var tB = add(add(h, p, -(6 + sp) * u), d, -(2 + sp) * u), mB = add(add(h, p, -3.4 * u), d, -0.3 * u);
-        var nock = add(h, d, -(2.2 + sp + 2.6 * pull) * u);
+        if (st && st.big) return this.drawBig(cv, h, d, st);
+        var u = U(M), p = [-d[1], d[0]], pull = st && st.pull || 0;
+        var tA = add(add(h, p, 6 * u), d, -2 * u), mA = add(add(h, p, 3.4 * u), d, -0.3 * u);
+        var tB = add(add(h, p, -6 * u), d, -2 * u), mB = add(add(h, p, -3.4 * u), d, -0.3 * u);
+        var nock = add(h, d, -(2.2 + 2.6 * pull) * u);
         var s = cv.mask().seg(tA[0], tA[1], nock[0], nock[1], 1).seg(nock[0], nock[1], tB[0], tB[1], 1);
         cv.commit(s, 'paper', { lv: 3, cast: false });
         cv.commit(cv.mask().path([tA, mA, h, mB, tB], M.big ? 1.4 : 1), 'staff', { hi: 'l', sh: 'br' });
@@ -89,6 +90,19 @@
           cv.dot(head[0], head[1], 'blade', 4); cv.dot(nock[0], nock[1], 'red', 3);
         }
         return add(h, d, 2 * u);
+      },
+      // pose battle: busur 19 px, kayu gelap, tali tanpa garis luar supaya celah di antara tali dan kayu tetap terbuka
+      drawBig: function (cv, h, d, st) {
+        var p = [-d[1], d[0]], nock = add(h, d, -3.4 - (st.pull || 0));
+        function at(s, b) { return add(add(h, p, s), d, -b); }
+        cv.commit(cv.mask().path([at(8.6, 3.4), nock, at(-8.6, 3.4)], 1), 'paper', { lv: 3, cast: false, line: false });
+        if (st.arrow) {
+          var head = add(h, d, 2.2);
+          cv.commit(cv.mask().seg(nock[0], nock[1], head[0], head[1], 1), 'paper', { lv: 4, cast: false });
+          cv.dot(head[0], head[1], 'blade', 4); cv.dot(nock[0], nock[1], 'red', 3);
+        }
+        cv.commit(cv.mask().path([at(9.4, 2.6), at(8, 2.8), at(4.4, 0.6), h, at(-4.4, 0.6), at(-8, 2.8), at(-9.4, 2.6)], 1.5), 'belt', { hi: 'l', sh: 'br', cast: false });
+        return add(h, d, 2);
       }
     }
   };

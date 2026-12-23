@@ -6,12 +6,13 @@ const SE = createRequire(import.meta.url)('./skills/pixel-sprite-lab/engine/node
 const chars = JSON.parse(fs.readFileSync(new URL('./skills/pixel-sprite-lab/examples/rpg.json', import.meta.url), 'utf8'));
 const OLD = SE.Poses.POSES, sum = (a) => a.reduce((s, x) => s + x, 0), eventOf = (B, pose) => (pose === 'cast' ? B.release : B.hit);
 const WANT = {
-  warrior: { idle: 6, attack: 7, hurt: 4, run: 5, home: 6 },
+  warrior: { idle: 6, attack: 7, hurt: 4, run: 5, home: 6, cast: 7 },
   wizard: { idle: 6, attack: 7, cast: 7, hurt: 4, run: 5, home: 6 },
   archer: { idle: 6, attack: 7, cast: 7, hurt: 4 },
 };
 // a shot flies from its release point: moving it sideways would move the damage in time
-const RELEASE = { 'wizard cast': [7, 24], 'archer attack': [7, 25], 'archer cast': [7, 24] };
+const RELEASE = { 'warrior cast': [7, 24], 'wizard cast': [7, 24], 'archer attack': [7, 25], 'archer cast': [7, 24] };
+const HIT = { 'wizard attack': [6, 18] };  // the staff hits at the height it had before
 
 assert.deepEqual(Object.keys(SE.Poses.BATTLE), Object.keys(WANT));
 for (const [cls, want] of Object.entries(WANT)) {
@@ -39,7 +40,8 @@ for (const [cls, want] of Object.entries(WANT)) {
     assert.deepEqual([events.left.x + events.right.x, events.left.y], [31, events.right.y], `${cls} ${pose}: the event is mirrored`);
     const want = RELEASE[`${cls} ${pose}`];
     assert.equal(events.left.type, want ? 'release' : 'hit');
-    if (want) assert.deepEqual([events.left.x, events.left.y], want, `${cls} ${pose}: release point`);
+    const spot = want || HIT[`${cls} ${pose}`];
+    if (spot) assert.deepEqual([events.left.x, events.left.y], spot, `${cls} ${pose}: event point`);
   }
 }
 const W = (o) => () => SE.renderCharacter(chars.find((c) => c.id === 'farhan-warrior'), { battle: true, ...o });

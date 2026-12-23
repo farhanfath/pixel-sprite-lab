@@ -122,7 +122,7 @@
     this.p = new Int16Array(n).fill(-1);
     this.gs = new Uint8Array(n);
     this.mats = []; this.idx = {};
-    this.np = 0; this.noCast = {}; this.noRecv = {};
+    this.np = 0; this.noCast = {}; this.noRecv = {}; this.noLine = {};
     this.flip = false; this.ox = 0; this.oy = 0;
     this.skew = null;  // baris kanvas -> geser x (badan membungkuk, kepala miring); null = tegak
     this.oob = 0;
@@ -148,12 +148,13 @@
      o.lv: tingkat tetap; o.dl: geser tingkat (mis. -1 untuk lengan jauh);
      o.hi: 'top' | 'tl' | 'none'; o.sh: 'br' | 'b' | 'none'; o.deep: sudut kanan-bawah tingkat 1;
      o.behind: hanya isi piksel kosong; o.over: hanya di atas piksel terisi;
-     o.cast:false = tidak memberi bayangan AO; o.recv:false = tidak menerima AO */
+     o.cast:false = tidak memberi bayangan AO; o.recv:false = tidak menerima AO; o.line:false = tanpa garis luar */
   CP.commit = function (mk, mat, o) {
     o = o || {};
     var mi = this.mi(mat), pid = ++this.np, w = this.w, h = this.h, d = mk.d;
     if (o.cast === false) this.noCast[pid] = 1;
     if (o.recv === false) this.noRecv[pid] = 1;
+    if (o.line === false) this.noLine[pid] = 1;
     var hi = o.hi || 'top', sh = o.sh || 'br';
     function inM(x, y) { return x >= 0 && y >= 0 && x < w && y < h && d[y * w + x] === 1; }
     var n = 0;
@@ -276,7 +277,7 @@
         if (m[q] >= 0) continue;
         var best = -1, bp = -1;
         var nb = [yy > 0 ? q - w : -1, yy < h - 1 ? q + w : -1, xx > 0 ? q - 1 : -1, xx < w - 1 ? q + 1 : -1];
-        for (var t = 0; t < 4; t++) { var j = nb[t]; if (j >= 0 && m[j] >= 0 && p[j] > bp) { bp = p[j]; best = j; } }
+        for (var t = 0; t < 4; t++) { var j = nb[t]; if (j >= 0 && m[j] >= 0 && p[j] > bp && !this.noLine[p[j]]) { bp = p[j]; best = j; } }
         if (best >= 0) {
           var oc = this.mats[m[best]].ramp[0];
           out[q * 4] = oc[0]; out[q * 4 + 1] = oc[1]; out[q * 4 + 2] = oc[2]; out[q * 4 + 3] = 255;

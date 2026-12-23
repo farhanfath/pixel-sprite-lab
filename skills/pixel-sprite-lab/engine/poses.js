@@ -484,6 +484,15 @@
     { body: 2, hip: 1, lean: -1, feet: [-4, 3] }
   ];
   var CAST_MS = [90, 130, 100, 100, 120, 130, 130], CAST_HIT = 3;
+  // Warrior: seruan perang (Teriakan Perang, buff diri): pedang ditarik rendah, lalu diacungkan sambil berteriak
+  WB.cast = { frames: CAST_MS, loop: false, release: CAST_HIT, rigs: [
+    { body: 3, hip: 2, lean: -2, feet: [-3, 3], hand: [-2, 6.6], far: [0, 7.4], blade: [-0.94, 0.34], brow: -1 },
+    { body: 6, hip: 4, shift: 1, lean: -3, head: [0, 1], feet: [-4, 5], hand: [1, 7], far: [-4.6, 5], blade: [-0.6, 0.8], brow: -1 },
+    { body: 5, hip: 3, shift: 2, lean: -1, feet: [-4, 5], hand: [-6.4, 3.2], far: [3, 6], blade: [-0.86, -0.5], brow: -1, mouth: 'open' },
+    { body: 2, hip: 2, shift: 3, lean: 1, head: [0, 0], feet: [-4, 6], hand: [-13, -3], bend: [-8, 3.6], far: [6.6, 4], blade: [-0.1, -0.99], release: [7, 24], brow: -1, mouth: 'wide' },
+    { body: 3, hip: 2, shift: 3, lean: 1, head: [0, 0], feet: [-4, 6], hand: [-13, -2.6], bend: [-8, 3.6], far: [6.6, 4.4], blade: [-0.16, -0.98], brow: -1, mouth: 'wide' },
+    { body: 3, hip: 2, shift: 1, lean: 0, feet: [-4, 5], hand: [-8, 3], far: [3, 7], blade: [-0.5, -0.86], brow: -1 },
+    { body: 2, hip: 1, lean: -1, feet: [-3, 4], hand: [-5, 5], far: [2, 7.4], blade: [-0.76, -0.65] }] };
   BATTLE.wizard = {
     idle: { frames: WB.idle.frames, loop: true, rigs: over(WB.idle.rigs, [
       { hand: [-5.4, 6], blade: [-0.34, -0.94] }, { hand: [-5.4, 6], blade: [-0.34, -0.94] }, { hand: [-5.4, 6], blade: [-0.3, -0.95] },
@@ -492,7 +501,7 @@
       { hand: [3.6, -2], blade: [0.3, -0.95] },
       { hand: [3.4, -5], blade: [0.42, -0.91] },
       { hand: [-3, -1], blade: [-0.42, -0.91], far: [-4, 2], smearMat: 'gem', smear: [[24, 3], [15, 2], [8, 4], [4, 9], [2, 15], [4, 16], [6, 11], [10, 7], [16, 5]] },
-      { hand: [1.6, 5.4], blade: [-0.85, 0.5], far: [-4.6, 7] },
+      { hand: [1.6, 5.4], blade: [-0.85, 0.5], far: [-4.6, 7], hit: [6, 18] },
       { hand: [2, 5], blade: [-0.72, 0.69], far: [-3, 8] },
       { hand: [2, 6], blade: [-0.9, -0.44], far: [-4, 6] },
       { hand: [-2.6, 6], blade: [-0.6, -0.8] }]) },
@@ -514,29 +523,31 @@
       { hand: [4.4, 4.4], blade: [0.7, -0.7] }, { hand: [4.6, 5], blade: [0.75, -0.66] }, { hand: [-4, 6], blade: [-0.45, -0.89] }]) }
   };
 
-  // Archer: busur di tangan jauh (far), tangan dekat (hand) menarik tali; cast = panah ke langit. Tidak lari di battle.
+  // Archer: busur di tangan jauh (far), tangan dekat (hand) menarik tali; badan mundur (shift) supaya ada celah antara busur dan badan.
+  // cast = panah miring ke langit. Tidak lari di battle.
+  function back(rigs, dx) { return rigs.map(function (r) { return Object.assign({}, r, { shift: (r.shift || 0) + dx, feet: [r.feet[0] + dx, r.feet[1] + dx] }); }); }
   BATTLE.archer = {
-    idle: { frames: WB.idle.frames, loop: true, swap: true, rigs: over(WB.idle.rigs, [
-      { far: [-8, 4], hand: [-1.8, 6.6], blade: [-0.98, 0.18] }, { far: [-8, 4.2], hand: [-1.8, 6.8], blade: [-0.98, 0.18] }, { far: [-8, 4.2], hand: [-1.8, 6.8], blade: [-0.99, 0.12] },
-      { far: [-8.2, 3.6], hand: [-2, 6.4], blade: [-1, 0.04] }, { far: [-8.2, 3.4], hand: [-2, 6.2], blade: [-1, 0.04] }, { far: [-8, 3.6], hand: [-1.8, 6.4], blade: [-0.99, 0.12] }]) },
+    idle: { frames: WB.idle.frames, loop: true, swap: true, rigs: over(back(WB.idle.rigs, 3), [
+      { far: [-13.6, 4.4], hand: [0.6, 7.6], blade: [-1, 0.06] }, { far: [-13.6, 4.8], hand: [0.6, 7.8], blade: [-1, 0.06] }, { far: [-13.6, 5], hand: [0.6, 7.8], blade: [-1, 0.06] },
+      { far: [-13.6, 4.6], hand: [0.4, 7.6], blade: [-1, 0] }, { far: [-13.6, 4], hand: [0.4, 7.4], blade: [-1, 0] }, { far: [-13.6, 3.8], hand: [0.6, 7.4], blade: [-1, 0.06] }]) },
     attack: { frames: [60, 60, 80, 90, 180, 110, 110], loop: false, hit: 3, swap: true, rigs: [
-      { body: 2, hip: 2, lean: -1, feet: [-4, 4], far: [-7, 3], hand: [-3, 4], blade: [-0.96, 0.28], draw: { pull: 0, arrow: 1 }, brow: -1 },
-      { body: 2, hip: 2, lean: 0, head: [1, 0], feet: [-5, 4], far: [-7.8, 0.4], hand: [-1.6, 1.2], bend: [3.6, 2.6], blade: [-1, 0], draw: { pull: 0.8, arrow: 1 }, brow: -1 },
-      { body: 3, hip: 3, shift: 1, lean: 2, head: [0, 0], feet: [-6, 6], far: [-9.6, -1.4], hand: [-1.4, -1], bend: [4.4, -0.6], blade: [-1, 0], draw: { pull: 1.6, arrow: 1 }, brow: -1 },
-      { body: 3, hip: 3, shift: 1, lean: 2, head: [1, 0], feet: [-6, 6], far: [-9.1, -1.5], hand: [6.4, -2.6], bend: [3.6, -2.6], blade: [-1, 0], brow: -1, mouth: 'open' },
-      { body: 3, hip: 3, shift: 1, lean: 0, head: [2, 0], feet: [-5, 5], far: [-7.4, -0.4], hand: [6, 3], bend: [4.4, 0.6], blade: [-1, 0], brow: -1 },
-      { body: 3, hip: 2, lean: -1, feet: [-4, 4], far: [-7.8, 2.6], hand: [2, 7], blade: [-0.98, 0.2] },
-      { body: 2, hip: 1, lean: -1, feet: [-3, 3], far: [-7.8, 3.8], hand: [-0.6, 7], blade: [-0.98, 0.18] }] },
+      { body: 2, hip: 2, shift: 3, lean: -1, feet: [-1, 7], far: [-13.4, 3], hand: [-7.6, 3.4], blade: [-1, 0], draw: { arrow: 1 }, brow: -1 },
+      { body: 2, hip: 2, shift: 3, lean: 0, feet: [-2, 7], far: [-14.4, 1.4], hand: [-6.8, 1.8], blade: [-1, 0], draw: { pull: 2.6, arrow: 1 }, brow: -1 },
+      { body: 3, hip: 3, shift: 4, lean: 1, head: [-1, 0], feet: [-3, 9], far: [-16, 0.4], hand: [-5.4, 0.8], bend: [3.4, 1.6], blade: [-1, 0], draw: { pull: 5.4, arrow: 1 }, brow: -1 },
+      { body: 3, hip: 3, shift: 4, lean: 1, head: [-1, 0], feet: [-3, 9], far: [-16, 0.4], hand: [6.4, 0.6], bend: [4, 2.4], blade: [-1, 0], release: [7, 25], brow: -1, mouth: 'open' },
+      { body: 3, hip: 3, shift: 3, lean: 1, feet: [-2, 8], far: [-15, 1.4], hand: [6, 4], bend: [4.4, 1.6], blade: [-1, 0], brow: -1 },
+      { body: 3, hip: 2, shift: 3, lean: -1, feet: [-1, 7], far: [-13.4, 3], hand: [2.6, 7.4], blade: [-1, 0] },
+      { body: 2, hip: 1, shift: 3, lean: -1, feet: [0, 6], far: [-13.6, 4], hand: [1, 7.6], blade: [-1, 0.06] }] },
     cast: { frames: CAST_MS, loop: false, release: CAST_HIT, swap: true, rigs: [
-      { body: 3, hip: 2, lean: -1, feet: [-4, 4], far: [-7, 3], hand: [-3, 4], blade: [-0.96, 0.28], draw: { pull: 0, arrow: 1 }, brow: -1 },
-      { body: 4, hip: 3, shift: 1, lean: 1, head: [0, 0], tilt: 1, feet: [-5, 5], far: [-7.4, -3.4], hand: [-1.4, -1], bend: [4, 2], blade: [-0.8, -0.6], draw: { pull: 0.8, arrow: 1 }, brow: -1 },
-      { body: 5, hip: 4, shift: 1, lean: 3, head: [0, 0], tilt: 2, feet: [-5, 6], far: [-7.6, -4.4], hand: [-1, 0], bend: [4.2, 1.8], blade: [-0.76, -0.65], draw: { pull: 1.6, arrow: 1 }, brow: -1 },
-      { body: 4, hip: 4, shift: 1, lean: 2, head: [0, 0], tilt: 2, feet: [-5, 6], far: [-7.4, -4.6], hand: [5.6, 2], bend: [4, -1.6], blade: [-0.76, -0.65], release: [7, 24], brow: -1, mouth: 'open' },
-      { body: 4, hip: 3, shift: 1, lean: 1, head: [0, 0], tilt: 1, feet: [-5, 5], far: [-7.4, -4], hand: [5.4, 5], blade: [-0.8, -0.6], brow: -1 },
-      { body: 3, hip: 2, lean: 0, feet: [-4, 4], far: [-7.4, 1], hand: [2, 7], blade: [-1, 0] },
-      { body: 2, hip: 1, lean: -1, feet: [-3, 3], far: [-7.8, 3.8], hand: [-0.6, 7], blade: [-0.98, 0.18] }] },
-    hurt: { frames: WB.hurt.frames, loop: false, swap: true, rigs: over(WB.hurt.rigs, [
-      { far: [-7.4, 3], hand: [-3, 6], blade: [-0.94, -0.34] }, { far: [-5.4, 6], hand: [1.6, 6.6], blade: [-0.8, 0.6] }, { far: [-6, 5.6], hand: [1.4, 6.8], blade: [-0.86, 0.5] }, { far: [-7.2, 5], hand: [-0.6, 7.2], blade: [-0.94, 0.34] }]) }
+      { body: 3, hip: 2, shift: 3, lean: -1, feet: [-1, 7], far: [-13.4, 1], hand: [-7.6, 1.6], blade: [-1, 0], draw: { arrow: 1 }, brow: -1 },
+      { body: 5, hip: 4, shift: 3, lean: 1, tilt: 1, feet: [-2, 8], far: [-15, -9], hand: [-10.4, -4.6], blade: [-0.88, -0.48], draw: { pull: 1, arrow: 1 }, brow: -1 },
+      { body: 6, hip: 5, shift: 3, lean: 1, tilt: 2, feet: [-2, 9], far: [-14.6, -13], hand: [-10, -7.6], blade: [-0.8, -0.6], draw: { pull: 2, arrow: 1 }, brow: -1 },
+      { body: 6, hip: 5, shift: 3, lean: 1, tilt: 2, feet: [-2, 9], far: [-14.6, -13], hand: [5.4, 2], bend: [4, 4], blade: [-0.8, -0.6], release: [7, 24], brow: -1, mouth: 'open' },
+      { body: 5, hip: 4, shift: 3, lean: 1, tilt: 1, feet: [-2, 8], far: [-15, -10.4], hand: [5.4, 5], blade: [-0.84, -0.54], brow: -1 },
+      { body: 3, hip: 2, shift: 3, lean: 0, feet: [-1, 7], far: [-14.4, 0.4], hand: [2.6, 7.4], blade: [-1, 0] },
+      { body: 2, hip: 1, shift: 3, lean: -1, feet: [0, 6], far: [-13.6, 4], hand: [1, 7.6], blade: [-1, 0.06] }] },
+    hurt: { frames: WB.hurt.frames, loop: false, swap: true, rigs: over(back(WB.hurt.rigs, 2), [
+      { far: [-12, 3], hand: [-1.6, 6.4], blade: [-0.98, -0.2] }, { far: [-10.4, 3.6], hand: [1.6, 6.6], blade: [-0.97, 0.24] }, { far: [-11, 4], hand: [1.4, 6.8], blade: [-0.98, 0.18] }, { far: [-12.4, 4.4], hand: [0.4, 7.4], blade: [-0.99, 0.1] }]) }
   };
   function battle(cls, pose, M, side) {
     var C = Object.prototype.hasOwnProperty.call(BATTLE, cls) ? BATTLE[cls] : null;
@@ -553,7 +564,7 @@
   function battleRig(M, B, dir, f) {
     var q = B.rigs[f % B.frames.length], r = base(), right = dir === 'right', near = right ? 'R' : 'L', far = right ? 'L' : 'R';
     r.body = q.body; r.hipDy = q.hip; r.shift = q.shift || 0; r.lean = q.lean; r.head = q.head || [0, 0]; r.tilt = q.tilt || 0;
-    r.eyes = q.eyes || 'open'; r.mouth = q.mouth || 'closed'; r.brow = q.brow || 0; r.blade = q.blade; r.draw = Object.assign({ span: B.swap ? 1.2 : 0 }, q.draw); r.release = q.release; r.smear = q.smear; r.smearMat = q.smearMat || 'blade';
+    r.eyes = q.eyes || 'open'; r.mouth = q.mouth || 'closed'; r.brow = q.brow || 0; r.blade = q.blade; r.draw = Object.assign({ big: B.swap }, q.draw); r.release = q.release; r.hit = q.hit; r.smear = q.smear; r.smearMat = q.smearMat || 'blade';
     // kaki digambar bergeser bersama pinggul (shift), jadi tapaknya dikurangi shift supaya tetap menapak
     var hip = [M.legSideX, M.hipY + 2 + q.hip];
     function leg(who, z, x) {
@@ -565,7 +576,7 @@
     var s = [M.cx + r.shift + r.lean, M.shoulderY + r.body];
     function arm(who, z, from, h, dl, bend) { var w = [s[0] + h[0], s[1] + h[1]]; r.arms.push({ who: who, z: z, dl: dl, pts: [from, bend ? [s[0] + bend[0], s[1] + bend[1]] : joint(from, w, M.upper, M.fore, 1), w] }); }
     arm(far, B.swap ? 'front' : 'back', [s[0] + 1, s[1]], q.far, B.swap ? 0 : -1); arm(near, q.over ? 'over' : 'front', s, q.hand, 0, q.bend);
-    r.hold = r.arms[B.swap ? 0 : 1];  // swap: senjata di tangan jauh r.fwd = -1;
+    r.hold = r.arms[B.swap ? 0 : 1];  // swap: senjata di tangan jauh
     return r;
   }
 

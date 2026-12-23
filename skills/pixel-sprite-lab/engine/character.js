@@ -148,7 +148,7 @@
       events.push(e);
     }
     if (rig.release) ev('release', rig.release);
-    if (pose === 'attack' && frame === PD.hit) {
+    else if (pose === 'attack' && frame === PD.hit) {
       var hand = SE.Body.handPos(rig.hold);
       if (W && W.grip === 'shoot') ev('release', tip || hand);
       else {
@@ -156,6 +156,7 @@
         var el = rig.hold.pts[rig.hold.pts.length - 2], fd = [hand[0] - el[0], hand[1] - el[1]], fl = Math.hypot(fd[0], fd[1]) || 1;
         var end = tip || [hand[0] + fd[0] / fl * 1.5, hand[1] + fd[1] / fl * 1.5], k = W ? 0.75 : 1;
         var hp = [hand[0] + (end[0] - hand[0]) * k, hand[1] + (end[1] - hand[1]) * k];
+        if (rig.hit) hp = rig.hit;
         ev('hit', hp, [Math.min(hand[0], end[0]) - 2, Math.min(hand[1], end[1]) - 2, Math.max(hand[0], end[0]) + 3, Math.max(hand[1], end[1]) + 3]);
       }
     }
