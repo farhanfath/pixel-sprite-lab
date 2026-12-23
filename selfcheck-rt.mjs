@@ -24,7 +24,7 @@ const px = [];
 for (const [view, back] of [['side', 0], ['down', -1], ['up', 1]]) for (const leg of [0, 1]) {
   const { ms, rigs } = RT.WARRIOR[view].run, at = rigs.map((q) => { const f = q.feet[leg]; return !f.length ? f : f[1] || back === 0 ? null : f[2]; });
   let n = 0; at.forEach((y, i) => { const z = at[i + 1]; if (y == null || z == null) return; const d = back ? (z - y) * back : z - y; assert(Math.abs(d / ms[i] * 1000 - 95) < 1, `${view} kaki ${leg} frame ${i}: ${d} px`); px.push(d); n++; });
-  assert.equal(n, back ? 2 : 3, `${view} kaki ${leg}: frame menapak`);
+  assert.equal(n, back ? 1 : 3, `${view} kaki ${leg}: frame menapak`);
 }
 assert.equal(new Set(px).size, 1);
 // irama (referensi Han): satu putaran 560-640 ms, langkah 30 px, ada frame melayang dengan kaki terbuka lebar
@@ -34,11 +34,14 @@ assert.equal(new Set(px).size, 1);
 for (const view of ['down', 'up']) {
   const { ms, rigs } = RT.WARRIOR[view].run, body = rigs.map((q) => q.body + (q.head ? q.head[1] : 0));
   assert(Math.max(...body) - Math.min(...body) <= 2, `${view}: badan naik turun`);
+  // panjang kaki di layar (dari pinggang ke sepatu, terhadap berdiri lurus): tidak pernah lebih panjang daripada saat diam, selisih antar frame paling banyak 4 px
+  const long = (q) => q.feet.map((f) => (f.length ? f[2] - f[1] : 0) - q.body), all = rigs.flatMap(long);
+  assert(Math.max(...all) <= Math.max(...RT.WARRIOR[view].idle.rigs.flatMap(long)) && Math.max(...all) - Math.min(...all) <= 4, `${view}: panjang kaki ${Math.min(...all)}..${Math.max(...all)}`);
   ms.forEach((_, frame) => {
     const r = SE.renderCharacter(P, { rt: true, pose: 'run', dir: view, frame }), shoe = [[41, 47], [48, 54]].map(([a, b]) => { let n = 0, low = 0; for (let y = 61; y < 76; y++) for (let x = a; x <= b; x++) { const k = (y * r.w + x) * 4; if (r.data[k + 3] === 255 && Math.min(r.data[k], r.data[k + 1], r.data[k + 2]) > 195) { n++; low = y; } } return { n, low }; });
     shoe.forEach((q, i) => assert(q.n >= 8, `${view} ${frame}: sepatu ${i} hanya ${q.n} piksel`));
     const down = rigs[frame].feet.findIndex((f) => !f[1]), low = view === 'up' ? 1 - down : down;
-    if (down >= 0 && rigs[frame].feet[down][2] > 0) assert(shoe[low].low > shoe[1 - low].low, `${view} ${frame}: kaki tumpuan harus lebih rendah`);
+    if (down >= 0 && rigs[frame].feet[down][2] >= 0) assert(shoe[low].low > shoe[1 - low].low, `${view} ${frame}: kaki tumpuan harus lebih rendah`);
   });
 }
 // sapuan: tepi luar di jangkauan (1 px), tidak pernah lewat, ujungnya di batas busur saat kena, frame terakhir kosong

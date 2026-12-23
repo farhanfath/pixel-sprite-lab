@@ -31,15 +31,15 @@
   };
   function turn(from, coil, end) { return coil.concat([1, 2, 3, 4].map(function (k) { var v = ORDER[(ORDER.indexOf(from) + k) % 4]; return Object.assign({ view: v }, SPIN[v]); }), end); }
 
-  // jalan: 12 frame x 53 ms = 636 ms satu putaran, 30 px tiap langkah (95 px/detik). Tiap kaki menapak rata 5 px per frame, lalu dua frame
-  // melayang dengan kaki terbuka lebar. Lintasan satu kaki ditulis sekali; kaki lain sama, enam frame kemudian. Lengan berlawanan dengan kaki.
+  // jalan: 12 frame x 53 ms = 636 ms satu putaran, 30 px tiap langkah (95 px/detik). Tiap kaki menapak rata 5 px per frame. Samping: 4 frame menapak,
+  // 2 melayang dengan kaki terbuka lebar. Bawah/atas: 2 menapak, 4 melayang, karena mundurnya terlihat sebagai panjang kaki di layar. Lintasan satu kaki ditulis sekali; kaki lain sama, enam frame kemudian. Lengan berlawanan dengan kaki.
   // side: x atau [x, angkat], minus = depan. down: [angkat, turun di layar] (kedalaman); up memakai lintasan yang dibalik.
   var STRIDE_MS = [53, 53, 53, 53, 53, 53, 53, 53, 53, 53, 53, 53], STRIDE = {
     side: [-8, -3, 2, 7, [11, 3], [13, 6], [13, 8], [9, 9], [3, 8], [-3, 7], [-8, 6], [-11, 3]],
-    down: [[0, 4], [0, -1], [0, -6], [1, -5], [2, -3], [2, -2], [2, -1], [4, 0], [5, 1], [4, 1], [3, 2], [2, 3]],
-    up: [[0, -6], [0, -1], [0, 4], [1, 4], [3, 4], [4, 4], [5, 3], [5, 1], [4, 0], [3, -1], [2, -3], [1, -5]],
-    body: { side: [2, 3, 3, 1, 0, 0], down: [2, 2, 1, 1, 0, 0], up: [1, 2, 2, 1, 0, 0] },
-    hip: { side: [1, 1, 1, 0, 0, 0], down: [2, 1, 0, 0, 0, 1], up: [0, 1, 2, 2, 0, 0] }  // pinggul turun saat kaki terjulur, supaya kaki tidak memanjang
+    down: [[0, 0], [0, -5], [2, -3], [3, -1], [4, 0], [4, 0], [4, 1], [4, 1], [4, 1], [3, 1], [2, 0], [1, 0]],
+    up: [[0, -5], [0, 0], [1, 0], [2, 0], [3, 1], [4, 1], [4, 1], [4, 1], [4, 0], [4, 0], [3, -1], [1, -3]],
+    body: { side: [2, 3, 3, 1, 0, 0], down: [2, 1, 1, 0, 0, 1], up: [1, 2, 1, 0, 0, 1] },
+    hip: { side: [1, 1, 1, 0, 0, 0], down: [1, 0, 0, 0, 0, 0], up: [0, 1, 0, 0, 0, 0] }
   };
   function stride(view) {
     var out = [], path = STRIDE[view], B = STRIDE.body[view], body = function (k) { return B[(k + 12) % 6]; };
