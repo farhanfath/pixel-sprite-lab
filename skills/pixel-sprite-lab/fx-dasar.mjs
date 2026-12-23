@@ -1,5 +1,5 @@
 // Pixel Sprite Lab: fx-dasar.mjs (Node only). New art for the four basic ELYVANE skills (fireball, icespike, thunder, poisonrain),
-// not wired into the registry, the exporter or any preset yet.
+// exported by export-sheet.mjs --fx-basic (manifest.fxBasic, 1.25); no preset and no other effect uses it.
 // Layers that move on their own (core, flames or crystals, particles, mist, ground), never one mirrored shape. Flames, mist
 // and liquid are a heat field cut by flowing noise into flat colour bands, so their outline is new on every frame. Only the
 // main mass has a dark edge; particles, glow and mist have none.
@@ -500,3 +500,48 @@ export const poisonrain = {
     return L;
   }
 };
+
+/* ---------- the sheets (export-sheet.mjs --fx-basic, manifest 1.25) ---------- */
+// every piece as one strip of frames: at = where its anchor goes, lead = the ground frame that is the first hit (the frames before
+// it lead up to it), loopFrom = play on from this frame until the ball lands. ground_party is the narrow one, for the skills foes cast.
+const HITS = { fireball: ['impact', [0]], icespike: ['impact', [0]], thunder: ['impact', [0]], poisonrain: ['tick', [0, 2, 4]] }, WINDUP = 320 * FPS / 1000, MARK = 26;
+const run = (n, fn) => Array.from({ length: n }, (_, f) => fn(f));
+export const PIECES = {
+  fireball: () => ({ cast: { at: 'hand', art: run(7, (f) => fireball.cast(f, f / WINDUP)) }, fly: { at: 'projectile', loopFrom: fireball.GROW, art: run(fireball.GROW + fireball.LOOP, fireball.fly) },
+    ground: { at: 'target', lead: MARK, art: run(MARK, (f) => fireball.mark(f, (f / MARK) ** 1.3)).concat(run(fireball.HITS, fireball.hit)) } })
+};
+for (const [id, fx, party] of [['icespike', icespike], ['thunder', thunder, true], ['poisonrain', poisonrain, true]]) {
+  const ground = (s) => ({ at: 'target', lead: fx.LEAD, art: run(fx.LEAD + fx.HITS, (f) => fx.at(f - fx.LEAD, s)) });
+  PIECES[id] = () => ({ cast: { at: 'hand', art: run(7, (f) => fx.cast(f, f / WINDUP)) }, ground: ground(1), ...(party && { ground_party: ground(NARROW) }) });
+}
+// one layer of a piece, every frame cut to the same box (the box of all its pixels) -> { image, block }, null when it is empty
+function strip(arts, foot, events, sheet) {
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (const { d } of arts) for (let p = 0; p < W * H; p++) if (d[p * 4 + 3]) { const x = p % W, y = (p - x) / W; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  if (x1 < 0) return null;
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, cols = Math.min(arts.length, Math.floor(2048 / w)), sheetW = cols * w, sheetH = Math.ceil(arts.length / cols) * h, data = new Uint8ClampedArray(sheetW * sheetH * 4), anchor = { x: OX - x0, y: OY - y0 + foot };
+  const frames = arts.map(({ d }, i) => {
+    const x = i % cols * w, y = Math.floor(i / cols) * h;
+    for (let j = 0; j < h; j++) data.set(d.subarray(((y0 + j) * W + x0) * 4, ((y0 + j) * W + x0 + w) * 4), ((y + j) * sheetW + x) * 4);
+    return { x, y, w, h, duration: 1000 / FPS, ...(events[i] && { events: [{ type: events[i], ...anchor }] }) };
+  });
+  return { image: { w: sheetW, h: sheetH, data }, block: { sheet, sheetW, sheetH, frameW: w, frameH: h, anchor, frames } };
+}
+let built = null;
+// -> { files: { rel: { w, h, data } }, block: manifest.fxBasic }; the art never changes, so it is drawn once
+export function buildFxBasic() {
+  if (built) return built;
+  const files = {}, skills = {};
+  for (const id in PIECES) {
+    skills[id] = {};
+    for (const [name, { art, at, ...rest }] of Object.entries(PIECES[id]())) {
+      const [type, hits] = HITS[id], ev = 'lead' in rest ? Object.fromEntries(hits.map((h) => [rest.lead + h, type])) : {}, P = skills[id][name] = { at, count: art.length, ...rest };
+      for (const l of ['back', 'front']) {
+        // drawn one pixel above the feet's row; events only on the front layer
+        const rel = `fx-basic/${id}-${name}-${l}.png`, s = strip(art.map((L) => L[l]), at === 'target' ? 1 : 0, l === 'front' ? ev : {}, rel);
+        if (s) { files[rel] = s.image; P[l] = s.block; }
+      }
+    }
+  }
+  return (built = { files, block: { fps: FPS, skills } });
+}
