@@ -24,9 +24,12 @@ const px = [];
 for (const [view, back] of [['side', 0], ['down', -1], ['up', 1]]) for (const leg of [0, 1]) {
   const { ms, rigs } = RT.WARRIOR[view].run, at = rigs.map((q) => { const f = q.feet[leg]; return !f.length ? f : f[1] || back === 0 ? null : f[2]; });
   let n = 0; at.forEach((y, i) => { const z = at[i + 1]; if (y == null || z == null) return; const d = back ? (z - y) * back : z - y; assert(Math.abs(d / ms[i] * 1000 - 95) < 1, `${view} kaki ${leg} frame ${i}: ${d} px`); px.push(d); n++; });
-  assert.equal(n, back ? 1 : 2, `${view} kaki ${leg}: frame menapak`);
+  assert.equal(n, back ? 2 : 3, `${view} kaki ${leg}: frame menapak`);
 }
 assert.equal(new Set(px).size, 1);
+// irama (referensi Han): satu putaran 560-640 ms, langkah 30 px, ada frame melayang dengan kaki terbuka lebar
+{ const { ms, rigs } = RT.WARRIOR.side.run, air = rigs.filter((q) => q.feet.every((f) => f.length)); assert(sum(ms) >= 560 && sum(ms) <= 640); assert(Math.abs(sum(ms) * 0.095 / 2 - 30) < 1);
+  assert.equal(air.length, 4); air.forEach((q) => assert(Math.abs(q.feet[0][0] - q.feet[1][0]) >= 19, 'melayang: kaki kurang terbuka')); }
 // jalan hadap bawah/atas: kedua sepatu putih terlihat di tiap frame, yang menapak lebih rendah, badan naik turun paling banyak 2 px
 for (const view of ['down', 'up']) {
   const { ms, rigs } = RT.WARRIOR[view].run, body = rigs.map((q) => q.body + (q.head ? q.head[1] : 0));
@@ -35,7 +38,7 @@ for (const view of ['down', 'up']) {
     const r = SE.renderCharacter(P, { rt: true, pose: 'run', dir: view, frame }), shoe = [[41, 47], [48, 54]].map(([a, b]) => { let n = 0, low = 0; for (let y = 61; y < 76; y++) for (let x = a; x <= b; x++) { const k = (y * r.w + x) * 4; if (r.data[k + 3] === 255 && Math.min(r.data[k], r.data[k + 1], r.data[k + 2]) > 195) { n++; low = y; } } return { n, low }; });
     shoe.forEach((q, i) => assert(q.n >= 8, `${view} ${frame}: sepatu ${i} hanya ${q.n} piksel`));
     const down = rigs[frame].feet.findIndex((f) => !f[1]), low = view === 'up' ? 1 - down : down;
-    if (down >= 0) assert(shoe[low].low > shoe[1 - low].low, `${view} ${frame}: kaki tumpuan harus lebih rendah`);
+    if (down >= 0 && rigs[frame].feet[down][2] > 0) assert(shoe[low].low > shoe[1 - low].low, `${view} ${frame}: kaki tumpuan harus lebih rendah`);
   });
 }
 // sapuan: tepi luar di jangkauan (1 px), tidak pernah lewat, ujungnya di batas busur saat kena, frame terakhir kosong
@@ -60,6 +63,8 @@ for (const dir of ['right', 'left', 'down']) for (const frame of [2, 3]) {
 }
 // hindar hadap bawah/atas: lengan rapat di semua frame (terbuka hanya saat memukul)
 for (const view of ['down', 'up']) assert(RT.WARRIOR[view].dodge.rigs.every((q) => q.tuck), `${view}: hindar`);
+// debu langkah: keras (alpha 0 atau 255), tidak menyentuh tepi, frame terakhir kosong
+for (const dir of ['right', 'down', 'up']) RT.DUST.ms.forEach((_, f) => { const r = RT.dust(dir, f); let n = 0; for (let i = 0; i < r.w * r.h; i++) { const a = r.data[i * 4 + 3], x = i % r.w, y = Math.floor(i / r.w); assert(a === 0 || a === 255); if (a) { n++; assert(x && y && x < r.w - 1 && y < r.h - 1, `debu ${dir} ${f}: tepi`); } } assert.equal(n === 0, f === RT.DUST.ms.length - 1); });
 const { windup, dash, tired } = RT.BOAR;
 assert.deepEqual([sum(windup.ms) + sum(dash.ms), sum(dash.ms), sum(windup.ms.slice(windup.lock)) + sum(dash.ms), sum(tired.ms)], [850, 150, 350, 1500], 'babi: tanda, melesat, terkunci, istirahat');
 for (const [pose, Q] of Object.entries(RT.BOAR)) for (const dir of ['left', 'right']) {

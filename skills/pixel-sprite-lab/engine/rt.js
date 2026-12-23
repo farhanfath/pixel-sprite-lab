@@ -31,6 +31,31 @@
   };
   function turn(from, coil, end) { return coil.concat([1, 2, 3, 4].map(function (k) { var v = ORDER[(ORDER.indexOf(from) + k) % 4]; return Object.assign({ view: v }, SPIN[v]); }), end); }
 
+  // jalan: 12 frame x 53 ms = 636 ms satu putaran, 30 px tiap langkah (95 px/detik). Tiap kaki menapak rata 5 px per frame, lalu dua frame
+  // melayang dengan kaki terbuka lebar. Lintasan satu kaki ditulis sekali; kaki lain sama, enam frame kemudian. Lengan berlawanan dengan kaki.
+  // side: x atau [x, angkat], minus = depan. down: [angkat, turun di layar] (kedalaman); up memakai lintasan yang dibalik.
+  var STRIDE_MS = [53, 53, 53, 53, 53, 53, 53, 53, 53, 53, 53, 53], STRIDE = {
+    side: [-8, -3, 2, 7, [11, 3], [13, 6], [13, 8], [9, 9], [3, 8], [-3, 7], [-8, 6], [-11, 3]],
+    down: [[0, 4], [0, -1], [0, -6], [1, -5], [2, -3], [2, -2], [2, -1], [4, 0], [5, 1], [4, 1], [3, 2], [2, 3]],
+    up: [[0, -6], [0, -1], [0, 4], [1, 4], [3, 4], [4, 4], [5, 3], [5, 1], [4, 0], [3, -1], [2, -3], [1, -5]],
+    body: { side: [2, 3, 3, 1, 0, 0], down: [2, 2, 1, 1, 0, 0], up: [1, 2, 2, 1, 0, 0] },
+    hip: { side: [1, 1, 1, 0, 0, 0], down: [2, 1, 0, 0, 0, 1], up: [0, 1, 2, 2, 0, 0] }  // pinggul turun saat kaki terjulur, supaya kaki tidak memanjang
+  };
+  function stride(view) {
+    var out = [], path = STRIDE[view], B = STRIDE.body[view], body = function (k) { return B[(k + 12) % 6]; };
+    for (var k = 0; k < 12; k++) {
+      var c = Math.cos((k + 0.5) * Math.PI / 6), s = Math.sin((k + 0.5) * Math.PI / 6), a = path[k], b = path[(k + 6) % 12], y = body(k);
+      // rambut dan kain berada di tempat badan satu dan dua frame sebelumnya
+      var late = body(k - 1) - y, later = Math.max(-3, Math.min(3, body(k - 2) - y));
+      if (view === 'side') out.push({ body: y, hip: STRIDE.hip[view][k % 6], lean: k % 6 > 3 ? -6 : -5, feet: [a, b], hand: [0.4 + 5.4 * c, 5.4 - 2 * Math.abs(c)], far: [-5.6 * c, 5 - 2.4 * Math.abs(c)], blade: [0.94, 0.18 - 0.34 * c], hair: [k % 6 > 3 ? 2 : 1, Math.max(-1, Math.min(1, late))], tail: [4 + (k % 6 > 2 ? 1 : -1), later - 2] });
+      else {
+        var up = view === 'up', w = c > 0.3 ? 1 : c < -0.3 ? -1 : 0;
+        out.push({ tuck: true, body: y, hip: STRIDE.hip[view][k % 6], lean: w, head: [0, up ? 0 : 1], feet: [[-3.6].concat(a), [3.6].concat(b)], hand: [-1.2, up ? 5.9 + 2.5 * c : 4.9 + 2.7 * c], far: [!up && c > 0.6 ? -2.6 : up ? -0.3 : 0.3, up ? 5.9 - 2.5 * c : 4.9 - 2.7 * c], blade: [-0.5, 0.87], reach: 13, tw: -2 * w, hair: [Math.round(-1.2 * Math.cos((k - 1) * Math.PI / 6)), Math.max(-1, Math.min(1, late))], tail: [Math.round(-1.6 * Math.cos((k - 2) * Math.PI / 6)), later - 3] });
+      }
+    }
+    return out;
+  }
+
   var WARRIOR = {
     side: {
       idle: { ms: [160, 120, 160, 160, 120, 160], loop: true, rigs: [
@@ -40,16 +65,7 @@
         { body: 1, hip: 1, lean: -1, feet: [-4, 4], hand: [-4.8, 4.4], far: [2.8, 7.4], blade: [-0.74, -0.67] },
         { body: 2, hip: 1, lean: -1, head: [0, -1], feet: [-4, 4], hand: [-4.6, 4.8], far: [2.4, 7.2], blade: [-0.78, -0.62], eyes: 'blink' },
         { body: 3, hip: 2, lean: -1, head: [0, -1], feet: [-4, 4], hand: [-4.4, 5.4], far: [2, 7], blade: [-0.83, -0.56] }] },
-      // 95 px/detik: kaki tumpuan mundur 5 px tiap 53 ms (tiga frame menapak), jadi tidak meluncur di tanah. hair/tail = ayunan jambul dan ujung flanel (tertinggal dari badan)
-      run: { ms: [53, 53, 53, 53, 53, 53, 53, 53], loop: true, rigs: [
-        { body: 2, hip: 1, lean: -4, feet: [-7, [8, 5]], hand: [6, 4], far: [-6.6, 3], blade: [0.93, 0.36], hair: [1, 0], tail: [3, -2] },
-        { body: 3, hip: 2, lean: -4, feet: [-2, [5, 6]], hand: [5, 5.4], far: [-5, 4.6], blade: [0.88, 0.48], hair: [1, 1], tail: [2, 0] },
-        { body: 1, hip: 0, lean: -5, feet: [3, [-3, 5]], hand: [1.6, 7], far: [0, 7], blade: [0.84, 0.54], hair: [2, 0], tail: [3, 0] },
-        { body: 0, hip: 0, lean: -5, feet: [[8, 3], [-7, 5]], hand: [-1.6, 7], far: [4, 5.6], blade: [0.9, 0.44], hair: [2, -1], tail: [5, -2] },
-        { body: 2, hip: 1, lean: -4, feet: [[8, 5], -7], hand: [-3.6, 6.2], far: [6, 4], blade: [0.95, 0.3], hair: [1, 0], tail: [4, -3] },
-        { body: 3, hip: 2, lean: -4, feet: [[5, 6], -2], hand: [-2.6, 6.6], far: [5, 5], blade: [0.92, 0.4], hair: [1, 1], tail: [2, 0] },
-        { body: 1, hip: 0, lean: -5, feet: [[-3, 5], 3], hand: [1, 7], far: [0.6, 7], blade: [0.86, 0.5], hair: [2, 0], tail: [3, 0] },
-        { body: 0, hip: 0, lean: -5, feet: [[-7, 5], [8, 3]], hand: [4.6, 5.4], far: [-4, 5], blade: [0.92, 0.38], hair: [2, -1], tail: [5, -2] }] },
+      run: { ms: STRIDE_MS, loop: true, rigs: stride('side') },
       // tiga jenis: 1 sabetan mendatar rendah, 2 tebasan naik dengan badan meregang, 3 lompat lalu hantam ke tanah dengan dua tangan
       light1: { ms: [40, 40, 40, 40, 40, 60, 60], hit: 2, rigs: [
         { body: 6, hip: 5, shift: 2, lean: 2, head: [-2, 1], feet: [-6, 6], hand: [3, 1], far: [-6.4, 2], blade: [0.92, -0.38], brow: -1, wz: 'behind', reach: 17, tail: [-1, 0] },
@@ -123,16 +139,7 @@
         { tuck: true, body: 1, hip: 1, feet: [-4, 4], hand: [-1.2, 8.6], far: [0.2, 8.4], blade: [-0.46, 0.89], reach: 12 },
         { tuck: true, body: 2, hip: 1, head: [0, -1], feet: [-4, 4], hand: [-1.2, 8.4], far: [0.2, 8.2], blade: [-0.46, 0.89], reach: 12, eyes: 'blink' },
         { tuck: true, body: 3, hip: 2, head: [0, -1], feet: [-4, 4], hand: [-1.2, 8.2], far: [0.2, 8], blade: [-0.46, 0.89], reach: 12 }] },
-      // hadap bawah/atas: kaki tumpuan mundur 5 px dalam dua frame menapak; kedua sepatu selalu terlihat di bawah baju, kaki tidak memanjang
-      run: { ms: [53, 53, 53, 53, 53, 53, 53, 53], loop: true, rigs: [
-        { tuck: true, body: 1, hip: 1, lean: 1, feet: [[-3.6, 0, 2], [3.6, 2, -3]], hand: [-1.2, 6.6], far: [-3.1, 2.2], blade: [-0.5, 0.87], reach: 13, tw: -2, hair: [-1, 0], tail: [-1, -3] },
-        { tuck: true, body: 2, hip: 1, lean: 1, feet: [[-3.6, 0, -3], [3.6, 2, -3]], hand: [-1.2, 6.9], far: [-2.1, 3.8], blade: [-0.5, 0.87], reach: 13, tw: -2, hair: [-1, 1], tail: [-1, -2] },
-        { tuck: true, body: 1, hip: 0, lean: 0, feet: [[-3.6, 2, -3], [3.6, 2, 0]], hand: [-1.2, 7.6], far: [0.3, 7.6], blade: [-0.5, 0.87], reach: 13, tail: [0, -2] },
-        { tuck: true, body: 0, hip: 0, lean: -1, feet: [[-3.6, 2, -3], [3.6, 2, 2]], hand: [-1.2, 3.8], far: [0.3, 6.9], blade: [-0.5, 0.87], reach: 13, tw: 2, hair: [1, -1], tail: [1, -3] },
-        { tuck: true, body: 1, hip: 1, lean: -1, feet: [[-3.6, 2, -3], [3.6, 0, 2]], hand: [-1.2, 2.2], far: [0.3, 6.6], blade: [-0.5, 0.87], reach: 13, tw: 2, hair: [1, 0], tail: [1, -3] },
-        { tuck: true, body: 2, hip: 1, lean: -1, feet: [[-3.6, 2, -3], [3.6, 0, -3]], hand: [-1.2, 3.8], far: [0.3, 6.9], blade: [-0.5, 0.87], reach: 13, tw: 2, hair: [1, 1], tail: [1, -2] },
-        { tuck: true, body: 1, hip: 0, lean: 0, feet: [[-3.6, 2, 0], [3.6, 2, -3]], hand: [-1.2, 7.6], far: [0.3, 7.6], blade: [-0.5, 0.87], reach: 13, tail: [0, -2] },
-        { tuck: true, body: 0, hip: 0, lean: 1, feet: [[-3.6, 2, 2], [3.6, 2, -3]], hand: [-1.2, 6.9], far: [-2.1, 3.8], blade: [-0.5, 0.87], reach: 13, tw: -2, hair: [-1, -1], tail: [-1, -3] }] },
+      run: { ms: STRIDE_MS, loop: true, rigs: stride('down') },
       light1: { ms: [40, 40, 40, 40, 40, 60, 60], hit: 2, rigs: [
         { tuck: true, body: 6, hip: 5, shift: 2, lean: 3, head: [-1, 1], feet: [[-5, 1], 7], hand: [9, 4], far: [0.2, 6.6], blade: [0.7, 0.71], tw: 3, brow: -1, reach: 12, tail: [-1, 0] },
         { body: 7, hip: 5, shift: 1, lean: 2, head: [0, 1], feet: [[-6, 1, 2], 7], hand: [11, 4], far: [6, 3], blade: [0.95, 0.3], tw: 2, brow: -1, mouth: 'open', reach: 15, tail: [-1, -1] },
@@ -203,15 +210,7 @@
         { tuck: true, body: 1, hip: 1, feet: [-4, 4], hand: [-1.2, 8.6], far: [0.2, 8.4], blade: [-0.46, 0.89], reach: 12 },
         { tuck: true, body: 2, hip: 1, head: [0, -1], feet: [-4, 4], hand: [-1.2, 8.4], far: [0.2, 8.2], blade: [-0.46, 0.89], reach: 12 },
         { tuck: true, body: 3, hip: 2, head: [0, -1], feet: [-4, 4], hand: [-1.2, 8.2], far: [0.2, 8], blade: [-0.46, 0.89], reach: 12 }] },
-      run: { ms: [53, 53, 53, 53, 53, 53, 53, 53], loop: true, rigs: [
-        { tuck: true, body: 1, hip: 1, lean: 1, feet: [[-3.6, 0, -3], [3.6, 2, -3]], hand: [-1.2, 8.4], far: [-0.5, 3.4], blade: [-0.5, 0.87], reach: 13, tw: -2, hair: [-1, 0], tail: [-1, -3] },
-        { tuck: true, body: 2, hip: 1, lean: 1, feet: [[-3.6, 0, 2], [3.6, 2, -3]], hand: [-1.2, 7.9], far: [-0.3, 4.4], blade: [-0.5, 0.87], reach: 13, tw: -2, hair: [-1, 1], tail: [-1, -2] },
-        { tuck: true, body: 1, hip: 0, lean: 0, feet: [[-3.6, 2, 2], [3.6, 2, -3]], hand: [-1.2, 6.8], far: [0.3, 6.8], blade: [-0.5, 0.87], reach: 13, tail: [0, -2] },
-        { tuck: true, body: 0, hip: 0, lean: -1, feet: [[-3.6, 2, 0], [3.6, 2, -2]], hand: [-1.2, 4.4], far: [0.3, 7.9], blade: [-0.5, 0.87], reach: 13, tw: 2, hair: [1, -1], tail: [1, -3] },
-        { tuck: true, body: 1, hip: 1, lean: -1, feet: [[-3.6, 2, -3], [3.6, 0, -3]], hand: [-1.2, 3.4], far: [0.3, 8.4], blade: [-0.5, 0.87], reach: 13, tw: 2, hair: [1, 0], tail: [1, -3] },
-        { tuck: true, body: 2, hip: 1, lean: -1, feet: [[-3.6, 2, -3], [3.6, 0, 2]], hand: [-1.2, 4.4], far: [0.3, 7.9], blade: [-0.5, 0.87], reach: 13, tw: 2, hair: [1, 1], tail: [1, -2] },
-        { tuck: true, body: 1, hip: 0, lean: 0, feet: [[-3.6, 2, -3], [3.6, 2, 2]], hand: [-1.2, 6.8], far: [0.3, 6.8], blade: [-0.5, 0.87], reach: 13, tail: [0, -2] },
-        { tuck: true, body: 0, hip: 0, lean: 1, feet: [[-3.6, 2, -2], [3.6, 2, 0]], hand: [-1.2, 7.9], far: [-0.3, 4.4], blade: [-0.5, 0.87], reach: 13, tw: -2, hair: [-1, -1], tail: [-1, -3] }] },
+      run: { ms: STRIDE_MS, loop: true, rigs: stride('up') },
       light1: { ms: [40, 40, 40, 40, 40, 60, 60], hit: 2, rigs: [
         { tuck: true, body: 6, hip: 5, shift: 2, lean: 3, head: [-1, 1], feet: [-6, [6, 0, 2]], hand: [9, 4], far: [0.2, 6.6], blade: [0.7, 0.71], tw: 3, reach: 12, tail: [-1, 0] },
         { body: 7, hip: 5, shift: 1, lean: 2, head: [0, 1], feet: [[-6, 0, 2], [7, 1, -1]], hand: [14, -1], far: [6, 4], blade: [0.95, -0.3], tw: 2, reach: 17, tail: [-1, 1] },
@@ -538,5 +537,22 @@
     return { w: FW, h: FW, data: data, anchor: { x: FC, y: FC } };
   }
 
-  SE.RT = { tails: tails, M: M, WARRIOR: WARRIOR, BOAR: BOAR, FX: FX, frame: frame, settle: settle, boar: boar, slash: slash };
+  /* ---------- debu langkah: lembar efek sendiri, baris right/down/up, jangkar = titik kaki hero (format bagian 11); frame terakhir kosong ----------
+     Kepulan tertinggal di tanah (tidak ikut hero): mekar 2 frame, naik dan mundur, lalu pecah. Hadap kiri = cermin kanan. at = letak kepulan di belakang kaki
+     pertama di `steps`; game mencerminkan baris down dan up untuk kaki kedua. */
+  var DUST = { w: 48, h: 32, x: 24, y: 26, ms: [50, 50, 60, 70, 80, 60], steps: [0, 6], at: { right: [3, 0], down: [-9, 3], up: [5, -2] } };
+  function dust(dir, f) {
+    var w = DUST.w, h = DUST.h, data = new Uint8ClampedArray(w * h * 4), col = ['#a39a80', '#cfc7ac', '#f2ecd8'].map(SE.color.hex2rgb), t = f / 4, X = DUST.x + DUST.at[dir][0], Y = DUST.y + DUST.at[dir][1];
+    if (f < 5) [[-2, 0, 2.6], [-6, -1, 2.2], [1, -1, 1.7], [-4, -3, 1.9]].forEach(function (b, n) {
+      var r = b[2] * [0.75, 1.15, 1.1, 0.8, 0.45][f], go = 1 + 1.1 * t, u = b[0] * go, up = b[1] * (0.6 + t) - 2.2 * t * (1 + n % 2 * 0.6), cx = X, cy = Y + up - r * 0.7;
+      if (dir === 'right') cx += u; else { cx += [-3, 3, 0.5, -0.5][n] * (0.7 + 0.8 * t); cy += dir === 'down' ? -1 + u * 0.35 : 1 - u * 0.4; }
+      for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+        var dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy); if (d > r + 0.2 || f > 2 && hash(x + n * 9, y) < (f - 2) * 0.22) continue;
+        var i = (y * w + x) * 4, c = col[d > r - 0.7 && dy > 0 ? 0 : dx + dy < -r * 0.1 ? 2 : 1]; data[i] = c[0]; data[i + 1] = c[1]; data[i + 2] = c[2]; data[i + 3] = 255;
+      }
+    });
+    return { w: w, h: h, data: data, anchor: { x: DUST.x, y: DUST.y } };
+  }
+
+  SE.RT = { DUST: DUST, dust: dust, tails: tails, M: M, WARRIOR: WARRIOR, BOAR: BOAR, FX: FX, frame: frame, settle: settle, boar: boar, slash: slash };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
