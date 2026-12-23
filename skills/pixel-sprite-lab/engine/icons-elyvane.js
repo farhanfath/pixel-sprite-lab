@@ -281,8 +281,20 @@
     plus: px('g=yellow', '', '', '......gg......', '......gg......', '......gg......', '......gg......', '..gggggggggg..', '..gggggggggg..', '......gg......', '......gg......', '......gg......', '......gg......')
   };
 
+  // 1.25, by name only (--icons hud): the battle result and the map's HUD line
+  var HUD = {
+    koin: px('r=gold f=ember3 m=gold1 w=white4',
+      '.....rrrr.....', '...rrrrrrrr...', '..rrffffffrr..', '.rrffffffffrr.', '.rrwffmmfffrr.', 'rrfwfmmmmfffrr', 'rrfwmmmmmmffrr', 'rrffmmmmmmffrr',
+      'rrfffmmmmfffrr', '.rrfffmmfffrr.', '.rrffffffffrr.', '..rrffffffrr..', '...rrrrrrrr...', '.....rrrr.....'),
+    ramuan: px('k=cord g=ice l=red d=red1 w=white4',
+      '.....kkkk.....', '.....kkkk.....', '....gggggg....', '.....gwwg.....', '.....gllg.....', '....gllllg....', '...gllllllg...', '..glwllllllg..',
+      '..gwwllllldg..', '..glwllllldg..', '..gllllllddg..', '..gllllldddg..', '...gdddddddg..', '....gggggg....')
+  };
+  I.GROUPS.hud = HUD;
+
   var G = { weapon: WEAPON, armor: ARMOR, accessory: ACCESSORY, node: NODE };
   for (var k in G) I.GROUPS[k] = G[k];
   I.named = Object.keys(G);  // exported by name only: "--icons all" stays the 1.15 groups (I.groups)
+  I.named125 = ['hud'];  // apart from I.named, whose groups make an export 1.16
   I.UPGRADES = { keris_plus: 'keris', fireball_plus: 'fireball', heal_plus: 'heal', arrow_plus: 'arrow', racun_pekat: 'poisonrain' };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

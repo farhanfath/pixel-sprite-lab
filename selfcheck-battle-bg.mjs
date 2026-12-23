@@ -7,6 +7,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { decodePNG, sha1 } from './skills/pixel-sprite-lab/fx-sheets.mjs';
+import { is25 } from './selfcheck-p2.mjs';
 
 const PARTY = [[310, 146], [332, 168], [354, 190]];
 // the foe's feet: the middle one at x 148, the others beside it (foe_spot)
@@ -105,7 +107,7 @@ export function checkBattleBg(T) {
 // ---------- 1.24: the forest's backdrops (--battle-bg-hutan, manifest.battleBgs), the crit plate and EXP icon (--battle-ui) ----------
 export function validateBattleBgs(man, need, pngSize, SE) {
   const on = 'battleBgs' in man, ui = 'battleUi' in man, B = SE.BattleBgHutan, U = SE.BattleUi, obj = (v) => !!v && typeof v === 'object';
-  need((man.minorVersion === 24) === (on || ui) && on === (typeof man.conventions.battleBgs === 'string') && ui === (typeof man.conventions.battleUi === 'string'), `minorVersion ${man.minorVersion} with${on ? '' : 'out'} battleBgs, with${ui ? '' : 'out'} battleUi (1.24, each with its convention)`);
+  need((man.minorVersion === 24) === ((on || ui) && !is25(man)) && on === (typeof man.conventions.battleBgs === 'string') && ui === (typeof man.conventions.battleUi === 'string'), `minorVersion ${man.minorVersion} with${on ? '' : 'out'} battleBgs, with${ui ? '' : 'out'} battleUi (1.24, each with its convention)`);
   if (on) {
     need(obj(man.battleBgs) && Object.keys(man.battleBgs).join() === B.list.join(), 'battleBgs: ids');
     for (const [id, b] of Object.entries(man.battleBgs || {})) { const d = obj(b) && typeof b.sheet === 'string' && pngSize(b.sheet); need(obj(b) && b.id === id && b.sheet === `battle-${id}.png` && b.w === 480 && b.h === 270 && b.floorY === 110 && d && d.w === 480 && d.h === 270, `battleBgs ${id}: id, sheet, size or floorY`); }
@@ -117,13 +119,15 @@ export function validateBattleBgs(man, need, pngSize, SE) {
     need(obj(t) && t.x >= 0 && t.y >= 0 && t.x + t.w <= p.w && t.y + t.h <= p.h, 'battleUi crit_plate: text box');
   }
 }
+// sha1 of the pixels of the approved pictures
+const SHA = { 'hutan-tepi': '4e1c55d36c85e331cbd4d8806d8c64933edbf85c', 'hutan-gelap': '7e0b5780eff6563b14e27dea032e2ea3fd39abba', crit_plate: 'd605619f269823181055bc69628ad9c320959276', exp: '28b755b0dfdec2f5c2ac8182ef0cb88b14e2b432' };
 // The foes of the forest where the game puts them. A foe reads by hue as well as by light, so the measure is the mean RGB distance between
 // each of its pixels and the backdrop pixel it covers; also with the game's poison tint (UnitView.set_statuses: 45% #5f9a3e).
-export function checkBattleBgHutan({ SE, HERE, need, buildAll, parseVfx, vErrors }) {
+export function checkBattleBgHutan({ SE, HERE, need, buildAll, loadChars, loadFoes, parseMapFoes, parseVfx, vErrors }) {
   const B = SE.BattleBgHutan, W = 480, H = 270, MUT = [], day = B.render('hutan-tepi').data, out = {};
   const SPOTS = [[204, 146], [148, 168], [92, 190]], FOES = ['lendir-lumut', 'jamur-racun', 'babi-hutan', 'babi-hutan-raja'], TINT = [95, 154, 62].map((v) => 1 + (v / 255 - 1) * 0.45);
   const UNITS = PARTY.concat([[188, 146], [196, 146], [148, 168], [108, 190], [100, 190]]);
-  const LIMIT = { 'hutan-tepi': 70, 'hutan-gelap': 40 };  // the dark floor is nearer to the dark foes; the cave's own Raja measures 53
+  const LIMIT = { 'hutan-tepi': 70, 'hutan-gelap': 50 };  // the dark floor is nearer to the dark foes: the Babi Hutan, the closest, measures 55
   const lum = (d, i) => 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
   const mean = (d, [x0, y0, w, h]) => { let s = 0, q = 0; for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) { const v = lum(d, (y * W + x) * 4); s += v; q += v * v; } const n = w * h; return { mean: s / n, sd: Math.sqrt(q / n - (s / n) ** 2) }; };
   function apart(d, id, [fx, fy], poison) {
@@ -153,6 +157,7 @@ export function checkBattleBgHutan({ SE, HERE, need, buildAll, parseVfx, vErrors
     const r = B.render(id), e = rule(id, r.data);
     need(e === '' && r.w === W && r.h === H, `${id}: ${e}`);
     need(Buffer.from(B.render(id).data).equals(Buffer.from(r.data)), `${id}: not the same twice`);
+    need(sha1(r.data) === SHA[id], `${id}: the picture changed (sha1 ${sha1(r.data)}); if that is intended, look at it and update SHA`);
     out[id] = `floor ${mean(r.data, [84, 136, 292, 60]).mean.toFixed(0)}, ` + FOES.map((f) => `${f} ${worst(r.data, f).toFixed(0)}`).join(', ');
   }
   need(mean(B.render('hutan-gelap').data, [0, 0, W, H]).mean < mean(day, [0, 0, W, H]).mean * 0.7, 'hutan-gelap is not clearly darker than hutan-tepi');
@@ -170,6 +175,29 @@ export function checkBattleBgHutan({ SE, HERE, need, buildAll, parseVfx, vErrors
     if (bgs) for (const id of B.list) need(Buffer.from(on.files[`battle-${id}.png`].data).equals(Buffer.from(B.render(id).data)), `battle-${id}.png is not the backdrop`);
   }
   const on = build(true, true, false);
+  // battle-ui.png holds each piece's own pixels; the plate is solid behind the whole number
+  { const P = on.files['battle-ui.png'], S = on.manifest.battleUi.sprites;
+    for (const id of SE.BattleUi.list) {
+      const r = S[id], c = Buffer.concat(Array.from({ length: r.h }, (_, y) => Buffer.from(P.data.subarray(((r.y + y) * P.w + r.x) * 4, ((r.y + y) * P.w + r.x + r.w) * 4))));
+      need(c.equals(Buffer.from(SE.BattleUi.render(id).data)) && sha1(c) === SHA[id], `battle-ui.png ${id}: not the piece, or it changed (sha1 ${sha1(c)})`);
+      const t = r.text; if (t) { let gap = 0; for (let y = t.y; y < t.y + t.h; y++) for (let x = t.x; x < t.x + t.w; x++) if (c[(y * r.w + x) * 4 + 3] !== 255) gap++; need(gap === 0, `battle-ui.png ${id}: ${gap} see-through pixels in the text box`); }
+    } }
+  // 1.23 and 1.24 in one export: 1.24, both parts whole, and without its own keys and files the 1.23 export
+  { const boss = 'babi-hutan-raja', one = loadChars(path.join(HERE, 'skills/pixel-sprite-lab/examples/farhan.json')).slice(0, 1);
+    const both = (b) => buildAll(one, parseVfx('none'), undefined, null, null, loadFoes(boss), null, parseMapFoes(`chapter1,${boss}`), false, false, false, null, false, false, false, false, false, true, true, true, b, b);
+    const a = both(true), z = both(false), e = vErrors(a.manifest, dims(a), 1), c = JSON.parse(JSON.stringify(a.manifest));
+    need(a.manifest.minorVersion === 24 && z.manifest.minorVersion === 23 && e.length === 0 && 'portraits' in c && 'battleBgs' in c && 'battleUi' in c && !!c.mapFoes[boss].moss, `1.23 with 1.24: ${a.manifest.minorVersion} ${e.slice(0, 3).join('; ')}`);
+    c.minorVersion = 23; for (const k of ['battleBgs', 'battleUi']) { delete c[k]; delete c.conventions[k]; }
+    need(JSON.stringify(c) === JSON.stringify(z.manifest) && Object.keys(z.files).every((f) => Buffer.from(z.files[f].data).equals(Buffer.from(a.files[f].data))), '1.24 beside 1.23 changed a 1.23 part'); }
+  // the command line: both options, and --battle-ui alone
+  { const out = fs.mkdtempSync(path.join(os.tmpdir(), 'psl-bg-')), X = path.join(HERE, 'skills/pixel-sprite-lab/export-sheet.mjs');
+    const want = [...B.list.map((id) => `battle-${id}.png`), 'battle-ui.png'];
+    for (const [args, has] of [[['--battle-bg-hutan', '--battle-ui'], want], [['--battle-ui'], want.slice(2)]]) {
+      const d = path.join(out, args.join('')), r = spawnSync(process.execPath, [X, '--vfx', 'none', '--out', d, ...args], { cwd: out, encoding: 'utf8' }), m = r.status === 0 ? JSON.parse(fs.readFileSync(path.join(d, 'manifest.json'), 'utf8')) : {};
+      need(r.status === 0 && m.minorVersion === 24 && ('battleBgs' in m) === has.includes('battle-hutan-tepi.png') && ('battleUi' in m) === has.includes('battle-ui.png') && want.every((f) => fs.existsSync(path.join(d, f)) === has.includes(f)), `${args.join(' ')} from the command line: exit ${r.status} ${r.stderr}`);
+      if (r.status === 0) for (const f of has) { const p = decodePNG(fs.readFileSync(path.join(d, f))); need(Buffer.from(p.data).equals(Buffer.from(on.files[f].data)), `${f} from the command line: other pixels`); }
+    }
+    fs.rmSync(out, { recursive: true, force: true }); }
   need(JSON.stringify(JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures/manifest-v1.24.json'), 'utf8'))) === JSON.stringify(on.manifest), 'fixtures/manifest-v1.24.json differs from the current export (regenerate it if the change is intended)');
   for (const [what, f] of [['1.24 labelled 1.23', (m) => { m.minorVersion = 23; }], ['1.24 without its parts', (m) => { delete m.battleBgs; delete m.battleUi; }], ['another floor line', (m) => { m.battleBgs['hutan-gelap'].floorY = 120; }],
     ['a backdrop missing', (m) => { delete m.battleBgs['hutan-gelap']; }], ['a rect past the sheet', (m) => { m.battleUi.sprites.exp.x = 60; }], ['a text box past the plate', (m) => { m.battleUi.sprites.crit_plate.text.w = 60; }]]) { const m = JSON.parse(JSON.stringify(on.manifest)); f(m); MUT.push([what, vErrors(m, dims(on), 0).join()]); }

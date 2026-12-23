@@ -89,6 +89,9 @@ node skills/pixel-sprite-lab/export-sheet.mjs --chars skills/pixel-sprite-lab/ex
 # ELYVANE battle HUD and the forest's battle backdrops: hutan-tepi (day) and hutan-gelap (deep forest), the crit plate and the EXP icon, manifest 1.24
 node skills/pixel-sprite-lab/export-sheet.mjs --godot --battle-bg --battle-bg-hutan --battle-ui --out out/battle
 
+# ELYVANE's four basic skills redrawn (Fireball, Ice Spike, Thunder, Poison Rain: 20 fps, a layer behind and one over the units) and the Koin and potion icons, manifest 1.25
+node skills/pixel-sprite-lab/export-sheet.mjs --godot --fx-basic --icons hud --out out/basic
+
 # ELYVANE chapter 1 roamers on the map: Jamur Racun (hops) and Babi Hutan (trots; front and back views), manifest 1.19
 node skills/pixel-sprite-lab/export-sheet.mjs --map-foes chapter1 --godot --out out/chapter1
 
@@ -107,7 +110,7 @@ The exporter can also be installed as an agent skill (`npx skills add farhanfath
 ## Documentation
 
 - [docs/reference.md](docs/reference.md): the full reference: page URL options, every CLI flag and output file, character, skill and foe preset fields, the cave kit, the `--godot` output, sheet effects, the manifest format, the file list and what `npm test` checks.
-- [docs/godot-mapping.md](docs/godot-mapping.md): how the sheets, manifest, skills and `--godot` data map to Godot 4; [docs/godot/fx_sheet.gd](docs/godot/fx_sheet.gd) is a tested importer for sheet effects.
+- [docs/godot-mapping.md](docs/godot-mapping.md): how the sheets, manifest, skills and `--godot` data map to Godot 4; [docs/godot/fx_sheet.gd](docs/godot/fx_sheet.gd) is a tested importer for sheet effects, [docs/godot/fx_basic.gd](docs/godot/fx_basic.gd) a player for the basic skill effects.
 - [skills/pixel-sprite-lab/SKILL.md](skills/pixel-sprite-lab/SKILL.md): instructions for coding agents.
 
 ## For developers

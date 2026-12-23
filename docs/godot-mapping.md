@@ -186,6 +186,32 @@ FxSheet.key_moves(anim, move_track, preset)   # flashcut, blackhole
 
 **Making more.** `npm run fx-sheets` re-renders our own sheets from `fx-forge.mjs` (seeded, no clone needed); `npm run fx-sheets -- --pixelfx <clone>` re-renders every registered sheet (`engine/vfx-sheet.js`) from a pixelfx clone at the pinned commit; `--check` confirms the committed sheets are byte-identical. A new sheet is one registry entry (pixelfx effect, element, skill, hit frames, cut length), then a render; `npm test` applies the VFX sheet rules to it.
 
+## 3c. Basic skill effects (`--fx-basic`, 1.25)
+
+`manifest.fxBasic` holds the new art of `fireball`, `icespike`, `thunder` and `poisonrain` (fields: [reference](reference.md#basic-skill-effects-koin-and-potion-icons-125---fx-basic---icons-hud)). It replaces what these four skills draw today (the engine effect; for fireball also the small ball and the `fire-burst` sheet). The example player is [`docs/godot/fx_basic.gd`](godot/fx_basic.gd), run on Godot 4.8 headless (nodes, frames, anchors both ways, self-freeing, the ball's loop); it has not been seen in the game.
+
+- **Layers.** Draw `back` before every unit and `front` after every unit, not y-sorted with them: the crystals, the pool's far side and the glow go behind the bodies. Both layers of a piece start on the same frame.
+- **20 fps**, not the 10 of `manifest.godot.fps` or the 15 of `fxSheets`: `set_animation_speed(anim, fxBasic.fps)`, every frame with duration 1.0.
+- **Which way.** The art faces right (the caster on the left). For a caster facing left, `flip_h = true` and `offset.x = -(frameW - 1 - anchor.x)`; else `offset = -anchor`.
+
+When to start each piece, in ms after the wind-up starts (`hit` = the preset's first hit, as the game already works it out):
+
+| Piece | Where | Start | End |
+|---|---|---|---|
+| `cast` | the caster's hand, `hand` below | 0 | frees itself at the release (320) |
+| `fly` | the ball's centre, moving to the contact point | the release | free it at `hit` |
+| `ground` | the target's foot anchor | `hit - lead * 50` | frees itself after `count` frames |
+
+- `hand`: the approved GIFs put it on the Mage's staff tip, foot anchor + 11 px to the front and 34 px up (the `release` event's point is 12 px lower, at the waist), and let the ball leave from there. For a foe: `frameW / 2 - 6` px to the front, `frameH / 2 + 4` px up.
+- A start before 0 (a short flight) begins at 0, `-start / 50` frames in: `FxBasic.play(..., from)`. The other three skills fit as they are: icespike starts at 20 ms, thunder at 0, poisonrain at 10.
+- **Damage** falls on the frames with `events`: `FxBasic.hits(piece, fps)` gives their times (thunder 0.55 s after `ground` starts, poisonrain 0.65, 0.75 and 0.85). These are the preset's own hits, so keep one source: the preset's timeline or the events, not both.
+- **Hit-stop.** Set `speed_scale = 0` on both layers for the preset's `hitStop`, as for the bodies: the hit frame stays on screen that long.
+- **Party target**: use `ground_party` when the skill has one and the target is in the party.
+- **Do not wait for the end.** The ground remains (scorch, frost, pool) fade for one to two seconds after the hit, past the end of the turn. Start the next turn when the preset's timeline ends; the nodes free themselves.
+- **Only these four skill ids.** Rantai Petir, Badai Es, Panah Api, Panah Es and Napas Api borrow a preset or an effect and keep their present look: pick `fxBasic` by the skill's own id, not by `base_skill` or by `effect.id`.
+- **Texture memory**: all strips together are about 45 MB uncompressed (540 KB as PNG). Load the skills the fight can use, not all four.
+- `icons.hud.icons.koin` and `ramuan` (`--icons hud`): one `AtlasTexture` each, like the other icons.
+
 ## 4. Suggested scene for a turn-based battle
 
 ```
@@ -232,6 +258,7 @@ There is no TileSet `.tres` and no autotile, on purpose: the game picks tiles by
 - **Portraits and the boss's moss** (1.23): `portraits.faces[id]` is one `AtlasTexture` region of `portraits.png` for the dialogue box (48x48, nearest, 1:1). `mapFoes["babi-hutan-raja"]` builds its `SpriteFrames` like any map foe. For `moss`, build a second `SpriteFrames` from `moss.sheet` with the entry's own animations, put it on an `AnimatedSprite2D` child with the same `offset`, and play the same animation and frame (or copy `frame` every frame). Hide it, or drop it with a short fall, when the boss is beaten.
 - **Chapter 1 villagers** (`--npcs`, 1.22): `villagers[id].sizes["32x48"]` builds a `SpriteFrames` like a character's (`idle_<dir>`, `walk_<dir>`) on an `AnimatedSprite2D` with `offset = -anchor`, y-sorted with the map; Tole's frames are full size, so place him like the others. `animals["si-belang"]` builds one from its own sheet (24x24 frames, `duration` in ms).
 - **Desa Watu** (`--village`, 1.16): `village.sheet` is a 480×270 `TextureRect` or `Sprite2D` (`centered = false`) at (0, 0). `npcs[id].sizes["32x48"]` builds a `SpriteFrames` like a character's: play `idle_down` with `offset = -anchor` at `village.spots[id]`.
+- **Forest backdrops and HUD pieces** (1.24): `battleBgs[id].sheet` is used exactly like `battleBg.sheet` below; pick `hutan-tepi` or `hutan-gelap` by where the fight is. `battleUi.sprites.crit_plate` is one `AtlasTexture` behind a critical hit's number: centre the number on the centre of its `text` box (px from the plate's top-left). `exp` is a 16x16 icon.
 - **Battle backdrop** (`--battle-bg`, 1.17): `battleBg.sheet` is a 480×270 `Sprite2D` (`centered = false`) or `TextureRect` at (0, 0), drawn before the units; in ELYVANE it replaces the `Wall` and `Floor` `ColorRect`s of `battle.tscn`. `floorY` is where the wall ends: keep foot anchors below it. A camera shake shows a few pixels past its edge: set `rendering/environment/defaults/default_clear_color` to `#2a2232` so that strip is dark.
 
 - **Hutan atlas rects move between versions**: 1.18 (256x376), 1.20 (256x496) and 1.21 (256x592) lay `env-hutan-godot.png` out again. The tiles keep their pixels and sizes, but not their `x`/`y`. Build the `AtlasTexture` regions from the manifest that came with that PNG, and copy both from the same export.

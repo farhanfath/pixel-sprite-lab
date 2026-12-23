@@ -111,6 +111,17 @@ jobs:
           ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --foes babi-hutan --moss --vfx none --out badmoss
           test ! -e badmoss
           node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --map-foes chapter1 --vfx none --out c1only && grep -q '"minorVersion": 19' c1only/manifest.json && test ! -e c1only/map-foes/babi-hutan-raja.png
+      - name: skill CLI exports the ELYVANE forest backdrops and HUD pieces (1.24)
+        run: |
+          cd "$RUNNER_TEMP"
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --battle-bg-hutan --battle-ui --vfx none --out bbh
+          test -s bbh/battle-hutan-tepi.png && test -s bbh/battle-hutan-gelap.png && test -s bbh/battle-ui.png && grep -q '"minorVersion": 24' bbh/manifest.json && grep -q '"crit_plate"' bbh/manifest.json
+      - name: skill CLI exports the ELYVANE basic skill effects, Koin and potion icons (1.25)
+        run: |
+          cd "$RUNNER_TEMP"
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --fx-basic --icons hud --vfx none --out fxb
+          test -s fxb/fx-basic/thunder-ground_party-front.png && test -s fxb/fx-basic/fireball-fly-front.png && test -s fxb/icons-hud.png && grep -q '"minorVersion": 25' fxb/manifest.json && grep -q '"loopFrom": 12' fxb/manifest.json
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --icons all --vfx none --out nofxb && test ! -e nofxb/fx-basic && test ! -e nofxb/icons-hud.png && grep -q '"minorVersion": 15' nofxb/manifest.json
       - name: skill CLI exports the ELYVANE chapter 1 map walks Jamur and Babi (1.19, --map-foes chapter1)
         run: |
           cd "$RUNNER_TEMP"
