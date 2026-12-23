@@ -1,5 +1,5 @@
 /* Sprite Lab — rt.js
- * Gerakan real-time ELYVANE (contoh gaya, titik cek 1): Warrior tampak samping, depan, dan belakang, Babi Hutan tampak samping.
+ * Gerakan real-time ELYVANE (contoh gaya, titik cek 1): Warrior tampak samping, depan, dan belakang. Musuhnya di rt-foes.js.
  * Belum masuk eksporter atau halaman; hanya scripts/rt-contoh.mjs yang memuatnya.
  *
  * ms = lama tiap frame. hit = frame pertama fase kena: jumlah ms sebelum frame itu = ancang-ancang di prototipe-realtime-angka.md.
@@ -438,120 +438,6 @@
     for (y = 0; y < h; y++) for (x = 0; x < w; x++) { i = (y - d) * w + x; if (y - d >= 0 && y - d < h && at[i] >= 0) { var o = y * w + x, k = at[i]; cv.m[o] = m[k]; cv.l[o] = l[k]; cv.p[o] = p[k]; } }
   }
 
-  /* ---------- Babi Hutan, tampak samping (menghadap kanan; kiri = cermin) ----------
-     Warna dan ukuran sama dengan Foes (rancangan 48x32), tetapi badan bisa miring (pitch, + = depan turun), memanjang (len), kepala
-     menunduk sendiri (nod), dan tiap kaki punya lutut. Bingkai 80x56, kaki di (40, 50).
-     px/py badan; feet = [depan dekat, depan jauh, belakang dekat, belakang jauh], masing-masing x atau [x, angkat] dari tempatnya;
-     fur = tinggi surai, tail/ear sudut, jaw buka mulut, tongue, eye open|glow|half|shut, belly = napas */
-  var BW = 80, BH = 56, BX = 40, BY = 49;
-  var BOAR = {
-    // 0,85 detik = tanda lantai penuh. 0,50 mengikuti pemain (mengais tanah), 0,20 terkunci dan merunduk, 0,15 melesat (pose dash)
-    windup: { ms: [80, 100, 80, 80, 80, 80, 40, 50, 60, 50], lock: 6, rigs: [
-      { px: -1, py: -1, pitch: -10, nod: -16, feet: [0, 0, 0, 0], fur: 1.4, ear: -10, tail: 20, eye: 'open' },
-      { px: -4, py: 1, pitch: -6, nod: 8, feet: [0, -1, 0, -1], fur: 1.6, ear: 10, tail: 40, eye: 'open' },
-      { px: -5, py: -1, pitch: -15, nod: 20, feet: [[3, 7], -2, 0, -1], fur: 1.7, ear: 10, tail: 60, eye: 'glow' },
-      { px: -3, py: 1, pitch: 4, nod: 16, feet: [[-6, 0], -1, 0, -1], fur: 1.7, ear: 14, tail: 30, eye: 'glow' },
-      { px: -6, py: -1, pitch: -17, nod: 22, feet: [[3, 8], -3, 0, -1], fur: 1.8, ear: 10, tail: 60, eye: 'glow' },
-      { px: -4, py: 1, pitch: 6, nod: 18, feet: [[-7, 0], -1, 0, -1], fur: 1.8, ear: 14, tail: 30, eye: 'glow' },
-      { px: -6, py: 0, pitch: 16, nod: 12, feet: [-1, -4, -5, -8], fur: 2.3, ear: 24, tail: 80, eye: 'glow' },
-      { px: -8, py: 1, pitch: 21, nod: 10, feet: [-2, -6, -6, -9], fur: 2.6, ear: 28, tail: 84, eye: 'glow' },
-      { px: -9, py: 2, pitch: 19, nod: 8, feet: [-2, -6, -6, -9], fur: 2.5, ear: 28, tail: 76, eye: 'glow', len: 0.94 },
-      { px: -10, py: 3, pitch: 16, nod: 8, feet: [-3, -7, -7, -10], fur: 2.7, ear: 30, tail: 88, eye: 'glow', len: 0.9 }] },
-    dash: { ms: [50, 50, 50], rigs: [
-      { px: 2, py: -2, pitch: -7, nod: 22, feet: [[9, 5], [12, 3], [-9, 0], [-12, 1]], fur: 0.8, ear: 40, tail: 10, eye: 'glow', len: 1.16 },
-      { px: 3, py: -3, pitch: 8, nod: 10, feet: [[-7, 3], [-4, 4], [8, 4], [5, 5]], fur: 0.9, ear: 40, tail: 30, eye: 'glow', len: 0.96 },
-      { px: 5, py: -1, pitch: -3, nod: 26, feet: [[10, 4], [13, 2], [-10, 1], [-13, 3]], fur: 0.8, ear: 44, tail: 5, eye: 'glow', len: 1.2 }] },
-    // 1,5 detik: mengerem 0,30, terengah 1,00, bangkit 0,20
-    tired: { ms: [90, 90, 120, 140, 110, 140, 110, 140, 110, 140, 110, 100, 100], rigs: [
-      { px: -3, py: 1, pitch: -15, nod: -6, feet: [4, 7, 4, 1], fur: 1.2, ear: -20, tail: 60, eye: 'shut', jaw: 1 },
-      { px: -5, py: 2, pitch: -11, nod: 4, feet: [3, 6, 3, 0], fur: 1, ear: -10, tail: 50, eye: 'shut', jaw: 1 },
-      { px: 2, py: 2, pitch: 10, nod: 20, feet: [2, 6, 1, -3], fur: 0.6, ear: 50, tail: -10, eye: 'shut', jaw: 1 },
-      { px: 0, py: 2, pitch: 7, nod: 26, feet: [-1, 2, 2, -4], fur: 0.3, ear: 84, tail: -40, eye: 'half', jaw: 2, tongue: 2, belly: 1.6 },
-      { px: 0, py: 4, pitch: 11, nod: 30, feet: [-1, 2, 2, -4], fur: 0.3, ear: 92, tail: -46, eye: 'shut', jaw: 3, tongue: 3, belly: -0.6 },
-      { px: -1, py: 1, pitch: 5, nod: 24, feet: [-1, 2, 2, -4], fur: 0.3, ear: 80, tail: -40, eye: 'half', jaw: 2, tongue: 2, belly: 1.8 },
-      { px: 0, py: 4, pitch: 12, nod: 32, feet: [-1, 2, 2, -4], fur: 0.3, ear: 94, tail: -48, eye: 'shut', jaw: 3, tongue: 3, belly: -0.6 },
-      { px: 1, py: 2, pitch: 6, nod: 25, feet: [-1, 2, 2, -4], fur: 0.3, ear: 84, tail: -38, eye: 'half', jaw: 2, tongue: 2, belly: 1.6 },
-      { px: 0, py: 4, pitch: 11, nod: 31, feet: [-1, 2, 2, -4], fur: 0.3, ear: 92, tail: -46, eye: 'shut', jaw: 3, tongue: 3, belly: -0.5 },
-      { px: -1, py: 1, pitch: 5, nod: 23, feet: [-1, 2, 2, -4], fur: 0.35, ear: 78, tail: -38, eye: 'half', jaw: 2, tongue: 2, belly: 1.6 },
-      { px: 0, py: 3, pitch: 9, nod: 27, feet: [-1, 2, 1, -3], fur: 0.4, ear: 84, tail: -40, eye: 'shut', jaw: 2, tongue: 2, belly: 0 },
-      { px: -1, py: 1, pitch: 1, nod: 2, feet: [0, 2, 0, -2], fur: 0.8, ear: 20, tail: 10, eye: 'shut' },
-      { px: 0, py: -1, pitch: -5, nod: -8, feet: [0, 1, 0, 0], fur: 1.2, ear: -6, tail: 30, eye: 'open' }] }
-  };
-  var BOAR_COL = { body: '#6e4a32', snout: '#c08a78', mane: '#33231c', tusk: '#f1e6cc', hoof: '#2e2228', eye: '#e0a040' };
-
-  function boar(pose, dir, f) {
-    var P = BOAR[pose]; if (!P) throw new Error('no real-time frames: boar ' + pose);
-    var q = P.rigs[f % P.ms.length], cv = new SE.Canvas(BW, BH), len = q.len || 1, left = dir === 'left';
-    cv.def('body', BOAR_COL.body, { tint: '#3b2448' });
-    Object.keys(BOAR_COL).forEach(function (k) { if (k !== 'body') cv.def(k, BOAR_COL[k]); });
-    cv.def('glow', '#ff5a3a').def('tongue', '#d8606a');
-    cv.flip = left;
-    var px = q.px || 0, py = q.py || 0;
-    cv.groundShadow(left ? BW - 1 - (BX + px * 0.5) : BX + px * 0.5, BY + 1.3, 18 * len, 1.9, 84);
-    // titik badan: dari tengah badan (rancangan 24,20 -> kaki 29), dipanjangkan lalu dimiringkan
-    var a = q.pitch * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
-    function B(x, y) { var u = (x + 4) * len, v = y + 11; return [BX - 4 + px + u * ca - v * sa, BY + py - 11 + u * sa + v * ca]; }
-    var N = B(3.5, -15), b = a + q.nod * Math.PI / 180, cb = Math.cos(b), sb = Math.sin(b);
-    // kepala digambar dari pangkal leher (3.5,-15) dan menunduk sendiri; tidak menembus lantai
-    var dip = Math.max(0, N[1] + 15 * sb + 9.5 * cb - BY);
-    function H(x, y) { var u = x - 3.5, v = y + 15; return [N[0] + u * cb - v * sb, N[1] + u * sb + v * cb - dip]; }
-    function all(fn, list) { return list.map(function (p) { return fn(p[0], p[1]); }); }
-    function ground(mk) { mk.cut().rect(-20, BY + 1, BW + 40, BH); return mk.add(); }
-    function leg(x, hy, ft, far, hind) {
-      var fx = BX + x + (ft.length ? ft[0] : ft), up = ft[1] || 0, top = B(x, hy), foot = [fx, BY - up];
-      var kn = mid([top[0], top[1]], foot, Math.max(4.6, Math.hypot(foot[0] - top[0], foot[1] - top[1]) / 2 + 0.25), hind ? 1 : -1);
-      kn[1] = Math.min(kn[1], BY - 2);
-      var dl = far ? -2 : -1;
-      cv.commit(ground(cv.mask().seg(top[0], top[1], kn[0], kn[1], hind ? 5 : 4.2).seg(kn[0], kn[1], foot[0], foot[1] - 1, 3)), 'body', { hi: 'none', sh: 'r', dl: dl });
-      cv.commit(ground(cv.mask().rect(fx - 1.5, BY - up - 1, 4, 2)), 'hoof', { lv: far ? 2 : 3 });
-    }
-    leg(8, -7, q.feet[1], true, false); leg(-9, -7, q.feet[3], true, true);
-    // ekor
-    var t0 = B(-17.5, -14), ta = q.tail * Math.PI / 180, t1 = [t0[0] - 3 * Math.cos(ta * 0.6), t0[1] - 3 * Math.sin(ta * 0.6)], t2 = [t1[0] - 2.6 * Math.cos(ta), t1[1] - 2.6 * Math.sin(ta)];
-    cv.commit(cv.mask().path([t0, t1, t2], 1.2), 'body', { lv: 2 }); cv.dot(t2[0], t2[1], 'mane', 2);
-    // surai di belakang badan: duri dari tengkuk ke punggung, tegak saat marah, rebah saat lelah
-    for (var i = 0; i < 9; i++) {
-      var u = 5 - i * 2.2, base = B(u, i < 5 ? -21 + i * 0.5 : -19 + (i - 5) * 0.9), hgt = (i < 4 ? 3.6 : 3 - (i - 4) * 0.25) * q.fur * (i % 2 ? 0.8 : 1), back = 1.6 + 1.2 / Math.max(0.5, q.fur);
-      cv.commit(cv.mask().poly([[base[0] - 2, base[1] + 2.5], [base[0] + 1.8, base[1] + 2.5], [base[0] - back, base[1] - hgt]]), 'mane', { hi: 'none', sh: 'r' });
-    }
-    // badan: pinggul, perut, bahu
-    var e1 = B(-10, -11), e2 = B(-4, -8.6), e3 = B(1, -13), bl = q.belly || 0;
-    var bd = cv.mask().ell(e1[0], e1[1], 8.5 * len, 6.6).ell(e2[0], e2[1] + bl * 0.5, 9.5 * len, 4.9 + bl * 0.7).ell(e3[0], e3[1], 9 * len, 8.7);
-    var pid = cv.commit(ground(bd), 'body', { hi: 'top', sh: 'br', deep: true });
-    form(cv, pid);
-    leg(-7, -7, q.feet[2], false, true); leg(10 - 3, -7, q.feet[0], false, false);
-    // rahang bawah dan lidah lebih dulu, lalu kepala
-    var jaw = q.jaw || 0;
-    if (jaw) cv.commit(ground(cv.mask().poly(all(H, [[9, -7], [16, -6.4], [15.4, -4.4 + jaw], [11, -4.4 + jaw]]))), 'body', { lv: 2 });
-    if (q.tongue) { var tg = H(15, -5.4 + jaw); cv.commit(ground(cv.mask().seg(tg[0], tg[1], tg[0] + 0.6, tg[1] + 1 + q.tongue, 1.8)), 'tongue', { hi: 'tl', sh: 'br', cast: false }); }
-    var hc = H(6, -14.5);
-    var hm = cv.mask().poly(all(H, [[5, -20], [9, -19], [12.5, -15.5], [15.5, -11.5], [17.5, -9.5], [17.5, -6], [14.5, -4.6], [10, -5.5], [6, -8], [3.5, -14]])).ell(hc[0] - 1, hc[1], 4.6, 6);
-    form(cv, cv.commit(ground(hm), 'body', { hi: 'tl', sh: 'br' }));
-    // telinga, moncong, mulut
-    var ea = (q.ear || 0) * Math.PI / 180, e0 = H(5.8, -18.5), ed = [-0.25 * Math.cos(ea) - Math.sin(ea), -Math.cos(ea) + 0.25 * Math.sin(ea)];
-    cv.commit(cv.mask().poly([[e0[0] - 2, e0[1] + 0.8], [e0[0] + 2.2, e0[1] + 1], [e0[0] + ed[0] * 6, e0[1] + ed[1] * 6]]), 'body', { hi: 'tl', sh: 'r' });
-    var s0 = H(17, -10), s1 = H(17, -6.4);
-    cv.commit(ground(cv.mask().seg(s0[0], s0[1] + 0.8, s1[0], s1[1] - 0.6, 3)), 'snout', { hi: 'tl', sh: 'br' });
-    var ns = H(17.8, -8.6); cv.dot(ns[0], ns[1], 'snout', 1, true);
-    for (var mx = 11; mx <= 15; mx++) { var mp = H(mx, -6); cv.dot(mp[0], mp[1], 'body', 1, true); }
-    // taring lebih besar dari sprite lama supaya terbaca di 1x
-    cv.commit(ground(cv.mask().path(all(H, [[11, -4.8], [13.4, -4.8], [14.8, -7.4], [14.4, -11]]), 1.5)), 'tusk', { hi: 'tl', sh: 'br', cast: false });
-    // mata di bawah alis tebal
-    var ey = H(9.4, -14.4), k = q.eye;
-    if (k === 'shut') { cv.dot(ey[0] - 1, ey[1], 'mane', 1, true); cv.dot(ey[0], ey[1] + 1, 'mane', 1, true); cv.dot(ey[0] + 1, ey[1], 'mane', 1, true); }
-    else if (k === 'half') { cv.hdots(ey[0] - 1, ey[0] + 1, ey[1], 'mane', 1, true); cv.dot(ey[0], ey[1] + 1, 'eye', 3, true); }
-    else { var em = k === 'glow' ? 'glow' : 'eye'; cv.dot(ey[0], ey[1], em, 4, true); cv.dot(ey[0] + 1, ey[1], em, k === 'glow' ? 4 : 2, true); if (k === 'glow') cv.dot(ey[0] + 1, ey[1] + 1, em, 3, true); }
-    if (k !== 'half') [8, 9, 10, 11, 11.8].forEach(function (x, j) { var p = H(x, -16.4 + j * 0.35); cv.dot(p[0], p[1], 'mane', 1, true); });
-    var data = cv.render();
-    return { w: BW, h: BH, data: data, anchor: { x: BX, y: BY + 1 }, snout: [left ? BW - 1 - Math.round(s0[0]) : Math.round(s0[0]), Math.round(s0[1])], palette: cv.palette(), oob: cv.oob, edge: !!cv.edgeTouch };
-  }
-  // sisi bawah dan kanan satu tingkat lebih gelap (cahaya kiri atas)
-  function form(cv, pid) {
-    var x, y, i, x0 = cv.w, x1 = 0, y0 = cv.h, y1 = 0;
-    for (y = 0; y < cv.h; y++) for (x = 0; x < cv.w; x++) if (cv.p[y * cv.w + x] === pid) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-    for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) { i = y * cv.w + x; if (cv.p[i] === pid && cv.l[i] === 3 && (y - y0 > (y1 - y0) * 0.68 || (x - x0 > (x1 - x0) * 0.88 && y - y0 > (y1 - y0) * 0.3))) cv.l[i] = 2; }
-  }
-
   /* ---------- sapuan pedang: lembar efek sendiri (format-animasi-realtime.md bagian 10), frame ke-0 = frame kena ----------
      Selalu menghadap kanan dengan poros di tengah bingkai; game memutar dan membaliknya. Tepi luar = r (reach + 7), lebar = arc, dari
      rt_sim.gd swing_poly; tidak ada piksel di luar area itu. Tiap jenis punya bentuk sendiri: flat = lensa rata yang simetris, rise = kait
@@ -654,5 +540,5 @@
     return { w: w, h: h, data: data, anchor: { x: DUST.x, y: DUST.y } };
   }
 
-  SE.RT = { DUST: DUST, dust: dust, tails: tails, M: M, WARRIOR: WARRIOR, BOAR: BOAR, FX: FX, frame: frame, settle: settle, boar: boar, slash: slash };
+  SE.RT = { DUST: DUST, dust: dust, tails: tails, M: M, WARRIOR: WARRIOR, FX: FX, frame: frame, settle: settle, mid: mid, slash: slash };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

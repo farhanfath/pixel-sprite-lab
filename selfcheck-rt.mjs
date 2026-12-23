@@ -1,9 +1,9 @@
-// node selfcheck-rt.mjs : gerakan real-time contoh (engine/rt.js): lama tiap fase sama dengan prototipe-realtime-angka.md, gambar di dalam bingkai, tiap frame berbeda.
+// node selfcheck-rt.mjs : gerakan real-time contoh (engine/rt.js, rt-foes.js): lama tiap fase sama dengan prototipe-realtime-angka.md, gambar di dalam bingkai, tiap frame berbeda.
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 const rq = createRequire(import.meta.url), SE = rq('./skills/pixel-sprite-lab/engine/node-load.cjs');
-rq('./skills/pixel-sprite-lab/engine/rt.js');
+rq('./skills/pixel-sprite-lab/engine/rt.js'); rq('./skills/pixel-sprite-lab/engine/rt-foes.js');
 const RT = SE.RT, sum = (a) => a.reduce((s, x) => s + x, 0), P = JSON.parse(fs.readFileSync(new URL('./skills/pixel-sprite-lab/examples/rpg.json', import.meta.url), 'utf8')).find((c) => c.id === 'farhan-warrior');
 const ACTIVE = 2;  // jumlah frame fase kena
 const LIGHT = { light1: [80, 80, 160], light2: [80, 80, 160], light3: [120, 100, 280], heavy: [350, 100, 350], spin: [150, 100, 300], thrust: [100, 100, 250] };  // ancang-ancang, kena, pulih (ms)
@@ -74,8 +74,20 @@ for (const view of ['down', 'up']) assert(RT.WARRIOR[view].dodge.rigs.every((q) 
 for (const dir of ['right', 'down', 'up']) RT.DUST.ms.forEach((_, f) => { const r = RT.dust(dir, f); let n = 0; for (let i = 0; i < r.w * r.h; i++) { const a = r.data[i * 4 + 3], x = i % r.w, y = Math.floor(i / r.w); assert(a === 0 || a === 255); if (a) { n++; assert(x && y && x < r.w - 1 && y < r.h - 1, `debu ${dir} ${f}: tepi`); } } assert.equal(n === 0, f === RT.DUST.ms.length - 1); });
 const { windup, dash, tired } = RT.BOAR;
 assert.deepEqual([sum(windup.ms) + sum(dash.ms), sum(dash.ms), sum(windup.ms.slice(windup.lock)) + sum(dash.ms), sum(tired.ms)], [850, 150, 350, 1500], 'babi: tanda, melesat, terkunci, istirahat');
-for (const [pose, Q] of Object.entries(RT.BOAR)) for (const dir of ['left', 'right']) {
-  let prev = '';
-  Q.ms.forEach((_, f) => { const r = RT.boar(pose, dir, f), now = Buffer.from(r.data).toString('base64'); assert(!r.oob && !r.edge, `babi ${pose} ${dir} ${f}: keluar bingkai`); assert.notEqual(now, prev, `babi ${pose} ${f}: sama`); prev = now; });
+// musuh: lama fase dari prototipe-realtime-angka.md bagian 3
+{ const K = RT.KING; assert.deepEqual([sum(K.windup.ms), sum(K.dash.ms), sum(K.windup.ms.slice(K.windup.lock)) + sum(K.dash.ms)], [650, 150, 300], 'raja: seruduk'); }
+for (const [SET, pose, want] of [[RT.BOAR, 'gore', [600, 300]], [RT.KING, 'stomp', [900, 300]], [RT.KING, 'ring', [700, 300]], [RT.KING, 'rain', [600, 150, 300]], [RT.SLIME, 'leap', [340, 410, 300]], [RT.SLIME, 'splash', [720, 180, 300]], ...[RT.BOAR, RT.KING, RT.SLIME].map((S) => [S, 'hurt', [200]])]) {
+  let i = 0; const { ms, parts } = SET[pose]; assert.deepEqual(Object.values(parts).map((n) => sum(ms.slice(i, i += n))), want, pose); assert.equal(i, ms.length, pose);
+}
+// jalan: tapak mundur sejauh badan maju (60 dan 55 px/detik)
+for (const [SET, k, speed] of [[RT.BOAR, 1, 60], [RT.KING, 1.34, 55]]) { const { ms, rigs } = SET.walk, d = (rigs[0].feet[0] - rigs[1].feet[0]) * k; assert(Math.abs(d / ms[0] * 1000 - speed) < 1, `jalan ${speed}: ${d}`); }
+for (const [who, SET] of [['boar', RT.BOAR], ['king', RT.KING], ['slime', RT.SLIME]]) for (const [pose, Q] of Object.entries(SET)) for (const dir of ['left', 'right', 'down', 'up']) {
+  let prev = ''; assert.equal(Q.ms.length, Q.rigs.length, `${who} ${pose}`);
+  // mati: tergeletak sebelum game memudarkannya (0,3-0,8 detik)
+  if (pose === 'die') assert(sum(Q.ms.slice(0, 4)) <= 400);
+  Q.ms.forEach((_, f) => {
+    const r = RT[who](pose, dir, f), at = `${who} ${pose} ${dir} ${f}`, now = Buffer.from(r.data).toString('base64'); assert(!r.oob && !r.edge, `${at}: keluar bingkai`); assert.notEqual(now, prev, `${at}: sama`); prev = now;
+    if (who === 'king') { const m = RT.kingMoss(pose, dir, f); let n = 0; for (let i = 3; i < m.data.length; i += 4) { assert(m.data[i] === 0 || m.data[i] === 255); if (m.data[i]) n++; } assert(m.w === r.w && m.h === r.h && n >= 12, `${at}: lumut ${n} piksel`); }
+  });
 }
 console.log('selfcheck-rt OK');
