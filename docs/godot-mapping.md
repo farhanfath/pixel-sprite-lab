@@ -188,7 +188,7 @@ FxSheet.key_moves(anim, move_track, preset)   # flashcut, blackhole
 
 ## 3c. Basic skill effects (`--fx-basic`, 1.25)
 
-`manifest.fxBasic` holds the new art of `fireball`, `icespike`, `thunder` and `poisonrain` (fields: [reference](reference.md#basic-skill-effects-koin-and-potion-icons-125---fx-basic---icons-hud)). It replaces what these four skills draw today (the engine effect; for fireball also the small ball and the `fire-burst` sheet). The example player is [`docs/godot/fx_basic.gd`](godot/fx_basic.gd), run on Godot 4.8 headless (nodes, frames, anchors both ways, self-freeing, the ball's loop); it has not been seen in the game.
+`manifest.fxBasic` holds the new art of `fireball`, `icespike`, `thunder` and `poisonrain` (fields: [reference](reference.md#basic-skill-effects-koin-and-potion-icons-125---fx-basic---icons-hud)). It replaces what these four skills draw today (the engine effect; for fireball also the small ball and the `fire-burst` sheet). The example player is [`docs/godot/fx_basic.gd`](godot/fx_basic.gd), run on Godot 4.8 headless (nodes, frames, anchors both ways, self-freeing, the ball's loop); ELYVANE plays these pieces with it.
 
 - **Layers.** Draw `back` before every unit and `front` after every unit, not y-sorted with them: the crystals, the pool's far side and the glow go behind the bodies. Both layers of a piece start on the same frame.
 - **20 fps**, not the 10 of `manifest.godot.fps` or the 15 of `fxSheets`: `set_animation_speed(anim, fxBasic.fps)`, every frame with duration 1.0.
@@ -214,7 +214,7 @@ When to start each piece, in ms after the wind-up starts (`hit` = the preset's f
 
 ## 3d. Battle frames (`--battle-poses`, 1.26)
 
-`manifest.battlePoses` holds more frames for the battle stage (fields: [reference](reference.md#battle-frames-and-the-mages-bolt-126---battle-poses)). None of this has run in a game yet.
+`manifest.battlePoses` holds more frames for the battle stage (fields: [reference](reference.md#battle-frames-and-the-mages-bolt-126---battle-poses)). ELYVANE uses these frames and phases in its battles.
 
 - **Which sheet.** In battle, build a unit's `SpriteFrames` from `battlePoses.characters[id]` or `foes[id]` and add the poses it lacks (ko; a foe's hurt) from the usual sheet. Frame size and anchor are the same. The map and the village keep the usual sheets.
 - **Phases.** Before the timeline is built, `preset.phases = skillPhases[skill][pose]` if it is there, else `unit.phases[pose]`, else the preset's own. Do this per caster: a foe without battle frames casts the same preset with 4 frames. A pose frame index is then the frame's number in the animation, as before.
@@ -232,7 +232,7 @@ New art for the game's `badai_es`, `rantai_petir`, `meteor` and `hujan_panah_api
 
 - Load `fx-advanced.json` once. The row is the fight's foes in their own order (back, middle, front), the sprite ids joined with commas: `rows["jamur-racun,babi-hutan-raja,jamur-racun"]`. Each wave is a row of its own. If a lone boss calls foes in phase 2, their ids come after the boss's, and that row is used from the start of the fight (no chapter 1 boss does this).
 - The key of `formations` is one character per foe of the row, `1` standing, `0` down, taken when the skill starts: `"101"` = the middle one is down. The foes left do not move, so never look the smaller row up instead.
-- **A row that is not in `rows` plays the old sheet effect**, exactly as today (`data/view.json`: `badai-es`, `rantai-petir`, `meteor-rain`, `hujan-panah-api`). This is so for Gua Lumut, the debug fights and every later chapter, until their rows are exported. Decide it once for the whole skill: never mix a new piece with the old sheet in one cast.
+- **A row that is not in `rows` plays the old sheet effect**, exactly as today (`data/view.json`: `badai-es`, `rantai-petir`, `meteor-rain`, `hujan-panah-api`). This is so for most fights of Gua Lumut, the debug fights and every later chapter, until their rows are exported. Three fights of Gua Lumut (`peta_lendir`, `jaga_jamur`, `peta_babi`) have the same foes in the same order as a chapter 1 row, so they play the new pieces already. Decide it once for the whole skill: never mix a new piece with the old sheet in one cast.
 - Write a test in the game that builds the row of every chapter 1 fight and wave from its data and looks for it in `rows`. A new fight would otherwise fall back without anyone noticing. The list this export is made from is `examples/elyvane-lineups.json`; a new chapter 1 fight needs its row there, with `"chapter": 1`.
 
 | Skill | Pieces | Anchor (`at`) |
