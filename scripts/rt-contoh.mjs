@@ -150,7 +150,7 @@ const raw = (w, h, fps) => ['-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${w}x$
 for (const [name, make] of Object.entries(SCENES)) {
   if (ONLY && !name.startsWith(ONLY)) continue;
   const s = make();
-  await ff([...raw(W, H, 50), '-filter_complex', 'split[a][b];[a]palettegen=reserve_transparent=0[p];[b][p]paletteuse=dither=none:diff_mode=rectangle,split[x][y];[y]scale=iw*3:-1:flags=neighbor[z]', '-map', '[x]', path.join(OUT, `${name}-1x.gif`), '-map', '[z]', path.join(OUT, `${name}-3x.gif`)], s.frames);
+  await ff([...raw(W, H, 50), '-filter_complex', 'split=3[a][b][c];[a]palettegen=reserve_transparent=0,split[p][q];[b][p]paletteuse=dither=none:diff_mode=rectangle[x];[c]scale=iw*3:-1:flags=neighbor[d];[d][q]paletteuse=dither=none:diff_mode=rectangle[z]', '-map', '[x]', path.join(OUT, `${name}-1x.gif`), '-map', '[z]', path.join(OUT, `${name}-3x.gif`)], s.frames);
   console.log(name, s.frames.length * TICK + ' ms');
 }
 
