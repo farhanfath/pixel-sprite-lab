@@ -39,11 +39,11 @@
   function topAt(cv, pid, x) { x = Math.round(x); for (var y = 0; y < cv.h; y++) if (cv.p[y * cv.w + x] === pid) return y; return -1; }
   // moss glow (ELYVANE chapter 1: the Babi Hutan Raja's back is grown over with the glowing moss): lumps of moss sitting on the top
   // edge of part pid at the columns xs, every other lump lit by a jade glow point. The exporter keeps it as its own layer (--moss)
-  function moss(cv, pid, xs, k, kh) {
+  function moss(cv, pid, xs, k, kh, drop) {
     cv.def('moss', '#4f8a3a').def('mossGlow', '#8ff0cc');
     var mm = cv.mask(), tops = [];
-    // a column whose top drops more than 3 px from the last lump is where the head or the floor hides the back (lying flat): skipped
-    xs.forEach(function (x, j) { var t = topAt(cv, pid, x); if (t < 0 || (tops.length && Math.abs(t - tops[tops.length - 1][1]) > 3)) return; tops.push([x, t, j]); mm.ell(x, t + 1 + (j % 2) * 0.8, (2.3 + (j % 3) * 0.5) * k, (2 + (j % 2) * 0.5) * kh); });
+    // a column whose top drops more than 3 px (drop: a reared back is steeper) from the last lump is where the head or the floor hides the back (lying flat): skipped
+    xs.forEach(function (x, j) { var t = topAt(cv, pid, x); if (t < 0 || (tops.length && Math.abs(t - tops[tops.length - 1][1]) > (drop || 3))) return; tops.push([x, t, j]); mm.ell(x, t + 1 + (j % 2) * 0.8, (2.3 + (j % 3) * 0.5) * k, (2 + (j % 2) * 0.5) * kh); });
     cv.commit(mm, 'moss', { hi: 'top', sh: 'br', over: true, cast: false });
     // glow points: one in every lump, a brighter pair on every other one
     tops.forEach(function (p) { cv.dot(p[0], p[1] + 1, 'mossGlow', p[2] % 2 ? 3 : 4, true); if (!(p[2] % 2)) cv.dot(p[0] + 1, p[1], 'mossGlow', 4, true); });
@@ -145,6 +145,8 @@
     ground(st, M);
     var spid = cv.commit(st, 'belly', { hi: 'tl', sh: 'br' });
     form(cv, spid, 0.8, 0.62);
+    // tip (battle frames): the dome leans, its crown furthest, the rim stays inside the frame
+    if (q.tip) cv.skew = function (y) { return Math.round(q.tip * Math.max(0, Math.min(1, (ccy + 2 - y) / cry))); };
     // gills under the cap, then the dome
     var gl = cv.mask().ell(ccx, ccy + 1, crx * 0.8, 2.2);
     cv.commit(gl, 'gill', { lv: 2 });
@@ -160,6 +162,7 @@
       var m = cv.mask().ell(px, py, S[2] * crx / 13, S[2] * 0.85 * cry / 9);
       cv.commit(m, 'accent', { hi: 'tl', sh: 'none', over: true, cast: false });
     }
+    cv.skew = null;
     // face on the stem, just under the rim
     // q.view (map walk, foes-map.js) as on the slime: "down" centres the face, "left" mirrors it, "up" (the back) has none
     var ey = Math.max(cb.y1 + 2, stemTop + 2), n = base - ey >= 5 ? 3 : 2;
@@ -195,8 +198,8 @@
     function pts(list, dx, dy) { return list.map(function (p) { return [X(p[0] + dx), Y(p[1] + dy)]; }); }
     cv.groundShadow(M.cx - s * k, M.footY + 1.3, 17 * k, 1.7 * kh, 84);
     var legW = Math.max(3, Math.round(3 * k)), hoof = Math.max(2, Math.round(2 * kh));
-    function leg(x, top, dx, far) {
-      var x0 = X(x + bx), y0 = Y(top), x1 = X(x + bx + dx), y1 = M.footY;
+    function leg(x, top, dx, far, up) {
+      var x0 = X(x + bx), y0 = Y(top), x1 = X(x + bx + dx), y1 = Math.round(M.footY - (up || 0) * kh);
       if (y1 - y0 < 1) return;
       var mk = cv.mask().poly([[x0 - legW / 2, y0], [x0 + legW / 2, y0], [x1 + legW / 2, y1 + 1], [x1 - legW / 2, y1 + 1]]);
       ground(mk, M);
@@ -206,7 +209,7 @@
     }
     var fl = q.fl || 0, bl = q.bl || 0, legTop = 22, fr = q.flat ? 0.78 : 1;
     // far legs, tail, then the body over them
-    leg(14, legTop + by, bl + 1, true); leg(31, legTop + by + fy, fl + 1, true);
+    leg(14, legTop + by, bl + 1, true); leg(31, legTop + by + fy, fl + 1, true, q.up);
     var tl = q.tail ? [[7, 13], [5, 11], [4.5, 9]] : [[7, 13], [5, 12.5], [4, 14]];
     var tm = cv.mask().path(pts(tl, bx, by), Math.max(1.2, k * 1.1));
     cv.commit(tm, 'body', { hi: 'none', sh: 'none', lv: 2 });
@@ -217,7 +220,7 @@
       .ell(X(25 + bx), Y(16 + by + fy), 9 * k, 8.8 * kh * fr);
     ground(bd, M);
     var bpid = cv.commit(bd, 'body', { hi: 'top', sh: 'br', deep: true }), b = form(cv, bpid, 0.68, 0.9);
-    leg(17, legTop + by, bl, false); leg(34, legTop + by + fy, fl, false);
+    leg(17, legTop + by, bl, false); leg(34, legTop + by + fy, fl, false, q.up);
     // neck and head: a wedge dropping to the snout
     var head = [[29, 9], [33, 10], [36.5, 13.5], [39.5, 17.5], [41.5, 19.5], [41.5, 23], [38.5, 24.5], [34, 23.5], [30, 21], [27.5, 15]];
     var hm = cv.mask().poly(pts(head, hx, hy)).ell(X(29 + (bx + hx) / 2), Y(15 + (by + fy + hy) / 2), 4.5 * k, 6 * kh);
@@ -271,7 +274,7 @@
       var mp = cv.commit(sm, 'mane', { hi: 'none', sh: 'r', behind: true });
       if (crest) each(cv, mp, function (x, y, i) { if (y <= t + 1 - hgt * 0.6) cv.l[i] = 4; });
     }
-    if (P.moss === 'glow') moss(cv, bpid, [14, 15.5, 17, 18.5, 20, 21.5, 23, 24.5, 26].map(function (u) { return X(u + bx); }), k, kh);
+    if (P.moss === 'glow') moss(cv, bpid, [14, 15.5, 17, 18.5, 20, 21.5, 23, 24.5, 26].map(function (u) { return X(u + bx); }), k, kh, q.up && 10);
     var tip = [X(42 + hx), Y(21 + hy)];
     ev.hit = { x: Math.round(tip[0]), y: Math.round(tip[1]), box: s > 0 ? [X(35 + hx), Y(16 + hy), tip[0] + 2, Y(26 + hy)] : [tip[0] - 2, Y(16 + hy), X(35 + hx), Y(26 + hy)] };
     ev.release = { x: Math.round(X(40 + hx)), y: Math.round(Y(22 + hy)) };
@@ -752,17 +755,50 @@
     cv.def('spore', mix(c.accent || c.body, '#fff3c4', 0.25));
   }
 
+  /* ---------- battle frames (opt-in: render's battle, BATTLE[foe id][pose]): the chapter 1 foes with more frames ----------
+     attack and cast keep the characters' battle frame count and times (Poses.BATTLE): the hit at 200 ms, the release at 320 ms, so one
+     preset's phases fit both. Their first three frames are the wind-up: down and back, held longest, then the leap. Idle starts
+     on the old first frame (marks and the game's head crops read it). Every other pose and foe keeps POSES */
+  var SWING = [50, 100, 50, 90, 180, 110, 110], SPELL = [90, 130, 100, 100, 120, 130, 130];
+  function strike(rigs) { return { frames: SWING, loop: false, hit: 3, rigs: rigs }; }
+  function spell(rigs) { return { frames: SPELL, loop: false, release: 3, rigs: rigs }; }
+  var BOAR = {
+    idle: [{}, { by: 0.6, hy: 0.4 }, { by: 1, hy: 1 }, { by: 1, hy: 1.6, tail: 1 }, { by: 0.6, hy: 0, tail: 1 }, { hy: -1, eye: 'shut' }],
+    attack: strike([{ bx: -1, by: 1, hy: 1, fl: 1 }, { bx: -2, by: 1, fy: 2, hy: 1, fl: 3, bl: 1, tail: 1 }, { bx: 1, by: -1, fy: 1, hy: 2, fl: 4, bl: -4, up: 3, tail: 1 },
+      { bx: 2, hy: 3, hx: 1, fl: 1, bl: -2, tail: 1 }, { bx: 2, by: 2, hy: -2, hx: 1, fl: 1, bl: -2, tail: 1 }, { bx: 1, by: 1, hy: 0, fl: 1, bl: -1 }, { by: 1, hy: 1 }]),
+    cast: spell([{ bx: -1, by: 1, hy: 1 }, { bx: -2, by: 1, fy: 2, hy: 1, fl: 1, eye: 'shut' }, { bx: -2, by: 2, fy: -2, hy: 1, up: 2, fl: 1 },
+      { bx: -2, by: 2, fy: -4, hy: -1, up: 5, fl: 2, mouth: 1, tail: 1 }, { bx: -2, by: 2, fy: -4, hy: 0, up: 4, fl: 3, mouth: 1, tail: 1 }, { bx: 0, by: 1, fy: 1, hy: 1, fl: 1 }, { by: 1, hy: 1 }])
+  };
+  function boar(ms) { return { idle: { frames: ms, loop: true, rigs: BOAR.idle }, attack: BOAR.attack, cast: BOAR.cast }; }
+  var BATTLE = {
+    'lendir-lumut': {
+      idle: { frames: [220, 160, 240, 140, 200, 160], loop: true, rigs: [{}, { sx: 1.03, sy: 0.95, sway: -1 }, { sx: 1.07, sy: 0.88, sway: -1 }, { sx: 1.02, sy: 0.96 }, { sx: 0.96, sy: 1.07, sway: 1, eyes: 'blink' }, { sx: 0.98, sy: 1.03, sway: 1 }] },
+      attack: strike([{ sx: 1.1, sy: 0.84, dx: -1 }, { sx: 1.2, sy: 0.64, dx: -2 }, { sx: 0.84, sy: 1.16, dx: 0, dy: -4, sway: -2 },
+        { sx: 1.12, sy: 0.88, dx: 2, dy: -1, sway: 1 }, { sx: 1.18, sy: 0.72, dx: 1, sway: 2 }, { sx: 0.94, sy: 1.1, dx: 1, sway: -1 }, { sx: 1.04, sy: 0.95 }])
+    },
+    'jamur-racun': {
+      idle: { frames: [260, 200, 260, 160, 220, 200], loop: true, rigs: [{}, { sx: 1.03, sy: 0.94, tip: -1 }, { sx: 1.06, sy: 0.86, tip: -1 }, { sx: 1.03, sy: 0.92 }, { sx: 0.96, sy: 1.08, tip: 1, eyes: 'blink' }, { sx: 0.98, sy: 1.02, tip: 1 }] },
+      attack: strike([{ sx: 1.06, sy: 0.84, tip: -2 }, { sx: 1.1, sy: 0.6, cap: 0.92, tip: -4 }, { sx: 0.9, sy: 1.12, dy: -6, tip: 1 },
+        { sx: 1.1, sy: 0.82, tip: 4, dx: 1 }, { sx: 1.12, sy: 0.62, tip: 4, dx: 1 }, { sx: 0.96, sy: 1.08, tip: 1 }, { sx: 1.02, sy: 0.94 }]),
+      cast: spell([{ sx: 1.04, sy: 0.9, cap: 0.94 }, { sx: 1.1, sy: 0.66, cap: 0.84, eyes: 'blink' }, { sx: 1.06, sy: 0.78, cap: 1, eyes: 'blink' },
+        { sx: 0.94, sy: 1.1, cap: 1.16, eyes: 'happy', spores: 1 }, { sx: 0.97, sy: 1.04, cap: 1.1, eyes: 'happy', spores: 2 }, { sx: 1.05, sy: 0.92, cap: 0.98 }, { sx: 1, sy: 0.96 }])
+    },
+    'babi-hutan': boar([340, 260, 340, 200, 160, 300]),
+    'babi-hutan-raja': boar([420, 320, 420, 240, 180, 380])
+  };
+
   function render(F, o) {
     o = o || {};
     var fam = FAMILIES[F.family];
     if (!fam) throw new Error('unknown family: ' + F.family);
-    var d = dims(F.size), pose = o.pose || 'idle', PD = POSES[pose];
+    var d = dims(F.size), pose = o.pose || 'idle', B = o.battle && Object.prototype.hasOwnProperty.call(BATTLE, F.id) && BATTLE[F.id][pose], PD = B || POSES[pose];
+    if (o.battle && !B) throw new Error('no battle frames: ' + F.id + ' ' + pose);
     if (!PD) throw new Error('unknown foe pose: ' + pose);
     if (o.phase !== undefined && o.phase !== 1 && o.phase !== 2) throw new Error('foe phase must be 1 or 2, not ' + JSON.stringify(o.phase));
     if (o.phase === 2 && F.poses.indexOf('phase2') < 0) throw new Error(F.id + ' has no phase 2');
     var frame = (o.frame || 0) % PD.frames.length;
     var M = { W: d.w, H: d.h, cx: d.w >> 1, footY: d.h - 3 };
-    var cv = new SE.Canvas(d.w, d.h), ev = {}, q = fam.poses[pose][frame];
+    var cv = new SE.Canvas(d.w, d.h), ev = {}, q = (B ? B.rigs : fam.poses[pose])[frame];
     defMats(cv, F);
     fam.draw(cv, M, F, o.phase === 2 ? Object.assign({}, q, { glow: 1 }) : q, ev);
     var data = cv.render(), events = [];
@@ -1047,7 +1083,7 @@
     return E;
   }
 
-  SE.Foes = {
+  SE.Foes = { BATTLE: BATTLE,
     FORMAT: FORMAT, VERSION: VERSION, ORDER: ORDER, NEED: NEED, POSES: POSES, FAMILIES: FAMILIES, BUILTIN: BUILTIN, BOSSES: BOSSES, FLOOR_BOSSES: FLOOR_BOSSES, SKILLS: SKILLS,
     list: BUILTIN.map(function (f) { return f.id; }),
     byId: byId, marks: marks, rows: rows, PHASE2: PHASE2, phase2Due: phase2Due, enterPhase2: enterPhase2, place: place, BOSS_GAP: BOSS_GAP, strikeX: strikeX, poseBox: poseBox, heroBody: heroBody, trail: trail, SPOTS: SPOTS, ROSTERS: ROSTERS, units: units,

@@ -543,6 +543,25 @@
     hurt: { frames: WB.hurt.frames, loop: false, swap: true, rigs: over(back(WB.hurt.rigs, 2), [
       { far: [-12, 3], hand: [-1.6, 6.4], blade: [-0.98, -0.2] }, { far: [-10.4, 3.6], hand: [1.6, 6.6], blade: [-0.97, 0.24] }, { far: [-11, 4], hand: [1.4, 6.8], blade: [-0.98, 0.18] }, { far: [-12.4, 4.4], hand: [0.4, 7.4], blade: [-0.99, 0.1] }]) }
   };
+  // kelas lanjutan memakai gerakan kelas dasarnya; Thief juga lari dan pulang (Tusukan Bayangan dan Curi memukul dari dekat)
+  // fit(pose, o): pose dasar dengan beberapa frame ditimpa, supaya tutup kepala yang lebar tidak keluar frame
+  function fit(p, o) { return Object.assign({}, p, { rigs: p.rigs.map(function (r, i) { return o[i] ? Object.assign({}, r, o[i]) : r; }) }); }
+  BATTLE.paladin = WB;
+  BATTLE.berserker = Object.assign({}, WB, { cast: fit(WB.cast, { 3: { shift: 1, lean: 0 }, 4: { shift: 1, lean: 0 } }) });  // ujung ikat kepala
+  BATTLE.hunter = {  // caping: kepala lebih maju ke arah bidikan
+    idle: BATTLE.archer.idle,
+    attack: fit(BATTLE.archer.attack, { 1: { head: [-2, 0] }, 2: { head: [-4, 0] }, 3: { head: [-4, 0] }, 4: { head: [-3, 0] } }),
+    cast: fit(BATTLE.archer.cast, { 1: { head: [-3, 0], tilt: 0 }, 2: { head: [-3, 0], tilt: 0 }, 3: { head: [-3, 0], tilt: 0 }, 4: { head: [-3, 0], tilt: 0 }, 5: { head: [-2, 0] } }),
+    hurt: fit(BATTLE.archer.hurt, { 1: { tilt: 0 } })
+  };
+  BATTLE.thief = Object.assign({}, BATTLE.archer, {
+    run: { frames: RUN_MS, loop: false, swap: true, rigs: over(DASH, [
+      { far: [-8, 5.4], hand: [4, 5.4], blade: [-0.94, 0.34] }, { far: [-7.6, 4.6], hand: [5, 4], blade: [-0.94, 0.34] }, { far: [-7.6, 4.2], hand: [1.6, 7], blade: [-0.96, 0.28] },
+      { far: [-7.6, 4.6], hand: [-3.6, 5.4], blade: [-0.94, 0.34] }, { shift: 3, feet: [-3, 7], far: [-13, 3.4], hand: [-6, 4], blade: [-1, 0] }]) },
+    home: { frames: HOME_MS, loop: false, swap: true, rigs: over(HOME, [
+      { far: [-10, 5], hand: [1, 7.4], blade: [-0.96, 0.28] }, { far: [-7.6, 4.6], hand: [5, 4], blade: [-0.94, 0.34] }, { far: [-7.6, 4.2], hand: [1.6, 7], blade: [-0.96, 0.28] },
+      { far: [-7.6, 4.6], hand: [-3.6, 5.4], blade: [-0.94, 0.34] }, { far: [-7.6, 4.2], hand: [1.6, 7], blade: [-0.96, 0.28] }, { far: [-10, 4.6], hand: [1, 7.4], blade: [-0.98, 0.2] }]) }
+  });
   function battle(cls, pose, M, side) {
     var C = Object.prototype.hasOwnProperty.call(BATTLE, cls) ? BATTLE[cls] : null;
     if (!C || !C[pose] || !M.big || !side) throw new Error('no battle frames: ' + cls + ' ' + pose + ' (side view, size L only)');
