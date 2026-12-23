@@ -352,7 +352,7 @@ export const fireball = {
 // s squeezes it sideways: 1 for the foes, NARROW for a party member (they stand 22 px apart).
 export const NARROW = 0.56;
 // take pixels away in a dither, k = 0..1
-function melt(A, k) { if (k > 0) for (let p = 0; p < W * H; p++) if (A.d[p * 4 + 3] && bayer(p % W, Math.floor(p / W)) < k) A.d[p * 4 + 3] = 0; return A; }
+function melt(A, k) { const { w: W, h: H } = A; if (k > 0) for (let p = 0; p < W * H; p++) if (A.d[p * 4 + 3] && bayer(p % W, Math.floor(p / W)) < k) A.d[p * 4 + 3] = 0; return A; }
 // what rises beside the target goes behind the units: its neighbours stand there
 const aside = (L, x, y) => (Math.abs(x) > 17 && y < -10 ? L.back : L.front);
 const ease = (u) => 1 - (1 - clamp(u)) ** 3;
@@ -548,4 +548,4 @@ export function buildFxBasic() {
 }
 
 // the drawing kit, for fx-lanjutan.mjs
-export { bolt, clamp, crooked, edge, field, flake, flamelet, glass, glow, hash, hot, lerp, mist, noise, shard, shock, strike, HEAT, CUT };
+export { clamp, crooked, bolt, ease, edge, field, flake, glass, glow, hash, hot, lerp, melt, mist, noise, shard, shock, sigil, strike, HEAT, CUT };
