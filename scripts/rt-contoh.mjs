@@ -171,3 +171,28 @@ await sheet('pose-warrior-samping.png', heroRows('right'), 96, 88, 72, 3);
 await sheet('pose-warrior-bawah.png', heroRows('down'), 96, 96, 62, 3);
 const boarRows = Object.entries(RT.BOAR).flatMap(([pose, P]) => { const c = P.ms.map((ms, f) => ({ ms, mark: f === P.lock ? 'KUNCI' : '', imgs: [boarImg(pose, 'right', f)] })), out = []; for (let i = 0; i < c.length; i += 7) out.push({ name: { windup: 'bersiap', dash: 'seruduk', tired: 'lelah' }[pose], cells: c.slice(i, i + 7) }); return out; });
 await sheet('pose-babi.png', boarRows, 80, 48, 44, 3);
+
+// lembar untuk game (fath-game-design/format-animasi-realtime.md): kolom = frame, baris = arah, tanpa bayangan dan tanpa sapuan (keduanya digambar kode)
+if (!ONLY || ONLY === 'pasang') {
+  const share = (ms) => { const all = sum(ms); let t = 0; return ms.map((d) => { const a = Math.round(t / all * 1000) / 1000; t += d; return a; }); };
+  const phase = (ms, from, to) => ({ frames: ms.slice(from, to).map((_, i) => from + i), at: share(ms.slice(from, to)) });
+  const units = {};
+  async function put(unit, action, rows, anchor, phases) {
+    const n = rows[0].imgs.length, { w, h } = rows[0].imgs[0], buf = Buffer.alloc(n * w * rows.length * h * 4), dir = path.join(OUT, 'assets/realtime', unit);
+    rows.forEach((r, j) => r.imgs.forEach((m, i) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = (y * w + x) * 4; if (m.data[k + 3] === 255) buf.set(m.data.subarray(k, k + 4), ((j * h + y) * n * w + i * w + x) * 4); } }));
+    fs.mkdirSync(dir, { recursive: true });
+    await ff(['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${n * w}x${rows.length * h}`, '-i', '-', '-frames:v', '1', '-pix_fmt', 'rgba', path.join(dir, action + '.png')], [buf]);
+    ((units[unit] ??= { actions: {} }).actions[action] = { new: { sheet: `${unit}/${action}.png`, size: [w, h], anchor: [anchor.x, anchor.y], rows: rows.map((r) => r.dir), phases } });
+  }
+  for (const [pose, name] of [['idle', 'diam'], ['run', 'jalan'], ['light1', 'ringan_1'], ['light2', 'ringan_2'], ['light3', 'ringan_3'], ['dodge', 'hindar']]) {
+    const { ms, hit, move } = heroSet(pose, 'right'), rows = ['right', 'down'].map((dir) => ({ dir, imgs: ms.map((_, f) => heroImg(pose, dir, f)) }));
+    await put('farhan-warrior', name, rows, rows[0].imgs[0].anchor, hit ? { windup: phase(ms, 0, hit), active: phase(ms, hit, hit + 2), recover: phase(ms, hit + 2, ms.length) }
+      : move ? { active: phase(ms, 0, move), recover: phase(ms, move, ms.length) } : { loop: { frames: ms.map((_, i) => i), ms: Math.round(sum(ms) / ms.length) } });
+  }
+  // seruduk: 0-9 bersiap, 10-12 lari, 13-15 mengerem. recover mulai dengan frame lari terakhir (taring terentang): di situ damage jatuh
+  const { windup: A, dash: D, tired: T } = RT.BOAR, pig = (pose, a = 0, b) => RT.BOAR[pose].ms.slice(a, b).map((_, i) => boarImg(pose, 'right', a + i)), all = [...pig('windup'), ...pig('dash'), ...pig('tired', 0, 3)];
+  await put('babi-hutan', 'seruduk', [{ dir: 'right', imgs: all }], all[0].anchor, { windup: phase(A.ms, 0, A.ms.length), active: { frames: [10, 11, 12], at: share(D.ms) }, recover: { frames: [12, 13, 14, 15], at: share([40, 80, 80, 100]) } });
+  const pant = pig('tired', 3, 11);
+  await put('babi-hutan', 'istirahat', [{ dir: 'right', imgs: pant }], pant[0].anchor, { loop: { frames: pant.map((_, i) => i), ms: 125 } });
+  fs.writeFileSync(path.join(OUT, 'anim_realtime.usulan.json'), JSON.stringify({ units }, null, 1).replace(/\[[^[\]{}]*\]/g, (s) => s.replace(/\s+/g, ' ')) + '\n');
+}
