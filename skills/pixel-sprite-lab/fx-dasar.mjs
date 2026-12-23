@@ -170,7 +170,7 @@ function flake(A, x, y, q) { const I = PAL.ice; for (let i = -q; i <= q; i++) { 
 // splinters and snow on two tilted orbits round the crystals, with a fading wake
 function orbiters(A, front, turn, s) {
   const I = PAL.ice;
-  for (const [cy, rx, ry, tilt, ph] of [[-34, 43, 9, 0.16, 0.4], [-62, 32, 6.5, -0.24, 2.2]]) for (let n = 0; n < 4; n++) {
+  for (const [cy, rx, ry, tilt, ph] of [[-29, 38, 8, 0.16, 0.4], [-52, 28, 5.5, -0.24, 2.2]]) for (let n = 0; n < 4; n++) {
     const a0 = ph + n * 1.57 + turn, at = (a) => [Math.cos(a) * rx * s, cy + Math.sin(a) * ry + Math.cos(a) * rx * tilt]; if (Math.sin(a0) > 0 !== front) continue;
     for (let q = 1; q < 13; q++) { const [x, y] = at(a0 - q * 0.06); A.px(x, y, I[q < 5 ? 4 : 3], 230 - q * 15); }
     const [x, y] = at(a0); splinter(A, x, y, n * 70 - 40 + turn * 60, 4.5, 2, false);
@@ -202,17 +202,18 @@ function pool(A, rx, ry, t) {
   const G = new Art(); field(G, [-rx - 4, -ry - 3, rx + 4, ry + 4], [Q[2], Q[3], Q[4], Q[5]], [0.1, 0.24, 0.42, 0.72], (x, y) => 1.12 - Math.hypot(x / rx, (y - 1) / ry) - noise(x / 8, y / 2.6 + t, 53) * 0.42 + (noise(x / 6 + t * 1.4, y / 2 - t * 2, 54) - 0.5) * 0.4);
   A.add(edge(G, Q[0], 12));
 }
-// g = how far it has gathered, e = how far it has come apart. The poison cloud: puffs shaded one by one, nearly black green, lit lime from inside and below, a see-through ragged rim
+// g = how far it has gathered, e = how far it has come apart. The poison cloud: puffs shaded one by one, nearly black green, lit lime from inside and below, a see-through ragged rim. Its own colours, darker than the rain, violet at the rim, or by day it reads as a tree
+const CLOUD = ['#0e1e19', '#153025', '#1f452f', '#2e5c38', '#478436', '#7cba30', '#d6f27a'].map(hex), DUSK = ['#5c3a7c', '#382350'].map(hex);
 function storm(A, cx, cy, rx, ry, t, g, e, s) {
-  const puffs = [[-0.86, 0.36, 9], [0.88, 0.3, 10], [-0.56, 0.02, 14], [0.6, -0.04, 13], [-0.2, -0.36, 16], [0.24, -0.5, 14], [0.02, 0.06, 17], [-0.34, 0.42, 11], [0.36, 0.4, 12], [0.66, 0.5, 8], [-0.68, 0.56, 7]].map(([a, b, q], i) => [cx + a * rx * (0.55 + 0.45 * g) + Math.sin(t * 2 + i * 1.7) * 1.8, cy + b * ry * g + Math.cos(t * 1.6 + i) * 1.4 - e * 5, q * (0.35 + 0.65 * s) * clamp(g * 1.5 - (i * 7 % 11) * 0.05) * (0.94 + 0.12 * Math.sin(t * 4 + i * 2.1))]);
+  const puffs = [[-0.86, 0.36, 9], [0.88, 0.3, 10], [-0.56, 0.02, 14], [0.6, -0.04, 13], [-0.2, -0.36, 16], [0.24, -0.5, 14], [0.02, 0.06, 17], [-0.34, 0.42, 11], [0.36, 0.4, 12], [0.66, 0.5, 8], [-0.68, 0.56, 7]].map(([a, b, q], i) => [cx + a * rx * (0.55 + 0.45 * g) + Math.sin(t * 2 + i * 1.7) * 1.8, cy + b * ry * g + Math.cos(t * 1.6 + i) * 1.4 - e * 5, q * 0.85 * (0.35 + 0.65 * s) * clamp(g * 1.5 - (i * 7 % 11) * 0.05) * (0.94 + 0.12 * Math.sin(t * 4 + i * 2.1))]);
   // -> [depth inside the nearest puff, how much it faces the light]
   const at = (x, y) => { const wx = x + (noise(x / 5 + t, y / 5, 57) - 0.5) * 5, wy = y + (noise(x / 5, y / 5 + t, 58) - 0.5) * 4; let m = -9, l = 0; for (const [px, py, q] of puffs) { const d = 1 - Math.hypot(wx - px, (wy - py) * 1.12) / q; if (d * q ** 0.5 > m) { m = d * q ** 0.5; l = 1 - Math.hypot(wx - px - q * 0.32, wy - py + q * 0.42) / q; } } return [m - e * (0.6 + 4.6 * noise(x / 7 + t, y / 6, 63)), l]; };
-  field(A, [cx - rx - 18, cy - ry - 12, cx + rx + 18, cy + ry + 14], [Q[2], Q[1]], [-1.5, -0.7], (x, y) => { const m = at(x, y)[0] - noise(x / 4 + t * 2, y / 3, 59) * 1.5; return m > 0.1 ? null : m; }, 118);
+  field(A, [cx - rx - 18, cy - ry - 12, cx + rx + 18, cy + ry + 14], DUSK, [-1.5, -0.7], (x, y) => { const m = at(x, y)[0] - noise(x / 4 + t * 2, y / 3, 59) * 1.5; return m > 0.1 ? null : m; }, 118);
   const G = new Art(), B = [cx - rx - 14, cy - ry - 10, cx + rx + 14, cy + ry + 12];
-  field(G, B, [Q[0], Q[1], Q[2], Q[3]], [-2, 0.08, 0.42, 0.72], (x, y) => { const [m, l] = at(x, y); return m < 0 ? null : l + (noise(x / 5, y / 4 + t, 60) - 0.5) * 0.22; });
+  field(G, B, [DUSK[1], ...CLOUD.slice(0, 4)], [-2, -0.5, 0.12, 0.46, 0.78], (x, y) => { const [m, l] = at(x, y); return m < 0 ? null : l + (noise(x / 5, y / 4 + t, 60) - 0.5) * 0.22; });
   // light: lime from the bellies of the puffs, strongest low and near a pulse off the middle
-  field(G, B, [Q[3], Q[4], Q[5], Q[6]], [0.6, 0.76, 0.98, 1.34], (x, y) => { const [m, l] = at(x, y); if (m < 0) return null; const c = clamp(1 - Math.hypot((x - cx - 6) / rx, (y - cy - 7) / ry)); return clamp(0.35 - l, 0, 0.9) * 0.62 + (y - cy) / ry * 0.42 + c * (0.62 + 0.3 * Math.sin(t * 9)) + (noise(x / 6, y / 4 + t * 2, 61) - 0.5) * 0.4; });
-  A.add(edge(G, Q[0], 20));
+  field(G, B, CLOUD.slice(3), [0.72, 0.9, 1.12, 1.4], (x, y) => { const [m, l] = at(x, y); if (m < 0) return null; const c = clamp(1 - Math.hypot((x - cx - 6) / rx, (y - cy - 7) / ry)); return clamp(0.35 - l, 0, 0.9) * 0.62 + (y - cy) / ry * 0.42 + c * (0.62 + 0.3 * Math.sin(t * 9)) + (noise(x / 6, y / 4 + t * 2, 61) - 0.5) * 0.4; });
+  A.add(edge(G, DUSK[1], 20));
   if (g > 0.8 && !e) for (let i = 0; i < 11; i++) { const x = cx - rx * 0.8 + i * rx * 0.16, h = 2 + hash(i, Math.floor(t * 10), 62) * 9, y = cy + ry * (0.86 - 0.3 * Math.abs(i - 5) / 5); A.line([[x, y], [x + 1, y + h]], Q[4]); A.px(x + 1, y + h, Q[6]); }
 }
 // frost on the ground: a spiked patch with bright veins
@@ -259,25 +260,25 @@ export const fireball = {
   },
   // the ball: 12 frames while its tail grows out of the hand, then a loop of 12; it flies toward +x
   fly(f) {
-    const L = layers(), A = L.front, ph = (f % 12) / 12, S = Math.sin(ph * TAU), g = clamp((f + 1) / 11), LEN = clamp(2 + 7 * f, 8, 82);
-    glow(A, -5, 0, 22 + S, 15 + S, F[3], 60, 0); glow(A, 0, 0, 13, 11, F[4], 60, 0);
+    const L = layers(), A = L.front, ph = (f % 12) / 12, S = Math.sin(ph * TAU), g = clamp((f + 1) / 11), LEN = clamp(2 + 7 * f, 8, 50);
+    glow(A, -4, 0, 18 + S, 12 + S, F[3], 60, 0); glow(A, 0, 0, 10, 9, F[4], 60, 0);
     // the tail: flames torn off by the wind
     const T = new Art();
     field(T, [-LEN - 6, -24, 14, 24], HEAT, CUT, (x, y) => {
-      const s = -x, q = clamp(s / LEN), c = (Math.sin(s * 0.1 - ph * TAU * 2) * 0.05 + Math.sin(s * 0.052 - ph * TAU + 1) * 0.045) * Math.max(0, s), w = s < 0 ? Math.sqrt(Math.max(0.1, 46 - s * s)) : 6 * (1 - q) ** 0.8 + 1.8 * Math.min(1, q * 4) + 0.6;
+      const s = -x, q = clamp(s / LEN), c = (Math.sin(s * 0.1 - ph * TAU * 2) * 0.05 + Math.sin(s * 0.052 - ph * TAU + 1) * 0.045) * Math.max(0, s), w = s < 0 ? Math.sqrt(Math.max(0.1, 32 - s * s)) : 5.4 * (1 - q) ** 0.75 + 0.5;
       const n = noise(s / 13 - ph * 6, y / 5, 41, 6) * 0.55 + noise(s / 6.5 - ph * 12, y / 3, 42, 12) * 0.45;
-      return 1.24 - Math.abs(y - c) / w * 0.8 - q * 0.3 - (n - 0.3) * (0.6 + 1.9 * q) * Math.min(1, 0.35 + Math.max(0, s) / 14);
+      return 1.24 - Math.abs(y - c) / w * 0.8 - q * 0.42 - (n - 0.3) * (0.5 + 1.1 * q) * Math.min(1, 0.35 + Math.max(0, s) / 14);
     });
     A.add(edge(T, F[0], 22));
     // tendrils on three tilted orbits: the far side goes under the core, the near side crosses it
-    const orbit = (front) => { for (let j = 0; j < 3; j++) { const tilt = [0.35, 1.5, 2.5][j], a0 = ph * TAU * (j === 1 ? -1 : 1) + j * 2.1, dir = j === 1 ? 1 : -1; for (let i = 0; i < 34; i++) { const a = a0 + dir * i * 0.07, z = Math.sin(a); if (z > 0 !== front) continue; const ex = Math.cos(a) * (10 - i * 0.05), ey = z * 3.8, x = ex * Math.cos(tilt) - ey * Math.sin(tilt), y = ex * Math.sin(tilt) + ey * Math.cos(tilt), u = i / 34, c = hot(front ? 0.62 - u * 0.3 : 0.85 - u * 0.5); A.px(x, y, c); if (u < 0.55) A.px(x, y + 1, c); if (u < 0.2) A.px(x + 1, y, F[5]); } } };
+    const orbit = (front) => { for (let j = 0; j < 3; j++) { const tilt = [0.35, 1.5, 2.5][j], a0 = ph * TAU * (j === 1 ? -1 : 1) + j * 2.1, dir = j === 1 ? 1 : -1; for (let i = 0; i < 34; i++) { const a = a0 + dir * i * 0.07, z = Math.sin(a); if (z > 0 !== front) continue; const ex = Math.cos(a) * (8 - i * 0.04), ey = z * 3.1, x = ex * Math.cos(tilt) - ey * Math.sin(tilt), y = ex * Math.sin(tilt) + ey * Math.cos(tilt), u = i / 34, c = hot(front ? 0.62 - u * 0.3 : 0.85 - u * 0.5); A.px(x, y, c); if (u < 0.55) A.px(x, y + 1, c); if (u < 0.2) A.px(x + 1, y, F[5]); } } };
     orbit(false);
     // the core boils: its rim is noise, and it swells and shrinks
-    field(A, [-10, -10, 10, 10], HEAT, CUT, (x, y) => { const r = Math.hypot(x, y), a = Math.atan2(y, x) / TAU, R = 5.8 + S * 0.5 + (noise(a * 7 + ph * 7, 3, 43, 7) - 0.5) * 2.8; return r > R ? null : 1.42 - r / R * 0.95; });
+    field(A, [-10, -10, 10, 10], HEAT, CUT, (x, y) => { const r = Math.hypot(x, y), a = Math.atan2(y, x) / TAU, R = 4.5 + S * 0.4 + (noise(a * 7 + ph * 7, 3, 43, 7) - 0.5) * 2.2; return r > R ? null : 1.42 - r / R * 0.95; });
     orbit(true);
     // embers and burning scraps shed all the way
-    const r = rng(9); for (let i = 0; i < 40; i++) {
-      const u = (ph + r()) % 1, y0 = (r() - 0.5) * 17, v = (48 + r() * 46) * g, up = (r() - 0.6) * 16, x = -4 - u * v, y = y0 * (1 + u) + up * u + Math.sin((u * 2 + r()) * TAU) * 1.5, c = hot(0.95 - u * 0.85), big = i < 12;
+    const r = rng(9); for (let i = 0; i < 24; i++) {
+      const u = (ph + r()) % 1, y0 = (r() - 0.5) * 12, v = (34 + r() * 28) * g, up = (r() - 0.6) * 12, x = -4 - u * v, y = y0 * (1 + u) + up * u + Math.sin((u * 2 + r()) * TAU) * 1.5, c = hot(0.95 - u * 0.85), big = i < 6;
       A.px(x, y, c); if (u < 0.55) A.px(x - 1, y, hot(0.7 - u * 0.7)); if (big) { A.px(x, y - 1, c); A.px(x - 1, y - 1, hot(0.6 - u * 0.5)); A.px(x - 2, y, hot(0.45 - u * 0.4)); }
     }
     return L;
@@ -310,7 +311,7 @@ export const fireball = {
       field(front, [x - R, y - R, x + R, y + R], [S[2], S[1]], [0.05, 0.42], (px, py) => 1 - Math.hypot(px - x, (py - y) * 1.15) / R - noise(px / 4.5, py / 4 + t * 4, 70 + i) * (0.35 + 1.1 * u), 112);
     }
     // the blast: lumps of fire thrown out, each pointed where it flies, cooling and torn apart by rising noise
-    const lumps = [[1, -17, 15, 0.24, 0, 0, 0, 1], [2, -27, 11, 0.3, 0, -1, 24, 1]];
+    const lumps = [[1, -17, 12.5, 0.24, 0, 0, 0, 1], [2, -26, 9.2, 0.3, 0, -1, 24, 1]];
     for (let i = 0; i < 30; i++) {
       const a = -Math.PI * (0.05 + 0.9 * (i + r() * 0.6) / 30), up = -Math.sin(a), d = (24 + 54 * up ** 1.4) * (0.65 + r() * 0.55) * (up < 0.6 && Math.cos(a) < 0 ? 0.55 : 1.05), life = 0.3 + r() * 0.34, e = 1 - Math.exp(-(t + 0.03) * (9 + r() * 5));
       lumps.push([Math.cos(a) * d * e + (r() - 0.5) * 6, -13 + Math.sin(a) * d * e - 34 * t * t * up + (r() - 0.5) * 6, 4 + r() ** 1.6 * 5, life, Math.cos(a), Math.sin(a), d, 0]);
@@ -325,7 +326,7 @@ export const fireball = {
       const n = noise(wx / 7, y / 12 + t * 9, 83) * 0.6 + noise(wx / 3.4, y / 6.5 + t * 15, 84) * 0.4, v = 1 - Math.abs(noise(wx / 8.5 + 40, wy / 15 + t * 7, 85) * 2 - 1);
       // narrow beside the target on the caster's side, where its neighbour stands; free above the heads
       const waist = clamp((y + 50) / 8) * Math.max(0, -13 - x) / 7;
-      return Math.min(1, S0 * 1.3) * (0.5 + 0.72 * ST / S0) - n * (0.55 + 0.8 * t) - v ** 4 * (0.42 + 0.6 * t) + clamp(1 - Math.hypot(x, (y + 20) * 0.8) / 13) * (0.4 - t * 1.1) - waist;
+      return Math.min(1, S0 * 1.3) * (0.5 + 0.72 * ST / S0) - n * (0.55 + 0.8 * t) - v ** 4 * (0.42 + 0.6 * t) + clamp(1 - Math.hypot(x, (y + 20) * 0.8) / 11) * (0.4 - t * 1.1) - waist;
     });
     front.add(t < 0.18 ? edge(B, F[0], 21) : B);
     // small fires left behind, each with its own life, uneven around the target
@@ -409,7 +410,7 @@ function shard(A, x, y, a, len, fat) {
   const I = PAL.ice, c = Math.cos(a * RAD), s = Math.sin(a * RAD), w = len * fat, P = (l, o) => [x + c * l - s * o, y + s * l + c * o], G = new Art(), p = [P(-len * 0.8, -w * 0.25), P(len * 0.05, -w), P(len, w * 0.1), P(-len * 0.35, w * 0.9)];
   G.poly(p, I[2]); G.poly([p[0], p[1], p[2]], I[4]); if (len > 4) G.line([p[1], p[2]], I[5]); A.add(len > 3 ? G.outline(I[0]) : G);
 }
-const CAGE = [[-27, -4, -118, 40, 5], [30, -5, -58, 34, 4.6], [-17, -6, -103, 66, 8], [21, -6, -74, 72, 9], [-3, -7, -95, 101, 11.5], [9, -4, -84, 55, 6], [35, 2, -38, 19, 3.6], [27, 4, -62, 33, 5.4], [-34, 2, -139, 24, 4], [-24, 5, -112, 37, 5.6], [16, 7, -80, 21, 4.6], [-12, 9, -97, 15, 3.6], [6, 10, -101, 12, 3]];
+const CAGE = [[-27, -4, -118, 40, 5], [30, -5, -58, 34, 4.6], [-17, -6, -103, 66, 8], [21, -6, -74, 72, 9], [-3, -7, -95, 101, 11.5], [9, -4, -84, 55, 6], [35, 2, -38, 19, 3.6], [27, 4, -62, 33, 5.4], [-34, 2, -139, 24, 4], [-24, 5, -112, 37, 5.6], [16, 7, -80, 21, 4.6], [-12, 9, -97, 15, 3.6], [6, 10, -101, 12, 3]].map(([x, y, a, len, w]) => [x * 0.92, y, a, len * 0.83, w * 0.83]);
 export const icespike = {
   LEAD: 12, HITS: 38,
   cast(f, k) {
@@ -420,10 +421,10 @@ export const icespike = {
   },
   at(f, s = 1) {
     const I = PAL.ice, L = layers(), { back, front } = L, t = f / FPS, lead = f < 0, u = 1 + f / 12, fog = lead ? ease(u) : clamp(1 - (f - 20) / 17);
-    { const G = new Art(); frost(G, 41 * s * (lead ? 0.2 + 0.8 * ease(u) : 1), rng(12), 1); back.add(melt(G, clamp((f - 23) / 14))); }
+    { const G = new Art(); frost(G, 37 * s * (lead ? 0.2 + 0.8 * ease(u) : 1), rng(12), 1); back.add(melt(G, clamp((f - 23) / 14))); }
     // frost ring: gathers as it opens, bursts at the hit, and once more as the crystals break
     if (lead) shock(L, (10 + 40 * u) * s, 3 + 11.5 * u, 1, [I[5]], 0.3 + 0.2 * u, 31); else for (const [f0, len, w, k] of [[0, 8, 3, 31], [10, 7, 2, 35]]) { const q = (f - f0 + 1) / len; if (q > 0 && q < 1) { const e = ease(q); shock(L, (24 + 40 * e) * s, (24 + 40 * e) * 0.285, w, [I[5], I[3], I[2]], 0.12 + q * 0.55, k); } }
-    if (f > -3 && f < 14) { glow(back, 2, -40, 46 * s, 50, I[3], 50, t); orbiters(back, false, t * 3.4, s); }
+    if (f > -3 && f < 14) { glow(back, 2, -34, 40 * s, 42, I[3], 50, t); orbiters(back, false, t * 3.4, s); }
     mist(back, 0, -7, 56 * s, 21, t * 1.3 + 3, [I[3], I[4], I[5]], 126 * fog, 33);
     CAGE.forEach(([x, y, a, len, w], i) => {
       const A = i < 10 ? back : front, late = i % 3 === 1 ? 1 : 0, g = [0, 0.16, 0.42, 0.72, 1.07, 1.02, 1][clamp(f + 4 - (f < 0 ? late : 0), 0, 6)], b = 8 + Math.floor(hash(i, 1, 77) * 4), c = Math.cos(a * RAD), z = Math.sin(a * RAD);
@@ -440,7 +441,7 @@ export const icespike = {
     });
     mist(front, 2, 4, 62 * s, 14, t * 1.6 + 5, [I[3], I[4], I[5]], 126 * fog, 34);
     if (f > -2 && f < 12) orbiters(front, true, t * 3.4, s);
-    if (f === 0 || f === 1) { const F0 = (k, c) => front.poly(Array.from({ length: 16 }, (_, i) => { const a = i * TAU / 16 + 0.2 + f, l = (i % 2 ? 8 + hash(i, 3, 5 + f) * 20 : 3.4) * k * (f ? 0.6 : 1); return [-12 * s + Math.cos(a) * l, -108 + Math.sin(a) * l]; }), c); glow(front, -12 * s, -107, 22, 20, I[4], 84, 2); F0(1, I[3]); F0(0.72, I[5]); }
+    if (f === 0 || f === 1) { const F0 = (k, c) => front.poly(Array.from({ length: 16 }, (_, i) => { const a = i * TAU / 16 + 0.2 + f, l = (i % 2 ? 8 + hash(i, 3, 5 + f) * 20 : 3.4) * k * (f ? 0.6 : 1); return [-10 * s + Math.cos(a) * l, -91 + Math.sin(a) * l]; }), c); glow(front, -10 * s, -90, 19, 17, I[4], 84, 2); F0(1, I[3]); F0(0.72, I[5]); }
     // the burst out of the ground, then snow that hangs and sinks
     const r = rng(17); for (let i = 0; i < 30; i++) { const a = -Math.PI * (0.08 + 0.84 * r()), v = 70 + r() * 120, q = t + 0.1, life = 0.3 + r() * 0.35, e = (1 - Math.exp(-3.4 * q)) / 3.4, k = 1 - q / life; if (q <= 0 || k <= 0) continue; const x = Math.cos(a) * (18 + v * e) * s, y = Math.sin(a) * v * e + 130 * q * q; if (i < 11) splinter(front, x, y, a / RAD + q * 300, 2 + 2.6 * k, 1.2, true); else front.px(x, y, I[3 + i % 3]); }
     for (let i = 0; i < 44; i++) { const x = (r() - 0.5) * 108, b = r(), v = 7 + r() * 13, y0 = r(), on = lead ? b < u * 0.8 : b < fog * 1.2; if (!on) continue; const y = 6 - ((y0 * 100 - t * v + 400) % (lead ? 20 + 60 * u : 100)), X = (x + Math.sin(t * 2.4 + i) * 4) * s; if (i < 7) flake(front, X, y, i % 2 ? 2 : 3); else front.px(X, y, I[3 + i % 3]); }
@@ -493,7 +494,7 @@ export const poisonrain = {
     // vapour climbing off the pool
     for (let i = 0; i < 12; i++) { const h = (k) => hash(i, k, 68), b = 0.25 + h(1) * 0.9, q = (t - b) / (0.75 + h(2) * 0.4); if (q <= 0 || q >= 1) continue; const x = ((h(3) - 0.5) * 60 + Math.sin(t * 3 + i) * 4) * s, y = -4 - q * (30 + h(4) * 26), R = (5 + 5 * q) * (0.5 + 0.5 * s); field(front, [x - R, y - R * 1.5, x + R, y + R * 1.5], [Q[2], Q[3]], [0.05, 0.42], (px, py) => 1 - Math.hypot(px - x, (py - y) / 1.5) / R - noise(px / 4.5, py / 5 + t * 4, 70 + i) * (0.35 + 1.1 * q), 104); }
     mist(front, 2, 2, 60 * s, 16, t * 1.1 + 4, [Q[3], Q[4], Q[5]], 124 * fog, 47);
-    { const e = clamp((f - 13) / 13); if (e < 1) storm(front, 0, -84 - 4 * (1 - s), 44 * s, 23 * (0.4 + 0.6 * s), t + 3, lead ? 0.3 + 0.7 * ease(u * 1.15) : 1, e, s); }
+    { const e = clamp((f - 13) / 13); if (e < 1) storm(front, 0, -81 - 4 * (1 - s), 37.5 * s, 19.5 * (0.4 + 0.6 * s), t + 3, lead ? 0.3 + 0.7 * ease(u * 1.15) : 1, e, s); }
     // spores
     for (let i = 0; i < 46; i++) { const h = (k) => hash(i, k, 69); if (h(1) > (lead ? u * 0.7 : 1 - dry)) continue; const x = ((h(2) - 0.5) * 104 + Math.sin(t * 2 + i) * 6) * s, y = 5 - ((h(3) * 78 + (t + 1) * (6 + h(4) * 14)) % 78); front.px(x, y, Q[3 + (i + Math.floor(t * 6 + 9)) % 4]); if (i < 10) { front.px(x + 1, y, Q[4]); front.px(x, y + 1, Q[4]); } }
     return L;
