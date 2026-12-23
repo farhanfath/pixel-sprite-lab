@@ -549,4 +549,4 @@ export function buildFxBasic() {
 }
 
 // the drawing kit, for fx-lanjutan.mjs
-export { clamp, crooked, bolt, ease, edge, field, flake, glass, glow, hash, hot, lerp, melt, mist, noise, shard, shock, sigil, strike, HEAT, CUT };
+export { clamp, crooked, bolt, ease, edge, field, flake, glass, glow, hash, hot, lerp, melt, mist, noise, shard, shock, sigil, strike, strip, HEAT, CUT };
