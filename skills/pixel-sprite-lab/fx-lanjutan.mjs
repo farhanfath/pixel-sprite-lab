@@ -154,7 +154,7 @@ function rooted(A, [x0, y0, x1, y1]) {
 // the fire a falling thing drags: from its head back along the unit vector d, len long, w half-wide
 function tail(A, x, y, d, len, w, t, k) {
   const G = wide(), x1 = x + d[0] * len, y1 = y + d[1] * len;
-  field(G, [Math.min(x, x1) - w * 1.6, Math.max(-G.oy, Math.min(y, y1) - w * 1.6), Math.max(x, x1) + w * 1.6, Math.max(y, y1) + w * 1.6], HEAT, CUT, (px, py) => { const dx = px - x, dy = py - y, s = dx * d[0] + dy * d[1], o = dx * d[1] - dy * d[0], q = clamp(s / len), c = Math.sin(s * 0.075 + k - t * 20) * 0.05 * Math.max(0, s), v = s < 0 ? Math.sqrt(Math.max(0.1, w * w * 1.25 - s * s)) : w * 1.1 * (1 - q) ** 0.8 + 0.6; const n = noise(s / (w * 1.5) + 40 - t * 14, o / (w * 0.42) + 40, k) * 0.6 + noise(s / 6 + 40 - t * 26, o / 3 + 40, k + 1) * 0.4; return 1.22 - Math.abs(o - c) / v * 0.8 - q * 0.45 - (n - 0.3) * (0.5 + 1.1 * q); });
+  field(G, [Math.min(x, x1) - w * 1.6, Math.max(-G.oy, Math.min(y, y1) - w * 1.6), Math.max(x, x1) + w * 1.6, Math.max(y, y1) + w * 1.6], HEAT, CUT, (px, py) => { const dx = px - x, dy = py - y, s = dx * d[0] + dy * d[1], o = dx * d[1] - dy * d[0], q = s / len; if (q > 1) return null; const c = Math.sin(s * 0.075 + k - t * 20) * 0.05 * Math.max(0, s), v = s < 0 ? Math.sqrt(Math.max(0.1, w * w * 1.25 - s * s)) : w * 1.1 * (1 - q) ** 0.9 + 0.6, n = noise(s / (w * 1.5) + 40 - t * 14, o / (w * 0.42) + 40, k) * 0.6 + noise(s / 6 + 40 - t * 26, o / 3 + 40, k + 1) * 0.4; return 1.22 - Math.abs(o - c) / v * 0.8 - Math.max(0, q) * 0.45 - (n - 0.3) * (0.5 + 0.5 * Math.max(0, q)); });
   A.add(edge(G, F[0], 21));
 }
 // a flame on the ground: a round foot, a belly, one or two tongues that bend their own way; h high, w half-wide
@@ -197,14 +197,14 @@ export const meteor = {
     if (f < 0) { // the shadow grows and the ground glows; then the rock comes down in front of its own fire
       const u = 1 + f / 18; field(back, [px - 44, py - 13, px + 44, py + 13], [S[0]], [0.1], (x, y) => 1 - Math.hypot((x - px) / (R * 1.9 * (0.35 + 0.65 * u)), (y - py) / (R * 0.55 * (0.35 + 0.65 * u))), 60 + 100 * u);
       glow(back, cx, cy, rx * (0.4 + 0.6 * u), ry * (0.4 + 0.6 * u), F[2], 26 + 46 * u, t); shockAt(L, cx, cy, rx * 1.05, ry * 1.05, 1, [hot(0.3 + 0.5 * u)], 0.75 - 0.5 * u, 24);
-      const q = -f * 25; if (f >= -11) { const x = px - DOWN[0] * q, y = Y - DOWN[1] * q; glow(back, x, y, R * 2.3, R * 2.1, F[3], 52, t); tail(back, x - DOWN[0] * R * 0.7, y - DOWN[1] * R * 0.7, [-DOWN[0], -DOWN[1]], 120, R * 0.98, t, 75); rock(back, x, y, R, 41); }
+      const q = -f * 25; if (f >= -11) { const x = px - DOWN[0] * q, y = Y - DOWN[1] * q; glow(back, x, y, R * 2.3, R * 2.1, F[3], 52, t); tail(back, x - DOWN[0] * R * 0.7, y - DOWN[1] * R * 0.7, [-DOWN[0], -DOWN[1]], 89, R * 0.98, t, 75); rock(back, x, y, R, 41); }
       return L;
     }
     scorch(L, E, spots, px, py, 8, 51, f, 44); if (f < 14) glow(back, px, py - 30 * big, rx * 1.05, 66 * big, F[3], 58 * (1 - f / 14), t);
     { const w = (f + 1) / 11; if (w < 1) { const e = ease(w); shockAt(L, cx, cy, rx * (0.45 + 0.85 * e), ry * (0.45 + 1.0 * e), w < 0.35 ? 4 : 2, w < 0.35 ? [F[6], F[5], F[4], F[3]] : [F[5], F[3]], 0.18 + w * 0.6, 61); } }
     // the flash where it strikes: one uneven star, gone on the next frame
     if (f === 0) for (const [k, c] of [[1, F[4]], [0.82, F[5]], [0.6, F[6]]]) back.poly(Array.from({ length: 24 }, (_, i) => { const a = i * TAU / 24 + 0.1, l = (i % 2 ? 34 + hash(i, 1, 7) * 50 : 20 + hash(i, 2, 7) * 6) * k * big; return [px + Math.cos(a) * l * 1.25, py - 12 + Math.sin(a) * l * (Math.sin(a) > 0 ? 0.35 : 1)]; }), c);
-    if (f < 5) tail(back, px - DOWN[0] * R * (0.7 + f * 0.9), Y - DOWN[1] * R * (0.7 + f * 0.9), [-DOWN[0], -DOWN[1]], 130 * (1 - f / 6), R * (0.98 - 0.13 * f), t, 75);
+    if (f < 3) tail(back, px - DOWN[0] * R * (0.7 + f * 0.9), Y - DOWN[1] * R * (0.7 + f * 0.9), [-DOWN[0], -DOWN[1]], 89 * (1 - f / 3.6), R * (0.98 - 0.2 * f), t, 75);
     // the blast: lumps of fire thrown on the way it fell (far and flat ahead, short and steep behind), torn by rising noise. Then it sinks
     // back into the crater (sink) and the fire dies from its far ends, never off its root
     const r = rng(27), T = [], sink = clamp((t - 0.17) / 0.55), home = 1 - 0.62 * sink; for (let i = 0; i < 76; i++) {
@@ -254,10 +254,10 @@ const spark = (A, x, y, k, z) => { for (let j = 0; j < 9; j++) { const b = -Math
 export const hujan_panah_api = {
   LEAD: 21, HITS: 40, STEP: 2, EVERY: 134 / 50,
   // out of the bow, up and away: q frames after the string is let go, from the hand
-  loose(q) { const L = layers(); for (let i = 0; i < 3; i++) { const a = -(74 + i * 6) * RAD, d = [Math.cos(a), Math.sin(a)], l = (q - i * 0.8 + 0.6) * 17; if (l > 0) fireArrow(L.front, d[0] * l, d[1] * l, d, 30, q / FPS, 70 + i); } return L; },
+  loose(q) { const L = layers(); for (let i = 0; i < 3; i++) { const a = -(74 + i * 6) * RAD, d = [Math.cos(a), Math.sin(a)], l = (q - i * 0.8 + 0.6) * 17; if (l > 0) fireArrow(L.front, d[0] * l, d[1] * l, d, 21, q / FPS, 70 + i); } return L; },
   // the three arrows that find one foe, on its three hits; q frames after the first
   foe(L, s, i, q, t) {
-    for (let k = 0; k < 3; k++) { const h = (j) => hash(i * 3 + k, j, 99), late = q - k * hujan_panah_api.EVERY, x = s.x + [-0.2, 0.22, 0.02][k] * s.w + 3 * h(1), y = s.y - s.h * [0.6, 0.45, 0.75][k]; if (late < 0 && late > -10) fireArrow(L.front, x + FALL[0] * SPEED * late, y + FALL[1] * SPEED * late, FALL, 34, t, 60 + i * 3 + k); else if (late >= 0 && late < 2) spark(L.front, x, y, i * 3 + k, late < 1 ? 0.8 : 0.5); }
+    for (let k = 0; k < 3; k++) { const h = (j) => hash(i * 3 + k, j, 99), late = q - k * hujan_panah_api.EVERY, x = s.x + [-0.2, 0.22, 0.02][k] * s.w + 3 * h(1), y = s.y - s.h * [0.6, 0.45, 0.75][k]; if (late < 0 && late > -10) fireArrow(L.front, x + FALL[0] * SPEED * late, y + FALL[1] * SPEED * late, FALL, 23, t, 60 + i * 3 + k); else if (late >= 0 && late < 2) spark(L.front, x, y, i * 3 + k, late < 1 ? 0.8 : 0.5); }
     // two small fires at its feet, beside the body
     [[-0.62, 12], [0.6, 9]].forEach(([o, h], j) => blaze(L.front, s.x + o * s.w, s.y + 3 - j, h * burn(q - 1 - 2 * j, 22 + 6 * j), 3.8, t, 230 + i * 2 + j));
   },
@@ -272,7 +272,7 @@ export const hujan_panah_api = {
     // the volley: every arrow has its place and its moment; the first ones land with the first hit, the last with the last
     const last = (spots.length - 1) * hujan_panah_api.STEP + 6, N = Math.round(rx * 0.46);
     for (let i = 0; i < N; i++) { const h = (q) => hash(i, q, 31), a = i * 2.4 + 0.5, q = Math.sqrt((i + 0.7) / N), x = cx + Math.cos(a) * rx * q * 0.97, y = cy + Math.sin(a) * ry * q, land = -1.5 + (last + 2) * (((i * 0.381966) % 1) * 0.5 + h(4) * 0.5), late = f - land, up = -late * SPEED;
-      if (late < 0) { if (up < 250) { const X = x - FALL[0] * up, Y = y - FALL[1] * up; fireArrow(i % 4 === 1 && !onFoe(spots, X, Y) && !onFoe(spots, X - 6, Y - 12) ? front : back, X, Y, FALL, 28 + 14 * h(1), t, i); } continue; }
+      if (late < 0) { if (up < 250) { const X = x - FALL[0] * up, Y = y - FALL[1] * up; fireArrow(i % 4 === 1 && !onFoe(spots, X, Y) && !onFoe(spots, X - 6, Y - 12) ? front : back, X, Y, FALL, 19 + 9 * h(1), t, i); } continue; }
       if (!free(x, y) || h(5) < 0.5) { if (late < 2) spark(onFoe(spots, x, y - 3) ? back : front, x, y, i, late < 1 ? 1 : 0.6); continue; } const A = y > cy + ry * 0.45 ? front : back; stuck(A, x, y, t, i, late, 40 - land); if (late < 2) spark(A, x, y, i, late < 1 ? 1 : 0.6); }
     smoke(back, cx, cy - 8, rx * 1.6, 12, t, 0.4, 67);
     for (let i = 0; i < 60; i++) { const h = (q) => hash(i, q, 58), b = h(1) * 0.8, k = 1 - (t - b) / (0.4 + h(2) * 0.6); if (t < b || k <= 0) continue; const x = cx + (h(3) * 2 - 1) * rx + Math.sin(t * 6 + i) * 3, y = cy + (h(4) - 0.5) * ry - (t - b) * (40 + 40 * h(5)), A = i % 3 || onFoe(spots, x, y) ? back : front; A.px(x, y, hot(k)); if (i % 3 === 0) A.px(x, y - 1, hot(k - 0.3)); }
