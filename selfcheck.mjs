@@ -75,6 +75,7 @@ import { checkMapWalk } from './selfcheck-mapwalk.mjs';
 import { checkVillagers, validateVillagers } from './selfcheck-npcs.mjs';
 import { checkP2, validateP2, winsAll } from './selfcheck-p2.mjs';
 import { checkFxBasic, validateFxBasic } from './selfcheck-fx-dasar.mjs';
+import './selfcheck-fx-lanjutan.mjs';  // the advanced skills' effects and their cut sheets: throws on import when they are wrong
 import { checkBattlePoses, validateBattlePoses } from './selfcheck-battle-poses.mjs';  // also throws on import when the battle frames are wrong
 
 const require = createRequire(import.meta.url);
