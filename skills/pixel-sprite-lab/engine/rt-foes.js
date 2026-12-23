@@ -104,8 +104,8 @@
     idle: { ms: [260, 200, 260, 260, 200, 260], loop: true, rigs: [
       { px: 0, py: 0, pitch: 0, nod: 0, feet: [0, 0, 0, 0], fur: 1, ear: 0, tail: 0, eye: 'open', lit: 1 },
       { px: 0, py: 1, pitch: 1, nod: 2, feet: [0, 0, 0, 0], fur: 0.95, ear: 6, tail: 10, eye: 'open', belly: 0.7, lit: 1 },
-      { px: 0, py: 1, pitch: 1, nod: 6, feet: [0, 0, 0, 0], fur: 0.9, ear: 12, tail: 26, eye: 'open', belly: 1.4, lit: 0, tx: 1 },
-      { px: 0, py: 1, pitch: 2, nod: 8, feet: [0, 0, 0, 0], fur: 0.9, ear: 26, tail: 34, eye: 'shut', belly: 1, lit: 0, tx: 1 },
+      { px: 0, py: 1, pitch: 1, nod: 6, feet: [0, 0, 0, 0], fur: 0.9, ear: 12, tail: 26, eye: 'open', belly: 1.4, lit: 1, tx: 1 },
+      { px: 0, py: 1, pitch: 2, nod: 8, feet: [0, 0, 0, 0], fur: 0.9, ear: 26, tail: 34, eye: 'shut', belly: 1, lit: 1, tx: 1 },
       { px: 0, py: 0, pitch: 0, nod: 3, feet: [0, 0, 0, 0], fur: 1, ear: -8, tail: 20, eye: 'open', belly: 0.3, lit: 1 },
       { px: 0, py: 0, pitch: -1, nod: -4, feet: [0, 0, 0, 0], fur: 1.1, ear: 0, tail: 6, eye: 'open', lit: 2, tx: -1 }] },
     walk: { ms: beat(97), loop: true, rigs: trot({ fur: 1, tail: 10, eye: 'open', lit: 1 }, [1, 2, 1, 0], 1) },
@@ -126,7 +126,7 @@
       { px: 3, py: 5, pitch: 11, nod: 14, feet: [6, 9, [-3, 3], [-5, 4]], fur: 1.4, ear: 70, tail: -10, eye: 'glow', jaw: 2, lit: 2, len: 1.04 },
       { px: 2, py: 4, pitch: 7, nod: 20, feet: [6, 9, -2, -3], fur: 0.8, ear: 60, tail: 0, eye: 'glow', jaw: 1, lit: 1 },
       { px: 1, py: 2, pitch: 3, nod: 14, feet: [4, 6, -1, -2], fur: 0.9, ear: 40, tail: 10, eye: 'open', lit: 1 },
-      { px: 0, py: 1, pitch: 1, nod: 8, feet: [2, 3, 0, 0], fur: 1, ear: 20, tail: 10, eye: 'open', lit: 0 }] },
+      { px: 0, py: 1, pitch: 1, nod: 8, feet: [2, 3, 0, 0], fur: 1, ear: 20, tail: 10, eye: 'open', lit: 1 }] },
     // cincin (fase 2, disusul hentak): merapat ke tanah, kedua kaki depan menekan, badan bergetar, lumut makin terang; frame ke-7 = kena
     ring: { ms: [90, 100, 100, 100, 100, 110, 100, 80, 70, 70, 80], parts: { windup: 7, recover: 4 }, rigs: [
       { px: 0, py: 4, pitch: 9, nod: 14, feet: [5, 7, -1, -2], fur: 0.9, ear: 50, tail: 10, eye: 'glow', lit: 0, flat: 1.1 },
@@ -138,8 +138,8 @@
       { px: 0, py: 3, pitch: -4, nod: 8, feet: [[7, 5], [9, 6], -3, -4], fur: 2.3, ear: 40, tail: 80, eye: 'glow', jaw: 1, lit: 2, flat: 1.15 },
       { px: 1, py: 6, pitch: 8, nod: 12, feet: [8, 11, -5, -7], fur: 2.6, ear: 80, tail: 0, eye: 'glow', jaw: 3, lit: 2, flat: 1.35, len: 1.06 },
       { px: 1, py: 5, pitch: 6, nod: 16, feet: [7, 10, -4, -5], fur: 1.4, ear: 64, tail: 10, eye: 'glow', jaw: 1, lit: 1, flat: 1.25 },
-      { px: 0, py: 3, pitch: 3, nod: 14, feet: [4, 6, -2, -3], fur: 0.9, ear: 40, tail: 14, eye: 'open', lit: 0, flat: 1.1 },
-      { px: 0, py: 1, pitch: 1, nod: 8, feet: [2, 3, 0, 0], fur: 1, ear: 20, tail: 10, eye: 'open', lit: 0, flat: 1 }] },
+      { px: 0, py: 3, pitch: 3, nod: 14, feet: [4, 6, -2, -3], fur: 0.9, ear: 40, tail: 14, eye: 'open', lit: 1, flat: 1.1 },
+      { px: 0, py: 1, pitch: 1, nod: 8, feet: [2, 3, 0, 0], fur: 1, ear: 20, tail: 10, eye: 'open', lit: 1, flat: 1 }] },
     // hujan lumut: melolong ke langit, lumut di punggung menyembur (loop 0-3), jeda antar tetes (4), lalu kepala turun
     rain: { ms: [150, 150, 150, 150, 150, 70, 70, 80, 80], parts: { windup: 4, wait: 1, recover: 4 }, rigs: [
       { px: -2, py: 1, pitch: -13, nod: -78, feet: [3, 4, 0, 0], fur: 1.6, ear: 70, tail: 50, eye: 'shut', jaw: 3, lit: 2, belly: 0.6 },
@@ -149,8 +149,8 @@
       { px: -2, py: 1, pitch: -11, nod: -66, feet: [3, 4, 0, 0], fur: 1.5, ear: 60, tail: 46, eye: 'glow', jaw: 1, lit: 1, belly: 1.8 },
       { px: 0, py: 2, pitch: -4, nod: -24, feet: [2, 3, 0, 0], fur: 1.6, ear: 40, tail: 30, eye: 'glow', jaw: 1, lit: 2 },
       { px: 1, py: 3, pitch: 5, nod: 14, feet: [2, 3, 0, 0], fur: 1, ear: 50, tail: 10, eye: 'open', lit: 1 },
-      { px: 1, py: 3, pitch: 5, nod: 18, feet: [1, 2, 0, 0], fur: 0.8, ear: 60, tail: 0, eye: 'shut', lit: 0 },
-      { px: 0, py: 2, pitch: 2, nod: 10, feet: [1, 1, 0, 0], fur: 0.9, ear: 30, tail: 6, eye: 'open', lit: 0 }] },
+      { px: 1, py: 3, pitch: 5, nod: 18, feet: [1, 2, 0, 0], fur: 0.8, ear: 60, tail: 0, eye: 'shut', lit: 1 },
+      { px: 0, py: 2, pitch: 2, nod: 10, feet: [1, 1, 0, 0], fur: 0.9, ear: 30, tail: 6, eye: 'open', lit: 1 }] },
     roar: { ms: [100, 100, 100, 100], loop: true, rigs: [
       { px: 1, py: 3, pitch: 0, nod: -36, feet: [6, 8, -4, -5], fur: 2.6, ear: 84, tail: 70, eye: 'glow', jaw: 6.5, tongue: 1, lit: 2 },
       { px: 2, py: 3, pitch: 1, nod: -33, feet: [6, 8, -4, -5], fur: 2.9, ear: 90, tail: 84, eye: 'glow', jaw: 8, tongue: 1, lit: 2, tx: 1 },
