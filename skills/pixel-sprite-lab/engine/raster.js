@@ -11,12 +11,13 @@
   function Mask(cv) {
     this.cv = cv; this.w = cv.w; this.h = cv.h;
     this.d = new Uint8Array(cv.w * cv.h);
-    this.v = 1; this.flip = cv.flip; this.ox = cv.ox; this.oy = cv.oy;
+    this.v = 1; this.flip = cv.flip; this.ox = cv.ox; this.oy = cv.oy; this.skew = cv.skew;
     this.out = {};
   }
   var MP = Mask.prototype;
   MP.set = function (x, y) {
     x = x + this.ox; y = y + this.oy;
+    if (this.skew) x += this.skew(y);
     if (this.flip) x = this.w - 1 - x;
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) {
       var k = x + ',' + y;
@@ -123,6 +124,7 @@
     this.mats = []; this.idx = {};
     this.np = 0; this.noCast = {}; this.noRecv = {};
     this.flip = false; this.ox = 0; this.oy = 0;
+    this.skew = null;  // baris kanvas -> geser x (badan membungkuk, kepala miring); null = tegak
     this.oob = 0;
   }
   var CP = Canvas.prototype;
@@ -139,7 +141,7 @@
   };
   CP.mask = function () { return new Mask(this); };
   CP.at = function (x, y) { return x >= 0 && y >= 0 && x < this.w && y < this.h && this.m[y * this.w + x] >= 0; };
-  CP.X = function (x) { x = x + this.ox; return this.flip ? this.w - 1 - x : x; };
+  CP.X = function (x, y) { x = x + this.ox + (this.skew && y !== undefined ? this.skew(this.Y(y)) : 0); return this.flip ? this.w - 1 - x : x; };
   CP.Y = function (y) { return y + this.oy; };
 
   /* commit: tulis mask dengan shading otomatis.
@@ -182,7 +184,7 @@
   };
   // titik detail (koordinat logis). occ: hanya bila sudah terisi.
   CP.dot = function (x, y, mat, lv, occ) {
-    x = this.X(Math.round(x)); y = this.Y(Math.round(y));
+    x = this.X(Math.round(x), Math.round(y)); y = this.Y(Math.round(y));
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) { if (!occ) this.oob++; return; }
     var i = y * this.w + x;
     if (occ && this.m[i] < 0) return;
@@ -198,7 +200,7 @@
   CP.vdots = function (x, y0, y1, mat, lv, occ) { for (var y = Math.round(y0); y <= Math.round(y1); y++) this.dot(x, y, mat, lv, occ); };
   // ubah tingkat piksel yang sudah ada (koordinat logis); onlyMat opsional
   CP.shade = function (x, y, dl, onlyMat) {
-    x = this.X(Math.round(x)); y = this.Y(Math.round(y));
+    x = this.X(Math.round(x), Math.round(y)); y = this.Y(Math.round(y));
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
     var i = y * this.w + x;
     if (this.m[i] < 0) return;
@@ -206,7 +208,7 @@
     var v = this.l[i] + dl; this.l[i] = v < 1 ? 1 : v > 4 ? 4 : v;
   };
   CP.matAt = function (x, y) {
-    x = this.X(Math.round(x)); y = this.Y(Math.round(y));
+    x = this.X(Math.round(x), Math.round(y)); y = this.Y(Math.round(y));
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return null;
     var m = this.m[y * this.w + x];
     return m < 0 ? null : this.mats[m].name;

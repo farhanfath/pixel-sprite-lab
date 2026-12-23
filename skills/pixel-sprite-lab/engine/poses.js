@@ -400,5 +400,75 @@
     return r;
   }
 
-  SE.Poses = { POSES: POSES, DIRS: DIRS, DIR_NAMES: DIR_NAMES, rig: rig, list: Object.keys(POSES) };
+  /* ---- gerakan battle: lebih banyak frame, badan ikut condong dan tertekuk ----
+     Per kelas; hanya tampak samping dan skala L (yang dipakai di battle). POSES tidak berubah, jadi sheet lain tetap.
+     Satu frame: body/hip = turun (px), shift = pinggul bergeser, lean = bahu dari pinggul (negatif = maju), head = kepala dari badan,
+     tilt = miring kepala, feet = [depan, belakang] x tapak dari M.legSideX, hand/far = tangan dari bahu, elbow = arah siku (1 = belakang),
+     blade = arah bilah, over = lengan di depan kepala, smear = sapuan bilah.
+     attack: jumlah durasi frame sebelum `hit` = 200 ms seperti POSES.attack; frame `hit` = kontak. */
+  var BATTLE = {
+    warrior: {
+      idle: {
+        frames: [440, 280, 380, 420, 160, 300], loop: true,
+        rigs: [
+          { body: 2, hip: 1, lean: -1, feet: [-3, 3], hand: [-4.6, 5.4], far: [1.6, 7.4], blade: [-0.8, -0.6] },
+          { body: 1, hip: 1, lean: -1, head: [0, 1], feet: [-3, 3], hand: [-4.6, 5.6], far: [1.6, 7.6], blade: [-0.8, -0.6] },
+          { body: 0, hip: 1, lean: -1, head: [0, 1], feet: [-3, 3], hand: [-4.6, 5.6], far: [1.8, 7.8], blade: [-0.76, -0.65] },
+          { body: 0, hip: 1, lean: -1, feet: [-3, 3], hand: [-4.6, 5], far: [2, 7.8], blade: [-0.7, -0.71] },
+          { body: 1, hip: 1, lean: -1, head: [0, -1], feet: [-3, 3], hand: [-4.6, 4.8], far: [1.8, 7.6], blade: [-0.7, -0.71], eyes: 'blink' },
+          { body: 2, hip: 1, lean: -1, head: [0, -1], feet: [-3, 3], hand: [-4.6, 5], far: [1.6, 7.4], blade: [-0.76, -0.65] }
+        ]
+      },
+      attack: {
+        frames: [50, 100, 50, 90, 180, 110, 110], loop: false, hit: 3,
+        rigs: [
+          { body: 2, hip: 2, shift: 1, lean: 1, head: [-1, 0], feet: [-3, 4], hand: [4.5, -4], far: [-4, 5], blade: [0.35, -0.94], brow: -1, over: true },
+          { body: 4, hip: 3, shift: 2, lean: 2, head: [-4, 0], feet: [-3, 5], hand: [4.4, -7], far: [-6.4, 4.4], blade: [0.6, -0.8], brow: -1, over: true },
+          { body: 3, hip: 2, shift: -1, lean: -1, feet: [-5, 5], hand: [-5.4, -1.6], far: [3, 6], blade: [-0.56, -0.83], brow: -1, mouth: 'open', over: true,
+            smear: [[22, 2], [13, 2], [7, 5], [3, 10], [2, 16], [4, 18], [6, 11], [10, 7], [15, 4]] },
+          { body: 4, hip: 3, shift: 0, lean: -3, feet: [-6, 6], hand: [-3, 4.4], far: [6.4, 3.6], blade: [-0.8, 0.6], brow: -1, mouth: 'wide' },
+          { body: 6, hip: 4, shift: 0, lean: -5, head: [0, 1], feet: [-6, 6], hand: [-1.6, 8], far: [7, 1], blade: [0.86, 0.5], brow: -1 },
+          { body: 4, hip: 3, shift: 0, lean: -3, feet: [-5, 5], hand: [-3.6, 7], far: [4, 6], blade: [-0.5, 0.86], brow: -1 },
+          { body: 2, hip: 2, shift: 0, lean: -2, feet: [-4, 4], hand: [-2, 5.4], far: [2, 7.4], blade: [-0.98, 0.1] }
+        ]
+      },
+      hurt: {
+        frames: [60, 150, 130, 140], loop: false,
+        rigs: [
+          { body: 3, hip: 1, shift: 2, lean: -4, head: [0, 1], feet: [-3, 4], hand: [-5.6, 6], far: [-6, 4], blade: [-0.5, 0.86], eyes: 'hurt', mouth: 'o' },
+          { body: 7, hip: 4, shift: 4, lean: -8, head: [0, 2], tilt: -2, feet: [-3, 6], hand: [-1, 8], far: [2, 7], blade: [-0.9, 0.42], eyes: 'hurt', mouth: 'wide' },
+          { body: 6, hip: 3, shift: 3, lean: -6, head: [0, 2], tilt: -1, feet: [-3, 6], hand: [-1.6, 8], far: [2, 7], blade: [-0.8, 0.6], eyes: 'hurt', mouth: 'closed' },
+          { body: 3, hip: 2, shift: 1, lean: -3, head: [0, 1], feet: [-3, 4], hand: [-3.6, 7], far: [1.6, 7.4], blade: [-0.9, 0.42], brow: -1 }
+        ]
+      }
+    }
+  };
+  function battle(cls, pose, M, side) {
+    var C = Object.prototype.hasOwnProperty.call(BATTLE, cls) ? BATTLE[cls] : null;
+    if (!C || !C[pose] || !M.big || !side) throw new Error('no battle frames: ' + cls + ' ' + pose + ' (side view, size L only)');
+    return C[pose];
+  }
+  // sendi tengah (siku, lutut) antara a dan b; bend 1 = menekuk ke belakang (x logis naik), -1 = ke depan
+  function joint(a, b, l1, l2, bend) {
+    var dx = b[0] - a[0], dy = b[1] - a[1], L = Math.max(0.1, Math.hypot(dx, dy)), d = Math.min(L, l1 + l2);
+    var p = (l1 * l1 - l2 * l2 + d * d) / (2 * d), q = Math.sqrt(Math.max(0, l1 * l1 - p * p)), nx = -dy / L, ny = dx / L;
+    if (Math.abs(nx) > 0.15 ? nx * bend < 0 : ny < 0) q = -q;  // ruas hampir datar: sendi di bawah
+    return [a[0] + dx / L * p + nx * q, a[1] + dy / L * p + ny * q];
+  }
+  function battleRig(M, B, dir, f) {
+    var q = B.rigs[f % B.frames.length], r = base(), right = dir === 'right', near = right ? 'R' : 'L', far = right ? 'L' : 'R';
+    r.body = q.body; r.hipDy = q.hip; r.shift = q.shift || 0; r.lean = q.lean; r.head = q.head || [0, 0]; r.tilt = q.tilt || 0;
+    r.eyes = q.eyes || 'open'; r.mouth = q.mouth || 'closed'; r.brow = q.brow || 0; r.blade = q.blade; r.smear = q.smear;
+    // kaki digambar bergeser bersama pinggul (shift), jadi tapaknya dikurangi shift supaya tetap menapak
+    var hip = [M.legSideX, M.hipY + 2 + q.hip];
+    function leg(who, z, x) { var ft = [M.legSideX + x - r.shift, M.footY]; var l = Math.min(5.2, Math.hypot(ft[0] - hip[0], ft[1] - hip[1]) * 0.55), k = joint(hip, ft, l, l, -1); k[1] = Math.min(k[1], M.footY - 4); r.legs.push({ who: who, z: z, dl: z === 'far' ? -1 : 0, pts: [hip, k, ft], foot: ft, lift: 0 }); }
+    leg(far, 'far', q.feet[1]); leg(near, 'near', q.feet[0]);
+    var s = [M.cx + r.shift + r.lean, M.shoulderY + r.body];
+    function arm(who, z, from, h) { var w = [s[0] + h[0], s[1] + h[1]]; r.arms.push({ who: who, z: z, dl: z === 'back' ? -1 : 0, pts: [from, joint(from, w, M.upper, M.fore, 1), w] }); }
+    arm(far, 'back', [s[0] + 1, s[1]], q.far); arm(near, q.over ? 'over' : 'front', s, q.hand);
+    r.hold = r.arms[1]; r.fwd = -1;
+    return r;
+  }
+
+  SE.Poses = { BATTLE: BATTLE, battle: battle, battleRig: battleRig, POSES: POSES, DIRS: DIRS, DIR_NAMES: DIR_NAMES, rig: rig, list: Object.keys(POSES) };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

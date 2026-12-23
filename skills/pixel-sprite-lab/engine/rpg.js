@@ -105,6 +105,7 @@
     }
     var ld = (pose === 'attack' && W.attack[view][f]) || (W.flail && view !== 'side' && (pose === 'hurt' || pose === 'jump') && W.flail) || W.rest[view];
     var hand = SE.Body.handPos(rig.hold);
+    if (rig.blade) return { mode: 'hand', at: hand, d: norm(rig.blade), st: {} };
     return { mode: 'hand', at: hand, d: norm([ld[0] * rig.fwd, ld[1]]), st: pose === 'attack' && W.pull ? { pull: W.pull[f], arrow: W.arrow[f] } : {} };
   }
 
@@ -168,7 +169,7 @@
       name: 'Pelindung bahu', layer: 'arms',
       draw: function (cv, M, V, rig) {
         var big = M.big, y = M.shoulderY + rig.body - (big ? 0.6 : 0.4), mk = cv.mask(), rx = big ? 2.6 : 1.7, ry = big ? 1.9 : 1.2;
-        if (V.side) mk.ell(M.cx + 0.4, y, rx, ry);
+        if (V.side) mk.ell(M.cx + 0.4 + (rig.shift || 0) + (rig.lean || 0), y, rx, ry);
         else mk.ell(M.torso.x - 0.2, y, rx, ry).ell(M.torso.x + M.torso.w + 0.2, y, rx, ry);
         cv.commit(mk, 'armor', { hi: 'tl', sh: 'br' });
       }
