@@ -187,12 +187,13 @@ if (!ONLY || ONLY === 'pasang') {
   for (const [pose, name] of [['idle', 'diam'], ['run', 'jalan'], ['light1', 'ringan_1'], ['light2', 'ringan_2'], ['light3', 'ringan_3'], ['dodge', 'hindar']]) {
     const { ms, hit, move } = heroSet(pose, 'right'), rows = ['right', 'down'].map((dir) => ({ dir, imgs: ms.map((_, f) => heroImg(pose, dir, f)) }));
     await put('farhan-warrior', name, rows, rows[0].imgs[0].anchor, hit ? { windup: phase(ms, 0, hit), active: phase(ms, hit, hit + 2), recover: phase(ms, hit + 2, ms.length) }
-      : move ? { active: phase(ms, 0, move), recover: phase(ms, move, ms.length) } : { loop: { frames: ms.map((_, i) => i), ms: Math.round(sum(ms) / ms.length) } });
+      : move ? { active: phase(ms, 0, move), recover: phase(ms, move, ms.length) } : { loop: { frames: ms.map((_, i) => i), ms } });
   }
   // seruduk: 0-9 bersiap, 10-12 lari, 13-15 mengerem. recover mulai dengan frame lari terakhir (taring terentang): di situ damage jatuh
   const { windup: A, dash: D, tired: T } = RT.BOAR, pig = (pose, a = 0, b) => RT.BOAR[pose].ms.slice(a, b).map((_, i) => boarImg(pose, 'right', a + i)), all = [...pig('windup'), ...pig('dash'), ...pig('tired', 0, 3)];
   await put('babi-hutan', 'seruduk', [{ dir: 'right', imgs: all }], all[0].anchor, { windup: phase(A.ms, 0, A.ms.length), active: { frames: [10, 11, 12], at: share(D.ms) }, recover: { frames: [12, 13, 14, 15], at: share([40, 80, 80, 100]) } });
-  const pant = pig('tired', 3, 11);
-  await put('babi-hutan', 'istirahat', [{ dir: 'right', imgs: pant }], pant[0].anchor, { loop: { frames: pant.map((_, i) => i), ms: 125 } });
+  // istirahat: 0-7 terengah (berulang), 8-9 bangkit di 0,20 detik terakhir
+  const rest = pig('tired', 3), breath = T.ms.slice(3, 11), rise = T.ms.slice(11);
+  await put('babi-hutan', 'istirahat', [{ dir: 'right', imgs: rest }], rest[0].anchor, { loop: { frames: breath.map((_, i) => i), ms: breath }, bangkit: { frames: rise.map((_, i) => breath.length + i), at: share(rise) } });
   fs.writeFileSync(path.join(OUT, 'anim_realtime.usulan.json'), JSON.stringify({ units }, null, 1).replace(/\[[^[\]{}]*\]/g, (s) => s.replace(/\s+/g, ' ')) + '\n');
 }
