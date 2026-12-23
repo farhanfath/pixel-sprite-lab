@@ -98,13 +98,14 @@
     onHead(); SE.Hair.draw(cv, M, V, P, 'behind');
     // 3. lengan jauh / di belakang badan
     off(0); arms('back'); weapon('behind');
+    if (RT && V.front) { off(rig.body, sh); SE.RT.tails(cv, V, rig); }  // dari depan: di belakang kaki, supaya sepatu tidak tertutup
     // 4. kaki + sepatu (berselang: kaki jauh, sepatunya, kaki dekat, sepatunya)
     off(0, sh);
     var shH = SE.Outfit.shoeH(P.shoes.style, M);
     rig.onLeg = function (lg) { SE.Outfit.drawShoe(cv, M, V, lg, P.shoes.style); };
     bot.draw(cv, M, V, rig, shH);
     if (bot.over) bot.over(cv, M, V, rig);
-    if (RT) { off(rig.body, sh); SE.RT.tails(cv, V, rig); }
+    if (RT && !V.front) { off(rig.body, sh); SE.RT.tails(cv, V, rig); }
     // 5. badan
     onTorso();
     top.base(cv, M, V, P.top);
