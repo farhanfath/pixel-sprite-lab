@@ -1,5 +1,5 @@
 /* Sprite Lab — rt.js
- * Gerakan real-time ELYVANE (contoh gaya, titik cek 1): Warrior tampak samping, depan, dan belakang. Musuhnya di rt-foes.js.
+ * Gerakan real-time ELYVANE: Warrior tampak samping, depan, dan belakang. Musuhnya di rt-foes.js.
  * Belum masuk eksporter atau halaman; hanya scripts/rt-contoh.mjs yang memuatnya.
  *
  * ms = lama tiap frame. hit = frame pertama fase kena: jumlah ms sebelum frame itu = ancang-ancang di prototipe-realtime-angka.md.

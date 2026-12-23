@@ -216,6 +216,8 @@ A bad foe stops the export with its field, e.g. `Error: /abs/path/to/foes.json[0
 
 Exit code 0 plus the `exported N characters` line means every sheet was written (with `--chars`, each character is test-rendered first, so bad input fails with its name before anything is written). Then check that `<out>/manifest.json` lists your ids under `characters` and open one sheet PNG; each row is one `<pose>_<dir>` animation.
 
+The real-time frames of ELYVANE's prototype (`engine/rt.js`, `engine/rt-foes.js`: Warrior, Lendir, Babi Hutan, Babi Hutan Raja) have no CLI flag and are not in the manifest; `scripts/rt-contoh.mjs` in the source repository draws them.
+
 In the source repository, `npm test` additionally checks the engine and built-in presets and ends with `RESULT: PASS`. A new manifest key there also goes into `fixtures/keys.json` (`node selfcheck-keys.mjs --add`); a key in that list may not disappear.
 
 ## Common errors
