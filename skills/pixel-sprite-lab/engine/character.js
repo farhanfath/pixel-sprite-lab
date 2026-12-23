@@ -132,7 +132,7 @@
       rig.arms.forEach(function (a) { if (a.z === 'front') SE.Body.drawHand(cv, M, a); });
     }
     if (top.post) top.post(cv, M, V, rig);
-    if (rig.smear) cv.commit(cv.mask().poly(rig.smear), rig.smearMat, { lv: 4, cast: false });
+    if (rig.smear) cv.commit(cv.mask().poly(rig.smear), 'blade', { lv: 4, cast: false });
     weapon('front');
     cv.ox = 0; cv.oy = 0;
     var data = cv.render();
@@ -156,7 +156,6 @@
         var el = rig.hold.pts[rig.hold.pts.length - 2], fd = [hand[0] - el[0], hand[1] - el[1]], fl = Math.hypot(fd[0], fd[1]) || 1;
         var end = tip || [hand[0] + fd[0] / fl * 1.5, hand[1] + fd[1] / fl * 1.5], k = W ? 0.75 : 1;
         var hp = [hand[0] + (end[0] - hand[0]) * k, hand[1] + (end[1] - hand[1]) * k];
-        if (rig.hit) hp = rig.hit;
         ev('hit', hp, [Math.min(hand[0], end[0]) - 2, Math.min(hand[1], end[1]) - 2, Math.max(hand[0], end[0]) + 3, Math.max(hand[1], end[1]) + 3]);
       }
     }

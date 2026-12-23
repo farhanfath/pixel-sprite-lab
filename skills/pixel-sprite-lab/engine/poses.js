@@ -404,7 +404,7 @@
      Per kelas; hanya tampak samping dan skala L (yang dipakai di battle). POSES tidak berubah, jadi sheet lain tetap.
      Satu frame: body/hip = turun (px), shift = pinggul bergeser, lean = bahu dari pinggul (negatif = maju), head = kepala dari badan,
      tilt = miring kepala, feet = [depan, belakang] x tapak dari M.legSideX, hand/far = tangan dari bahu, elbow = arah siku (1 = belakang),
-     blade = arah bilah, over = lengan di depan kepala, smear = sapuan bilah (smearMat: warnanya).
+     blade = arah bilah, over = lengan di depan kepala, smear = sapuan bilah.
      feet juga [x, angkat]; bend = siku dari bahu; draw = {pull, arrow} busur; release = titik lepas; turn = frame ini menghadap arah sebaliknya.
      run = lari ke target (260 ms: 80 ms terakhir mengerem ke ancang-ancang attack), home = pulang (300 ms: berbalik, lari, lalu meluncur ke kuda-kuda idle).
      attack: jumlah durasi frame sebelum `hit` = 200 ms seperti POSES.attack; frame `hit` = kontak. */
@@ -473,7 +473,7 @@
     { hand: [-3.4, 6.4], blade: [-0.85, 0.5] }, { hand: [4.4, 5], blade: [0.85, 0.5] }, { hand: [4.6, 5.4], blade: [0.8, 0.6] },
     { hand: [4.4, 5], blade: [0.85, 0.5] }, { hand: [4.6, 5.4], blade: [0.8, 0.6] }, { hand: [-3.2, 5.8], blade: [-0.85, -0.45] }]) };
 
-  // Mage: tongkat di depan; attack = pukulan tongkat (jarak dekat, jadi ikut lari), cast = tarik tongkat ke atas lalu dorong ke depan
+  // Mage: tongkat di depan; attack = lempar sihir kecil dari tempatnya (tarik sedikit, dorong), cast = tarik tongkat ke atas lalu dorong ke depan
   var CAST = [
     { body: 3, hip: 2, lean: 0, feet: [-3, 3] },
     { body: 2, hip: 2, shift: 1, lean: 1, head: [-1, 0], feet: [-3, 4], brow: -1 },
@@ -497,14 +497,14 @@
     idle: { frames: WB.idle.frames, loop: true, rigs: over(WB.idle.rigs, [
       { hand: [-5.4, 6], blade: [-0.34, -0.94] }, { hand: [-5.4, 6], blade: [-0.34, -0.94] }, { hand: [-5.4, 6], blade: [-0.3, -0.95] },
       { hand: [-5.4, 5.6], blade: [-0.26, -0.97] }, { hand: [-5.4, 5.4], blade: [-0.26, -0.97] }, { hand: [-5.4, 5.6], blade: [-0.3, -0.95] }]) },
-    attack: { frames: WB.attack.frames, loop: false, hit: WB.attack.hit, rigs: over(WB.attack.rigs, [
-      { hand: [3.6, -2], blade: [0.3, -0.95] },
-      { hand: [3.4, -5], blade: [0.42, -0.91] },
-      { hand: [-3, -1], blade: [-0.42, -0.91], far: [-4, 2], smearMat: 'gem', smear: [[24, 3], [15, 2], [8, 4], [4, 9], [2, 15], [4, 16], [6, 11], [10, 7], [16, 5]] },
-      { hand: [1.6, 5.4], blade: [-0.85, 0.5], far: [-4.6, 7], hit: [6, 18] },
-      { hand: [2, 5], blade: [-0.72, 0.69], far: [-3, 8] },
-      { hand: [2, 6], blade: [-0.9, -0.44], far: [-4, 6] },
-      { hand: [-2.6, 6], blade: [-0.6, -0.8] }]) },
+    attack: { frames: WB.attack.frames, loop: false, release: 3, rigs: [
+      { body: 2, hip: 1, lean: -1, feet: [-3, 3], hand: [-3, 7.4], far: [1.8, 7.4], blade: [-0.5, -0.87] },
+      { body: 3, hip: 2, shift: 1, lean: 0, feet: [-3, 4], hand: [-0.4, 8], far: [-1, 7.4], blade: [-0.58, -0.81], brow: -1 },
+      { body: 2, hip: 1, lean: -1, feet: [-4, 3], hand: [-2.4, 5.4], far: [1, 7.6], blade: [-0.72, -0.69], brow: -1 },
+      { body: 3, hip: 2, lean: -2, feet: [-5, 4], hand: [0.2, 4.4], far: [4, 6.6], blade: [-0.86, -0.5], release: [3, 24], brow: -1, mouth: 'open' },
+      { body: 3, hip: 2, lean: -2, feet: [-5, 4], hand: [0.4, 4.6], far: [4, 6.8], blade: [-0.84, -0.54], brow: -1 },
+      { body: 2, hip: 1, lean: -1, feet: [-4, 3], hand: [-3.4, 5], far: [2.8, 7.2], blade: [-0.62, -0.78] },
+      { body: 2, hip: 1, lean: -1, feet: [-3, 3], hand: [-5, 5.6], far: [2, 7.4], blade: [-0.42, -0.91] }] },
     cast: { frames: CAST_MS, loop: false, release: CAST_HIT, rigs: over(CAST, [
       { hand: [2.4, 5], blade: [0.2, -0.98], far: [-3, 6] },
       { hand: [4.6, -2], blade: [0.3, -0.95], far: [-6.6, 3], over: true },
@@ -514,13 +514,7 @@
       { hand: [1, 6], blade: [-0.75, -0.66], far: [-3.4, 5] },
       { hand: [-3.4, 6], blade: [-0.5, -0.87], far: [1, 7.4] }]) },
     hurt: { frames: WB.hurt.frames, loop: false, rigs: over(WB.hurt.rigs, [
-      { hand: [2.4, 6], blade: [-0.9, 0.3] }, { head: [1, 2], tilt: -1, hand: [5, 6.6], blade: [-0.92, 0.2] }, { hand: [3.2, 7], blade: [-0.92, 0.1] }, { hand: [-1.4, 7], blade: [-0.7, -0.6] }]) },
-    run: { frames: RUN_MS, loop: false, rigs: over(DASH, [
-      { hand: [3.8, -1], blade: [0.4, -0.92], over: true }, { hand: [4.6, 2], blade: [0.55, -0.83] }, { hand: [4.8, 3], blade: [0.6, -0.8] },
-      { hand: [4.6, 2], blade: [0.55, -0.83] }, { hand: [3.8, -1.4], blade: [0.36, -0.93], over: true }]) },
-    home: { frames: HOME_MS, loop: false, rigs: over(HOME, [
-      { hand: [-2.4, 6], blade: [-0.6, -0.8] }, { hand: [4.4, 4.4], blade: [0.7, -0.7] }, { hand: [4.6, 5], blade: [0.75, -0.66] },
-      { hand: [4.4, 4.4], blade: [0.7, -0.7] }, { hand: [4.6, 5], blade: [0.75, -0.66] }, { hand: [-4, 6], blade: [-0.45, -0.89] }]) }
+      { hand: [2.4, 6], blade: [-0.9, 0.3] }, { head: [1, 2], tilt: -1, hand: [5, 6.6], blade: [-0.92, 0.2] }, { hand: [3.2, 7], blade: [-0.92, 0.1] }, { hand: [-1.4, 7], blade: [-0.7, -0.6] }]) }
   };
 
   // Archer: busur di tangan jauh (far), tangan dekat (hand) menarik tali; badan mundur (shift) supaya ada celah antara busur dan badan.
@@ -564,7 +558,7 @@
   function battleRig(M, B, dir, f) {
     var q = B.rigs[f % B.frames.length], r = base(), right = dir === 'right', near = right ? 'R' : 'L', far = right ? 'L' : 'R';
     r.body = q.body; r.hipDy = q.hip; r.shift = q.shift || 0; r.lean = q.lean; r.head = q.head || [0, 0]; r.tilt = q.tilt || 0;
-    r.eyes = q.eyes || 'open'; r.mouth = q.mouth || 'closed'; r.brow = q.brow || 0; r.blade = q.blade; r.draw = Object.assign({ big: B.swap }, q.draw); r.release = q.release; r.hit = q.hit; r.smear = q.smear; r.smearMat = q.smearMat || 'blade';
+    r.eyes = q.eyes || 'open'; r.mouth = q.mouth || 'closed'; r.brow = q.brow || 0; r.blade = q.blade; r.draw = Object.assign({ big: B.swap }, q.draw); r.release = q.release; r.smear = q.smear;
     // kaki digambar bergeser bersama pinggul (shift), jadi tapaknya dikurangi shift supaya tetap menapak
     var hip = [M.legSideX, M.hipY + 2 + q.hip];
     function leg(who, z, x) {

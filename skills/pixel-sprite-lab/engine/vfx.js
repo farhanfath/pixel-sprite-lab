@@ -9,7 +9,7 @@
  * Baris sheet mengikuti urutan EFFECTS; efek baru ditambah di akhir supaya rect efek lama tidak bergeser.
  * Warna elemen: 'fire' | 'ice' | 'electric' | 'poison' | 'light', atau hex sembarang ('#9a6ae0').
  * Vfx.render(effect, {element, size:'L'|'S', dir, frame}) -> {w,h,data,anchor,hitbox,events,oob}
- * Vfx.buildSheet(element, size, {hitbox}) -> {image, animations} (format sama dengan sheet karakter; hitbox per frame hanya bila diminta).
+ * Vfx.buildSheet(element, size, {hitbox, extra}) -> {image, animations} (format sama dengan sheet karakter; hitbox per frame hanya bila diminta).
  */
 (function (g) {
   'use strict';
@@ -247,10 +247,32 @@
     return m;
   }
 
+  // peluru sihir (serangan dasar Mage): bola 4 px, ekor dua titik; jauh lebih kecil daripada fireball
+  function magicbolt(cv, k, f, d) {
+    var c = [cv.w / 2 + 2 * k * d[0], cv.h / 2 + 2 * k * d[1]], n = [2, 3, 1][f];
+    cv.commit(cv.mask().seg(c[0], c[1], c[0] - d[0] * (3 + n) * k, c[1] - d[1] * (3 + n) * k, 1), 'fx', { lv: 3, line: false });
+    cv.commit(cv.mask().ell(c[0] - d[0] * 2 * k, c[1] - d[1] * 2 * k, 1.2 * k, 1.2 * k), 'fx', { lv: 2, line: false });
+    cv.commit(cv.mask().ell(c[0], c[1], 2 * k, 2 * k), 'fx', { lv: 3 });
+    cv.commit(cv.mask().ell(c[0], c[1], k, k), 'core', { lv: 4 });
+    return { anchor: { x: Math.round(c[0]), y: Math.round(c[1]) }, hitbox: circleBox(c[0], c[1], 2 * k) };
+  }
+  // percikan saat peluru sihir kena: kilat kecil, lalu enam titik menyebar
+  function spark(cv, k, f) {
+    var C = cv.w / 2, r = [3.4, 5, 6.4][f] * k;
+    if (f < 2) cv.commit(cv.mask().ell(C, C, (f ? 1 : 2.1) * k, (f ? 1 : 2.1) * k), 'core', { lv: 4, line: false });
+    for (var i = 0; i < 6; i++) {
+      var a = (i + 0.5) * Math.PI / 3, x = Math.cos(a), y = Math.sin(a);
+      if (f < 2) cv.commit(cv.mask().seg(C + x * (r - 1.5 * k), C + y * (r - 1.5 * k), C + x * r, C + y * r, 1), f ? 'fx' : 'core', { lv: f ? 3 : 4, line: false });
+      else cv.commit(cv.mask().px(C + x * r - 0.5, C + y * r - 0.5), 'fx', { lv: 3, line: false });
+    }
+    return { events: f ? [] : [ev('impact', C, C)] };
+  }
+
   /* Daftar efek (registry). Ukuran frame mengikuti skala karakter: L (32x48) dan S (24x32).
      projectile: terbang dan butuh hitbox di setiap frame. h: tinggi frame bila tidak persegi (petir dan hujan datang dari atas kepala target, heal setinggi karakter).
      ground: anchor = titik tanah; taruh di kaki target (heal: di kaki pemakai). events per frame: 'impact' (kena sekarang),
-     'tick' (satu denyut racun/penyembuhan). Efek baru ditambah di akhir supaya rect efek lama tidak bergeser. */
+     'tick' (satu denyut racun/penyembuhan). Efek baru ditambah di akhir supaya rect efek lama tidak bergeser.
+     opt: tidak ada di Vfx.list dan tidak ikut sheet kecuali diminta (buildSheet opt.extra), jadi ekspor lama tetap sama. */
   var EFFECTS = {
     fireball: { frames: [90, 90, 90, 90], loop: true, dirs: true, projectile: true, size: { L: 16, S: 12 }, draw: fireball },
     explosion: { frames: [60, 80, 90, 110, 130, 150], loop: false, dirs: false, size: { L: 32, S: 24 }, draw: explosion },
@@ -259,8 +281,12 @@
     icespike: { frames: [70, 70, 110, 160, 90, 110], loop: false, dirs: false, ground: true, size: { L: 32, S: 24 }, draw: icespike },
     thunder: { frames: [70, 60, 70, 90, 120], loop: false, dirs: false, ground: true, size: { L: 32, S: 24 }, h: { L: 64, S: 48 }, draw: thunder },
     poisonrain: { frames: [90, 90, 100, 100, 120, 150], loop: false, dirs: false, ground: true, size: { L: 48, S: 36 }, h: { L: 60, S: 45 }, draw: poisonrain },
-    heal: { frames: [80, 80, 90, 100, 110, 130], loop: false, dirs: false, ground: true, size: { L: 32, S: 24 }, h: { L: 48, S: 36 }, draw: heal }
+    heal: { frames: [80, 80, 90, 100, 110, 130], loop: false, dirs: false, ground: true, size: { L: 32, S: 24 }, h: { L: 48, S: 36 }, draw: heal },
+    magicbolt: { frames: [60, 60, 60], loop: true, dirs: true, projectile: true, opt: true, size: { L: 16, S: 12 }, draw: magicbolt },
+    spark: { frames: [50, 60, 70], loop: false, dirs: false, opt: true, size: { L: 16, S: 12 }, draw: spark }
   };
+
+  var LIST = Object.keys(EFFECTS).filter(function (fx) { return !EFFECTS[fx].opt; });
 
   function render(effect, o) {
     o = o || {};
@@ -277,7 +303,7 @@
      Frame: {x,y,w,h,duration} + events bila ada + hitbox bila opt.hitbox. */
   function buildSheet(el, size, opt) {
     var rows = [];
-    Object.keys(EFFECTS).forEach(function (fx) { (EFFECTS[fx].dirs ? SE.Poses.DIRS : [null]).forEach(function (d) { rows.push([fx, d]); }); });
+    (opt && opt.extra ? Object.keys(EFFECTS) : LIST).forEach(function (fx) { (EFFECTS[fx].dirs ? SE.Poses.DIRS : [null]).forEach(function (d) { rows.push([fx, d]); }); });
     var W = 0, H = 0;
     rows.forEach(function (r) { var E = EFFECTS[r[0]], s = E.size[size]; W = Math.max(W, s * E.frames.length); H += E.h ? E.h[size] : s; });
     var img = new SE.Atlas.Image(W, H), anims = {}, y = 0;
@@ -301,5 +327,5 @@
     return { image: img, animations: anims };
   }
 
-  SE.Vfx = { ELEMENTS: ELEMENTS, EFFECTS: EFFECTS, element: element, render: render, buildSheet: buildSheet, list: Object.keys(EFFECTS) };
+  SE.Vfx = { ELEMENTS: ELEMENTS, EFFECTS: EFFECTS, element: element, render: render, buildSheet: buildSheet, list: LIST };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
