@@ -224,6 +224,31 @@ When to start each piece, in ms after the wind-up starts (`hit` = the preset's f
 - **Peluru Sihir.** `skills.magicbolt` for wizard, archmage and priest: projectile and spark come from the preset. Look its animations up in the sheet of the preset's own element (`7fd8ff`): the other colours do not have them. At the trigger, play `flash` once with its anchor on the release event.
 - **The boss's moss** (`--moss`): `battlePoses.foes["babi-hutan-raja"].moss.sheet` goes over the battle frames, frame by frame, with the same animations.
 
+## 3e. Advanced skill effects (`--fx-advanced`, 1.27)
+
+New art for the game's `badai_es`, `rantai_petir`, `meteor` and `hujan_panah_api` against the foes of chapter 1, one set of sheets for every row of foes and every part of it still standing (fields: [reference](reference.md#advanced-skill-effects-127---fx-advanced)). The sheets were put together again on a drawn battle stage and compared with the approved GIFs; none of this has run in the game yet.
+
+**Which sheet, and when there is none.**
+
+- Load `fx-advanced.json` once. The row is the fight's foes in their own order (back, middle, front), the sprite ids joined with commas: `rows["jamur-racun,babi-hutan-raja,jamur-racun"]`. Each wave is a row of its own. If a lone boss calls foes in phase 2, their ids come after the boss's, and that row is used from the start of the fight (no chapter 1 boss does this).
+- The key of `formations` is one character per foe of the row, `1` standing, `0` down, taken when the skill starts: `"101"` = the middle one is down. The foes left do not move, so never look the smaller row up instead.
+- **A row that is not in `rows` plays the old sheet effect**, exactly as today (`data/view.json`: `badai-es`, `rantai-petir`, `meteor-rain`, `hujan-panah-api`). This is so for Gua Lumut, the debug fights and every later chapter, until their rows are exported. Decide it once for the whole skill: never mix a new piece with the old sheet in one cast.
+- Write a test in the game that builds the row of every chapter 1 fight and wave from its data and looks for it in `rows`. A new fight would otherwise fall back without anyone noticing. The list this export is made from is `examples/elyvane-lineups.json`; a new chapter 1 fight needs its row there, with `"chapter": 1`.
+
+| Skill | Pieces | Anchor (`at`) |
+|---|---|---|
+| `badai_es`, `meteor` | `<skill>-<formation>`, once for the whole group | `middle`: the feet of the row's middle place (`ORIGIN + (FOE_X, FOE_ROWS[1])`), also when nobody stands there |
+| `hujan_panah_api` | `hujan_panah_api-<formation>`, and `hujan_panah_api-loose` at the release | `middle`; loose: `hand`, the bow, 9 px in front of the Hunter's foot anchor and 21 above it |
+| `rantai_petir` | `rantai_petir-<bolts[i]>` on the first target i, `rantai_petir-<leaps["i-j"]>` on to the second target j | `target`: the feet of foe i, for both |
+
+- **Start** a piece `hit - lead * 50` ms after the wind-up starts, `hit` = the preset's first hit as the game already works it out. No piece needs to start before 0. The leap has `lead` -1, so it starts 50 ms after the first hit and enters the second foe on its damage (`CHAIN_MS`). `loose` starts at the release.
+- **Damage** stays with the preset; there are no events in these frames. Do not play the area pieces once per target: the wave from foe to foe is already drawn in.
+- **Layers, 20 fps, hit-stop, not waiting for the end**: as in [3c](#3c-basic-skill-effects---fx-basic-125). `back` before every unit, `front` after every unit.
+- **Placing a frame.** Every frame is cut to its own pixels, so its size and offset change. `ox, oy` = its top left pixel from the anchor, as drawn (facing right). The party faces left, so mirror it: `flip_h`, left edge at `anchor.x - (ox + w - 1)`, top at `anchor.y + oy`. Not mirrored: `anchor + (ox, oy)`. A `Sprite2D` with `centered = false`, `region_enabled` and these three values set per frame does it; one offset for an `AnimatedSprite2D` does not.
+- **Memory.** A piece takes 0.1 to 13 MB unpacked. Load the pieces of the skills this party has, for the formation at hand, when the turn starts or in a thread (`ResourceLoader.load_threaded_request`), and free those of formations that are gone. All of chapter 1 at once is 655 MB.
+- **WebP.** Godot 4.8 imports these sheets (lossless, the default) to the same texture as a PNG of the same picture, checked byte for byte. Its size in the game's pack is therefore the same as with PNG; only the repository gets smaller. Leave Compress > Mode at Lossless.
+- **Syncing.** Piece names follow the list of rows, so a new row can rename others: empty `fx-advanced/` (and its `.import` files) before copying a new export over it.
+
 ## 4. Suggested scene for a turn-based battle
 
 ```

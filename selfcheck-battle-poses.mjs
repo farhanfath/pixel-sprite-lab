@@ -6,8 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { decodePNG } from './skills/pixel-sprite-lab/fx-sheets.mjs';
-import { is26 } from './selfcheck-p2.mjs';
+import { decodePNG, sha1 } from './skills/pixel-sprite-lab/fx-sheets.mjs';
+import { is27 } from './selfcheck-p2.mjs';
 const SE = createRequire(import.meta.url)('./skills/pixel-sprite-lab/engine/node-load.cjs');
 const chars = ['rpg', 'advanced'].flatMap((f) => JSON.parse(fs.readFileSync(new URL(`./skills/pixel-sprite-lab/examples/${f}.json`, import.meta.url), 'utf8')));
 const OLD = SE.Poses.POSES, sum = (a) => a.reduce((s, x) => s + x, 0), eventOf = (B, pose) => (B.release ?? B.hit);
@@ -99,12 +99,56 @@ for (const [id, poses] of Object.entries(FOES)) for (const glow of id === 'babi-
 }
 assert.throws(() => SE.Foes.render(SE.Foes.byId('lendir-lumut'), { pose: 'cast', battle: true }), /no battle frames/);
 assert.throws(() => SE.Foes.render(SE.Foes.byId('golem-batu-candi'), { pose: 'idle', battle: true }), /no battle frames/);
+
+// home runs away from the fight and faces the foe again at its end; run goes to it. Which way a frame looks = which of two older frames,
+// one looking left and one right, it is closest to at any shift (a character's head; a foe's whole body, its map walk)
+const shift = (a, b, rows) => { const B = SE.Atlas.opaqueBox(b.data, b.w, b.h); let best = Infinity;
+  for (let dy = -8; dy <= 8; dy++) for (let dx = -14; dx <= 14; dx++) { let n = 0;
+    for (let y = B.y; y < B.y + Math.min(rows, B.h); y++) for (let x = B.x; x < B.x + B.w; x++) { const p = (y * b.w + x) * 4, X = x + dx, Y = y + dy, q = (Y * a.w + X) * 4; if (b.data[p + 3] === 255 && (X < 0 || Y < 0 || X >= a.w || Y >= a.h || a.data[q] !== b.data[p] || a.data[q + 1] !== b.data[p + 1] || a.data[q + 2] !== b.data[p + 2])) n++; }
+    best = Math.min(best, n); }
+  return best; };
+const looks = (r, [left, right], rows) => { const l = shift(r, left, rows), d = shift(r, right, rows); return l === d ? '?' : l < d ? 'L' : 'R'; };
+for (const [cls, want] of Object.entries(WANT)) if (want.home) {
+  const R = (o) => SE.renderCharacter(chars.find((c) => c.id === `farhan-${cls}`), { size: 'L', battle: true, ...o }), ref = ['left', 'right'].map((dir) => R({ pose: 'idle', dir, frame: 0 }));
+  const way = (pose, dir) => SE.Poses.BATTLE[cls][pose].frames.map((_, frame) => looks(R({ pose, dir, frame }), ref, 18)).join('');
+  // the first frame of home still faces the foe: it is the turn
+  assert.deepEqual([way('run', 'left'), way('run', 'right'), way('home', 'left'), way('home', 'right')], ['LLLLL', 'RRRRR', 'RLLLLR', 'LRRRRL'], `${cls}: run and home look the wrong way`);
+}
+for (const id of Object.keys(FOES)) {
+  const F = SE.Foes.byId(id), ref = ['left', 'right'].map((d) => SE.Foes.render(F, { pose: `map_walk_${d}`, frame: 0 })), way = (pose) => SE.Foes.BATTLE[id][pose].frames.map((_, frame) => looks(SE.Foes.render(F, { pose, frame, battle: true }), ref, 99)).join('');
+  assert.deepEqual([way('run'), way('home'), SE.Foes.BATTLE[id].home.dir, SE.Foes.BATTLE[id].run.dir], ['RRRR', 'LLLR', 'left', undefined], `${id}: run and home look the wrong way`);
+}
+// how long the foes breathe, frame by frame, as approved
+assert.deepEqual(Object.fromEntries(Object.keys(FOES).map((id) => [id, [SE.Foes.BATTLE[id].idle.frames.join(), SE.Foes.BATTLE[id].idle.loop]])), { 'lendir-lumut': ['220,160,240,140,200,160', true], 'jamur-racun': ['260,200,260,160,220,200', true], 'babi-hutan': ['340,260,340,200,160,300', true], 'babi-hutan-raja': ['420,320,420,240,180,380', true] });
+
+// the battle art Farhan approved (1.26): sha1 over every frame's size and pixels, per unit; the bolt with its spark and flash. Change one only with him
+const APPROVED = {
+  warrior: '896a0f3e2d524a7e6e4a8aa1a49399450cf3c79f',
+  wizard: 'e847770bf7beb09e89ac485a264fc52cf3bf3d43',
+  archer: '27bf978b2d2393614061c3b52a188be01e466222',
+  berserker: '55e70a3f75044d03e6a65b7269da06cfe7311c9a',
+  paladin: '602245662b739651b238e0e45fd06aff435a4e67',
+  priest: 'b7800e00b3102b24ebab9595dee9dc3aad2a3238',
+  archmage: '38c8f5fa9a9e6fc3e48bb6b795c2b099061131ed',
+  hunter: 'cce17b4f4d7ca0aff86313f49249694eb83d4428',
+  thief: '8289d52ff6c3f9054bdeba8c6e95a13e7ff65a4c',
+  'lendir-lumut': 'e07097048076f45009087e1463663fcb47fcc4e4',
+  'jamur-racun': '4b175d950d257f3f2f40021e2e393b488ff14544',
+  'babi-hutan': '86d7a95e195853a8b48fa27579ce937e35590ba4',
+  'babi-hutan-raja': '898e5b6b88359470417d094c1d1e9f3fa2172c69',
+  magicbolt: 'dd87932cfcc042bd0dccfc059800fbdb579159ad',
+};
+const lock = (rs) => sha1(rs.map((r) => `${r.w}x${r.h} ${sha1(Buffer.from(r.data))}`).join()), ART = {};
+for (const cls of Object.keys(WANT)) ART[cls] = lock(Object.entries(SE.Poses.BATTLE[cls]).flatMap(([pose, B]) => ['left', 'right'].flatMap((dir) => B.frames.map((_, frame) => SE.renderCharacter(chars.find((c) => c.id === `farhan-${cls}`), { size: 'L', battle: true, pose, dir, frame })))));
+for (const id of Object.keys(FOES)) { const F = SE.Foes.byId(id); ART[id] = lock((id === 'babi-hutan-raja' ? [F, { ...F, parts: { ...F.parts, moss: 'glow' } }] : [F]).flatMap((G) => Object.entries(SE.Foes.BATTLE[id]).flatMap(([pose, B]) => B.frames.map((_, frame) => SE.Foes.render(G, { pose, frame, battle: true }))))); }
+ART.magicbolt = lock(['magicbolt', 'spark', 'flash'].flatMap((fx) => ['L', 'S'].flatMap((size) => SE.Poses.DIRS.flatMap((dir) => SE.Vfx.EFFECTS[fx].frames.map((_, frame) => SE.Vfx.render(fx, { element: SE.Skills.BATTLE[0].element, size, dir, frame }))))));
+assert.deepEqual(ART, APPROVED, 'approved battle art changed');
 console.log('selfcheck-battle-poses OK');
 
 // manifest.battlePoses (called by validateManifest for every manifest)
 export function validateBattlePoses(man, need, pngSize, S) {
-  const on = is26(man), X = man.battlePoses;
-  need((man.minorVersion === 26) === on && on === (typeof man.conventions.battlePoses === 'string') && on === !!(man.skills && man.skills.magicbolt), `minorVersion ${man.minorVersion} with${on ? '' : 'out'} battlePoses (1.26, with its convention and the skill magicbolt)`);
+  const on = 'battlePoses' in man, X = man.battlePoses;
+  need((man.minorVersion === 26) === (on && !is27(man)) && on === (typeof man.conventions.battlePoses === 'string') && on === !!(man.skills && man.skills.magicbolt), `minorVersion ${man.minorVersion} with${on ? '' : 'out'} battlePoses (1.26, with its convention and the skill magicbolt)`);
   if (!on) return;
   const units = [...Object.entries(X.characters).map(([id, e]) => [id, e, S.Poses.BATTLE[e.class], (man.characters[id] || { sizes: {} }).sizes['32x48'], ['left', 'right']]),
     ...Object.entries(X.foes).map(([id, e]) => [id, e, S.Foes.BATTLE[id], ((man.foes || {})[id] || { sizes: {} }).sizes[e.size]])];

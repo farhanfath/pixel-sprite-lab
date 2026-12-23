@@ -75,6 +75,8 @@ import { checkMapWalk } from './selfcheck-mapwalk.mjs';
 import { checkVillagers, validateVillagers } from './selfcheck-npcs.mjs';
 import { checkP2, validateP2, winsAll } from './selfcheck-p2.mjs';
 import { checkFxBasic, validateFxBasic } from './selfcheck-fx-dasar.mjs';
+import './selfcheck-webp.mjs';  // the WebP writer: throws on import when it is wrong
+import { checkFxAdvanced, validateFxAdvanced } from './selfcheck-fx-lanjutan.mjs';  // also throws on import when the advanced skills' effects or their cut sheets are wrong
 import { checkBattlePoses, validateBattlePoses } from './selfcheck-battle-poses.mjs';  // also throws on import when the battle frames are wrong
 
 const require = createRequire(import.meta.url);
@@ -743,7 +745,7 @@ for (const id of SE.Env.list) {
 // hitbox: true = every frame must have one (--hitbox), false = none may (default export), undefined = either (1.0 fixture)
 function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbox) {
   const need = (c, m) => { checks++; if (!c) fail(`${label}: ${m}`); };
-  need(man.format === 'pixel-sprite-atlas' && man.version === 1 && [undefined, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26].includes(man.minorVersion), 'format/version');
+  need(man.format === 'pixel-sprite-atlas' && man.version === 1 && [undefined, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27].includes(man.minorVersion), 'format/version');
   const poses = man.conventions.poses;
   need(poses.every((p) => SE.Poses.POSES[p]), 'unknown pose in conventions');
   need(Object.keys(man.characters).length === nChars, 'character count');
@@ -912,12 +914,13 @@ function validateManifest(man, pngSize, label, nChars = SE.PRESETS.length, hitbo
   validateHutan(man, need, pngSize, SE);
   // 1.19 (--map-foes chapter1): Jamur Racun or Babi Hutan among the map foes, with conventions.mapWalk; it wins over all of them
   const LIT = man.conventions.lights !== undefined;  // 1.20 (--lights), checked in validateHutan; it wins over all of them
-  const VIL = 'villagers' in man || winsAll(man, SE);  // 1.22 (--npcs), 1.23 to 1.26, checked in validateVillagers, validateP2, validateBattleBgs, validateFxBasic and validateBattlePoses; they win over all of these
+  const VIL = 'villagers' in man || winsAll(man, SE);  // 1.22 (--npcs), 1.23 to 1.27, checked in validateVillagers, validateP2, validateBattleBgs, validateFxBasic, validateBattlePoses and validateFxAdvanced; they win over all of these
   validateVillagers(man, need, pngSize, SE);
   validateP2(man, need, pngSize, SE);
   validateBattleBgs(man, need, pngSize, SE);
   validateFxBasic(man, need, pngSize, SE);
   validateBattlePoses(man, need, pngSize, SE);
+  validateFxAdvanced(man, need);
   const CH1 = obj(man.mapFoes) && Object.keys(man.mapFoes).some((id) => SE.MapFoes.chapter1.includes(id) || SE.MapFoes.boss.includes(id));
   need((man.minorVersion === 19) === (CH1 && !LIT && !VIL) && CH1 === (typeof man.conventions.mapWalk === 'string'), `minorVersion ${man.minorVersion} with${CH1 ? '' : 'out'} a chapter 1 map foe (1.19, a chapter 1 map foe and conventions.mapWalk come together)`);
   need((man.minorVersion === 17) === (BG && !HUT && !CH1 && !LIT && !VIL) && BG === (typeof man.conventions.battleBg === 'string'), `minorVersion ${man.minorVersion} with${BG ? '' : 'out'} battleBg (1.17, battleBg and conventions.battleBg come together)`);
@@ -2372,6 +2375,8 @@ const BATTLEBGHUTAN = checkBattleBgHutan({ SE, HERE, need: (c, m) => { checks++;
   vErrors: (man, size, n) => { capture = []; try { validateManifest(man, size, 'mutant', n, false); } catch (e) { capture.push('CRASH ' + e.message); } const E = capture; capture = null; return E; } });
 const BATTLEPOSES = checkBattlePoses({ SE, HERE, need: (c, m) => { checks++; if (!c) fail(m); }, buildAll, loadChars, parseVfx, parseIcons,
   vErrors: (man, size, n) => { capture = []; try { validateManifest(man, size, 'mutant', n, false); } catch (e) { capture.push('CRASH ' + e.message); } const E = capture; capture = null; return E; } });
+const FXADVANCED = checkFxAdvanced({ need: (c, m) => { checks++; if (!c) fail(m); }, buildAll, parseVfx, parseIcons,
+  vErrors: (man, size, n) => { capture = []; try { validateManifest(man, size, 'mutant', n, false); } catch (e) { capture.push('CRASH ' + e.message); } const E = capture; capture = null; return E; } });
 
 const MAPWALK = checkMapWalk({ SE, HERE, need: (c, m) => { checks++; if (!c) fail(m); }, buildAll, loadChars, parseVfx, parseMapFoes,
   vErrors: (man, size, n) => { capture = []; try { validateManifest(man, size, 'mutant', n, false); } catch (e) { capture.push('CRASH ' + e.message); } const E = capture; capture = null; return E; } });
@@ -2419,6 +2424,7 @@ console.log(`  battle backdrop (1.17, --battle-bg): ${SE.BattleBg.id} 480x270, $
 console.log(`  Hutan Tepi (1.18, --godot --hutan): ${HUTAN.tiles} tiles and ${HUTAN.objects} objects by the game's names (${HUTAN.items} items, ${HUTAN.frames} frames, sheet ${HUTAN.sheet}): ground opaque, props on their feet, path and river edges joined, cliff faces aligned, the river moving and its banks still; ${HUTAN.mutations} mutations each caught; with --lights (1.20): ${HUTAN.lit} more items (lamp, torch, campfire, batu_ukir, papan, segel_gua, lumut), ${HUTAN.lamps} lights and ${HUTAN.panes} panes noted while drawing, panes on bright glass, sheet ${HUTAN.sheet20}, the 1.18 sheet pinned; with --ambient (1.21): ${HUTAN.amb} props for density and forest trees (sheet ${HUTAN.sheet21}) and ambient.png ${HUTAN.ambSheet} with ${HUTAN.sprites} sprites and ${HUTAN.critters} critters, every frame its item and moving`);
 console.log(`  chapter 1 villagers (1.22, --npcs): ${VILLAGERS.villagers} villagers with idle and walk in four directions and both sizes (${VILLAGERS.frames} frames, each its render), Tole ${VILLAGERS.ratio} of Mbah Darmo's height, Si Belang 24x24; --village unchanged beside it; ${VILLAGERS.mutations} mutations caught`);
 console.log(`  battle frames (1.26, --battle-poses): ${BATTLEPOSES.units} units, ${BATTLEPOSES.frames} frames as drawn; phases that keep every preset's hits and turn length; the Mage's bolt; ${BATTLEPOSES.mutations} mutations each caught`);
+console.log(`  advanced skill effects (1.27, --fx-advanced): the ${FXADVANCED.rows} rows of foes of chapter 1 with every part still standing (${FXADVANCED.formations} formations), sheets as drawn; ${FXADVANCED.mutations} mutations each caught`);
 console.log(`  chapter 1 P2 (1.23, --portraits, --moss, --map-foes ...,babi-hutan-raja): ${P2.faces} portraits 48x48, each its sprite's head doubled with Scale2x on its class plate; the Babi Hutan Raja walks the map with its crown; its moss as a layer on ${P2.mossFrames} frames (battle and map), the body sheets unchanged; ${P2.mutations} mutations caught`);
 console.log(`  chapter 1 map walks (1.19, --map-foes chapter1): ${MAPWALK.foes} map foes in one export, Jamur Racun and Babi Hutan beside the Lendir unchanged; ${MAPWALK.mutations} manifest mutations caught`);
 console.log(`  manifest: memory valid=${!fails.some((f) => f.startsWith('manifest (memory)'))}, 1.0 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.0'))}, 1.1 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.1.json') || f.includes('1.1 rect'))}, 1.2 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.2') || f.includes('1.2 rect'))}, 1.3 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.3') || f.includes('1.3 rect'))}, 1.4 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.4') || f.includes('1.4 rect'))}, 1.5 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.5'))}, 1.6 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.6'))}, 1.7 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.7'))}, 1.8 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.8'))}, 1.9 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.9'))}, 1.11 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.11'))}, 1.12 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.12'))}, 1.13 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.13'))}, 1.14 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.14'))}, 1.15 fixture valid=${!fails.some((f) => f.startsWith('fixtures/manifest-v1.15'))}, --hitbox valid=${!fails.some((f) => f.startsWith('manifest --hitbox'))} (default is ${(hitboxRatio * 100).toFixed(0)}% of its size), disk ${disk}`);

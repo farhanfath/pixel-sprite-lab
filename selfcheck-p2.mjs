@@ -13,7 +13,8 @@ const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 // 1.23 is there when one of its parts is
 // 1.26 (--battle-poses: manifest.battlePoses) wins over 1.25, that over 1.24, that over 1.23; 1.23 to 1.25 (--fx-basic: manifest.fxBasic; --icons hud: icons.hud): they win over every version below. 1.24 (--battle-bg-hutan: manifest.battleBgs; --battle-ui: manifest.battleUi)
 export const is24 = (man) => 'battleBgs' in man || 'battleUi' in man;
-export const is26 = (man) => 'battlePoses' in man;
+export const is27 = (man) => 'fxAdvanced' in man;
+export const is26 = (man) => 'battlePoses' in man || is27(man);  // 1.26 or what wins over it
 export const is25 = (man) => 'fxBasic' in man || (obj(man.icons) && 'hud' in man.icons);
 export const winsAll = (man, SE) => isP23(man, SE) || is24(man) || is25(man) || is26(man);
 export function isP23(man, SE) {

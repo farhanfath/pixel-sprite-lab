@@ -129,6 +129,17 @@ jobs:
           test -s bp/chars-battle-32x48/farhan-thief.png && test -s bp/foes-battle-64x40/babi-hutan-raja-moss.png && test -s bp/vfx-32x48/7fd8ff.png && test -s bp/sfx/magicbolt_cast.wav && grep -q '"minorVersion": 26' bp/manifest.json && grep -q '"stab_left"' bp/manifest.json && grep -q '"magicbolt_left"' bp/manifest.json
           ! node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --battle-poses --vfx none --out badbp
           test ! -e badbp
+      - name: skill CLI exports the advanced skill effects for all of chapter 1 (1.27, --fx-advanced)
+        run: |
+          cd "$RUNNER_TEMP"
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --fx-advanced --vfx none --out adv
+          grep -q '"minorVersion": 27' adv/manifest.json
+          node -e "
+            const fs = require('fs'), X = JSON.parse(fs.readFileSync('adv/fx-advanced.json')), rows = JSON.parse(fs.readFileSync(process.env.GITHUB_WORKSPACE + '/skills/pixel-sprite-lab/examples/elyvane-lineups.json')).lineups.filter((L) => L.chapter === 1);
+            const need = rows.flatMap((L) => { const R = X.rows[L.foes.concat(L.calls || []).join()]; return Object.values(R.formations).flatMap((f) => ['badai_es', 'meteor', 'hujan_panah_api'].map((s) => s + '-' + f)).concat(R.bolts.concat(Object.values(R.leaps)).map((b) => 'rantai_petir-' + b)); }).concat('hujan_panah_api-loose');
+            const files = [...new Set(need)].flatMap((n) => ['back', 'front'].map((l) => X.pieces[n][l]).filter(Boolean)).map((l) => l.sheet), bad = files.filter((f) => fs.readFileSync('adv/' + f).toString('latin1', 8, 16) !== 'WEBPVP8L');
+            console.log(rows.length + ' rows, ' + files.length + ' sheets'); process.exit(rows.length && files.length === fs.readdirSync('adv/fx-advanced').length && !bad.length ? 0 : 1);"
+          node "$GITHUB_WORKSPACE/skills/pixel-sprite-lab/export-sheet.mjs" --fx-basic --vfx none --out noadv && test ! -e noadv/fx-advanced.json && grep -q '"minorVersion": 25' noadv/manifest.json
       - name: skill CLI exports the ELYVANE chapter 1 map walks Jamur and Babi (1.19, --map-foes chapter1)
         run: |
           cd "$RUNNER_TEMP"

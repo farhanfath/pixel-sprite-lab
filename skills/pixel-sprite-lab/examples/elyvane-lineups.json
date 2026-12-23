@@ -1,0 +1,24 @@
+{
+ "notes": "Every row of foes an ELYVANE fight puts on the battle stage (main f551ce9): data/dungeon.json encounters, data/chapter1.json encounters and their waves, data/units/units_fase1.json (the debug fights), as the sprites of data/view.json foes. foes = back, middle, front in the fight's own order; calls = who a lone boss calls in phase 2 (phase2_summon). chapter 1 = the row is in that chapter, whose sheets export-sheet.mjs --fx-advanced writes. A new fight in the game needs its row here.",
+ "lineups": [
+  { "foes": ["lendir-lumut", "lendir-lumut", "lendir-lumut"], "chapter": 1, "in": ["peta_lendir", "h_padang_1", "h_sungai 1"] },
+  { "foes": ["jamur-racun", "lendir-lumut", "lendir-lumut"], "in": ["peta_jamur"] },
+  { "foes": ["kelelawar-gua", "kelelawar-gua", "jamur-racun"], "in": ["peta_kelelawar"] },
+  { "foes": ["jamur-racun", "lendir-lumut"], "chapter": 1, "in": ["jaga_jamur", "h_padang_2", "h_sungai 2"] },
+  { "foes": ["babi-hutan", "lendir-lumut", "lendir-lumut"], "chapter": 1, "in": ["peta_babi", "h_dalam_1"] },
+  { "foes": ["golem-batu-candi", "jamur-racun"], "in": ["peta_golem"] },
+  { "foes": ["jamur-racun", "jamur-racun", "lendir-lumut"], "in": ["peta_elite_1"] },
+  { "foes": ["babi-hutan", "kelelawar-gua", "kelelawar-gua"], "in": ["peta_elite_2"] },
+  { "foes": ["golem-batu-candi", "babi-hutan", "jamur-racun"], "in": ["peta_elite_3"] },
+  { "foes": ["lendir-lumut", "golem-penjaga", "lendir-lumut"], "in": ["boss_golem_penjaga", "uji_boss"] },
+  { "foes": ["kelelawar-gua", "babi-hutan-raja", "kelelawar-gua"], "in": ["boss_babi_raja (Gua Lumut)"] },
+  { "foes": ["naga-gua"], "calls": ["lendir-lumut", "lendir-lumut"], "in": ["boss_naga"] },
+  { "foes": ["babi-hutan", "lendir-lumut"], "chapter": 1, "in": ["h_pondok"] },
+  { "foes": ["jamur-racun", "jamur-racun"], "chapter": 1, "in": ["h_pinggir_1"] },
+  { "foes": ["babi-hutan", "jamur-racun"], "chapter": 1, "in": ["h_pinggir_2"] },
+  { "foes": ["babi-hutan", "jamur-racun", "jamur-racun"], "chapter": 1, "in": ["h_elite"] },
+  { "foes": ["jamur-racun", "babi-hutan"], "chapter": 1, "in": ["h_dalam_2"] },
+  { "foes": ["jamur-racun", "babi-hutan-raja", "jamur-racun"], "chapter": 1, "in": ["boss_babi_raja (chapter 1)"] },
+  { "foes": ["lendir-lumut", "babi-hutan", "golem-batu-candi"], "in": ["uji_normal"] }
+ ]
+}
