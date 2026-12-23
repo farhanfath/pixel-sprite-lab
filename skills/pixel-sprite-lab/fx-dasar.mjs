@@ -237,6 +237,15 @@ function flamelet(A, x, y, h, w, t, k) {
     return 1.02 - d * 0.8 - u * 0.45 - noise(px / 3.2, py / 5 + t * 9, k) * 0.55;
   });
 }
+const AIR = 150 / FPS;  // the ball's speed (the preset's) in px a frame: what hangs in the air falls back this much
+// a scrap of fire: circles [x, y, radius, heat], the hottest wins; rag = how much the noise eats into them
+function scrap(A, circles, k, rag) {
+  const X = circles.map((c) => c[0]), Y = circles.map((c) => c[1]);
+  field(A, [Math.min(...X) - 6, Math.min(...Y) - 6, Math.max(...X) + 6, Math.max(...Y) + 6], HEAT, CUT, (x, y) => {
+    let h = -1; for (const [cx, cy, r, t] of circles) { const d = Math.hypot(x - cx, y - cy) / r; if (d < 1) h = Math.max(h, t * (1.15 - d * 0.75)); }
+    return h < 0 ? null : h - (noise(x / 3.2 + 40, y / 2.4 + 40, k) - 0.4) * rag;
+  });
+}
 export const fireball = {
   GROW: 12, LOOP: 12, HITS: 40,
   // the ground under the target heats up; f counts from the start of the cast, k = 0..1 how close the ball is
@@ -260,29 +269,29 @@ export const fireball = {
     const r = rng(5); for (let i = 0; i < 14; i++) { const b = r(), a0 = r() * TAU, u = (t * 2.6 + b) % 1, d = (1 - u) * (16 + r() * 8); A.px(Math.cos(a0 + u * 2.6) * d, Math.sin(a0 + u * 2.6) * d, hot(0.25 + u * 0.7)); }
     return L;
   },
-  // the ball: 12 frames while its tail grows out of the hand, then a loop of 12; it flies toward +x
+  // the ball: 12 frames out of the hand, then a loop of 12; it flies toward +x. The ball (17 px with its edge) is the main shape and
+  // has no tail: it leaves torn scraps of fire hanging in the air, which rise, shrink and cool there, at most 1.5 balls behind it
   fly(f) {
-    const L = layers(), A = L.front, ph = (f % 12) / 12, S = Math.sin(ph * TAU), g = clamp((f + 1) / 11), LEN = clamp(2 + 7 * f, 8, 50);
-    glow(A, -4, 0, 18 + S, 12 + S, F[3], 60, 0); glow(A, 0, 0, 10, 9, F[4], 60, 0);
-    // the tail: flames torn off by the wind
-    const T = new Art();
-    field(T, [-LEN - 6, -24, 14, 24], HEAT, CUT, (x, y) => {
-      const s = -x, q = clamp(s / LEN), c = (Math.sin(s * 0.1 - ph * TAU * 2) * 0.05 + Math.sin(s * 0.052 - ph * TAU + 1) * 0.045) * Math.max(0, s), w = s < 0 ? Math.sqrt(Math.max(0.1, 32 - s * s)) : 5.4 * (1 - q) ** 0.75 + 0.5;
-      const n = noise(s / 13 - ph * 6, y / 5, 41, 6) * 0.55 + noise(s / 6.5 - ph * 12, y / 3, 42, 12) * 0.45;
-      return 1.24 - Math.abs(y - c) / w * 0.8 - q * 0.42 - (n - 0.3) * (0.5 + 1.1 * q) * Math.min(1, 0.35 + Math.max(0, s) / 14);
-    });
-    A.add(edge(T, F[0], 22));
-    // tendrils on three tilted orbits: the far side goes under the core, the near side crosses it
-    const orbit = (front) => { for (let j = 0; j < 3; j++) { const tilt = [0.35, 1.5, 2.5][j], a0 = ph * TAU * (j === 1 ? -1 : 1) + j * 2.1, dir = j === 1 ? 1 : -1; for (let i = 0; i < 34; i++) { const a = a0 + dir * i * 0.07, z = Math.sin(a); if (z > 0 !== front) continue; const ex = Math.cos(a) * (8 - i * 0.04), ey = z * 3.1, x = ex * Math.cos(tilt) - ey * Math.sin(tilt), y = ex * Math.sin(tilt) + ey * Math.cos(tilt), u = i / 34, c = hot(front ? 0.62 - u * 0.3 : 0.85 - u * 0.5); A.px(x, y, c); if (u < 0.55) A.px(x, y + 1, c); if (u < 0.2) A.px(x + 1, y, F[5]); } } };
-    orbit(false);
-    // the core boils: its rim is noise, and it swells and shrinks
-    field(A, [-10, -10, 10, 10], HEAT, CUT, (x, y) => { const r = Math.hypot(x, y), a = Math.atan2(y, x) / TAU, R = 4.5 + S * 0.4 + (noise(a * 7 + ph * 7, 3, 43, 7) - 0.5) * 2.2; return r > R ? null : 1.42 - r / R * 0.95; });
-    orbit(true);
-    // embers and burning scraps shed all the way
-    const r = rng(9); for (let i = 0; i < 24; i++) {
-      const u = (ph + r()) % 1, y0 = (r() - 0.5) * 12, v = (34 + r() * 28) * g, up = (r() - 0.6) * 12, x = -4 - u * v, y = y0 * (1 + u) + up * u + Math.sin((u * 2 + r()) * TAU) * 1.5, c = hot(0.95 - u * 0.85), big = i < 6;
-      A.px(x, y, c); if (u < 0.55) A.px(x - 1, y, hot(0.7 - u * 0.7)); if (big) { A.px(x, y - 1, c); A.px(x - 1, y - 1, hot(0.6 - u * 0.5)); A.px(x - 2, y, hot(0.45 - u * 0.4)); }
+    const L = layers(), A = L.front, n = f % 12, ph = n / 12, roll = ph * TAU, S = new Art();
+    const R = 7.6 * (f < 5 ? [1.22, 1.3, 1.12, 0.96, 0.98][f] : 1);  // it leaves the hand wide and settles
+    glow(A, 0, 0, R + 6, R + 6, F[3], 62, 0);
+    // one scrap a frame, big and small by turns, alive for 4 frames; age in frames
+    for (let age = Math.min(4, f); age >= 1; age--) {
+      const id = (n - age + 12) % 12, r = rng(60 + id), u = age / 4, y = [-3.4, 2.6, 0.4, -1.6, 3.8, -4.2, 1.4, -0.6, 4.2, -2.8, 2, -3.8][id], q = (id % 2 ? 3.3 : 5) * (1 - u * 0.5), x = -(age - 1) * (AIR - 1.4) - 7;
+      const p = Array.from({ length: 4 }, (_, i) => [x - i * q * 0.5, y - u * 3 + Math.sin(i * 1.3 + id) * 1.6 - i * u * 0.8, q * (1 - i * 0.22), 0.98 - u * 0.36 - i * 0.09]);
+      if (x - q * 2.2 < -31) p.length = 2;
+      scrap(age === 1 ? S : A, p, 121 + id, 0.75 - u * 0.55);
+      if (age < 3) { const ex = x - 3 + r() * 6, ey = y + (r() < 0.5 ? -1 : 1) * (q + 1 + r() * 2) - u * 2; A.px(ex, ey, hot(0.9 - u * 0.6)); }
     }
+    // the ball rolls: its patches of heat turn once a loop, its rim is noise; white only in the small core
+    field(S, [-R - 3, -R - 3, R + 3, R + 3], HEAT, CUT, (x, y) => {
+      const r = Math.hypot(x, y), a = Math.atan2(y, x) / TAU, rim = R + (noise(a * 9 + 9, ph * 6, 43, 9) - 0.5) * 1.8, c = Math.cos(roll), s = Math.sin(roll);
+      return r > rim ? null : clamp(0.92 - r / rim * 0.55 + (noise((x * c + y * s) / 3 + 30, (y * c - x * s) / 3 + 30, 45) - 0.5) * 0.95, 0.03, 0.94);
+    });
+    S.ell(1, -0.5, 3, 3, F[5]); S.ell(1.4, -0.9, 1.7, 1.7, F[6]);
+    A.add(edge(S, F[0], 18));
+    // sparks thrown off the hand at the release: they stay there while the ball leaves
+    if (f < 4) { const r = rng(17); for (let i = 0; i < 12; i++) { const a = r() * TAU, d = (5 + r() * 5) * (1 + f * 0.35), x = Math.cos(a) * d - f * AIR, y = Math.sin(a) * d; if (x > -26 && r() > f * 0.18) { A.px(x, y, hot(0.95 - f * 0.2)); if (f < 2) A.px(x + 1, y, hot(0.7 - f * 0.2)); } } }
     return L;
   },
   hit(f) {

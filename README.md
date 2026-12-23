@@ -130,7 +130,7 @@ skills/pixel-sprite-lab/   everything the exporter needs (the folder an agent sk
   SKILL.md                 instructions for coding agents
 index.html, rpg.html, foes.html, map.html, lab.*, rpg*.js   the browser pages
 scripts/                   npm run stamp, assets, avatar and fx-sheets, and a test helper
-fixtures/                  manifests from older exporter versions, kept to prove they still validate
+fixtures/                  one sample manifest per version (1.0 to 1.27) and keys.json, the manifest keys that may not go missing
 docs/                      reference, Godot mapping and screenshots
 selfcheck.mjs              npm test
 ```
@@ -142,7 +142,7 @@ npm test          # renders every character, foe, effect and tile in Node and ch
 npm run stamp     # after changing a .js or .css file a page loads: refreshes its ?v=<hash> (npm test fails while one is stale)
 ```
 
-**Contributing.** Issues and pull requests are welcome. Keep the engine dependency-free, run `npm run stamp` and `npm test` before you push, and update [docs/reference.md](docs/reference.md) when you add a flag, a field or a file. CI ([.github/workflows/test.yml](.github/workflows/test.yml)) runs `npm test` and the CLI exports.
+**Contributing.** Issues and pull requests are welcome. Keep the engine dependency-free, run `npm run stamp` and `npm test` before you push, and update [docs/reference.md](docs/reference.md) when you add a flag, a field or a file. A new manifest key also goes into `fixtures/keys.json` (`node selfcheck-keys.mjs --add`); a key that is there may not disappear. CI ([.github/workflows/test.yml](.github/workflows/test.yml)) runs `npm test` and the CLI exports on Node 18, the oldest version supported.
 
 ## Licence and ownership of output
 

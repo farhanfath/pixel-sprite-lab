@@ -5,11 +5,17 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: lts/*
+          node-version: 18  # the oldest version package.json supports
+      - name: the list of manifest keys only grows
+        run: |
+          git fetch --depth=1 origin main
+          if git cat-file -e FETCH_HEAD:fixtures/keys.json; then git show FETCH_HEAD:fixtures/keys.json > "$RUNNER_TEMP/keys.json"; else echo '{}' > "$RUNNER_TEMP/keys.json"; fi
+          node selfcheck-keys.mjs --since "$RUNNER_TEMP/keys.json"
       - run: npm test
       - name: skill CLI runs from outside the repository
         run: |
