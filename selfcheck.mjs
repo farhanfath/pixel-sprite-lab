@@ -75,6 +75,7 @@ import { checkMapWalk } from './selfcheck-mapwalk.mjs';
 import { checkVillagers, validateVillagers } from './selfcheck-npcs.mjs';
 import { checkP2, validateP2, winsAll } from './selfcheck-p2.mjs';
 import { checkFxBasic, validateFxBasic } from './selfcheck-fx-dasar.mjs';
+import './selfcheck-keys.mjs';  // no manifest key of 1.8 on has gone missing: throws on import when one has
 import './selfcheck-webp.mjs';  // the WebP writer: throws on import when it is wrong
 import { checkFxAdvanced, validateFxAdvanced } from './selfcheck-fx-lanjutan.mjs';  // also throws on import when the advanced skills' effects or their cut sheets are wrong
 import { checkBattlePoses, validateBattlePoses } from './selfcheck-battle-poses.mjs';  // also throws on import when the battle frames are wrong

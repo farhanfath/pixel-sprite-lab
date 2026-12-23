@@ -1,5 +1,5 @@
 // Pixel Sprite Lab: fx-lanjutan.mjs (Node only). The four advanced ELYVANE skills, drawn with the kit of fx-dasar.mjs: Badai Es,
-// Rantai Petir, Meteor, Hujan Panah Api. Checkpoint 2: moving; not exported yet.
+// Rantai Petir, Meteor, Hujan Panah Api; fx-lanjutan-sheets.mjs cuts them into sheets.
 // Everything faces right like fx-dasar.mjs (the caster at -x); mirror for the party. back is drawn behind the units, front over them.
 // Time: f counts frames at FPS from the first hit, LEAD before it to HITS after it. The wind-up in the hand is the basic skill's.
 // The three area skills are ONE event over the whole group: at(f, spots), spots = the foes' feet, widths and heights
