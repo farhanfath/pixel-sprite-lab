@@ -62,12 +62,12 @@
     if (!M) throw new Error('unknown size: ' + o.size);
     var cv = new SE.Canvas(M.W, M.H);
     defMats(cv, P);
-    var dir = o.dir || 'down';
+    var dir = o.dir || 'down', pose = o.pose || 'idle', frame = o.frame || 0;
+    var BT = o.battle ? SE.Poses.battle(P.class, pose, M, dir === 'left' || dir === 'right') : null;
+    if (BT && BT.rigs[frame % BT.frames.length].turn) dir = dir === 'left' ? 'right' : 'left';
     var V = { dir: dir, front: dir === 'down', back: dir === 'up', side: dir === 'left' || dir === 'right', flip: dir === 'right' };
-    var pose = o.pose || 'idle', frame = o.frame || 0;
     var W = P.weapon ? SE.Rpg.weapons[P.weapon] : null;
     if (P.weapon && !W) throw new Error('unknown weapon: ' + P.weapon + ' (one of: ' + SE.Rpg.weaponList.join(', ') + ')');
-    var BT = o.battle ? SE.Poses.battle(P.class, pose, M, V.side) : null;
     var rig = BT ? SE.Poses.battleRig(M, BT, dir, frame) : SE.Poses.rig(M, pose, dir, frame, { grip: W ? W.grip : 'swing' });
     var PD = BT || SE.Poses.POSES[pose]; frame = frame % PD.frames.length;
     var wp = W ? SE.Rpg.place(W, M, V, rig, pose, frame) : null, tip = null;
@@ -132,7 +132,7 @@
       rig.arms.forEach(function (a) { if (a.z === 'front') SE.Body.drawHand(cv, M, a); });
     }
     if (top.post) top.post(cv, M, V, rig);
-    if (rig.smear) cv.commit(cv.mask().poly(rig.smear), 'blade', { lv: 4, cast: false });
+    if (rig.smear) cv.commit(cv.mask().poly(rig.smear), rig.smearMat, { lv: 4, cast: false });
     weapon('front');
     cv.ox = 0; cv.oy = 0;
     var data = cv.render();

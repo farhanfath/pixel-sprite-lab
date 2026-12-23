@@ -76,10 +76,10 @@
       pull: [0, 1, 0, 0], arrow: [1, 1, 0, 0],
       stow: { front: { at: [3.4, 3], dir: [0.8, 0.6] }, side: { at: [3, 3], dir: [1, 0.15] } },
       draw: function (cv, M, h, d, st) {
-        var u = U(M), p = [-d[1], d[0]], pull = st && st.pull || 0;
-        var tA = add(add(h, p, 6 * u), d, -2 * u), mA = add(add(h, p, 3.4 * u), d, -0.3 * u);
-        var tB = add(add(h, p, -6 * u), d, -2 * u), mB = add(add(h, p, -3.4 * u), d, -0.3 * u);
-        var nock = add(h, d, -(2.2 + 2.6 * pull) * u);
+        var u = U(M), p = [-d[1], d[0]], pull = st && st.pull || 0, sp = st && st.span || 0;  // span: busur direntang penuh (pose battle)
+        var tA = add(add(h, p, (6 + sp) * u), d, -(2 + sp) * u), mA = add(add(h, p, 3.4 * u), d, -0.3 * u);
+        var tB = add(add(h, p, -(6 + sp) * u), d, -(2 + sp) * u), mB = add(add(h, p, -3.4 * u), d, -0.3 * u);
+        var nock = add(h, d, -(2.2 + sp + 2.6 * pull) * u);
         var s = cv.mask().seg(tA[0], tA[1], nock[0], nock[1], 1).seg(nock[0], nock[1], tB[0], tB[1], 1);
         cv.commit(s, 'paper', { lv: 3, cast: false });
         cv.commit(cv.mask().path([tA, mA, h, mB, tB], M.big ? 1.4 : 1), 'staff', { hi: 'l', sh: 'br' });
@@ -96,6 +96,7 @@
   // Di mana dan ke arah mana senjata digambar untuk satu frame: {mode:'hand'|'stow', at, d, st} (koordinat logis)
   function place(W, M, V, rig, pose, f) {
     var view = V.side ? 'side' : V.back ? 'back' : 'front', u = U(M);
+    if (rig.blade) return { mode: 'hand', at: SE.Body.handPos(rig.hold), d: norm(rig.blade), st: rig.draw };  // pose battle
     var inHand = (HOLD.indexOf(pose) >= 0 || (W.hold && W.hold.indexOf(pose) >= 0)) && !(W.stowIn && W.stowIn.indexOf(pose) >= 0);
     if (pose === 'ko' && f > 0) inHand = false;
     if (!inHand) {
@@ -105,7 +106,6 @@
     }
     var ld = (pose === 'attack' && W.attack[view][f]) || (W.flail && view !== 'side' && (pose === 'hurt' || pose === 'jump') && W.flail) || W.rest[view];
     var hand = SE.Body.handPos(rig.hold);
-    if (rig.blade) return { mode: 'hand', at: hand, d: norm(rig.blade), st: {} };
     return { mode: 'hand', at: hand, d: norm([ld[0] * rig.fwd, ld[1]]), st: pose === 'attack' && W.pull ? { pull: W.pull[f], arrow: W.arrow[f] } : {} };
   }
 

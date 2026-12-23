@@ -75,7 +75,7 @@ import { checkMapWalk } from './selfcheck-mapwalk.mjs';
 import { checkVillagers, validateVillagers } from './selfcheck-npcs.mjs';
 import { checkP2, validateP2, winsAll } from './selfcheck-p2.mjs';
 import { checkFxBasic, validateFxBasic } from './selfcheck-fx-dasar.mjs';
-import './selfcheck-battle-warrior.mjs';  // throws when the Warrior's battle frames are wrong
+import './selfcheck-battle-poses.mjs';  // throws when the battle frames are wrong
 
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
