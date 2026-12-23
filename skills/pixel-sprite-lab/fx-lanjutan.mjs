@@ -9,9 +9,11 @@
 import { rng } from './fx-forge.mjs';
 import { Art, PAL, FPS, HEAT, CUT, bolt, clamp, crooked, ease, edge, field, flake, glass, glow, hash, hot, lerp, melt, mist, noise, shard, shock, sigil, strike } from './fx-dasar.mjs';
 
-export const WIDE = { W: 440, H: 280, OX: 240, OY: 225 };
+export const WIDE = { W: 504, H: 337, OX: 288, OY: 225 };
 const TAU = Math.PI * 2, RAD = Math.PI / 180, I = PAL.ice, F = PAL.fire, Z = PAL.bolt, S = PAL.soot;
-const wide = () => new Art(WIDE.W, WIDE.H, WIDE.OX, WIDE.OY), layers = () => ({ back: wide(), front: wide() });
+// rounded on the 240 the art was approved on: another origin rounds a point that lies on a pixel's edge the other way
+class Wide extends Art { px(x, y, c, a) { super.px(Math.floor(x + 240) - 240, y, c, a); } }
+const wide = () => new Wide(WIDE.W, WIDE.H, WIDE.OX, WIDE.OY), layers = () => ({ back: wide(), front: wide() });
 const put = (L, x, y, fn) => { const G = { back: new Art(), front: new Art() }; fn(G); L.back.add(G.back, 1, Math.round(x), Math.round(y)); L.front.add(G.front, 1, Math.round(x), Math.round(y)); };
 // fx-dasar's shock runs round 0, 0
 const shockAt = (L, x, y, ...a) => { const G = layers(); shock(G, ...a); L.back.add(G.back, 1, Math.round(x), Math.round(y)); L.front.add(G.front, 1, Math.round(x), Math.round(y)); };

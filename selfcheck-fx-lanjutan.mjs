@@ -8,11 +8,14 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { FPS } from './skills/pixel-sprite-lab/fx-dasar.mjs';
 import { sha1 } from './skills/pixel-sprite-lab/fx-sheets.mjs';
-import { badai_es, rantai_petir, meteor, hujan_panah_api } from './skills/pixel-sprite-lab/fx-lanjutan.mjs';
-import { pack, plan, readLineups, sheet, stand } from './skills/pixel-sprite-lab/fx-lanjutan-sheets.mjs';
+import { WIDE, badai_es, rantai_petir, meteor, hujan_panah_api } from './skills/pixel-sprite-lab/fx-lanjutan.mjs';
+import { CHAPTER1, buildFxAdvanced, pack, plan, readLineups, sheet, stand } from './skills/pixel-sprite-lab/fx-lanjutan-sheets.mjs';
+import { decodeWebP } from './selfcheck-webp.mjs';
+import { is27 } from './selfcheck-p2.mjs';
 const SE = createRequire(import.meta.url)('./skills/pixel-sprite-lab/engine/node-load.cjs'), HERE = path.dirname(fileURLToPath(import.meta.url)), STEP = 1000 / FPS;
-// sha1 over every frame's pixels, both layers, of the film shown to Farhan (stage40, the fire trails of stage41): the row GIF and a lone Babi. Change it only with him
-const ART = { 'badai_es-f': '723e0a39711915fdef33afefe1254602b8ae2112', 'meteor-f': '2d0bdd1ba859bbc3f583e320ea612f87f78ba3e6', 'hujan_panah_api-f': 'dffed0b13751f53c86a03b82f571de0cf2820360', 'rantai_petir-b': '53118afb7c9ee846214d42da9dd0e24b83307e41', 'rantai_petir-l': '1a33120b1261d6e9cca67f733ef101f2fb31c511', 'hujan_panah_api-loose': 'ee9a7e0918ad3cb069986e386e172a1b3026556f' };
+// sha1 over every frame's pixels, both layers, of the film shown to Farhan (stage40, the fire trails of stage41), on a canvas
+// that no longer cuts it: the row GIF. Change it only with him
+const ART = { 'badai_es-f': '415f272c6a8d885dfd6b61b8d65bf391040685e4', 'meteor-f': '5ac2a32342ce7e2badd80ea0f9841d7df6dbb5db', 'hujan_panah_api-f': '9a7700a6a0de3153a521fd94b5c5b3a1d7daad96', 'rantai_petir-b': 'e9fe9fa3d8f4cd26b6e83688b1897e9fb70da139', 'rantai_petir-l': '2c6c42d98617ca55fed16d3dc49cec3e6c94b5b6', 'hujan_panah_api-loose': 'fb84dcb828d64f6182e2b7371a2eb3ceabc7bcdb' };
 const GIF = { foes: ['lendir-lumut', 'babi-hutan', 'jamur-racun'] }, NAGA = { foes: ['naga-gua'], calls: ['lendir-lumut', 'lendir-lumut'] };
 
 // where the foes stand: battle.gd foe_spot, worked out by hand (x grows away from the party)
@@ -21,18 +24,30 @@ assert.deepEqual(stand(NAGA).map((s) => [s.x, s.y, s.narrow]), [[0, 0, false], [
 assert.deepEqual(stand({ foes: ['babi-hutan', 'jamur-racun'] }).map((s) => [s.x, s.y]), [[-40, -22], [0, 0]]);
 
 // the index: every row of the game, every set of foes that can still stand, every pair for the leap, and no piece nobody needs
-const rows = readLineups(), P = plan(rows), used = new Set(['hujan_panah_api-loose']);
-assert.equal(Object.keys(P.rows).length, rows.length, 'a row twice');
-for (const L of rows) {
-  const ids = L.foes.concat(L.calls || []), n = ids.length, R = P.rows[ids.join()];
-  assert(ids.every((id) => SE.Foes.byId(id)) && L.foes.length <= 3 && (!L.calls || (L.foes.length === 1 && n === 3)), `${ids}: foes`);
-  assert.equal(Object.keys(R.formations).length, 2 ** n - 1, `${ids}: formations`);
-  assert(Object.keys(R.formations).every((k) => k.length === n && /^(?=.*1)[01]+$/.test(k)));
-  assert.equal(R.bolts.length, n); assert.equal(Object.keys(R.leaps).length, n * (n - 1), `${ids}: leaps`);
-  for (const f of Object.values(R.formations)) for (const s of ['badai_es', 'meteor', 'hujan_panah_api']) used.add(`${s}-${f}`);
-  for (const b of [...R.bolts, ...Object.values(R.leaps)]) used.add(`rantai_petir-${b}`);
+const rows = readLineups(), P = plan(rows);
+function complete(lineups, X) {
+  const used = new Set(['hujan_panah_api-loose']);
+  assert.equal(Object.keys(X.rows).length, lineups.length, 'a row twice, or not every row');
+  for (const L of lineups) {
+    const ids = L.foes.concat(L.calls || []), n = ids.length, R = X.rows[ids.join()];
+    assert(R, `${ids}: no sheets for this row`);
+    assert(ids.every((id) => SE.Foes.byId(id)) && L.foes.length <= 3 && (!L.calls || (L.foes.length === 1 && n === 3)), `${ids}: foes`);
+    assert.equal(Object.keys(R.formations).length, 2 ** n - 1, `${ids}: formations`);
+    assert(Object.keys(R.formations).every((k) => k.length === n && /^(?=.*1)[01]+$/.test(k)));
+    assert.equal(R.bolts.length, n); assert.equal(Object.keys(R.leaps).length, n * (n - 1), `${ids}: leaps`);
+    for (const f of Object.values(R.formations)) for (const s of ['badai_es', 'meteor', 'hujan_panah_api']) used.add(`${s}-${f}`);
+    for (const b of [...R.bolts, ...Object.values(R.leaps)]) used.add(`rantai_petir-${b}`);
+  }
+  assert.deepEqual([...used].sort(), Object.keys(X.pieces).sort());
 }
-assert.deepEqual([...used].sort(), Object.keys(P.pieces).sort());
+complete(rows, P);
+// what export-sheet.mjs --fx-advanced draws: every row of chapter 1, whole, thinned out by KOs, the second wave and the boss's; every foe that walks its map is in one
+const C1 = CHAPTER1(rows), X1 = plan(C1); complete(C1, X1);
+for (const L of rows) assert.equal(L.chapter === 1, L.in.some((s) => /^h_|chapter 1/.test(s)), `${L.foes}: "chapter": 1 and its fights ${L.in} do not agree`);
+for (const id of [...SE.MapFoes.chapter1, ...SE.MapFoes.boss]) assert(C1.some((L) => L.foes.includes(id)), `${id} walks chapter 1's map, but no row of chapter 1 has it`);
+for (const s of ['h_sungai 2', 'boss_babi_raja (chapter 1)']) assert(C1.some((L) => L.in.includes(s)), s);
+{ const fresh = { foes: ['golem-batu-candi', 'babi-hutan'], chapter: 1, in: ['h_baru'] }; assert.throws(() => complete([...C1, fresh], X1)); assert.throws(() => complete([...C1.slice(1), fresh], X1), /no sheets for this row/);  // a new fight nobody drew
+  const X = structuredClone({ rows: X1.rows, pieces: Object.keys(X1.pieces).reduce((o, k) => ({ ...o, [k]: 1 }), {}) }); const F = Object.values(X.rows)[2].formations; delete F[Object.keys(F)[0]]; assert.throws(() => complete(C1, X)); }
 // a KO foe does not move the others: "101" of three is not a row of two
 { const R = P.rows['jamur-racun,jamur-racun,lendir-lumut'].formations; assert.notEqual(R[101], R[110]); assert.notEqual(R[101], P.rows['jamur-racun,lendir-lumut'].formations[11]); }
 assert.throws(() => plan([{ foes: ['tidak-ada'] }]), /no foe/);
@@ -63,6 +78,8 @@ function cover(u, A, ox, oy) {
   for (let j = 0; j < u.r.h; j++) for (let i = 0; i < u.r.w; i++) if (u.r.data[(j * u.r.w + i) * 4 + 3] === 255) { n++; const x = u.x - (i - u.ax) - ox + A.ox, y = u.y + j - u.ay - oy + 1 + A.oy; if (x >= 0 && y >= 0 && x < A.w && y < A.h && A.d[(y * A.w + x) * 4 + 3] >= 128) k++; }
   return k / n;
 }
+// the canvas ends below the screen: the middle row's feet are at y 168 of 270 (battle.gd ORIGIN, FOE_ROWS), and a shake moves less than 8 px
+assert(WIDE.H - WIDE.OY >= 270 - 168 + 8);
 let frames = 0; const got = {};
 function check(name, piece, L, from = { x: 0, y: 0 }) {
   const arts = Array.from({ length: piece.count }, (_, f) => piece.draw(f)), S = sheet(name, { ...piece, draw: (f) => arts[f] }), foot = piece.at === 'hand' ? 0 : 1;
@@ -73,9 +90,9 @@ function check(name, piece, L, from = { x: 0, y: 0 }) {
     const C = [...cells.values()]; C.forEach((a, i) => { assert(a.w > 0 && a.h > 0 && a.x >= 0 && a.y >= 0 && a.x + a.w <= im.w && a.y + a.h <= im.h); C.slice(i + 1).forEach((c) => assert(a.x + a.w <= c.x || c.x + c.w <= a.x || a.y + a.h <= c.y || c.y + c.h <= a.y, `${name} ${l}: cells overlap`)); });
     b.frames.forEach((f, i) => { frames++;
       const A = arts[i][l]; assert(seen(whole(A, im, f, foot)).equals(seen(A.d)), `${name} ${l} ${i}: not the drawn frame`);
-      // shortcut: the canvas (WIDE) cuts a few pixels of falling rock and of the current at the lowest foe; make it larger when the art may change again
-      let cut = 0; for (let y = 0; y < A.h; y++) for (const x of [0, A.w - 1]) cut += A.d[(y * A.w + x) * 4 + 3] > 0; for (let x = 0; x < A.w; x++) cut += A.d[((A.h - 1) * A.w + x) * 4 + 3] > 0;
-      assert(cut <= 24, `${name} ${l} ${i}: ${cut} px at the canvas' edge`); });
+      // nothing is cut at the sides; at the bottom only Meteor's rocks, which leave the screen there
+      let cut = 0; for (let y = 0; y < A.h; y++) for (const x of [0, A.w - 1]) cut += A.d[(y * A.w + x) * 4 + 3] > 0; if (piece.skill !== 'meteor') for (let x = 0; x < A.w; x++) cut += A.d[((A.h - 1) * A.w + x) * 4 + 3] > 0;
+      assert.equal(cut, 0, `${name} ${l} ${i}: ${cut} px at the canvas' edge`); });
   }
   // agreed with Farhan: the party under 10%, a foe over 60% for no more than 300 ms
   if (L) { for (const u of [...foes(L), ...PARTY]) { const c = arts.map((A) => cover(u, A.front, from.x, from.y)); if (u.foe) assert(c.filter((v) => v > 0.6).length * STEP <= 300, `${name}: a foe hidden too long`); else assert(Math.max(...c) <= 0.1, `${name}: over the party, ${Math.max(...c)}`); } }
@@ -99,6 +116,36 @@ assert.deepEqual(got, ART, 'the art of the advanced skills changed');
 { const fr = arts.map((A) => A.front), p = pack(fr, 1), f = p.block.frames[5], A = fr[5]; assert(!seen(whole(A, p.image, { ...f, ox: f.ox + 1 }, 1)).equals(seen(A.d)));
   const o = (() => { for (let i = 0; ; i++) if (p.image.data[((f.y + (i / f.w | 0)) * p.image.w + f.x + i % f.w) * 4 + 3]) return ((f.y + (i / f.w | 0)) * p.image.w + f.x + i % f.w) * 4; })(); p.image.data[o] ^= 1; assert(!seen(whole(A, p.image, f, 1)).equals(seen(A.d)));
   const none = { ...A, d: new Uint8ClampedArray(A.d.length) }; assert.equal(pack([none], 1), null); const e = pack([none, A, A], 1).block.frames; assert.deepEqual([e[0].w, e[0].h, e[1].x === e[2].x && e[1].y === e[2].y], [1, 1, true]); }
+// the export's files: every sheet a WebP of the drawn sheet, the index beside them. One foe alone is enough here; the program in CI draws all of chapter 1
+const ONE = [{ foes: ['jamur-racun'] }], E1 = buildFxAdvanced(ONE), IX = JSON.parse(E1.files['fx-advanced.json']);
+{ const Q = plan(ONE); complete(ONE, IX); assert.equal(E1.block.sheets, Object.keys(E1.files).length - 1);
+  for (const [name, piece] of Object.entries(Q.pieces)) { const s = sheet(name, piece); assert.deepEqual(IX.pieces[name], s.block); for (const [rel, im] of Object.entries(s.files)) { const r = decodeWebP(E1.files[rel]); assert(r.w === im.w && r.h === im.h && Buffer.from(r.data).equals(seen(im.data)), `${rel}: other pixels`); } } }
 // the command line refuses what it does not know
 for (const [a, m] of [[[], /one of --list/], [['--list', '--pieces', 'x'], /no piece x/], [['--list', '--only', 'x'], /no such skill/], [['--x'], /unknown argument/], [['--out'], /needs a value/]]) { const r = spawnSync(process.execPath, [path.join(HERE, 'skills/pixel-sprite-lab/fx-lanjutan-sheets.mjs'), ...a], { encoding: 'utf8' }); assert(r.status === 1 && m.test(r.stderr), `${a}: ${r.stderr}`); }
 console.log(`selfcheck-fx-lanjutan OK: ${rows.length} rows, ${Object.keys(P.pieces).length} pieces, ${frames} cut frames as drawn`);
+
+// manifest.fxAdvanced (called by validateManifest for every manifest)
+export function validateFxAdvanced(man, need) {
+  const on = is27(man), X = man.fxAdvanced;
+  need((man.minorVersion === 27) === on && on === (typeof man.conventions.fxAdvanced === 'string'), `minorVersion ${man.minorVersion} with${on ? '' : 'out'} fxAdvanced (1.27, with its convention)`);
+  if (on) need(X && X.index === 'fx-advanced.json' && X.fps === FPS && X.sheets > 0 && Array.isArray(X.rows) && X.rows.length > 0 && X.rows.every((r) => r.split(',').every((id) => SE.Foes.byId(id))), 'fxAdvanced: index, fps, sheets or rows');
+}
+export function checkFxAdvanced({ need, buildAll, parseVfx, parseIcons, vErrors }) {
+  const none = parseVfx('none'), build = (adv, hud = false) => buildAll([], none, undefined, null, null, hud ? [SE.Foes.byId('lendir-lumut')] : null, null, null, false, false, false, hud ? parseIcons('hud') : null, false, false, false, false, false, false, false, false, false, false, hud, hud, adv);
+  const dims = (b) => (rel) => (b.files[rel] ? { w: b.files[rel].w, h: b.files[rel].h } : null), errs = (b, m = b.manifest) => vErrors(m, dims(b), 0), MUT = [];
+  // opt-in: alone and beside 1.25 and 1.26 it only adds its own keys and files, and those are the bytes checked above
+  let man;
+  for (const hud of [false, true]) {
+    const on = build(ONE, hud), off = build(false, hud), m = structuredClone(on.manifest), e = errs(on); man ??= on.manifest;
+    need(e.length === 0 && m.minorVersion === 27 && off.manifest.minorVersion < 27, `1.27 export: ${e.slice(0, 3).join('; ')}`);
+    m.minorVersion = off.manifest.minorVersion; delete m.fxAdvanced; delete m.conventions.fxAdvanced;
+    need(JSON.stringify(m) === JSON.stringify(off.manifest) && JSON.stringify(Object.keys(on.files)) === JSON.stringify(Object.keys(off.files)) && Object.keys(off.files).every((f) => Buffer.from(on.files[f].data).equals(Buffer.from(off.files[f].data))), '--fx-advanced changed something outside its own keys and files');
+    need(Object.keys(on.sounds).filter((f) => !off.sounds[f]).sort().join() === Object.keys(E1.files).sort().join() && Object.entries(E1.files).every(([f, b]) => b.equals(on.sounds[f])), '--fx-advanced: its files');
+  }
+  need(JSON.stringify(JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures/manifest-v1.27.json'), 'utf8'))) === JSON.stringify(man), 'fixtures/manifest-v1.27.json differs from the current export (regenerate it if the change is intended)');
+  const bad = (what, f) => { const m = structuredClone(man); f(m); MUT.push([what, vErrors(m, () => null, 0).join()]); }, clean = vErrors(structuredClone(man), () => null, 0).join();
+  bad('1.27 labelled 1.26', (m) => { m.minorVersion = 26; }); bad('1.27 without its part', (m) => { delete m.fxAdvanced; delete m.conventions.fxAdvanced; }); bad('no convention', (m) => { delete m.conventions.fxAdvanced; });
+  bad('15 fps', (m) => { m.fxAdvanced.fps = 15; }); bad('an unknown foe', (m) => { m.fxAdvanced.rows[0] = 'tidak-ada'; }); bad('no rows', (m) => { m.fxAdvanced.rows = []; });
+  for (const [what, err] of MUT) need(!!err && err !== clean, `1.27 mutation not caught: ${what}`);
+  return { rows: C1.length, formations: C1.reduce((n, L) => n + 2 ** (L.foes.length + (L.calls || []).length) - 1, 0), mutations: MUT.length };
+}

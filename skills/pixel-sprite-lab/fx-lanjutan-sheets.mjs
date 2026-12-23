@@ -4,14 +4,14 @@
 // own, a lone boss keeps its place when it calls its two foes; examples/elyvane-lineups.json has every row the game has.
 // Usage: node fx-lanjutan-sheets.mjs [--lineups file.json] [--only skill,...] [--pieces name,...] (--list | --sizes | --out dir)
 //   --list: the pieces and the index; --sizes: one JSON line per piece (cells, files, memory), nothing written;
-//   --out: the PNGs and fx-advanced.json. All of them are far too much for a repo: look at --sizes first.
+//   --out: the sheets (lossless WebP) and fx-advanced.json. export-sheet.mjs --fx-advanced writes chapter 1's; every chapter is about twice that.
 import fs from 'node:fs';
 import path from 'node:path';
-import zlib from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { FPS, NARROW } from './fx-dasar.mjs';
+import { encodeWebP } from './webp.mjs';
 import { badai_es, rantai_petir, meteor, hujan_panah_api } from './fx-lanjutan.mjs';
 const SE = createRequire(import.meta.url)('./engine/node-load.cjs'), HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -95,13 +95,23 @@ export function sheet(name, { skill, at, lead, count, draw }) {
   const arts = run(count, draw), out = { block: { skill, at, lead, count }, files: {}, box: 0, own: 0 };
   for (const l of ['back', 'front']) {
     const p = pack(arts.map((L) => L[l]), at === 'hand' ? 0 : 1); if (!p) continue;
-    const rel = `fx-advanced/${name}-${l}.png`; out.files[rel] = p.image; out.block[l] = { sheet: rel, ...p.block }; out.box += p.box; out.own += p.own;
+    const rel = `fx-advanced/${name}-${l}.webp`; out.files[rel] = p.image; out.block[l] = { sheet: rel, ...p.block }; out.box += p.box; out.own += p.own;
   }
   return out;
 }
 
 /* ---------- the command line ---------- */
 export const readLineups = (file = LINEUPS) => JSON.parse(fs.readFileSync(file, 'utf8')).lineups;
+export const CHAPTER1 = (rows) => rows.filter((L) => L.chapter === 1);
+// export-sheet.mjs --fx-advanced (1.27): every piece the rows need, drawn now -> { block: manifest.fxAdvanced, files: { rel: bytes } }. The index is a file
+// of its own: it is large, and only a battle reads it
+export function buildFxAdvanced(lineups = CHAPTER1(readLineups())) {
+  const P = plan(lineups), files = {}, pieces = {};
+  for (const [name, piece] of Object.entries(P.pieces)) { const s = sheet(name, piece); pieces[name] = s.block; for (const [rel, im] of Object.entries(s.files)) files[rel] = encodeWebP(im.w, im.h, im.data); }
+  const block = { index: 'fx-advanced.json', fps: FPS, sheets: Object.keys(files).length, rows: Object.keys(P.rows) };
+  files[block.index] = Buffer.from(JSON.stringify({ fps: FPS, pieces, rows: P.rows }));
+  return { block, files };
+}
 function main(argv) {
   const o = {}; for (let i = 0; i < argv.length; i++) { const k = argv[i].slice(2); if (!argv[i].startsWith('--') || !['lineups', 'only', 'pieces', 'list', 'sizes', 'out'].includes(k)) throw new Error(`unknown argument ${argv[i]}`); if (k === 'list' || k === 'sizes') { o[k] = true; continue; } o[k] = argv[++i]; if (!o[k]) throw new Error(`--${k} needs a value`); }
   if (!o.list && !o.sizes && !o.out) throw new Error('one of --list, --sizes, --out dir');
@@ -111,9 +121,9 @@ function main(argv) {
   if (o.list) { console.log(JSON.stringify({ pieces: names, rows: P.rows }, null, 1)); return; }
   const blocks = {};
   for (const n of names) {
-    const s = sheet(n, P.pieces[n]); blocks[n] = s.block; let png = 0, ram = 0;
-    for (const [rel, im] of Object.entries(s.files)) { const b = Buffer.from(SE.Atlas.encodePNG(im.w, im.h, im.data, (z) => zlib.deflateSync(z, { level: 9 }))); png += b.length; ram += im.w * im.h * 4; if (o.out) { const f = path.join(o.out, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, b); } }
-    if (o.sizes) console.log(JSON.stringify({ name: n, skill: s.block.skill, png, ram, own: s.own, box: s.box }));
+    const s = sheet(n, P.pieces[n]); blocks[n] = s.block; let file = 0, ram = 0;
+    for (const [rel, im] of Object.entries(s.files)) { const b = encodeWebP(im.w, im.h, im.data); file += b.length; ram += im.w * im.h * 4; if (o.out) { const f = path.join(o.out, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, b); } }
+    if (o.sizes) console.log(JSON.stringify({ name: n, skill: s.block.skill, file, ram, own: s.own, box: s.box }));
   }
   if (o.out) fs.writeFileSync(path.join(o.out, 'fx-advanced.json'), JSON.stringify({ fps: FPS, pieces: blocks, rows: P.rows }));
 }

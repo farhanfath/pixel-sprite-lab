@@ -27,12 +27,13 @@ for (const k in PAL) PAL[k] = PAL[k].map(hex);
 
 export class Art {
   // its own size and origin: the area skills (fx-lanjutan.mjs) need a wider canvas
-  constructor(w = W, h = H, ox = OX, oy = OY) { Object.assign(this, { w, h, ox, oy, d: new Uint8Array(w * h * 4) }); }
+  constructor(w = W, h = H, ox = OX, oy = OY) { Object.assign(this, { w, h, ox, oy, d: new Uint8Array(w * h * 4), x0: w, y0: h, x1: -1, y1: -1 }); }  // x0 to y1: the box drawn on so far, so that nobody has to look through the empty rest
   px(x, y, c, a = 255) {
     const W = this.w; x = Math.floor(x + this.ox); y = Math.floor(y + this.oy); if (x < 0 || y < 0 || x >= W || y >= this.h) return;
     const o = (y * W + x) * 4, k = a / 255, b = this.d[o + 3] / 255, A = k + b * (1 - k); if (!A) return;
     for (let i = 0; i < 3; i++) this.d[o + i] = Math.round((c[i] * k + this.d[o + i] * b * (1 - k)) / A);
     this.d[o + 3] = Math.round(A * 255);
+    if (x < this.x0) this.x0 = x; if (x > this.x1) this.x1 = x; if (y < this.y0) this.y0 = y; if (y > this.y1) this.y1 = y;
   }
   // nonzero polygon, sampled at pixel centres
   poly(p, c, a) {
@@ -60,10 +61,10 @@ export class Art {
   // one coloured outline pixel around everything opaque drawn so far
   outline(c) {
     const { w: W, h: H, ox: OX, oy: OY } = this, s = this.d.slice(), on = (x, y) => x >= 0 && y >= 0 && x < W && y < H && s[(y * W + x) * 4 + 3] > 200;
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!on(x, y) && (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) this.px(x - OX, y - OY, c);
+    const { x0, y0, x1, y1 } = this; for (let y = Math.max(0, y0 - 1); y <= Math.min(H - 1, y1 + 1); y++) for (let x = Math.max(0, x0 - 1); x <= Math.min(W - 1, x1 + 1); x++) if (!on(x, y) && (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) this.px(x - OX, y - OY, c);
     return this;
   }
-  add(b, a = 1, dx = 0, dy = 0) { const { w: W, h: H, ox: OX, oy: OY } = b; for (let p = 0; p < W * H; p++) if (b.d[p * 4 + 3]) this.px(p % W - OX + dx, Math.floor(p / W) - OY + dy, b.d.subarray(p * 4, p * 4 + 3), b.d[p * 4 + 3] * a); return this; }
+  add(b, a = 1, dx = 0, dy = 0) { const { x0, y0, x1, y1 } = b; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const o = (y * b.w + x) * 4; if (b.d[o + 3]) this.px(x - b.ox + dx, y - b.oy + dy, b.d.subarray(o, o + 3), b.d[o + 3] * a); } return this; }
   // light in three flat steps, no gradient
   halo(cx, cy, rx, ry, c, a) { for (const k of [1, 0.74, 0.48]) this.ell(cx, cy, rx * k, ry * k, c, a); return this; }
 }
@@ -89,8 +90,8 @@ function field(A, [x0, y0, x1, y1], cols, cuts, fn, a) {
 }
 // a dark edge only where there is mass behind it: loose tongues and scraps stay bare
 function edge(A, c, min = 17) {
-  const { w: W, h: H, ox: OX, oy: OY } = A, s = A.d.slice(), on = (x, y) => x >= 0 && y >= 0 && x < W && y < H && s[(y * W + x) * 4 + 3] > 200;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  const { w: W, h: H, ox: OX, oy: OY } = A, s = A.d.slice(), on = (x, y) => x >= 0 && y >= 0 && x < W && y < H && s[(y * W + x) * 4 + 3] > 200, { x0, y0, x1, y1 } = A;
+  for (let y = Math.max(0, y0 - 1); y <= Math.min(H - 1, y1 + 1); y++) for (let x = Math.max(0, x0 - 1); x <= Math.min(W - 1, x1 + 1); x++) {
     if (on(x, y) || !(on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) continue;
     let n = 0; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) n += on(x + i, y + j);
     if (n >= min) A.px(x - OX, y - OY, c);

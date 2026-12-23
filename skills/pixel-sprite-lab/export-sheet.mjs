@@ -13,12 +13,13 @@ const require = createRequire(import.meta.url);
 const SE = require('./engine/node-load.cjs');
 import { readSheet, manifestEntry, sheetJson } from './fx-sheets.mjs';
 import { buildFxBasic } from './fx-dasar.mjs';
+import { buildFxAdvanced } from './fx-lanjutan-sheets.mjs';
 
 export const SIZES = { L: '32x48', S: '24x32' };
 
 export const DEFAULT_VFX = Object.keys(SE.Vfx.ELEMENTS);
 
-const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] [--vfx <list>] [--class <id>] [--hitbox] [--skills <file.json>] [--fx-sheets <list>] [--foes <file.json>|<list>] [--env <kits>] [--map-foes <list>] [--godot] [--floors] [--body] [--icons all|group,...] [--village] [--battle-bg] [--hutan] [--lights] [--ambient] [--npcs] [--portraits] [--moss] [--battle-bg-hutan] [--battle-ui] [--fx-basic] [--battle-poses]
+const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] [--vfx <list>] [--class <id>] [--hitbox] [--skills <file.json>] [--fx-sheets <list>] [--foes <file.json>|<list>] [--env <kits>] [--map-foes <list>] [--godot] [--floors] [--body] [--icons all|group,...] [--village] [--battle-bg] [--hutan] [--lights] [--ambient] [--npcs] [--portraits] [--moss] [--battle-bg-hutan] [--battle-ui] [--fx-basic] [--battle-poses] [--fx-advanced]
   --chars  JSON array of character definitions (same fields as presets.js). Default: the built-in presets.
   --out    output folder. Default: ./export in the current directory.
   --vfx    comma-separated effect colours: ${DEFAULT_VFX.join(', ')} or name=#hex (e.g. arcane=#9a6ae0); "none" skips (--godot still adds one for each skill element).
@@ -88,6 +89,9 @@ const USAGE = `Usage: node export-sheet.mjs [--chars <file.json>] [--out <dir>] 
            ${Object.keys(SE.Foes.BATTLE).join(', ')} in --foes, and manifest.battlePoses with the preset phases that fit them.
            Also adds the Mage's basic attack: manifest.skills.magicbolt with its sounds, and its effects in the 7fd8ff sheets.
            The other sheets stay as they are; docs/godot-mapping.md section 3d.
+  --fx-advanced  ELYVANE's Badai Es, Rantai Petir, Meteor and Hujan Panah Api for chapter 1, opt-in (1.27): fx-advanced/*.webp (lossless,
+           12.5 MB, about two minutes to draw), one set for every row of foes and every part of it still standing, the index
+           fx-advanced.json and manifest.fxAdvanced. Do not commit them to this repo; docs/godot-mapping.md section 3e.
   Status overlays (${SE.Status.list.join(', ')}) are always written: status-32x48.png and status-24x32.png.`;
 
 // --fx-sheets: "all" or a comma list of registry ids -> [id]
@@ -484,7 +488,7 @@ export function withClass(presets, cls) {
   return presets.map((p) => (p.class ? p : SE.Rpg.applyClass(p, cls)));
 }
 
-export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join(',')), opt = { hitbox: false }, skills = null, fxSheets = null, foes = null, envKits = null, mapFoes = null, godot = false, floors = false, body = false, icons = null, village = false, battleBg = false, hutan = false, lights = false, ambient = false, npcs = false, portraits = false, moss = false, battleBgHutan = false, battleUi = false, fxBasic = false, battlePoses = false) {
+export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join(',')), opt = { hitbox: false }, skills = null, fxSheets = null, foes = null, envKits = null, mapFoes = null, godot = false, floors = false, body = false, icons = null, village = false, battleBg = false, hutan = false, lights = false, ambient = false, npcs = false, portraits = false, moss = false, battleBgHutan = false, battleUi = false, fxBasic = false, battlePoses = false, fxAdvanced = false /* true = chapter 1, or a list of rows */) {
   if (hutan && !godot) throw new Error('--hutan needs --godot (it adds env.hutan to the Godot data)');
   if (lights && !hutan) throw new Error('--lights needs --godot --hutan (it adds to env.hutan)');
   if (ambient && !lights) throw new Error('--ambient needs --godot --hutan --lights (it adds to env.hutan after its lights)');
@@ -546,6 +550,8 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
   // conventions.lights. Written only with --lights; it wins over 19 and below, so an export without it stays what it was, byte for byte.
   // minorVersion 22 adds, with --npcs, the chapter 1 villagers (manifest.villagers: idle and walk, both sizes) and Si Belang
   // (manifest.animals) with conventions.villagers. Written only with --npcs; it wins over 21 and below. --village is unchanged.
+  // minorVersion 27 adds, with --fx-advanced, the four advanced skills' effects for chapter 1 (manifest.fxAdvanced, fx-advanced/*.webp,
+  // fx-advanced.json, conventions.fxAdvanced). Written only with it; it wins over 26 and below. fxSheets, their old look, is unchanged.
   // minorVersion 26 adds, with --battle-poses, the battle frames (manifest.battlePoses, chars-battle-32x48/, foes-battle-<WxH>/,
   // conventions.battlePoses) and the skill magicbolt with its effects appended to the 7fd8ff sheets. Written only with it; it wins over 25 and below.
   // minorVersion 25 adds, with --fx-basic, the four basic skills' new art (manifest.fxBasic, fx-basic/*.png, conventions.fxBasic) and, with
@@ -570,7 +576,7 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
   const wave2 = !!icons && icons.some((g) => SE.Icons.named.includes(g));
   const hud = !!icons && icons.includes('hud');
   const manifest = {
-    format: 'pixel-sprite-atlas', version: 1, minorVersion: battlePoses ? 26 : fxBasic || hud ? 25 : battleBgHutan || battleUi ? 24 : p23 ? 23 : npcs ? 22 : ambient ? 21 : lights ? 20 : ch1 ? 19 : hutan ? 18 : battleBg ? 17 : wave2 || village ? 16 : icons ? 15 : body ? 14 : advanced ? 13 : floors || ui || boss ? 12 : godot ? 11 : mapped ? 10 : phase2 ? 9 : 8, generator: 'export-sheet.mjs',
+    format: 'pixel-sprite-atlas', version: 1, minorVersion: fxAdvanced ? 27 : battlePoses ? 26 : fxBasic || hud ? 25 : battleBgHutan || battleUi ? 24 : p23 ? 23 : npcs ? 22 : ambient ? 21 : lights ? 20 : ch1 ? 19 : hutan ? 18 : battleBg ? 17 : wave2 || village ? 16 : icons ? 15 : body ? 14 : advanced ? 13 : floors || ui || boss ? 12 : godot ? 11 : mapped ? 10 : phase2 ? 9 : 8, generator: 'export-sheet.mjs',
     conventions: {
       directions: SE.Poses.DIRS,
       poses: SE.Poses.list,
@@ -601,6 +607,7 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
       ...(battleUi && { battleUi: 'battleUi: battle HUD pieces in one sheet, sprites[id] = { x, y, w, h }. crit_plate goes behind a critical hit\'s number, whose centre is the centre of crit_plate.text (px from the plate\'s top-left); exp is the 16x16 EXP icon' }),
       ...(fxBasic && { fxBasic: 'fxBasic (--fx-basic, 1.25): the art of the skills fireball, icespike, thunder and poisonrain themselves (not of skills that borrow their preset). skills[id][piece] = { at, count, lead, loopFrom, back, front }; back (drawn behind the units) and front (over them) = { sheet, sheetW, sheetH, frameW, frameH, anchor, frames } hold the same count frames at fps, played together; a missing layer is empty. at: hand (where the caster gathers the element: the Mage\'s staff tip, 11 px in front of the foot anchor and 34 above it), projectile (the ball\'s centre), target (the target\'s foot anchor). cast: from the start of the wind-up to the release. fly: while the ball travels, once through, then again from frame loopFrom. ground: frame lead is the first hit, so start it lead / fps seconds before the preset\'s first hit (the frames before it are the warning), and play on to the end. ground_party: ground made narrow for a target in the party, whose members stand close. Events on the front frames (impact, tick for poisonrain) are the damage. Drawn facing right; mirror both layers for left' }),
       ...(battlePoses && { battlePoses: 'battlePoses (--battle-poses, 1.26): more frames for the battle stage only, on their own sheets; the idle, walk and other poses of characters and foes (map, village) are not changed. characters[id] and foes[id] = { sheet, sheetW, sheetH, frameW, frameH, anchor, animations "<pose>_<dir>", phases }, the same frame size, anchor and events as the unit\'s other sheet. Characters: left and right, poses idle, attack, cast, hurt, and for those who strike in melee run (to the target, 260 ms) and home (back, 300 ms: home_<dir> runs towards dir, the side opposite to the fight, and its last frame faces the enemy again; do not mirror it); stab (thief) is a knife thrust for a skill that hits in melee, in place of attack. Foes: drawn as in foes (facing right, animations "<pose>_right"; home_left runs back and turns round on its last frame), without the poses hurt and ko, and cast only where listed: take those from foes[id]. phases[pose] replaces the phases of a skill preset with that pose for this unit (its 7 frames in order), so hits, releases and turn length stay the preset\'s; skillPhases[skill id][pose] wins over it. skills.magicbolt is the basic attack of the wizard family: when the attack releases, play the effect flash once at the staff (the release event) and send magicbolt; spark at the contact point; all three are in the vfx sheet 7fd8ff' + (moss ? '. moss: as in foes' : '') }),
+      ...(fxAdvanced && { fxAdvanced: 'fxAdvanced (--fx-advanced, 1.27): the art of ELYVANE\'s badai_es, rantai_petir, meteor and hujan_panah_api for the foes of chapter 1. index = a JSON file { fps, pieces, rows }; its sheets are lossless WebP. rows["id,id,id"] = one row of foes in the fight\'s order (back, middle, front; a boss that calls has calls more ids after it): formations[key] = the area skills\' piece for the foes still standing, key = one character per foe, 1 standing, 0 not (a fallen foe leaves the others where they are); bolts[i] = the bolt on foe i; leaps["i-j"] = the leap from foe i to foe j. Pieces: "badai_es-<formation>", "meteor-<formation>", "hujan_panah_api-<formation>", "rantai_petir-<bolt or leap>", "hujan_panah_api-loose" (at the bow). pieces[name] = { skill, at, lead, count, back, front }: frame lead is the first hit; back is drawn behind the units, front over them, a missing layer is empty; a layer\'s frame = { x, y, w, h } in its sheet and { ox, oy }, its top left pixel from the anchor. at: middle (the feet of the middle place of the row, whoever stands there), target (the struck foe\'s feet; a leap: the first one\'s), hand (the bow). Drawn facing right; mirrored, the left edge is at -(ox + w - 1). A row that is not in rows plays the skill\'s old sheet in fxSheets' }),
       ...(moss && { moss: 'moss (--moss, 1.23): the glowing moss on the back of ' + MOSS_FOES.join(', ') + ' (ELYVANE chapter 1) as its own layer. foes[id].sizes[size].moss and mapFoes[id].moss = { sheet }: the same size and frame rects as that entry\'s sheet, holding only the moss (and the body pixels it covers), transparent elsewhere; draw frame i of it over frame i of the body with the same position and anchor. Hide it when the moss falls off (the boss beaten); the body sheet alone is the foe without moss. Its glow points are jade (#8ff0cc); a light of the Gua Lumut jade (#5fd0b8) over the back suits the night' }),
       ...(npcs && { villagers: 'villagers[id] (--npcs, 1.22): ELYVANE chapter 1 villagers, { name, role, accent, sizes }; sizes as a character\'s, with the poses idle and walk only: rows idle_<dir> then walk_<dir> (directions down, up, left, right), animations "idle_<dir>" and "walk_<dir>" (loop). Tole is a child: his large frames hold the small body on the same foot anchor, so he stands two thirds as tall (in the small size everyone has the small body). animals[id]: { name, sheet, sheetW, sheetH, frameW, frameH, anchor, animations } with the same eight animations; si-belang is Tole\'s goat, 24x24. Separate from village and npcs (--village)' }),
       ...(ambient && { ambient: 'ambient (--ambient, 1.21): ambient.png holds things that move about on their own; the game places, moves and spawns them. sprites[name] = { item, w, h, anchor, loop, frames [{ x, y, w, h, duration }] }: smoke_puff_s, smoke_puff and smoke_puff_l (5, 8 and 14 px, one frame each; rise a puff from a smoke point, swap it for the next size as it grows, fade it), butterfly_pink|gold|blue (wings open and folded, 110 ms) and bird (wings up and down, 160 ms), to move along a path. critters[name] = { sheet, frameW, frameH, anchor, animations { idle_left, idle_right, walk_left, walk_right: { item, loop, frames } } }: chicken and cat; the game walks them a few px per walk frame and lets them idle. None of them blocks or carries a light. env.hutan also gains props for density and the forest trees tree_pakis (tree fern, for the forest screens instead of tree_kelapa) and the mossy tree_pakis_mossy, tree_rindang_mossy, tree_cemara_mossy (near the moss\'s source), all with an outline and a soft ground shadow (footprint as given, null = walkable); grass_tuft sways in 3 frames (animations.grass_tuft)' }),
@@ -780,6 +787,11 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
     Object.assign(files, B.files);
     manifest.fxBasic = B.block;
   }
+  if (fxAdvanced) {
+    const A = buildFxAdvanced(fxAdvanced === true ? undefined : fxAdvanced);
+    Object.assign(raw, A.files);
+    manifest.fxAdvanced = A.block;
+  }
   if (village) {
     const V = SE.Village, r = V.render(), rel = `village-${V.id}.png`, img = files[rel] = new SE.Atlas.Image(r.w, r.h);
     img.blit(r.data, r.w, r.h, 0, 0, 1);
@@ -808,7 +820,7 @@ export function buildAll(presets = SE.PRESETS, vfx = parseVfx(DEFAULT_VFX.join('
 }
 
 function main(argv) {
-  let out = path.resolve('export'), chars = null, vfxArg = DEFAULT_VFX.join(','), hitbox = false, cls = null, skillsArg = null, fxArg = null, foesArg = null, envArg = null, mapArg = null, godot = false, floors = false, body = false, iconsArg = null, village = false, battleBg = false, hutan = false, lights = false, ambient = false, npcs = false, portraits = false, moss = false, battleBgHutan = false, battleUi = false, fxBasic = false, battlePoses = false;
+  let out = path.resolve('export'), chars = null, vfxArg = DEFAULT_VFX.join(','), hitbox = false, cls = null, skillsArg = null, fxArg = null, foesArg = null, envArg = null, mapArg = null, godot = false, floors = false, body = false, iconsArg = null, village = false, battleBg = false, hutan = false, lights = false, ambient = false, npcs = false, portraits = false, moss = false, battleBgHutan = false, battleUi = false, fxBasic = false, battlePoses = false, fxAdvanced = false;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--help' || a === '-h') { console.log(USAGE); return 0; }
@@ -828,6 +840,7 @@ function main(argv) {
     if (a === '--battle-ui') { battleUi = true; continue; }
     if (a === '--fx-basic') { fxBasic = true; continue; }
     if (a === '--battle-poses') { battlePoses = true; continue; }
+    if (a === '--fx-advanced') { fxAdvanced = true; continue; }
     if ((a === '--out' || a === '--chars' || a === '--vfx' || a === '--class' || a === '--skills' || a === '--fx-sheets' || a === '--foes' || a === '--env' || a === '--map-foes' || a === '--icons') && argv[i + 1] && !argv[i + 1].startsWith('--')) {
       if (a === '--icons') iconsArg = argv[++i]; else if (a === '--env') envArg = argv[++i]; else if (a === '--map-foes') mapArg = argv[++i];
       else if (a === '--out') out = path.resolve(argv[++i]); else if (a === '--vfx') vfxArg = argv[++i]; else if (a === '--class') cls = argv[++i];
@@ -838,7 +851,7 @@ function main(argv) {
   try { presets = withClass(chars ? loadChars(chars) : SE.PRESETS, cls); vfx = parseVfx(vfxArg); if (skillsArg) skills = loadSkills(skillsArg === 'builtin' ? 'builtin' : path.resolve(skillsArg)); if (fxArg) fxSheets = parseFxSheets(fxArg); if (foesArg) foes = loadFoes(foesArg === 'builtin' || foeIds(foesArg) ? foesArg : path.resolve(foesArg)); if (envArg) envKits = parseEnvKits(envArg); if (mapArg) mapFoes = parseMapFoes(mapArg); if (iconsArg) icons = parseIcons(iconsArg); }
   catch (e) { console.error(`Error: ${e.message}`); return 1; }
   let built;
-  try { built = buildAll(presets, vfx, { hitbox }, skills, fxSheets, foes, envKits, mapFoes, godot, floors, body, icons, village, battleBg, hutan, lights, ambient, npcs, portraits, moss, battleBgHutan, battleUi, fxBasic, battlePoses); } catch (e) { console.error(`Error: ${e.message}`); return 1; }  // --skills over a foe skill
+  try { built = buildAll(presets, vfx, { hitbox }, skills, fxSheets, foes, envKits, mapFoes, godot, floors, body, icons, village, battleBg, hutan, lights, ambient, npcs, portraits, moss, battleBgHutan, battleUi, fxBasic, battlePoses, fxAdvanced); } catch (e) { console.error(`Error: ${e.message}`); return 1; }  // --skills over a foe skill
   const { manifest, files, sounds } = built;
   let n = 0, bytes = 0;
   for (const [rel, img] of Object.entries(files)) {
@@ -849,7 +862,7 @@ function main(argv) {
   let w = 0;
   for (const [rel, b] of Object.entries(sounds)) { const p = path.join(out, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, b); if (rel.endsWith('.wav')) w++; bytes += b.length; }
   fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 1));
-  console.log(`exported ${presets.length} characters, ${Object.keys(manifest.vfx || {}).length} VFX, ${SE.Status.list.length} statuses${foes ? `, ${foes.length} foes` : ''}${envKits ? `, env kits ${envKits.join(', ')}` : ''}${mapFoes ? `, ${mapFoes.length} map foes` : ''}${godot ? `, Godot data${floors ? ' with the floors' : ''}${body ? ' and map foe bodies' : ''}` : ''}${icons ? `, icons ${icons.join(', ')}` : ''}${village ? `, village ${SE.Village.id} with ${SE.Village.NPCS.length} NPCs` : ''}${battleBg ? `, battle backdrop ${SE.BattleBg.id}` : ''}${npcs ? `, ${SE.EnvHutan.VILLAGERS.length} chapter 1 villagers and Si Belang` : ''}${portraits ? `, ${Object.keys(manifest.portraits.faces).length} portraits` : ''}${moss ? ', the moss layer' : ''}${hutan ? `, ${SE.Env.kits.hutan.name} kit${lights ? ` with its lights and objects${ambient ? ', the 1.21 props and the ambient sheet' : ''}` : ''}` : ''}${fxBasic ? ', the basic skill effects' : ''}${battlePoses ? `, battle frames of ${Object.keys(manifest.battlePoses.characters).length} characters and ${Object.keys(manifest.battlePoses.foes).length} foes` : ''}${manifest.skills ? `, ${Object.keys(manifest.skills).length} skills` : ''}${fxSheets ? `, ${fxSheets.length} sheet effects${fxSheets.some((id) => SE.VfxSheet.SHEETS[id].lib === 'pixelfx') ? ' (pixelfx ones, MIT: see fx-sheets/NOTICE.md)' : ''}` : ''}: ${n + (fxSheets ? fxSheets.length : 0)} PNG${w ? ` + ${w} WAV` : ''} (${(bytes / 1024).toFixed(0)} KB) + manifest.json -> ${path.relative(process.cwd(), out) || out}`);
+  console.log(`exported ${presets.length} characters, ${Object.keys(manifest.vfx || {}).length} VFX, ${SE.Status.list.length} statuses${foes ? `, ${foes.length} foes` : ''}${envKits ? `, env kits ${envKits.join(', ')}` : ''}${mapFoes ? `, ${mapFoes.length} map foes` : ''}${godot ? `, Godot data${floors ? ' with the floors' : ''}${body ? ' and map foe bodies' : ''}` : ''}${icons ? `, icons ${icons.join(', ')}` : ''}${village ? `, village ${SE.Village.id} with ${SE.Village.NPCS.length} NPCs` : ''}${battleBg ? `, battle backdrop ${SE.BattleBg.id}` : ''}${npcs ? `, ${SE.EnvHutan.VILLAGERS.length} chapter 1 villagers and Si Belang` : ''}${portraits ? `, ${Object.keys(manifest.portraits.faces).length} portraits` : ''}${moss ? ', the moss layer' : ''}${hutan ? `, ${SE.Env.kits.hutan.name} kit${lights ? ` with its lights and objects${ambient ? ', the 1.21 props and the ambient sheet' : ''}` : ''}` : ''}${fxBasic ? ', the basic skill effects' : ''}${fxAdvanced ? `, the advanced skill effects (${manifest.fxAdvanced.sheets} WebP) for ${manifest.fxAdvanced.rows.length} rows of foes` : ''}${battlePoses ? `, battle frames of ${Object.keys(manifest.battlePoses.characters).length} characters and ${Object.keys(manifest.battlePoses.foes).length} foes` : ''}${manifest.skills ? `, ${Object.keys(manifest.skills).length} skills` : ''}${fxSheets ? `, ${fxSheets.length} sheet effects${fxSheets.some((id) => SE.VfxSheet.SHEETS[id].lib === 'pixelfx') ? ' (pixelfx ones, MIT: see fx-sheets/NOTICE.md)' : ''}` : ''}: ${n + (fxSheets ? fxSheets.length : 0)} PNG${w ? ` + ${w} WAV` : ''} (${(bytes / 1024).toFixed(0)} KB) + manifest.json -> ${path.relative(process.cwd(), out) || out}`);
   return 0;
 }
 

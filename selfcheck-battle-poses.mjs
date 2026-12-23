@@ -7,7 +7,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { decodePNG, sha1 } from './skills/pixel-sprite-lab/fx-sheets.mjs';
-import { is26 } from './selfcheck-p2.mjs';
+import { is27 } from './selfcheck-p2.mjs';
 const SE = createRequire(import.meta.url)('./skills/pixel-sprite-lab/engine/node-load.cjs');
 const chars = ['rpg', 'advanced'].flatMap((f) => JSON.parse(fs.readFileSync(new URL(`./skills/pixel-sprite-lab/examples/${f}.json`, import.meta.url), 'utf8')));
 const OLD = SE.Poses.POSES, sum = (a) => a.reduce((s, x) => s + x, 0), eventOf = (B, pose) => (B.release ?? B.hit);
@@ -147,8 +147,8 @@ console.log('selfcheck-battle-poses OK');
 
 // manifest.battlePoses (called by validateManifest for every manifest)
 export function validateBattlePoses(man, need, pngSize, S) {
-  const on = is26(man), X = man.battlePoses;
-  need((man.minorVersion === 26) === on && on === (typeof man.conventions.battlePoses === 'string') && on === !!(man.skills && man.skills.magicbolt), `minorVersion ${man.minorVersion} with${on ? '' : 'out'} battlePoses (1.26, with its convention and the skill magicbolt)`);
+  const on = 'battlePoses' in man, X = man.battlePoses;
+  need((man.minorVersion === 26) === (on && !is27(man)) && on === (typeof man.conventions.battlePoses === 'string') && on === !!(man.skills && man.skills.magicbolt), `minorVersion ${man.minorVersion} with${on ? '' : 'out'} battlePoses (1.26, with its convention and the skill magicbolt)`);
   if (!on) return;
   const units = [...Object.entries(X.characters).map(([id, e]) => [id, e, S.Poses.BATTLE[e.class], (man.characters[id] || { sizes: {} }).sizes['32x48'], ['left', 'right']]),
     ...Object.entries(X.foes).map(([id, e]) => [id, e, S.Foes.BATTLE[id], ((man.foes || {})[id] || { sizes: {} }).sizes[e.size]])];
