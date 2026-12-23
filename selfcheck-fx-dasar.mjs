@@ -12,7 +12,7 @@ import { is25, is26 } from './selfcheck-p2.mjs';
 
 const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v), STEP = 1000 / FPS;
 // sha1 over every strip's name, size and pixels: the art Farhan approved
-const ART = 'b0a6e8d73dd45572f41766e0336de3d3cd490845';
+const ART = '412d6e13afa0970e51b3592a9de565e4299f0aee';
 // sha1 of the icons' pixels, approved with it
 const ICONS = { koin: 'aa66162e6c3ce238a9a8cc37d739ffa89b705a39', ramuan: 'f29a27ec4c366b83cf581243a733be28db088082' };
 // piece -> [at, the fields it needs]
@@ -75,6 +75,8 @@ export function checkFxBasic({ SE, HERE, need, buildAll, parseVfx, parseIcons, v
     need(bad === 0, `${tag}: ${bad} frames are not the drawn ones`);
     need(cut === 0, `${tag}: ${cut} pixels on the canvas edge (clipped)`);
   }
+  // Farhan's rule for the ball in flight: nothing but the glow (alpha under 200) further back than 1.5 of the ball (17 px)
+  PIECES.fireball().fly.art.forEach(({ front }, f) => { let back = 0; front.d.forEach((v, o) => { if (o % 4 === 3 && v > 200) back = Math.max(back, OX - (o >> 2) % W); }); need(back - 8.5 <= 1.5 * 17, `fireball fly frame ${f}: a tail of ${back - 8.5} px`); });
   const art = sha1(strips.map((f) => `${f} ${B.files[f].w}x${B.files[f].h} ${sha1(Buffer.from(B.files[f].data))}`).join('\n'));
   need(art === ART, `the basic skill effects changed (sha1 ${art}); if that is intended, look at them and update ART`);
   // the warning fits before the hit: no ground piece has to start before the turn does (a ball needs its longest flight, 150 px)

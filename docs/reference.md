@@ -320,7 +320,7 @@ Two opt-in parts; either one makes the export 1.25.
   | Piece | `at` | What it is |
   |---|---|---|
   | `cast` | `hand` | the element gathering in the hand, 7 frames: the 320 ms wind-up |
-  | `fly` (fireball) | `projectile` | the ball with its tail, anchor on the ball's centre: 12 frames while the tail grows, then a loop of 12 from `loopFrom` |
+  | `fly` (fireball) | `projectile` | the rolling ball (17 px) and the scraps of fire it leaves hanging in the air, at most 1.5 balls behind it, anchor on the ball's centre: 12 frames out of the hand, then a loop of 12 from `loopFrom`. The scraps stay in place at the preset's 150 px/s |
   | `ground` | `target` | everything at the target, anchor on its feet: `lead` frames of warning, the hit on frame `lead`, then the aftermath |
   | `ground_party` (thunder, poisonrain) | `target` | `ground` at 56% width, for a target in the party (they stand 22 px apart) |
 
