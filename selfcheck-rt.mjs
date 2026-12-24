@@ -155,12 +155,14 @@ for (const [who, SET, draw, foot, mark] of [['warrior', RT.WARRIOR.side, (pose, 
     if (f >= 3 && f < 12) assert.equal(n, full.length, `genangan ${f}: bolong`); assert.equal(n === 0, f === 15, `genangan ${f}`); });
   const rim = full.filter((i) => Math.hypot(i % 48 - 23.5, Math.floor(i / 48) - 23.5) > 22.5), a = get(4).data; for (let f = 5; f < 12; f++) { const b = get(f).data; assert(rim.every((i) => a[i * 4] === b[i * 4]), `genangan ${f}: tepi bergerak`); assert.notDeepEqual(a, b); }
   const s = RT.SPORE.ms.map((_, f) => Buffer.from(RT.spore(f).data).toString('hex')); assert.equal(new Set(s).size, 4, 'spora: empat frame berbeda'); }
-// gambar Jamur, spora, dan genangan terkunci (disetujui 24 Des 2026), piksel penuh saja: tanpa bayangan, seperti lembar game. Sengaja diubah: ambil sidik baru dengan --sidik
-{ const FINAL = { idle: 'd2658181d8', walk: 'aabc1d6b44', puff: '50c756de3f', toss: '860b1b593f', tired: 'bbcdcd2a62', hurt: 'b2eeb5151a', die: '7eb18547e2', spora: '3772251ced', genangan: '02bad932a0' };
+// gambar Jamur, spora, genangan, Babi Taring Tua, dan serpihan lumut Raja terkunci (disetujui 24 Des 2026), piksel penuh saja: tanpa bayangan, seperti lembar game. Sengaja diubah: ambil sidik baru dengan --sidik
+{ const FINAL = { idle: 'd2658181d8', walk: 'aabc1d6b44', puff: '50c756de3f', toss: '860b1b593f', tired: 'bbcdcd2a62', hurt: 'b2eeb5151a', die: '7eb18547e2', spora: '3772251ced', genangan: '02bad932a0',
+    tua_windup: '174bbd19d6', tua_dash: 'b47a647fc3', tua_tired: '47e140b885', tua_idle: '0216516dd1', tua_walk: 'fc2103598e', tua_gore: 'a9e4b0aaa7', tua_hurt: 'cc9bb3723f', tua_die: '1874867fbd', serpihan: 'c0de241ca4' };
   const sha = (list) => { const h = createHash('sha1'); for (const { data } of list) h.update(data.map((v, i) => data[i | 3] === 255 ? v : 0)); return h.digest('hex').slice(0, 10); };
-  const got = { ...Object.fromEntries(Object.entries(RT.FUNGUS).map(([pose, Q]) => [pose, sha(['right', 'down', 'up'].flatMap((dir) => Q.ms.map((_, f) => RT.fungus(pose, dir, f))))])), spora: sha(RT.SPORE.ms.map((_, f) => RT.spore(f))), genangan: sha(RT.POOL.ms.map((_, f) => RT.pool(f))) };
+  const each = (ms, draw) => sha(['right', 'down', 'up'].flatMap((dir) => ms.map((_, f) => draw(dir, f)))), poses = (SET, draw, tag) => Object.fromEntries(Object.entries(SET).map(([pose, Q]) => [tag + pose, each(Q.ms, (dir, f) => draw(pose, dir, f))]));
+  const got = { ...poses(RT.FUNGUS, RT.fungus, ''), ...poses(RT.BOAR, RT.elder, 'tua_'), serpihan: each(RT.FLAKES.ms, RT.flakes), spora: sha(RT.SPORE.ms.map((_, f) => RT.spore(f))), genangan: sha(RT.POOL.ms.map((_, f) => RT.pool(f))) };
   if (process.argv.includes('--sidik')) console.log(JSON.stringify(got));
-  assert.deepEqual(got, FINAL, 'Jamur: gambar final berubah'); }
+  assert.deepEqual(got, FINAL, 'musuh: gambar final berubah'); }
 // Babi Taring Tua: gerakan dan badan Babi Hutan, tetapi ubannya terlihat di tiap frame dan warnanya tidak ada di Babi Hutan
 for (const [pose, Q] of Object.entries(RT.BOAR)) for (const dir of ['right', 'left', 'down', 'up']) Q.ms.forEach((_, f) => {
   const pale = (r) => { let n = 0; for (let i = 0; i < r.data.length; i += 4) if (r.data[i + 3] === 255 && Math.min(r.data[i], r.data[i + 1], r.data[i + 2]) > 185) n++; return n; }, a = pale(RT.elder(pose, dir, f)), b = pale(RT.boar(pose, dir, f));
