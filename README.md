@@ -106,6 +106,8 @@ node skills/pixel-sprite-lab/export-sheet.mjs --help
 
 # ELYVANE's real-time prototype (source repository, needs ffmpeg; not part of the exporter): Warrior, Lendir, Babi Hutan and Babi Hutan Raja in three views
 node scripts/rt-contoh.mjs out/realtime pasang
+# only the Warrior as layers (body, faces, hair styles) with a colour table, for a character creator
+node scripts/rt-contoh.mjs out/realtime lapisan
 ```
 
 The first command prints:
