@@ -7,7 +7,7 @@ rq('./skills/pixel-sprite-lab/engine/rt.js'); rq('./skills/pixel-sprite-lab/engi
 const RT = SE.RT, sum = (a) => a.reduce((s, x) => s + x, 0), P = JSON.parse(fs.readFileSync(new URL('./skills/pixel-sprite-lab/examples/rpg.json', import.meta.url), 'utf8')).find((c) => c.id === 'farhan-warrior');
 const finite = (v) => typeof v === 'number' ? Number.isFinite(v) : !v || typeof v !== 'object' || Object.values(v).every(finite);
 const ACTIVE = 2;  // jumlah frame fase kena
-const LIGHT = { light1: [80, 80, 160], light2: [80, 80, 160], light3: [120, 100, 280], heavy: [350, 100, 350], spin: [150, 100, 300], thrust: [100, 100, 250], riposte: [50, 120, 200] };  // ancang-ancang, kena, pulih (ms)
+const LIGHT = { light1: [80, 80, 160], light2: [80, 80, 160], light3: [120, 100, 280], heavy: [350, 100, 350], spin: [150, 100, 300], thrust: [100, 100, 250], riposte: [50, 120, 200], pull: [150, 100, 250], slam: [450, 100, 450] };  // ancang-ancang, kena, pulih (ms)
 for (const [view, T] of Object.entries(RT.WARRIOR)) {
   for (const [pose, want] of Object.entries(LIGHT)) { const { ms, hit } = T[pose]; assert.deepEqual([sum(ms.slice(0, hit)), sum(ms.slice(hit, hit + ACTIVE)), sum(ms.slice(hit + ACTIVE))], want, `${view} ${pose}`); }
   assert.deepEqual([sum(T.dodge.ms.slice(0, T.dodge.move)), sum(T.dodge.ms.slice(T.dodge.move))], [220, 100], `${view} hindar`);
@@ -85,6 +85,17 @@ for (const pose of ['thrust', 'riposte']) for (const f of [0, 1]) {
   for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (s.data[(y * s.w + x) * 4 + 3]) { const u = x - s.anchor.x, v = y - s.anchor.y; if (pose === 'thrust') assert(u > 2 || u < -26, `tusukan ${f}: kepala tertutup`); if (u > 9 && r.data[((59 - u) * r.w + 48 + v) * 4 + 3] < 255) tip++; }
   if (process.argv.includes('--sapuan')) console.log(pose, f, tip); assert(tip >= 40, `${pose} atas ${f}: ujung sapuan terlihat ${tip} piksel`);
 }
+// tarikan dan hantaman: kedua sepatu terlihat di tiap frame
+for (const pose of ['pull', 'slam']) for (const dir of ['left', 'down', 'up']) RT.WARRIOR[dir === 'left' ? 'side' : dir][pose].ms.forEach((_, frame) => {
+  const { rig } = RT.frame('warrior', pose, dir, frame), r = SE.renderCharacter(P, { rt: true, pose, dir, frame });
+  rig.legs.forEach((g, i) => { let n = 0; const fx = Math.round(g.foot[0] + (rig.shift || 0)), fy = Math.round(g.foot[1]); for (let y = fy - 3; y <= fy + 2; y++) for (let x = fx - 5; x <= fx + 4; x++) { const k = (y * r.w + x) * 4; if (Math.min(r.data[k], r.data[k + 1], r.data[k + 2]) > 140) n++; } assert(n >= 6, `${pose} ${dir} ${frame}: sepatu ${i} ${n} piksel`); });
+});
+// lantai retak: bibirnya tepat di radius 46 dan penuh berkeliling di dua frame pertama, tidak ada piksel di luar, frame terakhir kosong
+RT.CRACK.ms.forEach((_, f) => {
+  const r = RT.crack(f), seen = new Set(); let far = 0, n = 0;
+  for (let i = 0; i < r.w * r.h; i++) { const a = r.data[i * 4 + 3]; assert(a === 0 || a === 255); if (!a) continue; n++; const x = i % r.w - r.anchor.x, y = Math.floor(i / r.w) - r.anchor.y, d = Math.hypot(x, y); far = Math.max(far, d); if (d > 44.5) seen.add(Math.floor((Math.atan2(y, x) + Math.PI) * 180 / Math.PI / 5) % 72); }
+  assert(far <= 46.5, `retak ${f}: ${far}`); if (f < 2) assert(far >= 45.5 && seen.size === 72, `retak ${f}: bibir ${seen.size}/72`); assert.equal(n === 0, f === RT.CRACK.ms.length - 1);
+});
 // hindar hadap bawah/atas: lengan rapat di semua frame (terbuka hanya saat memukul)
 for (const view of ['down', 'up']) assert(RT.WARRIOR[view].dodge.rigs.every((q) => q.tuck), `${view}: hindar`);
 // debu langkah: keras (alpha 0 atau 255), tidak menyentuh tepi, frame terakhir kosong
