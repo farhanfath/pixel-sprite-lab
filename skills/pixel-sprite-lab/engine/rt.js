@@ -7,7 +7,7 @@
  * hand = tangan pedang (kiri layar), tw = bahu kiri layar turun dan bahu kanan naik.
  * Tambahan: spin = seluruh badan berputar (derajat, + = ke depan) lalu diturunkan ke lantai, air = tinggi dari lantai,
  * reach = panjang bilah (memendek saat mengarah ke/menjauhi kamera), wz = 'behind' | 'front', hair = [geser puncak rambut, turun], tail = geser ujung flanel.
- * name (di tampak side) = nama gerakan di game. Itu satu-satunya daftar gerakan: lembar, lapisan (rt-lapis.js), dan tes membacanya dari sini.
+ * name (di tampak side) = nama gerakan di game. Itu satu-satunya daftar gerakan: lembar, lapisan (rt-layers.js), dan tes membacanya dari sini.
  */
 (function (g) {
   'use strict';

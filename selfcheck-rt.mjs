@@ -118,10 +118,12 @@ for (const [who, SET] of [['boar', RT.BOAR], ['king', RT.KING], ['slime', RT.SLI
     const d = new Uint8ClampedArray(index.length * 4); index.forEach((v, i) => { if (v) d.set([...ramp[Math.floor((v - 1) / 5)][(v - 1) % 5], 255], i * 4); }); return d;
   };
   const same = (a, b, at) => assert(Buffer.compare(Buffer.from(a.buffer), Buffer.from(b.buffer)) === 0, `${at}: lapisan tidak sama dengan gambar utuh`);
-  assert(C.base.length * 5 < L.DARK);
+  assert(C.base.length * 5 < L.CLEAR);  // nomor bahan tidak menyentuh dua nilai khusus
+  assert.deepEqual(L.compose([9, 9, 9, 9, 0], [0, 14, 14, 0, 0], [L.CLEAR, L.CLEAR, L.DARK, 0, L.CLEAR]), [0, 0, 13, 9, 0], 'susunan: kosongkan dan gelapkan');
   const names = Object.values(RT.WARRIOR.side).map((Q) => Q.name); assert(names.every(Boolean) && new Set(names).size === names.length, 'tiap gerakan punya nama lembar sendiri');
   for (const [view, T] of Object.entries(RT.WARRIOR)) for (const [pose, Q] of Object.entries(T)) Q.ms.forEach((_, frame) => {
     const dir = view === 'side' ? 'right' : view, at = { pose, dir, frame }, b = L.body(P, at), whole = solid(SE.renderCharacter(P, { rt: true, ...at })), own = L.hair(P, at, P.hair.style, b);
+    assert(!own.includes(L.CLEAR), `${pose} ${dir} ${frame}: Warrior bawaan tidak mengosongkan piksel`);
     same(paint(L.compose(b.index, L.face(P, at, 'senyum', b), own)), whole, `${pose} ${dir} ${frame} bawaan`);
     (sha[RT.WARRIOR.side[pose].name] ??= createHash('sha1')).update(whole);
     turn++;

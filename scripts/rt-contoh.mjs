@@ -247,7 +247,7 @@ if (!ONLY || ['pasang', 'warrior', 'jalan', 'musuh', 'lapisan'].includes(ONLY)) 
     for (const [id, b] of Object.entries(sheets)) await ff(['-f', 'rawvideo', '-pix_fmt', 'gray', '-s', `${wide}x${b.length / wide}`, '-i', '-', '-frames:v', '1', '-pix_fmt', 'gray', '-compression_level', '9', path.join(OUT, 'assets/realtime', file(id))], [b]);
     const C = L.colors(HERO), hex = (r) => r.map((c) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('')), group = (g) => Object.fromEntries(Object.entries(g).map(([id, o]) => [id, Object.fromEntries(Object.entries(o).map(([m, r]) => [m, hex(r)]))]));
     (units['farhan-warrior'] ??= { actions: {} }).lapisan = {
-      size: [w, h], anchor: [cx, footY + 1], rows: ROWS, order: ['badan', 'wajah', 'rambut'], dark: L.DARK, actions,
+      size: [w, h], anchor: [cx, footY + 1], rows: ROWS, order: ['badan', 'wajah', 'rambut'], dark: L.DARK, clear: L.CLEAR, actions,
       badan: file('badan'), wajah: Object.fromEntries(Object.keys(L.FACES).map((id) => [id, file('wajah_' + id)])), rambut: Object.fromEntries(SE.Hair.list.map((id) => [id, file('rambut_' + id)])),
       bawaan: { wajah: 'senyum', rambut: HERO.hair.style, warna: { kulit: HERO.skin, rambut: HERO.hair.color, mata: HERO.eye, baju: HERO.top.color } },
       alis_gelap: L.DARK_BROW, bahan: C.base.map(hex), warna: { kulit: group(C.skin), rambut: group(C.hair), rambut_alis_gelap: group(C.hairDarkBrow), mata: group(C.eye), baju: group(C.top) }
