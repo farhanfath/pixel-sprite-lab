@@ -104,10 +104,12 @@ node skills/pixel-sprite-lab/export-sheet.mjs --map-foes chapter1 --godot --out 
 # every flag
 node skills/pixel-sprite-lab/export-sheet.mjs --help
 
-# ELYVANE's real-time prototype (source repository, needs ffmpeg; not part of the exporter): Warrior, Lendir, Babi Hutan and Babi Hutan Raja in three views
+# ELYVANE's real-time prototype (source repository, needs ffmpeg; not part of the exporter): Warrior, the first Archer actions, Lendir, Babi Hutan and Babi Hutan Raja in three views
 node scripts/rt-contoh.mjs out/realtime pasang
 # only the Warrior as layers (body, faces, hair styles) with a colour table, for a character creator
 node scripts/rt-contoh.mjs out/realtime lapisan
+# only the Archer: idle, run, and a shot as an upper body over separate legs
+node scripts/rt-contoh.mjs out/archer archer
 ```
 
 The first command prints:
@@ -137,7 +139,7 @@ index.html, rpg.html, foes.html, map.html, lab.*, rpg*.js   the browser pages
 scripts/                   npm run stamp, assets, avatar and fx-sheets, and a test helper
 fixtures/                  one sample manifest per version (1.0 to 1.27) and keys.json, the manifest keys that may not go missing
 docs/                      reference, Godot mapping and screenshots
-selfcheck.mjs, selfcheck-rt.mjs   npm test
+selfcheck.mjs, selfcheck-rt.mjs, selfcheck-archer.mjs   npm test
 ```
 
 Every file is listed in [Files](docs/reference.md#files).
