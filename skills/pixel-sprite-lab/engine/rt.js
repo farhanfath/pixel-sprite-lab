@@ -129,6 +129,31 @@
         { body: 13, hip: 11, shift: -2, lean: -4, head: [1, 2], feet: [-10, 11], hand: [8, 0], far: [-6, 5], blade: [0.7, -0.71], brow: -1, reach: 17, wz: 'behind', hair: [-1, 0], tail: [1, 1] },
         { body: 12, hip: 10, shift: -2, lean: -5, head: [0, 1], feet: [-9, 10], hand: [7, 1], far: [-5, 5], blade: [0.78, -0.62], brow: -1, reach: 17, wz: 'behind', tail: [-1, 0] },
         { body: 6, hip: 5, lean: -2, feet: [-6, 6], hand: [1, 6], far: [1, 7], blade: [0.5, 0.86], brow: -1, reach: 11, tail: [0, 0] }] },
+      // tarikan: pedang dijulurkan jauh dan mengait, lalu seluruh badan jatuh ke belakang menyentaknya ke pinggang
+      pull: { name: 'tarikan', ms: [50, 50, 50, 50, 50, 60, 90, 100], hit: 3, rigs: [
+        { body: 4, hip: 3, shift: 1, lean: 0, feet: [-5, 6], hand: [-3, -3], far: [2, 5], blade: [-0.5, -0.87], brow: -1, reach: 15, tail: [-1, 0] },
+        { body: 6, hip: 5, shift: -3, lean: -6, feet: [-10, 9], hand: [-9, -3], far: [5, 4], blade: [-0.94, -0.34], brow: -1, mouth: 'open', reach: 19, hair: [2, 0], tail: [4, -2] },
+        { body: 7, hip: 5, shift: -4, lean: -7, head: [0, 1], feet: [-11, 9], hand: [-9.4, 0], far: [-7, 2], blade: [-0.9, 0.43], brow: -1, mouth: 'open', reach: 19, hair: [1, 0], tail: [3, -1] },
+        { body: 6, hip: 5, shift: 3, lean: 5, head: [-1, 1], feet: [-10, 9], hand: [4, 5], far: [1.6, 6], blade: [-0.98, -0.2], brow: -1, mouth: 'wide', reach: 17, hair: [-3, 0], tail: [-4, -2] },
+        { body: 8, hip: 6, shift: 5, lean: 6, head: [-1, 1], feet: [-10, 10], hand: [6.4, 4], far: [4, 6], blade: [-0.9, -0.43], brow: -1, mouth: 'wide', reach: 17, hair: [-2, 0], tail: [-7, -3] },
+        { body: 8, hip: 6, shift: 4, lean: 5, head: [-1, 1], feet: [-9, 9], hand: [6, 5], far: [3.4, 6.6], blade: [-0.94, -0.34], brow: -1, reach: 16, hair: [1, 0], tail: [-6, -3] },
+        { body: 6, hip: 5, shift: 2, lean: 2, feet: [-7, 7], hand: [2, 6.4], far: [2, 7], blade: [-0.98, -0.2], brow: -1, reach: 14, tail: [-4, -2] },
+        { body: 4, hip: 3, lean: -1, feet: [-5, 5], hand: [-3, 6.4], far: [2.2, 7], blade: [-0.9, -0.44], tail: [0, 0] }] },
+      // hantaman: diangkat dua tangan setinggi-tingginya (kilat di ujung), dihunjamkan 24 px di depan, lalu tertahan bertumpu di gagang
+      slam: { name: 'hantaman', ms: [80, 90, 100, 100, 40, 40, 50, 50, 120, 120, 80, 70, 60], hit: 6, rigs: [
+        { body: 7, hip: 6, shift: 1, lean: 1, head: [-1, 1], feet: [-6, 7], hand: [3, 7], far: [0, 7.6], blade: [0.8, 0.6], brow: -1, reach: 13, tail: [-1, 0] },
+        { body: 2, hip: 2, shift: 1, lean: 1, feet: [-6, 7], hand: [-8, -4], far: [-7.4, -3], blade: [-0.3, -0.95], brow: -1, reach: 17, tail: [0, 1] },
+        { body: -1, hip: 0, shift: 2, lean: 4, head: [-1, 0], feet: [[-6, 2], 7], hand: [1, -9.6], far: [-0.4, -9.4], blade: [0.64, -0.77], brow: -1, mouth: 'open', reach: 19, over: true, hair: [-1, 0], tail: [-1, 1] },
+        { body: -2, hip: 0, shift: 2, lean: 5, head: [-1, 0], feet: [[-7, 3], 7], hand: [1.4, -9.6], far: [0, -9.4], blade: [0.72, -0.69], brow: -1, mouth: 'open', reach: 19, over: true, glint: true, hair: [-1, 0], tail: [-1, 2] },
+        { body: 1, hip: 1, shift: -1, lean: 0, feet: [[-11, 2], 8], hand: [-2, -9.6], far: [-3, -9.2], blade: [0.1, -0.99], brow: -1, mouth: 'wide', reach: 18, over: true, hair: [1, 0], tail: [2, 1] },
+        { body: 6, hip: 5, shift: -3, lean: -5, head: [0, 1], feet: [-13, 9], hand: [-8, -4], far: [-7.6, -3], blade: [-0.87, -0.5], brow: -1, mouth: 'wide', reach: 17, hair: [2, -1], tail: [4, -3] },
+        { body: 12, hip: 9, shift: -4, lean: -8, head: [1, 2], feet: [-14, 10], hand: [-8.6, 0], far: [-8, 1], blade: [-0.5, 0.87], brow: -1, mouth: 'wide', reach: 11, hair: [2, -1], tail: [6, -5] },
+        { body: 13, hip: 10, shift: -4, lean: -9, head: [1, 3], feet: [-14, 10], hand: [-8.6, -0.4], far: [-8, 0.6], blade: [-0.5, 0.87], brow: -1, mouth: 'wide', reach: 10, hair: [1, 1], tail: [4, -3] },
+        { body: 13, hip: 10, shift: -4, lean: -9, head: [1, 4], feet: [-14, 10], hand: [-8.6, -0.4], far: [-8, 0.6], blade: [-0.5, 0.87], brow: -1, reach: 10, hair: [0, 1], tail: [1, 0] },
+        { body: 12, hip: 10, shift: -4, lean: -8, head: [1, 3], feet: [-14, 10], hand: [-8.6, 0], far: [-8, 1], blade: [-0.5, 0.87], brow: -1, reach: 11, tail: [0, 0] },
+        { body: 9, hip: 8, shift: -3, lean: -5, head: [0, 1], feet: [-12, 9], hand: [-7, 2], far: [-5, 4], blade: [-0.8, 0.6], brow: -1, reach: 13, tail: [0, 0] },
+        { body: 6, hip: 5, shift: -2, lean: -3, feet: [-8, 7], hand: [-4, 6], far: [1, 7], blade: [-0.98, 0.17], brow: -1, reach: 14, tail: [0, 0] },
+        { body: 4, hip: 3, lean: -2, feet: [-5, 5], hand: [-4.4, 6], far: [2.2, 7], blade: [-0.9, -0.44] }] },
       // berguling: 5 frame = 0,22 detik perpindahan, 2 frame = 0,10 pulih
       dodge: { name: 'hindar', ms: [40, 40, 40, 40, 60, 40, 60], move: 5, rigs: [
         { body: 7, hip: 5, shift: -3, lean: -8, head: [-1, 2], feet: [-7, [9, 1]], hand: [2, 8], far: [-7, 5.6], blade: [0.98, 0.2], brow: -1 },
@@ -242,6 +267,29 @@
         { body: 13, hip: 10, shift: -1, lean: -4, head: [1, 2], feet: [[-9, 0, 2], [9, 0, -2]], hand: [-10, -1], far: [4, 6], blade: [-0.6, -0.8], tw: -3, brow: -1, reach: 17, hair: [-1, 0], tail: [1, 0] },
         { body: 12, hip: 9, shift: -1, lean: -3, head: [1, 1], feet: [[-8, 0, 2], [8, 0, -1]], hand: [-9, 0], far: [3, 6.6], blade: [-0.7, -0.71], tw: -2, brow: -1, reach: 16, tail: [0, 0] },
         { tuck: true, body: 6, hip: 5, lean: -1, feet: [-6, 6], hand: [-1.6, 7.4], far: [0.2, 7.6], blade: [-0.7, 0.71], tw: -1, brow: -1, reach: 12, tail: [0, 0] }] },
+      pull: { ms: [50, 50, 50, 50, 50, 60, 90, 100], hit: 3, rigs: [
+        { tuck: true, body: 5, hip: 4, lean: 0, feet: [-5, 5], hand: [1, 3], far: [0.2, 6], blade: [0.2, 0.98], tw: 1, brow: -1, reach: 12, tail: [0, 0] },
+        { body: 7, hip: 5, lean: 1, head: [0, 2], feet: [[-6, 0, 2], 6], hand: [5, 7], far: [1, 6], blade: [0.04, 1], tw: 2, brow: -1, mouth: 'open', reach: 17, hair: [0, -1], tail: [0, -3] },
+        { body: 8, hip: 6, lean: 1, head: [0, 3], feet: [[-7, 0, 3], 7], hand: [5.4, 8], far: [-6, 7.4], blade: [-0.14, 0.99], tw: 2, brow: -1, mouth: 'open', reach: 17, hair: [0, -1], tail: [0, -2] },
+        { body: 2, hip: 2, lean: 0, head: [0, -1], feet: [[-6, 0, 2], [7, 0, -1]], hand: [2, 2], far: [-5, 3], blade: [0.1, 0.99], tw: -1, brow: -1, mouth: 'wide', reach: 15, hair: [0, 2], tail: [0, 3] },
+        { body: 1, hip: 2, lean: -1, head: [0, -2], feet: [[-6, 0, 2], [7, 0, -2]], hand: [-1, 1], far: [-4, 3], blade: [0.24, 0.97], tw: -2, brow: -1, mouth: 'wide', reach: 15, hair: [0, 2], tail: [0, 3] },
+        { body: 3, hip: 3, lean: -1, head: [0, -1], feet: [[-6, 0, 1], [7, 0, -1]], hand: [-1, 2], far: [-3, 4], blade: [0.2, 0.98], tw: -1, brow: -1, reach: 14, hair: [0, 0], tail: [0, 0] },
+        { tuck: true, body: 5, hip: 4, feet: [-6, 6], hand: [0, 5], far: [0.2, 6.6], blade: [-0.2, 0.98], brow: -1, reach: 12, tail: [0, 0] },
+        { tuck: true, body: 4, hip: 3, feet: [-5, 5], hand: [-1.2, 7.8], far: [0.2, 7.6], reach: 12, blade: [-0.5, 0.87], tail: [0, 0] }] },
+      slam: { ms: [80, 90, 100, 100, 40, 40, 50, 50, 120, 120, 80, 70, 60], hit: 6, rigs: [
+        { body: 8, hip: 6, lean: 0, head: [0, 2], feet: [-6, 6], hand: [5, 7], far: [-5, 7], blade: [0.2, 0.98], brow: -1, reach: 11, tail: [0, 0] },
+        { body: 3, hip: 2, lean: 0, feet: [-6, 6], hand: [-2, -3], far: [2, -3], blade: [-0.4, -0.92], brow: -1, reach: 16, tail: [0, 1] },
+        { body: -1, hip: 0, lean: 0, head: [0, 1], feet: [-6, 6], hand: [0.6, -9.6], far: [-0.6, -9.6], blade: [0.5, -0.87], brow: -1, mouth: 'open', wz: 'behind', reach: 23, tail: [0, -1] },
+        { body: -2, hip: -1, lean: 0, head: [0, 1], feet: [-6, 6], hand: [0.8, -9.8], far: [-0.8, -9.8], blade: [0.56, -0.83], brow: -1, mouth: 'open', wz: 'behind', reach: 23, glint: true, tail: [0, -2] },
+        { body: 1, hip: 1, lean: 0, head: [0, 1], feet: [-7, [7, 2, 1]], hand: [0.8, -9.4], far: [-0.8, -9.4], blade: [0.3, -0.95], brow: -1, mouth: 'wide', wz: 'behind', reach: 21, hair: [0, 1], tail: [0, -2] },
+        { body: 6, hip: 5, lean: 0, head: [0, 3], feet: [[-8, 0, 1], [8, 0, 1]], hand: [6.4, 1], far: [-6.4, 1], blade: [0.02, 1], brow: -1, mouth: 'wide', reach: 10, hair: [0, -1], tail: [0, -4] },
+        { body: 11, hip: 8, lean: 0, head: [0, 4], feet: [[-10, 0, 2], [10, 0, 2]], hand: [6.6, 6], far: [-6.6, 6], blade: [0, 1], brow: -1, mouth: 'wide', reach: 19, hair: [0, -2], tail: [0, -6] },
+        { body: 13, hip: 9, lean: 0, head: [0, 5], feet: [[-10, 0, 2], [10, 0, 2]], hand: [6.6, 5], far: [-6.6, 5], blade: [0, 1], brow: -1, mouth: 'wide', reach: 18, hair: [0, 1], tail: [0, -4] },
+        { body: 13, hip: 9, lean: 0, head: [0, 6], feet: [[-10, 0, 2], [10, 0, 2]], hand: [6.6, 5], far: [-6.6, 5], blade: [0, 1], brow: -1, reach: 18, hair: [0, 1], tail: [0, 0] },
+        { body: 12, hip: 9, lean: 0, head: [0, 4], feet: [[-10, 0, 2], [10, 0, 2]], hand: [6.6, 5.4], far: [-6.6, 5.4], blade: [0, 1], brow: -1, reach: 18, hair: [0, 0], tail: [0, 0] },
+        { body: 9, hip: 7, lean: 0, head: [0, 2], feet: [[-9, 0, 1], [9, 0, 1]], hand: [5, 6], far: [-5, 6], blade: [-0.1, 0.99], brow: -1, reach: 12, tail: [0, 0] },
+        { tuck: true, body: 6, hip: 5, lean: 0, head: [0, 1], feet: [-7, 7], hand: [0, 7], far: [0.2, 7.6], blade: [-0.3, 0.95], brow: -1, reach: 12, tail: [0, 0] },
+        { tuck: true, body: 4, hip: 3, feet: [-5, 5], hand: [-1.2, 7.8], far: [0.2, 7.6], reach: 12, blade: [-0.5, 0.87], tail: [0, 0] }] },
       // meluncur rendah: wajah, kaki, dan pedang terbaca di tiap frame (berguling ke arah kamera hanya terlihat seperti bola); lengan tetap rapat, terbuka hanya saat memukul (Han)
       dodge: { ms: [40, 40, 40, 40, 60, 40, 60], move: 5, rigs: [
         { tuck: true, body: 8, hip: 6, lean: -2, head: [0, 2], feet: [[-6, 0], [5, 4, -1]], hand: [-2, 6.6], far: [0.4, 6], blade: [-0.6, 0.8], tw: -2, brow: -1, reach: 13, tail: [0, -1] },
@@ -353,6 +401,29 @@
         { body: 13, hip: 10, shift: -1, lean: -4, head: [1, 2], feet: [[-9, 0, -2], [9, 0, 2]], hand: [-10, 2], far: [4, 6], blade: [-0.8, 0.6], tw: -3, wz: 'front', reach: 17, hair: [-1, 0], tail: [1, 0] },
         { body: 12, hip: 9, shift: -1, lean: -3, head: [1, 1], feet: [[-8, 0, -2], [8, 0, 1]], hand: [-9, 3], far: [3, 6.6], blade: [-0.7, 0.71], tw: -2, wz: 'front', reach: 16, tail: [0, 0] },
         { tuck: true, body: 6, hip: 5, lean: -1, feet: [-6, 6], hand: [-1.6, 7.4], far: [0.2, 7.6], blade: [-0.5, 0.87], tw: -1, reach: 12, tail: [0, 0] }] },
+      pull: { ms: [50, 50, 50, 50, 50, 60, 90, 100], hit: 3, rigs: [
+        { tuck: true, body: 5, hip: 4, feet: [-5, 5], hand: [-2, 3], far: [0.2, 6], blade: [-0.3, -0.95], tw: -1, wz: 'front', reach: 12, tail: [0, 0] },
+        { body: 5, hip: 4, lean: 1, head: [1, 0], feet: [[-6, 0, -2], 6], hand: [-4, -5], far: [1, 6], blade: [-0.1, -0.99], tw: 2, wz: 'front', reach: 19, hair: [0, 1], tail: [0, 3] },
+        { body: 6, hip: 5, lean: 1, head: [1, 1], feet: [[-7, 0, -3], 7], hand: [-4, -6], far: [5, -3], blade: [0.2, -0.98], tw: 2, wz: 'front', reach: 18, hair: [0, 1], tail: [0, 2] },
+        { body: 9, hip: 6, lean: -1, head: [0, 1], feet: [[-7, 0, -2], [7, 0, 2]], hand: [-5, 5], far: [4, 4], blade: [-0.2, -0.98], tw: -2, wz: 'front', reach: 17, hair: [0, -2], tail: [0, -3] },
+        { body: 10, hip: 7, lean: -2, head: [0, 2], feet: [[-7, 0, -2], [8, 0, 3]], hand: [-6, 7], far: [3, 6], blade: [-0.34, -0.94], tw: -3, wz: 'front', reach: 17, hair: [0, -1], tail: [0, -3] },
+        { body: 9, hip: 7, lean: -1, head: [0, 1], feet: [[-7, 0, -1], [7, 0, 2]], hand: [-5.4, 6.6], far: [3, 6.4], blade: [-0.3, -0.95], tw: -2, wz: 'front', reach: 16, hair: [0, 0], tail: [0, 0] },
+        { tuck: true, body: 6, hip: 5, feet: [-6, 6], hand: [-3, 6.4], far: [0.2, 7], blade: [-0.6, -0.8], tw: -1, wz: 'front', reach: 13, tail: [0, 0] },
+        { tuck: true, body: 4, hip: 3, feet: [-5, 5], hand: [-1.2, 7.8], far: [0.2, 7.6], reach: 12, blade: [-0.5, 0.87], tail: [0, 0] }] },
+      slam: { ms: [80, 90, 100, 100, 40, 40, 50, 50, 120, 120, 80, 70, 60], hit: 6, rigs: [
+        { body: 8, hip: 6, head: [0, 1], feet: [-6, 6], hand: [-1, 6], far: [1, 6], blade: [-0.7, 0.71], reach: 12, tail: [0, 0] },
+        { body: 3, hip: 2, feet: [-6, 6], hand: [-2, -5], far: [2, -5], blade: [-0.3, -0.95], reach: 16, tail: [0, 1] },
+        { body: -1, hip: 0, head: [0, -1], feet: [-6, 6], hand: [1, -9.6], far: [-1, -9.6], blade: [0.5, -0.87], over: true, reach: 23, tail: [0, -1] },
+        { body: -2, hip: -1, head: [0, -1], feet: [-6, 6], hand: [1, -9.8], far: [-1, -9.8], blade: [0.56, -0.83], over: true, reach: 23, glint: true, tail: [0, -2] },
+        { body: 1, hip: 1, feet: [-7, [7, 2, -1]], hand: [1, -9.4], far: [-1, -9.4], blade: [0.3, -0.95], over: true, reach: 21, hair: [0, 0], tail: [0, 1] },
+        { body: 5, hip: 4, lean: -1, head: [0, 1], feet: [[-8, 0, -1], [8, 0, -1]], hand: [-6, -7], far: [-8, -6], blade: [-0.3, -0.95], reach: 13, hair: [0, 1], tail: [0, 3] },
+        { body: 10, hip: 8, lean: 2, head: [4, 3], feet: [[-10, 0, -1], [10, 0, 1]], hand: [-4.6, -7.4], far: [-9, -4], blade: [-0.12, 0.99], reach: 14, hair: [0, 1], tail: [0, 5] },
+        { body: 12, hip: 9, lean: 2, head: [4, 4], feet: [[-10, 0, -1], [10, 0, 1]], hand: [-4.6, -7.4], far: [-9, -4], blade: [-0.12, 0.99], reach: 13, hair: [0, 1], tail: [0, 3] },
+        { body: 12, hip: 9, lean: 2, head: [4, 5], feet: [[-10, 0, -1], [10, 0, 1]], hand: [-4.6, -7.4], far: [-9, -4], blade: [-0.12, 0.99], reach: 13, hair: [0, 0], tail: [0, 0] },
+        { body: 11, hip: 9, lean: 2, head: [4, 3], feet: [[-10, 0, -1], [10, 0, 1]], hand: [-4.6, -6.6], far: [-9, -3.4], blade: [-0.12, 0.99], reach: 13, tail: [0, 0] },
+        { body: 8, hip: 7, lean: 0, head: [1, 1], feet: [[-9, 0, -1], [9, 0, 1]], hand: [-8, 0], far: [0, 4], blade: [-0.2, 0.98], reach: 13, tail: [0, 0] },
+        { tuck: true, body: 6, hip: 5, head: [0, 1], feet: [-7, 7], hand: [-2.4, 7], far: [0.2, 7.6], blade: [-0.5, 0.87], reach: 12, tail: [0, 0] },
+        { tuck: true, body: 4, hip: 3, feet: [-5, 5], hand: [-1.2, 7.8], far: [0.2, 7.6], reach: 12, blade: [-0.5, 0.87], tail: [0, 0] }] },
       dodge: { ms: [40, 40, 40, 40, 60, 40, 60], move: 5, rigs: [
         { tuck: true, body: 8, hip: 6, lean: -2, head: [0, 1], feet: [[-6, 0], [5, 4, 2]], hand: [-2, 6.6], far: [0.4, 6], blade: [-0.6, 0.8], tw: -2, reach: 13, tail: [0, 1] },
         { tuck: true, body: 9, hip: 7, lean: 2, head: [1, -1], feet: [[-6, 0, 3], [6, 2, -3]], hand: [-1.8, 4.6], far: [0.2, 4], blade: [-0.88, 0.48], tw: 2, reach: 12, hair: [0, 1], tail: [-1, 4] },
@@ -583,5 +654,43 @@
     return { w: w, h: h, data: data, anchor: { x: DUST.x, y: DUST.y } };
   }
 
-  SE.RT = { DUST: DUST, dust: dust, tails: tails, M: M, WARRIOR: WARRIOR, FX: FX, frame: frame, settle: settle, mid: mid, slash: slash };
+  /* ---------- lantai retak (hantaman): efek di lantai, di bawah semua tokoh; satu baris, tidak diputar ----------
+     Lingkaran r = radius area kena, jangkar = pusatnya (ahead px di depan hero). Frame 0 = frame kena: bibir penuh supaya areanya terbaca. Tidak ada piksel di luar r. */
+  var CRACK = { r: 46, ahead: 24, w: 96, h: 96, x: 48, y: 48, ms: [50, 60, 80, 160, 160, 120, 100, 80] };
+  function crack(f) {
+    if (!(Number.isInteger(f) && f >= 0 && f < CRACK.ms.length)) throw new Error('no crack frame: ' + f + ' (0 to ' + (CRACK.ms.length - 1) + ')');
+    var C = CRACK, col = ['#2b1a18', '#5a3a28', '#a87848', '#e8b878', '#fff0c8'].map(SE.color.hex2rgb), data = new Uint8ClampedArray(C.w * C.h * 4), i, k, a, r;
+    var grow = [0.55, 1, 1, 1, 1, 0.8, 0.55, 0][f], rim = [1, 1, 0.72, 0.5, 0.34, 0.2, 0, 0][f];
+    function put(x, y, lv, under) {
+      x = Math.round(x); y = Math.round(y); if (Math.hypot(x, y) > C.r + 0.3) return;
+      var j = ((y + C.y) * C.w + x + C.x) * 4; if (under && data[j + 3]) return;
+      data[j] = col[lv][0]; data[j + 1] = col[lv][1]; data[j + 2] = col[lv][2]; data[j + 3] = 255;
+    }
+    function done() { return { w: C.w, h: C.h, data: data, anchor: { x: C.x, y: C.y } }; }
+    if (f === C.ms.length - 1) return done();
+    // garis patah dari (a, r0) ke r1; tebal menipis ke ujung, tepi bawahnya kena cahaya
+    function split(a0, r0, r1, seed, fat) {
+      var a = a0, px = Math.cos(a) * r0, py = Math.sin(a) * r0, n = Math.max(2, Math.round((r1 - r0) / 6)), stop = r0 + (r1 - r0) * grow;
+      for (var s = 1; s <= n; s++) {
+        var q = r0 + (r1 - r0) * s / n, b = a0 + (hash(s, seed) - 0.5) * 0.36, x = Math.cos(b) * q, y = Math.sin(b) * q;
+        for (var t = 0; t <= 12; t++) { var u = px + (x - px) * t / 12, v = py + (y - py) * t / 12, d = Math.hypot(u, v); if (d > stop) return; var w = fat * (1 - (d - r0) / (r1 - r0 + 6)); for (var e = 0; e <= w; e += 0.7) { put(u, v + e, 0); if (e) put(u + e * 0.6, v, 0); } put(u, v + Math.max(0, w) + 1, f < 2 ? 3 : 2, true); }
+        px = x; py = y;
+      }
+    }
+    for (i = 0; i < 9; i++) {
+      a = (i + 0.5 * hash(i, 71)) * Math.PI * 2 / 9; split(a, 3, 46, 80 + i, 2.2);
+      r = 16 + 12 * hash(i, 72); split(a + 0.16, r, r + 14 + 6 * hash(i, 73), 90 + i, 1);
+      if (i % 2) split(a - 0.2, r + 8, 45, 100 + i, 0.8);
+    }
+    // bibir: lempeng yang terangkat di tepi area
+    for (k = 0; k < 720; k++) { a = k / 720 * Math.PI * 2; if (hash(Math.floor(k / 20), 61) > rim) continue; put(Math.cos(a) * 46, Math.sin(a) * 46, f < 2 ? 3 : 1); put(Math.cos(a) * 45, Math.sin(a) * 45, f < 1 ? 4 : f < 3 ? 2 : 0); if (f < 2 && k % 40 < 24) put(Math.cos(a) * 44, Math.sin(a) * 44, 2); }
+    // kawah kecil di titik hunjam dan kilat pertama
+    for (var y = -5; y <= 5; y++) for (var x = -7; x <= 7; x++) if (x * x / 49 + y * y / 25 <= 1 - 0.3 * hash(x + 9, y + 70) && grow > 0.6) put(x, y, y > 2 ? 1 : 0);
+    if (f < 2) for (i = 0; i < 12; i++) { a = i * Math.PI / 6 + 0.2; for (r = 6; r < (i % 2 ? 15 : 24) * (f ? 0.7 : 1); r += 0.5) { put(Math.cos(a) * r, Math.sin(a) * r, 4); if (r < 12) put(Math.cos(a) * r, Math.sin(a) * r + 1, 3); } }
+    // kerikil terlempar lalu jatuh
+    if (f < 5) for (i = 0; i < 16; i++) { a = hash(i, 63) * Math.PI * 2; r = 16 + 26 * hash(i, 64); var up = [5, 9, 6, 0, 0][f] * hash(i, 65); put(Math.cos(a) * r, Math.sin(a) * r - up, 3); put(Math.cos(a) * r + 1, Math.sin(a) * r - up, 2); put(Math.cos(a) * r, Math.sin(a) * r - up + 1, 1); }
+    return done();
+  }
+
+  SE.RT = { CRACK: CRACK, crack: crack, DUST: DUST, dust: dust, tails: tails, M: M, WARRIOR: WARRIOR, FX: FX, frame: frame, settle: settle, mid: mid, slash: slash };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

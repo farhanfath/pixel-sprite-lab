@@ -8,7 +8,7 @@ rq('./skills/pixel-sprite-lab/engine/rt.js'); rq('./skills/pixel-sprite-lab/engi
 const RT = SE.RT, sum = (a) => a.reduce((s, x) => s + x, 0), P = JSON.parse(fs.readFileSync(new URL('./skills/pixel-sprite-lab/examples/rpg.json', import.meta.url), 'utf8')).find((c) => c.id === 'farhan-warrior');
 const finite = (v) => typeof v === 'number' ? Number.isFinite(v) : !v || typeof v !== 'object' || Object.values(v).every(finite);
 const ACTIVE = 2;  // jumlah frame fase kena
-const LIGHT = { light1: [80, 80, 160], light2: [80, 80, 160], light3: [120, 100, 280], heavy: [350, 100, 350], spin: [150, 100, 300], thrust: [100, 100, 250], riposte: [50, 120, 200] };  // ancang-ancang, kena, pulih (ms)
+const LIGHT = { light1: [80, 80, 160], light2: [80, 80, 160], light3: [120, 100, 280], heavy: [350, 100, 350], spin: [150, 100, 300], thrust: [100, 100, 250], riposte: [50, 120, 200], pull: [150, 100, 250], slam: [450, 100, 450] };  // ancang-ancang, kena, pulih (ms)
 for (const [view, T] of Object.entries(RT.WARRIOR)) {
   for (const [pose, want] of Object.entries(LIGHT)) { const { ms, hit } = T[pose]; assert.deepEqual([sum(ms.slice(0, hit)), sum(ms.slice(hit, hit + ACTIVE)), sum(ms.slice(hit + ACTIVE))], want, `${view} ${pose}`); }
   assert.deepEqual([sum(T.dodge.ms.slice(0, T.dodge.move)), sum(T.dodge.ms.slice(T.dodge.move))], [220, 100], `${view} hindar`);
@@ -86,6 +86,20 @@ for (const pose of ['thrust', 'riposte']) for (const f of [0, 1]) {
   for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (s.data[(y * s.w + x) * 4 + 3]) { const u = x - s.anchor.x, v = y - s.anchor.y; if (pose === 'thrust') assert(u > 2 || u < -26, `tusukan ${f}: kepala tertutup`); if (u > 9 && r.data[((59 - u) * r.w + 48 + v) * 4 + 3] < 255) tip++; }
   if (process.argv.includes('--sapuan')) console.log(pose, f, tip); assert(tip >= 40, `${pose} atas ${f}: ujung sapuan terlihat ${tip} piksel`);
 }
+// tarikan dan hantaman: kedua sepatu terlihat di tiap frame
+for (const pose of ['pull', 'slam']) for (const dir of ['left', 'down', 'up']) RT.WARRIOR[dir === 'left' ? 'side' : dir][pose].ms.forEach((_, frame) => {
+  const { rig } = RT.frame('warrior', pose, dir, frame), r = SE.renderCharacter(P, { rt: true, pose, dir, frame });
+  rig.legs.forEach((g, i) => { let n = 0; const fx = Math.round(g.foot[0] + (rig.shift || 0)), fy = Math.round(g.foot[1]); for (let y = fy - 3; y <= fy + 2; y++) for (let x = fx - 5; x <= fx + 4; x++) { const k = (y * r.w + x) * 4; if (Math.min(r.data[k], r.data[k + 1], r.data[k + 2]) > 140) n++; } assert(n >= 6, `${pose} ${dir} ${frame}: sepatu ${i} ${n} piksel`); });
+});
+// lantai retak: bibirnya tepat di radius 46 dan penuh berkeliling di dua frame pertama, tidak ada piksel di luar, frame terakhir kosong
+// angka kombo-warrior.md: radius 46, pusat 24 px di depan; delapan frame
+assert.deepEqual([RT.CRACK.r, RT.CRACK.ahead, RT.CRACK.ms], [46, 24, [50, 60, 80, 160, 160, 120, 100, 80]], 'retak: radius, jarak, lama frame');
+for (const f of [-1, 8, 0.5, NaN, undefined]) assert.throws(() => RT.crack(f), /no crack frame/, `retak: frame ${f}`);
+RT.CRACK.ms.forEach((_, f) => {
+  const r = RT.crack(f), seen = new Set(); let far = 0, n = 0;
+  for (let i = 0; i < r.w * r.h; i++) { const a = r.data[i * 4 + 3]; assert(a === 0 || a === 255); if (!a) continue; n++; const x = i % r.w - r.anchor.x, y = Math.floor(i / r.w) - r.anchor.y, d = Math.hypot(x, y); far = Math.max(far, d); if (d > 44.5) seen.add(Math.floor((Math.atan2(y, x) + Math.PI) * 180 / Math.PI / 5) % 72); }
+  assert(far <= 46.5, `retak ${f}: ${far}`); if (f < 2) assert(far >= 45.5 && seen.size === 72, `retak ${f}: bibir ${seen.size}/72`); assert.equal(n === 0, f === RT.CRACK.ms.length - 1);
+});
 // hindar hadap bawah/atas: lengan rapat di semua frame (terbuka hanya saat memukul)
 for (const view of ['down', 'up']) assert(RT.WARRIOR[view].dodge.rigs.every((q) => q.tuck), `${view}: hindar`);
 // debu langkah: keras (alpha 0 atau 255), tidak menyentuh tepi, frame terakhir kosong
@@ -139,8 +153,9 @@ for (const [who, SET] of [['boar', RT.BOAR], ['king', RT.KING], ['slime', RT.SLI
     const pick = (k) => Object.keys(C[k])[i % Object.keys(C[k]).length], hk = L.DARK_BROW.includes(hair) ? 'hairDarkBrow' : 'hair', c = { skin: pick('skin'), [hk]: pick('hair'), eye: pick('eye'), top: pick('top') };
     same(paint(L.compose(b.index, L.face(P, at, 'merona', b), L.hair(P, at, hair, b)), c), solid(SE.renderCharacter(L.wear(P, { ...c, hair, face: 'merona', hairColor: c[hk] }), { rt: true, ...at })), `warna ${hair} ${JSON.stringify(c)}`);
   }
-  // gerakan yang sudah disetujui Farhan (24 Des 2026): gambarnya terkunci. Gerakan baru tidak perlu masuk sini.
-  const FINAL = { diam: '10796b2676', jalan: '38c68be1e0', ringan_1: '143a0b8c25', ringan_2: '5e70a0f557', ringan_3: '23e40eccd2', berat: '8ce36ccf50', tebas_putar: 'c02ac3260b', tusukan: 'e7c8091f4f', balas_kilat: '8f81d6f4ec', hindar: '13cd90ce4e', tangkis: '5c78bc2d45', api: 'e92f9c56cf', kena: 'e9ba5d4c6b', mati: '8660d374cb' };
+  sha.lantai_hantaman = createHash('sha1'); RT.CRACK.ms.forEach((_, f) => sha.lantai_hantaman.update(RT.crack(f).data));
+  // gambar yang sudah masuk main terkunci (24 Des 2026); kalau diubah dengan sengaja, ambil sidik baru dengan --sidik. Gerakan baru tidak wajib masuk sini.
+  const FINAL = { diam: '10796b2676', jalan: '38c68be1e0', ringan_1: '143a0b8c25', ringan_2: '5e70a0f557', ringan_3: '23e40eccd2', berat: '8ce36ccf50', tebas_putar: 'c02ac3260b', tusukan: 'e7c8091f4f', balas_kilat: '8f81d6f4ec', hindar: '13cd90ce4e', tangkis: '5c78bc2d45', api: 'e92f9c56cf', kena: 'e9ba5d4c6b', mati: '8660d374cb', tarikan: 'dac810e79c', hantaman: 'f91ecdfec2', lantai_hantaman: 'b849baaa0a' };
   const got = Object.fromEntries(Object.entries(sha).map(([k, v]) => [k, v.digest('hex').slice(0, 10)]));
   if (process.argv.includes('--sidik')) console.log(JSON.stringify(got));
   for (const [name, want] of Object.entries(FINAL)) assert.equal(got[name], want, `${name}: gambar final berubah`);

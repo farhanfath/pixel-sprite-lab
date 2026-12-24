@@ -200,6 +200,12 @@ if (!ONLY || ['pasang', 'warrior', 'jalan', 'musuh', 'lapisan'].includes(ONLY)) 
       : move ? { active: phase(ms, 0, move), recover: phase(ms, move, ms.length) } : { loop: { frames: ms.map((_, i) => i), ms } });
     if (F) { const after = phase(ms, hit + 2, hit + F.frames); await put('farhan-warrior', 'sapuan_' + name, [{ imgs: Array.from({ length: F.frames }, (_, f) => RT.slash(pose, f)) }], RT.slash(pose, 0).anchor, { active: { frames: [0, 1] }, recover: { frames: after.frames.map((f) => f - hit), at: after.at } }, F); }
   }
+  // lantai retak: di bawah semua tokoh, pusatnya `ahead` px di depan hero saat kena; radius = area kena
+  if (!['musuh', 'jalan', 'lapisan'].includes(ONLY) && (!PICK || PICK.includes('hantaman'))) {
+    const C = RT.CRACK;
+    await put('farhan-warrior', 'lantai_hantaman', [{ dir: 'right', imgs: C.ms.map((_, f) => RT.crack(f)) }], { x: C.x, y: C.y }, { play: { frames: C.ms.map((_, f) => f), ms: C.ms } });
+    const u = units['farhan-warrior'], { phases, rows, ...e } = u.actions.lantai_hantaman.new; delete u.actions.lantai_hantaman; u.lantai = { hantaman: { ...e, radius: C.r, ahead: C.ahead, phases } };
+  }
   // debu langkah (format bagian 11): satu kepulan tiap kaki menapak, tinggal di lantai
   if (!PICK && ONLY !== 'musuh' && ONLY !== 'lapisan') {
   const D = RT.DUST, ROWS = ['right', 'down', 'up'];
