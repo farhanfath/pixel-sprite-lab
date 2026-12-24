@@ -32,14 +32,15 @@
   function turn(from, coil, end) { return coil.concat([1, 2, 3, 4].map(function (k) { var v = ORDER[(ORDER.indexOf(from) + k) % 4]; return Object.assign({ view: v }, SPIN[v]); }), end); }
 
   // jalan: 12 frame x 53 ms = 636 ms satu putaran, 30 px tiap langkah (95 px/detik). Tiap kaki menapak rata 5 px per frame. Samping: 4 frame menapak,
-  // 2 melayang dengan kaki terbuka lebar. Bawah/atas: 2 menapak, 4 melayang, karena mundurnya terlihat sebagai panjang kaki di layar. Lintasan satu kaki ditulis sekali; kaki lain sama, enam frame kemudian. Lengan berlawanan dengan kaki.
+  // 2 melayang dengan kaki terbuka lebar. Bawah/atas (catatan Han): selalu satu kaki menapak, 6 frame,
+  // lurus dari pinggul ke lantai sepanjang kaki saat diam; kaki lain melangkah 2-4 px di atas lantai. Mundurnya kaki tumpuan hampir tidak terlihat dari sudut ini (1 px). Lintasan satu kaki ditulis sekali; kaki lain sama, enam frame kemudian. Lengan berlawanan dengan kaki.
   // side: x atau [x, angkat], minus = depan. down: [angkat, turun di layar] (kedalaman); up memakai lintasan yang dibalik.
   var STRIDE_MS = [53, 53, 53, 53, 53, 53, 53, 53, 53, 53, 53, 53], STRIDE = {
     side: [-8, -3, 2, 7, [11, 3], [13, 6], [13, 8], [9, 9], [3, 8], [-3, 7], [-8, 6], [-11, 3]],
-    down: [[0, 0], [0, -5], [2, -3], [3, -1], [4, 0], [4, 0], [4, 1], [4, 1], [4, 1], [3, 1], [2, 0], [1, 0]],
-    up: [[0, -5], [0, 0], [1, 0], [2, 0], [3, 1], [4, 1], [4, 1], [4, 1], [4, 0], [4, 0], [3, -1], [1, -3]],
-    body: { side: [2, 3, 3, 1, 0, 0], down: [2, 1, 1, 0, 0, 1], up: [1, 2, 1, 0, 0, 1] },
-    hip: { side: [1, 1, 1, 0, 0, 0], down: [1, 0, 0, 0, 0, 0], up: [0, 1, 0, 0, 0, 0] }
+    down: [[0, 1], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [3, 0], [4, 0], [4, 0], [3, 0], [3, 1], [2, 1]],
+    up: [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 1], [2, 0], [3, 0], [4, 0], [4, 0], [4, 0], [2, -1]],
+    body: { side: [2, 3, 3, 1, 0, 0], down: [3, 2, 1, 1, 1, 2], up: [2, 1, 1, 1, 2, 3] },
+    hip: { side: [1, 1, 1, 0, 0, 0], down: [2, 1, 1, 1, 1, 1], up: [1, 1, 1, 1, 1, 2] }
   };
   function stride(view) {
     var out = [], path = STRIDE[view], B = STRIDE.body[view], body = function (k) { return B[(k + 12) % 6]; };
@@ -50,7 +51,7 @@
       if (view === 'side') out.push({ body: y, hip: STRIDE.hip[view][k % 6], lean: k % 6 > 3 ? -6 : -5, feet: [a, b], hand: [0.4 + 5.4 * c, 5.4 - 2 * Math.abs(c)], far: [-5.6 * c, 5 - 2.4 * Math.abs(c)], blade: [0.94, 0.18 - 0.34 * c], hair: [k % 6 > 3 ? 2 : 1, Math.max(-1, Math.min(1, late))], tail: [4 + (k % 6 > 2 ? 1 : -1), later - 2] });
       else {
         var up = view === 'up', w = c > 0.3 ? 1 : c < -0.3 ? -1 : 0;
-        out.push({ tuck: true, body: y, hip: STRIDE.hip[view][k % 6], lean: w, head: [0, up ? 0 : 1], feet: [[-3.6].concat(a), [3.6].concat(b)], hand: [-1.2, up ? 5.9 + 2.5 * c : 4.9 + 2.7 * c], far: [!up && c > 0.6 ? -2.6 : up ? -0.3 : 0.3, up ? 5.9 - 2.5 * c : 4.9 - 2.7 * c], blade: [-0.5, 0.87], reach: 13, tw: -2 * w, hair: [Math.round(-1.2 * Math.cos((k - 1) * Math.PI / 6)), Math.max(-1, Math.min(1, late))], tail: [Math.round(-1.6 * Math.cos((k - 2) * Math.PI / 6)), later - 3] });
+        out.push({ tuck: true, straight: true, body: y, hip: STRIDE.hip[view][k % 6], lean: w, head: [0, up ? 0 : 1], feet: [[-3.6].concat(a), [3.6].concat(b)], hand: [-1.2, up ? 5.9 + 2.5 * c : 4.9 + 2.7 * c], far: [!up && c > 0.6 ? -2.6 : up ? -0.3 : 0.3, up ? 5.9 - 2.5 * c : 4.9 - 2.7 * c], blade: [-0.5, 0.87], reach: 13, tw: -2 * w, hair: [Math.round(-1.2 * Math.cos((k - 1) * Math.PI / 6)), Math.max(-1, Math.min(1, late))], tail: [Math.round(-1.6 * Math.cos((k - 2) * Math.PI / 6)), later - 3] });
       }
     }
     return out;
@@ -384,7 +385,8 @@
     [-1, 1].forEach(function (s0, i) {
       var s = s0 * m, f = q.feet[i], x = (f.length ? f[0] : f) * m, lift = f[1] || 0, hx = M.cx + s * 3.5, hy = M.hipY + 2 + q.hip, foot = [M.cx + x - sh, M.footY - lift + (f[2] || 0)];
       var near = (f[2] || 0) - lift * 0.6 > (q.feet[1 - i][2] || 0) - (q.feet[1 - i][1] || 0) * 0.6;
-      r.legs.push({ who: i ? 'B' : 'A', near: near, pts: [[hx, hy], mid([hx, hy], foot, Math.min(5.2, Math.hypot(foot[0] - hx, foot[1] - hy) * 0.53 + (lift ? 0.5 : 0)), s), foot], foot: foot, lift: lift, dl: 0 });
+      // straight: lutut di garis pinggul-kaki, tidak keluar ke samping
+      r.legs.push({ who: i ? 'B' : 'A', near: near, pts: [[hx, hy], q.straight ? [(hx + foot[0]) / 2, (hy + foot[1]) / 2] : mid([hx, hy], foot, Math.min(5.2, Math.hypot(foot[0] - hx, foot[1] - hy) * 0.53 + (lift ? 0.5 : 0)), s), foot], foot: foot, lift: lift, dl: 0 });
     });
     r.legs.sort(function (a, b) { return a.near - b.near; });
     [-1, 1].forEach(function (s0, i) {

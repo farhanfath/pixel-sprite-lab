@@ -23,30 +23,39 @@ for (const [view, T] of Object.entries(RT.WARRIOR)) {
     });
   }
 }
-// jalan: kaki tumpuan mundur sama rata tiap frame, sejauh hero maju (95 px/detik)
-const px = [];
-for (const [view, back] of [['side', 0], ['down', -1], ['up', 1]]) for (const leg of [0, 1]) {
-  const { ms, rigs } = RT.WARRIOR[view].run, at = rigs.map((q) => { const f = q.feet[leg]; return !f.length ? f : f[1] || back === 0 ? null : f[2]; });
-  let n = 0; at.forEach((y, i) => { const z = at[i + 1]; if (y == null || z == null) return; const d = back ? (z - y) * back : z - y; assert(Math.abs(d / ms[i] * 1000 - 95) < 1, `${view} kaki ${leg} frame ${i}: ${d} px`); px.push(d); n++; });
-  assert.equal(n, back ? 1 : 3, `${view} kaki ${leg}: frame menapak`);
+// jalan samping: kaki tumpuan mundur sama rata tiap frame, sejauh hero maju (95 px/detik)
+for (const leg of [0, 1]) {
+  const { ms, rigs } = RT.WARRIOR.side.run, at = rigs.map((q) => q.feet[leg]);
+  let n = 0; at.forEach((x, i) => { const z = at[i + 1]; if (x?.length || z === undefined || z.length) return; assert(Math.abs((z - x) / ms[i] * 1000 - 95) < 1, `side kaki ${leg} frame ${i}: ${z - x} px`); n++; });
+  assert.equal(n, 3, `side kaki ${leg}: frame menapak`);
 }
-assert.equal(new Set(px).size, 1);
 // irama (referensi Han): satu putaran 560-640 ms, langkah 30 px, ada frame melayang dengan kaki terbuka lebar
 { const { ms, rigs } = RT.WARRIOR.side.run, air = rigs.filter((q) => q.feet.every((f) => f.length)); assert(sum(ms) >= 560 && sum(ms) <= 640); assert(Math.abs(sum(ms) * 0.095 / 2 - 30) < 1);
   assert.equal(air.length, 4); air.forEach((q) => assert(Math.abs(q.feet[0][0] - q.feet[1][0]) >= 19, 'melayang: kaki kurang terbuka')); }
-// jalan hadap bawah/atas: kedua sepatu putih terlihat di tiap frame, yang menapak lebih rendah, badan naik turun paling banyak 2 px
+// jalan hadap bawah/atas (catatan Han): satu kaki tumpu di tiap frame, lurus, sepanjang kaki saat diam, sepatunya menyentuh bayangan; kaki lain melangkah
+// 2-4 px di atas lantai tanpa keluar dari lebar kaki saat diam; badan naik turun paling banyak 2 px. Diukur dari piksel; node selfcheck-rt.mjs --jalan mencetaknya.
+const opaque = (r, x, y) => r.data[(y * r.w + x) * 4 + 3] === 255, white = (r, x, y) => { const k = (y * r.w + x) * 4; return opaque(r, x, y) && Math.min(r.data[k], r.data[k + 1], r.data[k + 2]) > 195; };
+function leg(r, hip, left) {
+  let n = 0, sole = 0, top = 0; const [a, b] = left ? [41, 47] : [48, 54];
+  for (let y = 61; y < 76; y++) for (let x = a; x <= b; x++) if (white(r, x, y)) { n++; sole = y; }
+  while ([...Array(b - a + 1)].some((_, i) => opaque(r, a + i, sole + 1))) sole++;  // baris terbawah = garis luar sepatu
+  while (![...Array(r.w)].some((_, x) => { const v = r.data[(top * r.w + x) * 4 + 3]; return v > 0 && v < 255; })) top++;  // baris teratas bayangan
+  return { n, sole, gap: Math.max(0, top - sole), long: sole - 1 - (57 + 2 + hip) };  // dari sendi pinggul ke sol
+}
 for (const view of ['down', 'up']) {
-  const { ms, rigs } = RT.WARRIOR[view].run, body = rigs.map((q) => q.body + (q.head ? q.head[1] : 0));
+  const { idle, run } = RT.WARRIOR[view], draw = (pose, frame) => SE.renderCharacter(P, { rt: true, pose, dir: view, frame }), body = run.rigs.map((q) => q.body + (q.head ? q.head[1] : 0));
   assert(Math.max(...body) - Math.min(...body) <= 2, `${view}: badan naik turun`);
-  // panjang kaki di layar (dari pinggang ke sepatu, terhadap berdiri lurus): tidak pernah lebih panjang daripada saat diam, selisih antar frame paling banyak 4 px
-  const long = (q) => q.feet.map((f) => (f.length ? f[2] - f[1] : 0) - q.body), all = rigs.flatMap(long);
-  assert(Math.max(...all) <= Math.max(...RT.WARRIOR[view].idle.rigs.flatMap(long)) && Math.max(...all) - Math.min(...all) <= 4, `${view}: panjang kaki ${Math.min(...all)}..${Math.max(...all)}`);
-  ms.forEach((_, frame) => {
-    const r = SE.renderCharacter(P, { rt: true, pose: 'run', dir: view, frame }), shoe = [[41, 47], [48, 54]].map(([a, b]) => { let n = 0, low = 0; for (let y = 61; y < 76; y++) for (let x = a; x <= b; x++) { const k = (y * r.w + x) * 4; if (r.data[k + 3] === 255 && Math.min(r.data[k], r.data[k + 1], r.data[k + 2]) > 195) { n++; low = y; } } return { n, low }; });
-    shoe.forEach((q, i) => assert(q.n >= 8, `${view} ${frame}: sepatu ${i} hanya ${q.n} piksel`));
-    const down = rigs[frame].feet.findIndex((f) => !f[1]), low = view === 'up' ? 1 - down : down;
-    if (down >= 0 && rigs[frame].feet[down][2] >= 0) assert(shoe[low].low > shoe[1 - low].low, `${view} ${frame}: kaki tumpuan harus lebih rendah`);
+  const still = idle.rigs.flatMap((q, f) => [true, false].map((l) => leg(draw('idle', f), q.hip, l))), longest = Math.max(...still.map((q) => q.long)), wide = (pose, f) => Math.max(...RT.frame('warrior', pose, view, f).rig.legs.flatMap((g) => g.pts.map((p) => Math.abs(p[0] - 48))));
+  let steps = [0, 0];
+  run.rigs.forEach((q, frame) => {
+    const r = draw('run', frame), at = `${view} ${frame}`, stand = q.feet.findIndex((f) => !f[1]), isLeft = (i) => (view === 'up') === (i === 1), a = leg(r, q.hip, isLeft(stand)), b = leg(r, q.hip, isLeft(1 - stand));
+    if (process.argv.includes('--jalan')) console.log(`${at}: tumpu ${isLeft(stand) ? 'kiri' : 'kanan'} layar, panjang ${a.long} px (diam ${Math.min(...still.map((s) => s.long))}-${longest}), sepatu ke bayangan ${a.gap} px, kaki lain ${a.sole - b.sole} px lebih tinggi`);
+    steps[stand]++; assert.equal(q.feet.filter((f) => !f[1]).length, 1, `${at}: satu kaki tumpu`);
+    assert.equal(a.gap, 0, `${at}: sepatu tidak menyentuh bayangan`); assert.equal(a.long, longest, `${at}: kaki tumpu ${a.long} px`);
+    const f = q.feet[1 - stand]; assert(f[1] >= 2 && f[1] <= 4 && b.sole < a.sole && a.sole - b.sole <= 4, `${at}: kaki melangkah`);
+    assert(a.n >= 8 && b.n >= 8, `${at}: sepatu ${a.n} dan ${b.n} piksel`); assert(wide('run', frame) <= wide('idle', 0), `${at}: lutut atau kaki keluar`);
   });
+  assert.deepEqual(steps, [6, 6], `${view}: frame menapak tiap kaki`);
 }
 // sapuan: tepi luar di jangkauan (1 px), tidak pernah lewat, ujungnya di batas busur saat kena, frame terakhir kosong
 const RD = { light1: [37, 110], light2: [37, 110], light3: [41, 130], heavy: [45, 140], spin: [36, 360] };  // reach + 7 (spin: radius) dan arc dari data/realtime.json elyvane
