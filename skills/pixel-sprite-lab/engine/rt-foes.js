@@ -1,5 +1,5 @@
 /* Sprite Lab — rt-foes.js
- * Musuh chapter 1 untuk mode real-time ELYVANE: Lendir Lumut, Jamur Racun, Babi Hutan, Babi Hutan Raja. Tiap gerakan punya tampak samping (right; left = cermin),
+ * Musuh chapter 1 untuk mode real-time ELYVANE: Lendir Lumut, Jamur Racun, Babi Hutan, Babi Taring Tua, Babi Hutan Raja. Tiap gerakan punya tampak samping (right; left = cermin),
  * depan (down), dan belakang (up). Dimuat sesudah rt.js; hanya scripts/rt-contoh.mjs dan selfcheck-rt.mjs yang memakainya.
  *
  * Babi: satu kerangka samping untuk semua tampak. Badan bisa miring (pitch, + = depan turun) dan memanjang (len), kepala menunduk sendiri (nod),
@@ -162,8 +162,11 @@
   };
   var COL = { body: '#6e4a32', snout: '#c08a78', mane: '#33231c', tusk: '#f1e6cc', hoof: '#2e2228', eye: '#e0a040' };
   var BABI = { k: 1, W: 88, H: 68, X: 44, Y: 53, col: COL }, RAJA = { k: 1.34, W: 128, H: 104, X: 64, Y: 83, king: true, col: { body: '#4e3a3a', snout: '#a07070', mane: '#2a1e24', tusk: '#fff4d6', hoof: '#221a20', eye: '#ff6a3a' } };
+  // Babi Taring Tua: badan dan gerakan Babi Hutan. Bulu arang, uban perak dari tengkuk ke punggung dan di dagu, luka di badan, satu taring panjang dan pasangannya patah
+  var TUA = { k: 1, W: 88, H: 68, X: 44, Y: 53, old: true, col: { body: '#57505c', snout: '#b08a86', mane: '#cdc9c4', tusk: '#f0d48c', hoof: '#2a2430', eye: '#e0a040', scar: '#c8948e' } };
   // taring, dalam rancangan kepala: pendek untuk Babi; besar melingkar untuk Raja, dengan pasangannya di sisi jauh
   var TUSK = [[11, -4.8], [13.4, -4.8], [14.8, -7.4], [14.4, -11]], GREAT = [[11, -3.8], [15, -3.6], [17.8, -6], [18.4, -10], [17, -13.8], [14.4, -15.6]], GREAT2 = [[10, -4.4], [13, -4.2], [15.2, -6.6], [15.4, -9.6], [14.2, -12]];
+  var LONG = [[11, -4.6], [14.6, -4.2], [17.2, -6.4], [18, -10], [17, -13.6]], SNAP = [[10, -4.8], [13.4, -4.8], [14.6, -6.8]];
 
   // moss = 'on' menggambar lumut di punggung Raja; lapisan "glow" game = piksel yang berubah karenanya (kingMoss)
   function pig(S, SET, pose, dir, f, moss) {
@@ -182,21 +185,21 @@
     // kepala digambar dari pangkal leher (3.5,-15) dan menunduk sendiri; tidak menembus lantai
     var dip = Math.max(0, N[1] + (15 * sb + 9.5 * cb) * k - Y);
     function H(x, y) { var u = (x - 3.5) * k, v = (y + 15) * k; return [N[0] + u * cb - v * sb, N[1] + u * sb + v * cb - dip]; }
-    var D = { S: S, q: q, cv: cv, k: k, len: len, X: X, Y: Y, B: B, H: H, tx: tx, end: end, moss: moss };
+    var D = { S: S, q: q, cv: cv, k: k, len: len, X: X, Y: Y, B: B, H: H, tx: tx, end: end, moss: moss, dark: S.old ? 'hoof' : 'mane' };  // dark = garis mata dan alis
     var s0 = end ? endView(D) : sideView(D), data = cv.render();
     return { w: S.W, h: S.H, data: data, anchor: { x: X, y: Y + 1 }, snout: [left ? S.W - 1 - Math.round(s0[0]) : Math.round(s0[0]), Math.round(s0[1])], palette: cv.palette(), oob: cv.oob, edge: !!cv.edgeTouch };
   }
   function eyeDots(D, ey, s) {
-    var cv = D.cv, e = D.q.eye;
-    if (e === 'shut') { cv.dot(ey[0] - 1, ey[1], 'mane', 1, true); cv.dot(ey[0], ey[1] + 1, 'mane', 1, true); cv.dot(ey[0] + 1, ey[1], 'mane', 1, true); }
+    var cv = D.cv, e = D.q.eye, dark = D.dark;
+    if (e === 'shut') { cv.dot(ey[0] - 1, ey[1], dark, 1, true); cv.dot(ey[0], ey[1] + 1, dark, 1, true); cv.dot(ey[0] + 1, ey[1], dark, 1, true); }
     else if (e === 'ko') [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]].forEach(function (p) { cv.dot(ey[0] + p[0], ey[1] + p[1], 'snout', 4, true); });
-    else if (e === 'half') { cv.hdots(ey[0] - 1, ey[0] + 1, ey[1], 'mane', 1, true); cv.dot(ey[0], ey[1] + 1, 'eye', 3, true); }
+    else if (e === 'half') { cv.hdots(ey[0] - 1, ey[0] + 1, ey[1], dark, 1, true); cv.dot(ey[0], ey[1] + 1, 'eye', 3, true); }
     else { var em = e === 'glow' ? 'glow' : 'eye'; cv.dot(ey[0], ey[1], em, 4, true); cv.dot(ey[0] + s, ey[1], em, e === 'glow' ? 4 : 2, true); if (e === 'glow') cv.dot(ey[0] + s, ey[1] + 1, em, 3, true); if (D.S.king && e === 'glow') cv.dot(ey[0], ey[1] + 1, em, 4, true); }
   }
-  // duri surai: Raja lebih banyak, lebih tinggi, dan berujung pucat
+  // duri surai: Raja lebih banyak dan lebih tinggi; Raja dan Taring Tua berujung pucat
   function spike(D, base, hgt, back) {
     var cv = D.cv, k = D.k, mp = cv.commit(cv.mask().poly([[base[0] - 2 * k, base[1] + 2.5], [base[0] + 1.8 * k, base[1] + 2.5], [base[0] - back, base[1] - hgt]]), 'mane', { hi: 'none', sh: 'r' });
-    if (D.S.king) each(cv, mp, function (x, y, i) { if (y <= base[1] - hgt * 0.55) cv.l[i] = 4; });
+    if (D.S.king || D.S.old) each(cv, mp, function (x, y, i) { if (y <= base[1] - hgt * 0.55) cv.l[i] = 4; });
   }
   // gumpalan lumut di titik-titik punggung; lit: -1 padam, 0 redup, 1 biasa, 2 menyala dengan percik
   function lumps(D, at) {
@@ -213,6 +216,12 @@
       if (j % 2 === 0) cv.dot(x - 1 + j % 3, y - (4 + (j * 7) % 5) * k, 'mossGlow', 4);
     });
   }
+  // uban: gumpalan di titik-titik itu, tiap gumpalan berujung runcing ke bawah
+  function grey(D, at, big) {
+    var mk = D.cv.mask(); at.forEach(function (p, j) { var x = p[0], y = p[1], w = 2.3 * (big || 1); mk.ell(x, y, w, w * 0.8).poly([[x - w * 0.8, y], [x + w * 0.8, y], [x - 0.8, y + w * (j % 2 ? 2.1 : 1.4)]]); });
+    D.cv.commit(mk, 'mane', { hi: 'top', sh: 'br', cast: false });
+  }
+  function scar(D, a, b) { [a, b].forEach(function (l) { D.cv.commit(D.cv.mask().path(l, 1), 'scar', { hi: 'none', sh: 'none', cast: false }); }); }
   function all(fn, list) { return list.map(function (p) { return fn(p[0], p[1]); }); }
 
   function sideView(D) {
@@ -230,12 +239,13 @@
     var t0 = B(-17.5, -14), ta = q.tail * Math.PI / 180, t1 = [t0[0] - 3 * k * Math.cos(ta * 0.6), t0[1] - 3 * k * Math.sin(ta * 0.6)], t2 = [t1[0] - 2.6 * k * Math.cos(ta), t1[1] - 2.6 * k * Math.sin(ta)];
     cv.commit(cv.mask().path([t0, t1, t2], 1.2 * k), 'body', { lv: 2 }); cv.dot(t2[0], t2[1], 'mane', 2);
     // surai di belakang badan: duri dari tengkuk ke punggung, tegak saat marah, rebah saat lelah
-    for (var i = 0; i < 9; i++) spike(D, B(5 - i * 2.2, ridge(i)), (i < 4 ? 3.6 : 3 - (i - 4) * 0.25) * q.fur * (i % 2 ? 0.8 : 1) * (king ? 1.5 : 1), (1.6 + 1.2 / Math.max(0.5, q.fur)) * k);
+    for (var i = 0; i < 9; i++) spike(D, B(5 - i * 2.2, ridge(i)), (i < 4 ? 3.6 : 3 - (i - 4) * 0.25) * q.fur * (i % 2 ? 0.8 : 1) * (king ? 1.5 : D.S.old ? 1.35 : 1), (1.6 + 1.2 / Math.max(0.5, q.fur)) * k);
     // badan: pinggul, perut, bahu
     var e1 = B(-10, -11), e2 = B(-4, -8.6), e3 = B(1, -13), bl = q.belly || 0;
     var bd = cv.mask().ell(e1[0], e1[1], 8.5 * len * k, 6.6 * k).ell(e2[0], e2[1] + bl * 0.5 * k, 9.5 * len * k, (4.9 + bl * 0.7) * k).ell(e3[0], e3[1], 9 * len * k, 8.7 * k);
     form(cv, cv.commit(ground(bd), 'body', { hi: 'top', sh: 'br', deep: true }));
     leg(-7, -7, q.feet[2], false, true); leg(10 - 3, -7, q.feet[0], false, false);
+    if (D.S.old) { grey(D, [[-15, -14.6], [-12.4, -15.8], [-9.8, -16.4], [-7.2, -17], [-4.6, -18.2], [-2, -19], [0.8, -19.4], [3.4, -19]].map(function (p) { return B(p[0], p[1]); })); scar(D, [B(-6, -12.5), B(-4.6, -10), B(-4.6, -6.5)], [B(-9, -11.5), B(-7.8, -8)]); }
     lumps(D, [[-16, -15.4], [-13.4, -17], [-10.6, -17.6], [-7.6, -18.6], [-4.6, -20], [-1.8, -21], [1, -21.4], [-11.4, -14], [-3.4, -16.6]].map(function (p) { return B(p[0], p[1]); }));
     // rahang bawah dan lidah lebih dulu, lalu kepala
     var jaw = q.jaw || 0;
@@ -248,16 +258,17 @@
     // telinga, moncong, mulut
     var ea = (q.ear || 0) * Math.PI / 180, e0 = H(5.8, -18.5), ed = [-0.25 * Math.cos(ea) - Math.sin(ea), -Math.cos(ea) + 0.25 * Math.sin(ea)];
     cv.commit(cv.mask().poly([[e0[0] - 2 * k, e0[1] + 0.8], [e0[0] + 2.2 * k, e0[1] + 1], [e0[0] + ed[0] * 6 * k, e0[1] + ed[1] * 6 * k]]), 'body', { hi: 'tl', sh: 'r' });
+    if (D.S.old) { var bd0 = all(H, [[8.4, -7.4], [12.4, -5.6]]); cv.commit(ground(cv.mask().poly([[bd0[0][0], bd0[0][1]], [bd0[1][0], bd0[1][1]], [(bd0[0][0] + bd0[1][0]) / 2 - 0.6, bd0[1][1] + 4]])), 'mane', { hi: 'none', sh: 'br', cast: false }); }
     var s0 = H(17, -10), s1 = H(17, -6.4);
     cv.commit(ground(cv.mask().seg(s0[0], s0[1] + 0.8, s1[0], s1[1] - 0.6, 3 * k)), 'snout', { hi: 'tl', sh: 'br' });
     var ns = H(17.8, -8.6); cv.dot(ns[0], ns[1], 'snout', 1, true);
     for (var mx = 11; mx <= 15; mx++) { var mp = H(mx, -6); cv.dot(mp[0], mp[1], 'body', 1, true); }
     // taring lebih besar dari sprite lama supaya terbaca di 1x
-    if (king) cv.commit(ground(cv.mask().path(all(H, GREAT2), 1.5)), 'tusk', { lv: 2, cast: false });
-    cv.commit(ground(cv.mask().path(all(H, king ? GREAT : TUSK), king ? 2.3 : 1.5)), 'tusk', { hi: 'tl', sh: 'br', cast: false });
+    if (king || D.S.old) cv.commit(ground(cv.mask().path(all(H, king ? GREAT2 : SNAP), 1.5)), 'tusk', { lv: 2, cast: false });
+    cv.commit(ground(cv.mask().path(all(H, king ? GREAT : D.S.old ? LONG : TUSK), king ? 2.3 : D.S.old ? 1.9 : 1.5)), 'tusk', { hi: 'tl', sh: 'br', cast: false });
     // mata di bawah alis tebal
     eyeDots(D, H(9.4, -14.4), 1);
-    if (q.eye !== 'half' && q.eye !== 'ko') [8, 9, 10, 11, 11.8].forEach(function (x, j) { var p = H(x, -16.4 + j * 0.35); cv.dot(p[0], p[1], 'mane', 1, true); });
+    if (q.eye !== 'half' && q.eye !== 'ko') [8, 9, 10, 11, 11.8].forEach(function (x, j) { var p = H(x, -16.4 + j * 0.35); cv.dot(p[0], p[1], D.dark, 1, true); });
     if (king) crown(D, all(H, [[5.4, -18.6], [11, -17.4], [11.8, -20.8], [10.4, -19.8], [9.8, -23.4], [8.4, -20.4], [7, -24], [6.4, -20.8], [4.8, -22]]), H(8.4, -19.2));
     return s0;
   }
@@ -279,7 +290,7 @@
     var e1 = E(B(-10, -11)), e2 = E(B(-4, -9.6)), e3 = E(B(1, -13)), bl = (q.belly || 0) * k * 0.7;
     function hips() { form(cv, cv.commit(cv.mask().ell(e1[0], e1[1], 8.2 * k * fl, 6.9 * k).ell(e2[0], e2[1], 8.8 * k * fl + bl, 6 * k), 'body', { hi: 'top', sh: 'br', deep: true })); }
     function shoulders() { form(cv, cv.commit(cv.mask().ell(e3[0], e3[1], 9.4 * k * fl, 8.4 * k), 'body', { hi: 'top', sh: 'br', deep: true })); }
-    function mane(from, to) { for (var i = from; i !== to; i += from < to ? 1 : -1) { var o = E(B(5 - i * 2.2, ridge(i)), 0), hg = (i < 4 ? 3.4 : 2.8) * q.fur * (king ? 1.4 : 1); [-1, 1].forEach(function (d) { spike(D, [o[0] + d * (1 + i % 2) * k, o[1] + 1], hg * (i % 2 ? 0.8 : 1), -d * 1.2 * k); }); } }
+    function mane(from, to) { for (var i = from; i !== to; i += from < to ? 1 : -1) { var o = E(B(5 - i * 2.2, ridge(i)), 0), hg = (i < 4 ? 3.4 : 2.8) * q.fur * (king ? 1.4 : D.S.old ? 1.3 : 1); [-1, 1].forEach(function (d) { spike(D, [o[0] + d * (1 + i % 2) * k, o[1] + 1], hg * (i % 2 ? 0.8 : 1), -d * 1.2 * k); }); } }
     var mossy = [[-13, -16.4, -3], [-13.4, -16, 3.4], [-9.4, -17.6, 0], [-8, -17, -5.6], [-6.6, -18, 5.4], [-4, -20, -2.4], [-2, -20.4, 3], [0.6, -20.6, -5.4], [1.6, -20, 5.8]];
     if (s < 0) mossy.reverse();
     function moss() { lumps(D, mossy.map(function (p) { return E(B(p[0], p[1]), p[2] * (fl > 1 ? 1.45 : 1)); })); }
@@ -290,7 +301,9 @@
     }
     function tusks() {
       var list = king ? [[3.4, 0], [6.6, 1], [9.2, 2], [9.6, 3], [8.6, 4], [6.6, 5]] : [[3, 0], [5, 1], [6.4, 2], [6.2, 3]], src = king ? GREAT : TUSK;
-      [-1, 1].forEach(function (d) { cv.commit(cv.mask().path(list.map(function (l) { var p = src[l[1]]; return T(H(p[0], p[1]), d * l[0]); }), king ? 2.3 : 1.5), 'tusk', { hi: 'tl', sh: 'br', cast: false }); });
+      // satu sisi panjang, satu sisi patah; sisinya sama dengan tampak samping kanan
+      if (D.S.old) [[LONG, -s, [3, 5.4, 7.2, 7.8, 7]], [SNAP, s, [3, 5.2, 6.2]]].forEach(function (t) { cv.commit(cv.mask().path(t[0].map(function (p, i) { return T(H(p[0], p[1]), t[1] * t[2][i]); }), t[0] === LONG ? 1.9 : 1.5), 'tusk', { hi: 'tl', sh: 'br', cast: false }); });
+      else [-1, 1].forEach(function (d) { cv.commit(cv.mask().path(list.map(function (l) { var p = src[l[1]]; return T(H(p[0], p[1]), d * l[0]); }), king ? 2.3 : 1.5), 'tusk', { hi: 'tl', sh: 'br', cast: false }); });
     }
     function skull() {
       var a = T(H(6, -14.5)), m = T(H(14.6, -8.4)), mk = cv.mask().ell(a[0], a[1], 6.4 * k, 5.8 * k).ell(m[0], m[1], 4 * k, 3.4 * k).poly([[a[0] - 6 * k, a[1]], [a[0] + 6 * k, a[1]], [m[0] + 3.8 * k, m[1]], [m[0] - 3.8 * k, m[1]]]);
@@ -305,13 +318,13 @@
       cv.commit(cv.mask().rrect(sn[0] - w, sn[1] - 2.2 * k, 2 * w + 1, Math.round(4.4 * k), 2), 'snout', { hi: 'tl', sh: 'br' });
       [-1, 1].forEach(function (d) { cv.dot(sn[0] + d * 1.6 * k, sn[1], 'snout', 1, true); });
       tusks();
-      [-1, 1].forEach(function (d) { var e = T(H(10, -14), d * 3.8); eyeDots(D, e, -d); if (q.eye !== 'half' && q.eye !== 'ko') [-1.6, 0, 1.6].forEach(function (x) { cv.dot(e[0] + d * x, e[1] - 2 * k - x * 0.5, 'mane', 1, true); }); });
+      [-1, 1].forEach(function (d) { var e = T(H(10, -14), d * 3.8); eyeDots(D, e, -d); if (q.eye !== 'half' && q.eye !== 'ko') [-1.6, 0, 1.6].forEach(function (x) { cv.dot(e[0] + d * x, e[1] - 2 * k - x * 0.5, D.dark, 1, true); }); });
     }
-    if (s > 0) { var back = q.pitch < -20; if (back) moss(); legs(true); hips(); mane(8, 3); shoulders(); mane(3, -1); legs(false); if (back) lumps(D, [[-8.6, -3], [8.6, -3], [-8, -5.6], [8, -5.6]].map(function (p) { return [e3[0] + p[0] * k, e3[1] + p[1] * k]; })); else moss(); ears(); skull(); face(); goldTop(); }
+    if (s > 0) { var back = q.pitch < -20; if (back) moss(); legs(true); hips(); mane(8, 3); shoulders(); mane(3, -1); if (D.S.old) grey(D, [[-6.4, -17], [-3.8, -19.4], [0, -20], [3.8, -19.4], [6.4, -17]].map(function (p) { return E(B(1, p[1]), p[0]); }), 1.15); legs(false); if (back) lumps(D, [[-8.6, -3], [8.6, -3], [-8, -5.6], [8, -5.6]].map(function (p) { return [e3[0] + p[0] * k, e3[1] + p[1] * k]; })); else moss(); ears(); skull(); if (D.S.old) { grey(D, [T(H(7.4, -17.6), -1.6), T(H(7.4, -17.6), 1.6)], 0.9); var ch = T(H(12, -5)); cv.commit(cv.mask().poly([[ch[0] - 3, ch[1] - 1], [ch[0] + 3, ch[1] - 1], [ch[0], Math.min(Y + 2, ch[1] + 4.4)]]), 'mane', { hi: 'none', sh: 'br' }); } face(); goldTop(); }
     else {
       // dari belakang: kepala paling jauh, terlihat di atas bahu hanya saat terangkat
       var jaw = (q.jaw || 0) * k; if (jaw && q.nod < 0) cv.commit(cv.mask().ell(sn[0], sn[1], 3.4 * k, 3 * k), 'snout', { hi: 'tl', sh: 'br' });
-      tusks(); ears(); skull(); goldTop(); legs(false); shoulders(); mane(0, 4); hips(); mane(4, 9); moss(); legs(true);
+      tusks(); ears(); skull(); goldTop(); legs(false); shoulders(); mane(0, 4); hips(); mane(4, 9); if (D.S.old) { grey(D, [[2, -20, -3], [2, -20, 3], [-2, -19, 0], [-5, -17.6, -2], [-5, -17.6, 2], [-9, -16.4, 0], [-12.4, -15, 0]].map(function (p) { return E(B(p[0], p[1]), p[2]); }), 1.1); scar(D, [E(B(-8, -12), 4.4), E(B(-9, -7), 6)], [E(B(-9, -10.5), 2.4), E(B(-10, -7), 3.2)]); } moss(); legs(true);
       var t0 = E(B(-17.5, -14)), ta = q.tail * Math.PI / 180, t1 = [t0[0] + 1.6 * k, t0[1] + 2.4 * k * Math.cos(ta)], t2 = [t0[0] + 2.4 * k * Math.sin(ta + 0.5), t0[1] + 5 * k * Math.cos(ta)];
       cv.commit(cv.mask().path([t0, t1, t2], 1.4 * k), 'mane', { lv: 2 });
     }
@@ -321,6 +334,28 @@
     var a = pig(RAJA, KING, pose, dir, f), b = pig(RAJA, KING, pose, dir, f, true), d = new Uint8ClampedArray(b.data.length);
     for (var i = 0; i < d.length; i += 4) if (b.data[i + 3] === 255 && (a.data[i + 3] !== 255 || a.data[i] !== b.data[i] || a.data[i + 1] !== b.data[i + 1] || a.data[i + 2] !== b.data[i + 2])) for (var e = 0; e < 4; e++) d[i + e] = b.data[i + e];
     return { w: b.w, h: b.h, data: d, anchor: b.anchor };
+  }
+
+  /* serpihan lumut Raja: rontok dari punggung sekali saat menabrak, 0,4 detik. Bingkai dan jangkarnya sama dengan Raja, jadi digambar di titik Raja, di atasnya.
+     Tiap serpih [x, y, sisi] dalam rancangan punggung: terlontar sedikit, jatuh, rebah di lantai, lalu habis. */
+  var FLAKES = { w: 128, h: 104, x: 64, y: 84, ms: [50, 60, 60, 70, 80, 80] };
+  function flakes(dir, f) {
+    if (!(Number.isInteger(f) && f >= 0 && f < FLAKES.ms.length)) throw new Error('no moss flake frame: ' + f);
+    var cv = new SE.Canvas(FLAKES.w, FLAKES.h), k = RAJA.k, end = dir === 'down' ? 1 : dir === 'up' ? -1 : 0, t = 0.02, i;
+    for (i = 0; i < f; i++) t += FLAKES.ms[i] / 1000;
+    cv.def('moss', '#4f8a3a').def('mossGlow', '#8ff0cc'); cv.flip = dir === 'left';
+    [[-16, -16, -4], [-12.6, -17.6, 5], [-9.6, -18, -1.5], [-7, -19.4, 6.4], [-4, -20.6, -6.4], [-1.4, -21.4, 2.4], [1.6, -21.6, -4.4], [-11, -14.4, -7.4], [-2.4, -17.4, 8]].forEach(function (p, j) {
+      var w = (end ? p[2] : p[0] + 6) * k, x = FLAKES.x + w + w * (end ? 3.4 : 2) * t + (j % 2 ? 26 : -26) * t, late = j % 3 * 0.018, u = Math.max(0, t - late);
+      var top = FLAKES.y + p[1] * k + end * DEPTH * p[0] * k, floor = FLAKES.y + (end ? end * DEPTH * p[0] * k + 2 : j % 3 * 2 - 1), y = top - 60 * u + 560 * u * u, down = y >= floor;
+      if (!end) x -= 6 * k;
+      if (down && f === 5 && j % 2) return;
+      var big = (j % 3 ? 2 : 2.7) * (f === 5 ? 0.7 : 1), flat = down ? 0.5 : (j + f) % 2 ? 0.7 : 1.1; y = Math.min(y, floor);
+      cv.commit(cv.mask().ell(x, y, big * (down ? 1.2 : 1.5 - flat * 0.4), Math.max(1, big * flat)), j % 3 === 1 ? 'mossGlow' : 'moss', { hi: 'tl', sh: 'br', line: !down });
+      if (f < 5) { cv.dot(x, y - 0.4, 'mossGlow', f < 3 ? 4 : 3, true); if (f < 3 || j % 2) cv.dot(x - 1, y - 0.4, 'mossGlow', f < 3 ? 4 : 2, true); }
+      // percik cahaya yang tertinggal di punggung
+      if (f < 3 && j % 2 === 0) cv.dot(x + (j % 4 - 1) * 3, y - 5 - f * 3, 'mossGlow', 4 - f, true);
+    });
+    return { w: FLAKES.w, h: FLAKES.h, data: cv.render(), anchor: { x: FLAKES.x, y: FLAKES.y }, oob: cv.oob, edge: !!cv.edgeTouch };
   }
 
   /* ---------- Lendir Lumut: badan lunak dari satu garis luar ----------
@@ -545,5 +580,5 @@
     });
     return { w: POOL.w, h: POOL.h, data: data, anchor: { x: POOL.x, y: POOL.y } };
   }
-  Object.assign(RT, { FUNGUS: FUNGUS, fungus: fungus, SPORE: SPORE, spore: spore, POOL: POOL, pool: pool, BOAR: BOAR, KING: KING, SLIME: SLIME, boar: function (pose, dir, f) { return pig(BABI, BOAR, pose, dir, f); }, king: function (pose, dir, f, moss) { return pig(RAJA, KING, pose, dir, f, moss); }, kingMoss: kingMoss, PUFF: PUFF, puffDist: puffDist, slime: slime });
+  Object.assign(RT, { FUNGUS: FUNGUS, fungus: fungus, SPORE: SPORE, spore: spore, POOL: POOL, pool: pool, BOAR: BOAR, KING: KING, SLIME: SLIME, boar: function (pose, dir, f) { return pig(BABI, BOAR, pose, dir, f); }, elder: function (pose, dir, f) { return pig(TUA, BOAR, pose, dir, f); }, king: function (pose, dir, f, moss) { return pig(RAJA, KING, pose, dir, f, moss); }, kingMoss: kingMoss, PUFF: PUFF, puffDist: puffDist, FLAKES: FLAKES, flakes: flakes, slime: slime });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -117,7 +117,7 @@ for (const [SET, pose, want] of [[RT.BOAR, 'gore', [600, 300]], [RT.KING, 'stomp
 }
 // jalan: tapak mundur sejauh badan maju (60 dan 55 px/detik)
 for (const [SET, k, speed] of [[RT.BOAR, 1, 60], [RT.KING, 1.34, 55]]) { const { ms, rigs } = SET.walk, d = (rigs[0].feet[0] - rigs[1].feet[0]) * k; assert(Math.abs(d / ms[0] * 1000 - speed) < 1, `jalan ${speed}: ${d}`); }
-for (const [who, SET] of [['boar', RT.BOAR], ['king', RT.KING], ['slime', RT.SLIME], ['fungus', RT.FUNGUS]]) for (const [pose, Q] of Object.entries(SET)) for (const dir of ['left', 'right', 'down', 'up']) {
+for (const [who, SET] of [['boar', RT.BOAR], ['elder', RT.BOAR], ['king', RT.KING], ['slime', RT.SLIME], ['fungus', RT.FUNGUS]]) for (const [pose, Q] of Object.entries(SET)) for (const dir of ['left', 'right', 'down', 'up']) {
   let prev = ''; assert.equal(Q.ms.length, Q.rigs.length, `${who} ${pose}`);
   // mati: tergeletak sebelum game memudarkannya (0,3-0,8 detik)
   if (pose === 'die') assert(sum(Q.ms.slice(0, 4)) <= 400);
@@ -129,7 +129,7 @@ for (const [who, SET] of [['boar', RT.BOAR], ['king', RT.KING], ['slime', RT.SLI
 // jangkar = titik kaki, sama di tiap frame; saat diam, piksel terbawah ada di situ (hadap bawah/atas: kaki depan sampai 4 px lebih rendah).
 // Arah: hadap kanan, tanda muka (mata, pipi, atau moncong) ada di kanan jangkar, kiri sebaliknya, bawah terlihat, atas tidak
 for (const [who, SET, draw, foot, mark] of [['warrior', RT.WARRIOR.side, (pose, dir, frame) => SE.renderCharacter(P, { rt: true, pose, dir, frame }), [48, 70], '#272233'],
-  ['slime', RT.SLIME, RT.slime, [40, 50], '#cfaebe'], ['fungus', RT.FUNGUS, RT.fungus, [48, 58], '#e8a8a8'], ['boar', RT.BOAR, RT.boar, [44, 54], '#c08a78'], ['king', RT.KING, RT.king, [64, 84], '#a07070']]) for (const dir of ['right', 'left', 'down', 'up']) {
+  ['slime', RT.SLIME, RT.slime, [40, 50], '#cfaebe'], ['fungus', RT.FUNGUS, RT.fungus, [48, 58], '#e8a8a8'], ['boar', RT.BOAR, RT.boar, [44, 54], '#c08a78'], ['elder', RT.BOAR, RT.elder, [44, 54], '#b08a86'], ['king', RT.KING, RT.king, [64, 84], '#a07070']]) for (const dir of ['right', 'left', 'down', 'up']) {
   for (const [pose, Q] of Object.entries(SET)) Q.ms.forEach((_, f) => { const { x, y } = draw(pose, dir, f).anchor; assert.deepEqual([x, y], foot, `${who} ${pose} ${dir} ${f}: jangkar`); });
   const r = draw('idle', dir, 0), rgb = parseInt(mark.slice(1), 16); let low = 0, n = 0, sum = 0;
   for (let i = 0; i < r.w * r.h; i++) if (r.data[i * 4 + 3] === 255) { low = Math.floor(i / r.w); if ((r.data[i * 4] << 16 | r.data[i * 4 + 1] << 8 | r.data[i * 4 + 2]) === rgb) { n++; sum += i % r.w - foot[0]; } }
@@ -155,12 +155,23 @@ for (const [who, SET, draw, foot, mark] of [['warrior', RT.WARRIOR.side, (pose, 
     if (f >= 3 && f < 12) assert.equal(n, full.length, `genangan ${f}: bolong`); assert.equal(n === 0, f === 15, `genangan ${f}`); });
   const rim = full.filter((i) => Math.hypot(i % 48 - 23.5, Math.floor(i / 48) - 23.5) > 22.5), a = get(4).data; for (let f = 5; f < 12; f++) { const b = get(f).data; assert(rim.every((i) => a[i * 4] === b[i * 4]), `genangan ${f}: tepi bergerak`); assert.notDeepEqual(a, b); }
   const s = RT.SPORE.ms.map((_, f) => Buffer.from(RT.spore(f).data).toString('hex')); assert.equal(new Set(s).size, 4, 'spora: empat frame berbeda'); }
-// gambar Jamur, spora, dan genangan terkunci (disetujui 24 Des 2026), piksel penuh saja: tanpa bayangan, seperti lembar game. Sengaja diubah: ambil sidik baru dengan --sidik
-{ const FINAL = { idle: 'd2658181d8', walk: 'aabc1d6b44', puff: '50c756de3f', toss: '860b1b593f', tired: 'bbcdcd2a62', hurt: 'b2eeb5151a', die: '7eb18547e2', spora: '3772251ced', genangan: '02bad932a0' };
+// gambar Jamur, spora, genangan, Babi Taring Tua, dan serpihan lumut Raja terkunci (disetujui 24 Des 2026), piksel penuh saja: tanpa bayangan, seperti lembar game. Sengaja diubah: ambil sidik baru dengan --sidik
+{ const FINAL = { idle: 'd2658181d8', walk: 'aabc1d6b44', puff: '50c756de3f', toss: '860b1b593f', tired: 'bbcdcd2a62', hurt: 'b2eeb5151a', die: '7eb18547e2', spora: '3772251ced', genangan: '02bad932a0',
+    tua_windup: '174bbd19d6', tua_dash: 'b47a647fc3', tua_tired: '47e140b885', tua_idle: '0216516dd1', tua_walk: 'fc2103598e', tua_gore: 'a9e4b0aaa7', tua_hurt: 'cc9bb3723f', tua_die: '1874867fbd', serpihan: 'c0de241ca4' };
   const sha = (list) => { const h = createHash('sha1'); for (const { data } of list) h.update(data.map((v, i) => data[i | 3] === 255 ? v : 0)); return h.digest('hex').slice(0, 10); };
-  const got = { ...Object.fromEntries(Object.entries(RT.FUNGUS).map(([pose, Q]) => [pose, sha(['right', 'down', 'up'].flatMap((dir) => Q.ms.map((_, f) => RT.fungus(pose, dir, f))))])), spora: sha(RT.SPORE.ms.map((_, f) => RT.spore(f))), genangan: sha(RT.POOL.ms.map((_, f) => RT.pool(f))) };
+  const each = (ms, draw) => sha(['right', 'down', 'up'].flatMap((dir) => ms.map((_, f) => draw(dir, f)))), poses = (SET, draw, tag) => Object.fromEntries(Object.entries(SET).map(([pose, Q]) => [tag + pose, each(Q.ms, (dir, f) => draw(pose, dir, f))]));
+  const got = { ...poses(RT.FUNGUS, RT.fungus, ''), ...poses(RT.BOAR, RT.elder, 'tua_'), serpihan: each(RT.FLAKES.ms, RT.flakes), spora: sha(RT.SPORE.ms.map((_, f) => RT.spore(f))), genangan: sha(RT.POOL.ms.map((_, f) => RT.pool(f))) };
   if (process.argv.includes('--sidik')) console.log(JSON.stringify(got));
-  assert.deepEqual(got, FINAL, 'Jamur: gambar final berubah'); }
+  assert.deepEqual(got, FINAL, 'musuh: gambar final berubah'); }
+// Babi Taring Tua: gerakan dan badan Babi Hutan, tetapi ubannya terlihat di tiap frame dan warnanya tidak ada di Babi Hutan
+for (const [pose, Q] of Object.entries(RT.BOAR)) for (const dir of ['right', 'left', 'down', 'up']) Q.ms.forEach((_, f) => {
+  const pale = (r) => { let n = 0; for (let i = 0; i < r.data.length; i += 4) if (r.data[i + 3] === 255 && Math.min(r.data[i], r.data[i + 1], r.data[i + 2]) > 185) n++; return n; }, a = pale(RT.elder(pose, dir, f)), b = pale(RT.boar(pose, dir, f));
+  assert(a >= 18 && a > b * 2, `taring tua ${pose} ${dir} ${f}: ${a} piksel uban, Babi Hutan ${b}`);
+});
+// serpihan lumut Raja: 0,4 detik, di bingkai dan jangkar Raja, hijau semua, jatuh dari punggung sampai lantai
+{ const D = RT.FLAKES; assert.deepEqual([sum(D.ms), D.w, D.h, D.x, D.y], [400, 128, 104, 64, 84]); for (const f of [-1, 6, 0.5]) assert.throws(() => RT.flakes('right', f), /no moss flake/);
+  for (const dir of ['right', 'left', 'down', 'up']) { const mid = D.ms.map((_, f) => { const r = RT.flakes(dir, f); let n = 0, y = 0; assert(!r.oob && !r.edge, `serpihan ${dir} ${f}`); for (let i = 0; i < r.data.length; i += 4) if (r.data[i + 3]) { n++; y += Math.floor(i / 4 / D.w); } assert(n >= 25, `serpihan ${dir} ${f}: ${n}`); return y / n; });
+    assert(mid[5] - mid[0] > 20 && [2, 3, 4, 5].every((f) => mid[f] > mid[f - 1]), `serpihan ${dir}: ${mid}`); } }
 // lumut Raja: Raja + lapisan lumut = Raja berlumut, dan lembar Raja sendiri tanpa warna lumut
 for (const [pose, Q] of Object.entries(RT.KING)) for (const dir of ['right', 'left', 'down', 'up']) Q.ms.forEach((_, f) => {
   const a = RT.king(pose, dir, f), m = RT.kingMoss(pose, dir, f), all = RT.king(pose, dir, f, true), at = `raja ${pose} ${dir} ${f}`; let green = 0;
@@ -248,10 +259,10 @@ else {
     assert.equal(all.code, 0, all.err); assert.equal(whole.code, 0, whole.err);
     // pasang tanpa nama lembar: manifes basi diganti seluruhnya, dan tiap PNG disebut manifes, tidak kurang dan tidak lebih
     { const got = json('penuh'), text = JSON.stringify(got), base = path.join(dir('penuh'), 'assets/realtime'), files = fs.readdirSync(base, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => f.endsWith('.png')).sort();
-      assert.deepEqual(Object.keys(got).sort(), ['babi-hutan', 'babi-hutan-raja', 'farhan-archer', U, 'jamur-racun', 'lendir-lumut'], 'pasang: unit'); assert(!text.includes('"lama"'), 'pasang: entri basi tertinggal');
+      assert.deepEqual(Object.keys(got).sort(), ['babi-hutan', 'babi-hutan-raja', 'babi-taring-tua', 'farhan-archer', U, 'jamur-racun', 'lendir-lumut'], 'pasang: unit'); assert(!text.includes('"lama"'), 'pasang: entri basi tertinggal');
       assert.deepEqual([...new Set(text.match(/[\w/-]+\.png/g))].sort(), files, 'pasang: berkas dan manifes');
       // entri ditulis tangan, dan sidik piksel tiap PNG sesudah dibaca lagi (ukuran + RGBA; --sidik mencetak yang baru). at = mulai tiap frame, 0..1 dari lama fasenya
-      const n = (a, b) => Array.from({ length: b - a }, (_, i) => a + i), foe = (id, size, anchor) => (name, phases) => [name, { new: { sheet: `${id}/${name}.png`, size, anchor, rows: ['right', 'down', 'up'], phases } }], jamur = foe('jamur-racun', [96, 96], [48, 58]);
+      const n = (a, b) => Array.from({ length: b - a }, (_, i) => a + i), foe = (id, size, anchor) => (name, phases) => [name, { new: { sheet: `${id}/${name}.png`, size, anchor, rows: ['right', 'down', 'up'], phases } }], jamur = foe('jamur-racun', [96, 96], [48, 58]), tua = foe('babi-taring-tua', [88, 68], [44, 54]);
       const WANT = { 'jamur-racun': {
         actions: Object.fromEntries([
           jamur('diam', { loop: { frames: n(0, 6), ms: [200, 180, 200, 200, 180, 200] } }), jamur('jalan', { loop: { frames: n(0, 6), ms: [110, 110, 120, 120, 110, 130] } }),
@@ -261,9 +272,18 @@ else {
           jamur('kena', { play: { frames: n(0, 4), ms: [50, 50, 50, 50], loop: false } }), jamur('mati', { play: { frames: n(0, 7), ms: [60, 80, 80, 90, 100, 110, 130], loop: false } })]),
         spora: { sheet: 'jamur-racun/spora.png', size: [16, 16], anchor: [8, 8], lepas: { at: 0.5, right: [7, -24], down: [0, -21], up: [0, -27] }, phases: { loop: { frames: n(0, 4), ms: [90, 90, 90, 90] } } },
         genangan: { sheet: 'jamur-racun/genangan.png', size: [48, 48], anchor: [24, 24], radius: 24, phases: { muncul: { frames: n(0, 4), ms: [60, 60, 70, 80], loop: false }, loop: { frames: n(4, 12), ms: Array(8).fill(130) }, hilang: { frames: n(12, 16), ms: [80, 80, 90, 100], loop: false } } }
+      }, 'babi-taring-tua': {
+        actions: Object.fromEntries([
+          tua('diam', { loop: { frames: n(0, 6), ms: [220, 180, 220, 220, 180, 220] } }), tua('jalan', { loop: { frames: n(0, 8), ms: Array(8).fill(67) } }),
+          tua('sabet', { windup: { frames: n(0, 6), at: [0, 0.133, 0.283, 0.433, 0.6, 0.8] }, recover: { frames: n(6, 10), at: [0, 0.233, 0.433, 0.7] } }),
+          tua('seruduk', { windup: { frames: n(0, 10), at: [0, 0.114, 0.257, 0.371, 0.486, 0.6, 0.714, 0.771, 0.843, 0.929] }, active: { frames: [10, 11, 12], at: [0, 0.333, 0.667] }, recover: { frames: [12, 13, 14, 15], at: [0, 0.133, 0.4, 0.667] } }),
+          tua('istirahat', { loop: { frames: n(0, 8), ms: [140, 110, 140, 110, 140, 110, 140, 110] }, bangkit: { frames: [8, 9], at: [0, 0.5] } }),
+          tua('kena', { play: { frames: n(0, 4), ms: [50, 50, 50, 50], loop: false } }), tua('mati', { play: { frames: n(0, 7), ms: [60, 70, 80, 80, 90, 100, 120], loop: false } })])
       } };
+      assert.deepEqual(got['babi-hutan-raja'].serpihan, { sheet: 'babi-hutan-raja/serpihan.png', size: [128, 104], anchor: [64, 84], rows: ['right', 'down', 'up'], phases: { play: { frames: n(0, 6), ms: [50, 60, 60, 70, 80, 80], loop: false } } }, 'pasang: entri serpihan');
       for (const [id, want] of Object.entries(WANT)) assert.deepEqual(got[id], want, `pasang: entri ${id}`);
-      const PNG = { 'jamur-racun/diam.png': 'af92e59988', 'jamur-racun/genangan.png': 'cf7b30b8e3', 'jamur-racun/istirahat.png': 'ba069984f8', 'jamur-racun/jalan.png': 'b052d7f4ac', 'jamur-racun/kena.png': 'afcf9d6292', 'jamur-racun/kepul.png': '2b44e52ed1', 'jamur-racun/lempar.png': 'f60bb9d724', 'jamur-racun/mati.png': '01b0fe0d50', 'jamur-racun/spora.png': '250b92ef66' }, look = Object.fromEntries(files.filter((f) => f.startsWith('jamur-racun/')).map((f) => { const p = path.join(base, f), b = fs.readFileSync(p); return [f, createHash('sha1').update(`${b.readUInt32BE(16)}x${b.readUInt32BE(20)}`).update(spawnSync('ffmpeg', ['-v', 'error', '-i', p, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { maxBuffer: 1e8 }).stdout).digest('hex').slice(0, 10)]; }));
+      const PNG = { 'jamur-racun/diam.png': 'af92e59988', 'jamur-racun/genangan.png': 'cf7b30b8e3', 'jamur-racun/istirahat.png': 'ba069984f8', 'jamur-racun/jalan.png': 'b052d7f4ac', 'jamur-racun/kena.png': 'afcf9d6292', 'jamur-racun/kepul.png': '2b44e52ed1', 'jamur-racun/lempar.png': 'f60bb9d724', 'jamur-racun/mati.png': '01b0fe0d50', 'jamur-racun/spora.png': '250b92ef66',
+        'babi-taring-tua/diam.png': '30f349b7ea', 'babi-taring-tua/istirahat.png': '6653d2e2dd', 'babi-taring-tua/jalan.png': 'eb901ed4ad', 'babi-taring-tua/kena.png': 'c10fd0515a', 'babi-taring-tua/mati.png': '24857a54a8', 'babi-taring-tua/sabet.png': '28c5ddb17d', 'babi-taring-tua/seruduk.png': 'c23b1006e5', 'babi-hutan-raja/serpihan.png': '01129ab1c8' }, look = Object.fromEntries(files.filter((f) => /^(jamur-racun|babi-taring-tua)\/|\/serpihan\.png$/.test(f)).map((f) => { const p = path.join(base, f), b = fs.readFileSync(p); return [f, createHash('sha1').update(`${b.readUInt32BE(16)}x${b.readUInt32BE(20)}`).update(spawnSync('ffmpeg', ['-v', 'error', '-i', p, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { maxBuffer: 1e8 }).stdout).digest('hex').slice(0, 10)]; }));
       if (process.argv.includes('--sidik')) console.log(JSON.stringify(look));
       assert.deepEqual(look, PNG, 'pasang: piksel lembar berubah'); } assert.equal(one.code, 0, one.err);
     assert(typo.code !== 0 && /no mode pasnag/.test(typo.err) && !fs.existsSync(dir('salah')), 'mode salah ketik ditolak sebelum menulis');
