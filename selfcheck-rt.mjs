@@ -6,7 +6,7 @@ const rq = createRequire(import.meta.url), SE = rq('./skills/pixel-sprite-lab/en
 rq('./skills/pixel-sprite-lab/engine/rt.js'); rq('./skills/pixel-sprite-lab/engine/rt-foes.js');
 const RT = SE.RT, sum = (a) => a.reduce((s, x) => s + x, 0), P = JSON.parse(fs.readFileSync(new URL('./skills/pixel-sprite-lab/examples/rpg.json', import.meta.url), 'utf8')).find((c) => c.id === 'farhan-warrior');
 const ACTIVE = 2;  // jumlah frame fase kena
-const LIGHT = { light1: [80, 80, 160], light2: [80, 80, 160], light3: [120, 100, 280], heavy: [350, 100, 350], spin: [150, 100, 300], thrust: [100, 100, 250] };  // ancang-ancang, kena, pulih (ms)
+const LIGHT = { light1: [80, 80, 160], light2: [80, 80, 160], light3: [120, 100, 280], heavy: [350, 100, 350], spin: [150, 100, 300], thrust: [100, 100, 250], riposte: [50, 120, 200] };  // ancang-ancang, kena, pulih (ms)
 for (const [view, T] of Object.entries(RT.WARRIOR)) {
   for (const [pose, want] of Object.entries(LIGHT)) { const { ms, hit } = T[pose]; assert.deepEqual([sum(ms.slice(0, hit)), sum(ms.slice(hit, hit + ACTIVE)), sum(ms.slice(hit + ACTIVE))], want, `${view} ${pose}`); }
   assert.deepEqual([sum(T.dodge.ms.slice(0, T.dodge.move)), sum(T.dodge.ms.slice(T.dodge.move))], [220, 100], `${view} hindar`);
@@ -58,7 +58,7 @@ for (const view of ['down', 'up']) {
   assert.deepEqual(steps, [6, 6], `${view}: frame menapak tiap kaki`);
 }
 // sapuan: tepi luar di jangkauan (1 px), tidak pernah lewat, ujungnya di batas busur saat kena, frame terakhir kosong
-const RD = { light1: [37, 110], light2: [37, 110], light3: [41, 130], heavy: [45, 140], spin: [36, 360] };  // reach + 7 (spin: radius) dan arc dari data/realtime.json elyvane
+const RD = { light1: [37, 110], light2: [37, 110], light3: [41, 130], heavy: [45, 140], spin: [36, 360], riposte: [23, 120] };  // reach + 7 (spin: radius) dan arc dari data/realtime.json elyvane
 for (const [pose, [reach, arc]] of Object.entries(RD)) for (let f = 0; f < RT.FX[pose].frames; f++) {
   const r = RT.slash(pose, f); let far = 0, lo = 0, hi = 0, n = 0;
   for (let i = 0; i < r.w * r.h; i++) { const a = r.data[i * 4 + 3]; assert(a === 0 || a === 255); if (!a) continue; n++; const x = i % r.w - r.anchor.x, y = Math.floor(i / r.w) - r.anchor.y, d = Math.atan2(y, x) * 180 / Math.PI; far = Math.max(far, Math.hypot(x, y)); if (Math.hypot(x, y) > reach - 3) { lo = Math.min(lo, d); hi = Math.max(hi, d); } }
@@ -72,10 +72,16 @@ for (let f = 0; f < RT.FX.thrust.frames; f++) {
   for (let i = 0; i < r.w * r.h; i++) if (r.data[i * 4 + 3]) { n++; far = Math.max(far, i % r.w - r.anchor.x); wide = Math.max(wide, Math.abs(Math.floor(i / r.w) - r.anchor.y)); }
   assert(!n || far <= 21 && wide <= 9, `tusukan ${f}: ${far} ${wide}`); if (f < 2) assert(far >= 20 && wide >= 8); assert.equal(n === 0, f === 4);
 }
-for (const dir of ['right', 'left', 'down']) for (const frame of [2, 3]) {
-  const r = SE.renderCharacter(P, { rt: true, pose: 'thrust', dir, frame }), [ax, ay] = { right: [1, 0], left: [-1, 0], down: [0, 1] }[dir]; let far = 0;  // hadap atas: pedang terangkat di samping kepala, jadi tidak diukur
+for (const dir of ['right', 'left', 'down', 'up']) for (const frame of [2, 3]) {
+  const r = SE.renderCharacter(P, { rt: true, pose: 'thrust', dir, frame }), [ax, ay] = { right: [1, 0], left: [-1, 0], down: [0, 1], up: [0, -1] }[dir]; let far = 0;
   for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) if (r.data[(y * r.w + x) * 4 + 3] === 255) far = Math.max(far, (x - 48) * ax + (y - 59) * ay);
   assert(Math.abs(far - 21) <= 2, `tusukan ${dir} ${frame}: ujung pedang ${far}`);
+}
+// kepala utuh: hadap bawah, sapuan tusukan kosong di tempat kepala (3-26 px di belakang poros); hadap atas, sapuan di balik hero dan ujungnya tetap terlihat di samping atau di atas rambut
+for (const pose of ['thrust', 'riposte']) for (const f of [0, 1]) {
+  const s = RT.slash(pose, f), r = SE.renderCharacter(P, { rt: true, pose, dir: 'up', frame: RT.WARRIOR.up[pose].hit + f }); let tip = 0;
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (s.data[(y * s.w + x) * 4 + 3]) { const u = x - s.anchor.x, v = y - s.anchor.y; if (pose === 'thrust') assert(u > 2 || u < -26, `tusukan ${f}: kepala tertutup`); if (u > 9 && r.data[((59 - u) * r.w + 48 + v) * 4 + 3] < 255) tip++; }
+  if (process.argv.includes('--sapuan')) console.log(pose, f, tip); assert(tip >= 40, `${pose} atas ${f}: ujung sapuan terlihat ${tip} piksel`);
 }
 // hindar hadap bawah/atas: lengan rapat di semua frame (terbuka hanya saat memukul)
 for (const view of ['down', 'up']) assert(RT.WARRIOR[view].dodge.rigs.every((q) => q.tuck), `${view}: hindar`);

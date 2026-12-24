@@ -543,7 +543,7 @@ How they are made (`npm run fx-sheets -- --pixelfx <clone>`, `scripts/render-fx-
 
 Frames for ELYVANE's real-time prototype, drawn for its phases (wind-up, blow, recovery) instead of the turn-based poses. They are **not** in the exporter, the pages or `manifest.json`: load `engine/rt.js` and then `engine/rt-foes.js` after `engine/node-load.cjs`.
 
-- Hero: `SE.renderCharacter(ch, { rt: true, pose, dir, frame })`, class `warrior` only. Poses `idle`, `run`, `light1` to `light3`, `heavy`, `spin`, `thrust`, `dodge`, `parry`, `cast`, `hurt`, `die` (`SE.RT.WARRIOR.side`, `.down`, `.up`). `SE.RT.slash(pose, f)` draws the sweep of a blow and `SE.RT.dust(dir, f)` the dust of a step, each a sheet of its own.
+- Hero: `SE.renderCharacter(ch, { rt: true, pose, dir, frame })`, class `warrior` only. Poses `idle`, `run`, `light1` to `light3`, `heavy`, `spin`, `thrust`, `riposte` (the counter after a perfect dodge), `dodge`, `parry`, `cast`, `hurt`, `die` (`SE.RT.WARRIOR.side`, `.down`, `.up`). `SE.RT.slash(pose, f)` draws the sweep of a blow and `SE.RT.dust(dir, f)` the dust of a step, each a sheet of its own.
 - Foes: `SE.RT.slime`, `SE.RT.boar` and `SE.RT.king` `(pose, dir, frame)`, with their poses and times in `SE.RT.SLIME`, `.BOAR` and `.KING`. The Raja is drawn without his moss; `SE.RT.kingMoss(pose, dir, frame)` is the moss as a layer of the same size.
 - `ms` holds the time of every frame, `parts` how many frames each phase has. The times come from the game's design, and `selfcheck-rt.mjs` compares them.
 

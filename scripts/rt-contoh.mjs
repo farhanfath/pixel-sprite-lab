@@ -163,7 +163,7 @@ async function sheet(name, rows, cw, ch, foot, z) {
   }));
   await ff([...raw(w, h), '-vf', [`scale=iw*${z}:-1:flags=neighbor`, ...text].join(','), '-frames:v', '1', path.join(OUT, name)], [Buffer.from(buf)]);
 }
-const heroRows = (dir) => Object.entries(RT.WARRIOR[dir === 'right' ? 'side' : dir]).map(([pose, P]) => ({ name: { idle: 'diam', run: 'lari', light1: 'ringan 1', light2: 'ringan 2', light3: 'ringan 3', heavy: 'berat', spin: 'tebas putar', thrust: 'tusukan', dodge: 'hindar', parry: 'tangkis', cast: 'api', hurt: 'kena', die: 'mati' }[pose], cells: P.ms.map((ms, f) => ({ ms, mark: f === P.hit ? 'KENA' : pose === 'cast' && f === P.parts.windup ? 'API' : pose === 'parry' && f < P.parts.window ? 'JAGA' : '', imgs: dir === 'up' ? [slash(pose, dir, f), heroImg(pose, dir, f)] : [heroImg(pose, dir, f), slash(pose, dir, f)] })) }));
+const heroRows = (dir) => Object.entries(RT.WARRIOR[dir === 'right' ? 'side' : dir]).map(([pose, P]) => ({ name: { idle: 'diam', run: 'lari', light1: 'ringan 1', light2: 'ringan 2', light3: 'ringan 3', heavy: 'berat', spin: 'tebas putar', thrust: 'tusukan', riposte: 'balas kilat', dodge: 'hindar', parry: 'tangkis', cast: 'api', hurt: 'kena', die: 'mati' }[pose], cells: P.ms.map((ms, f) => ({ ms, mark: f === P.hit ? 'KENA' : pose === 'cast' && f === P.parts.windup ? 'API' : pose === 'parry' && f < P.parts.window ? 'JAGA' : '', imgs: dir === 'up' ? [slash(pose, dir, f), heroImg(pose, dir, f)] : [heroImg(pose, dir, f), slash(pose, dir, f)] })) }));
 await sheet('pose-warrior-samping.png', heroRows('right'), 104, 112, 66, 2);
 await sheet('pose-warrior-bawah.png', heroRows('down'), 104, 112, 60, 2);
 await sheet('pose-warrior-atas.png', heroRows('up'), 104, 112, 72, 2);
@@ -192,7 +192,7 @@ if (!ONLY || ['pasang', 'warrior', 'jalan', 'musuh'].includes(ONLY)) {
     if (group === 'actions') u.actions[action] = { new: { ...entry, rows: rows.map((r) => r.dir), phases } };
     else (u.sapuan ??= {})[action.replace('sapuan_', '')] = { ...entry, reach: group.r, ...(group.width ? { width: group.width } : { arc: group.arc }), phases };
   }
-  for (const [pose, name] of [['idle', 'diam'], ['run', 'jalan'], ['light1', 'ringan_1'], ['light2', 'ringan_2'], ['light3', 'ringan_3'], ['heavy', 'berat'], ['spin', 'tebas_putar'], ['thrust', 'tusukan'], ['dodge', 'hindar'], ['parry', 'tangkis'], ['cast', 'api'], ['hurt', 'kena'], ['die', 'mati']]) {
+  for (const [pose, name] of [['idle', 'diam'], ['run', 'jalan'], ['light1', 'ringan_1'], ['light2', 'ringan_2'], ['light3', 'ringan_3'], ['heavy', 'berat'], ['spin', 'tebas_putar'], ['thrust', 'tusukan'], ['riposte', 'balas_kilat'], ['dodge', 'hindar'], ['parry', 'tangkis'], ['cast', 'api'], ['hurt', 'kena'], ['die', 'mati']]) {
     if (ONLY === 'musuh' || ONLY === 'jalan' && pose !== 'run' || PICK && !PICK.includes(name)) continue;
     const { ms, hit, move, parts, hold } = heroSet(pose, 'right'), F = RT.FX[pose], rows = ['right', 'down', 'up'].map((dir) => ({ dir, imgs: ms.map((_, f) => heroImg(pose, dir, f)) }));
     let from = 0; const split = parts && Object.fromEntries(Object.entries(parts).map(([k, n]) => [k, hold ? { frames: ms.map((_, i) => i), ms, loop: false } : phase(ms, from, from += n)]));
