@@ -1,5 +1,5 @@
 /* Sprite Lab — rt-foes.js
- * Musuh chapter 1 untuk mode real-time ELYVANE: Lendir Lumut, Babi Hutan, Babi Hutan Raja. Tiap gerakan punya tampak samping (right; left = cermin),
+ * Musuh chapter 1 untuk mode real-time ELYVANE: Lendir Lumut, Jamur Racun, Babi Hutan, Babi Hutan Raja. Tiap gerakan punya tampak samping (right; left = cermin),
  * depan (down), dan belakang (up). Dimuat sesudah rt.js; hanya scripts/rt-contoh.mjs dan selfcheck-rt.mjs yang memakainya.
  *
  * Babi: satu kerangka samping untuk semua tampak. Badan bisa miring (pitch, + = depan turun) dan memanjang (len), kepala menunduk sendiri (nod),
@@ -400,5 +400,130 @@
     var data = cv.render();
     return { w: LW, h: LH, data: data, anchor: { x: LX, y: LY + 1 }, oob: cv.oob, edge: !!cv.edgeTouch };
   }
-  Object.assign(RT, { BOAR: BOAR, KING: KING, SLIME: SLIME, boar: function (pose, dir, f) { return pig(BABI, BOAR, pose, dir, f); }, king: function (pose, dir, f, moss) { return pig(RAJA, KING, pose, dir, f, moss); }, kingMoss: kingMoss, slime: slime });
+  /* Jamur Racun: bentuk dan warna jamur battle (foes.js, mushroom), digambar ulang di rangka yang bisa condong. Tidak berkaki: alasnya selalu menempel di lantai.
+   * h tinggi tangkai, s setengah lebar tangkai, foot lebar alas, c setengah lebar tudung, k tinggi tudung, lean tudung ke arah hadap (px), tip pucuk tudung,
+   * wob goyang ke samping, eyes = open|blink|shut|half|ko|wide|none, mouth, puff = awan Kepul tahap 1-4, pop = letupan kecil di pucuk, sweat. */
+  var FUNGUS = {
+    idle: { ms: [200, 180, 200, 200, 180, 200], loop: true, rigs: [
+      { h: 11, c: 14, k: 12 }, { h: 10.4, c: 14.4, k: 11.6, tip: -0.6 }, { h: 9.6, c: 15, k: 11, tip: -1 }, { h: 10.4, c: 14.6, k: 11.6, tip: 0 }, { h: 11.6, c: 13.8, k: 12.4, tip: 1, eyes: 'blink' }, { h: 11.8, c: 13.6, k: 12.6, tip: 0.6 }] },
+    // merayap: alas melebar ke depan, badan menyusul; tudung tertinggal lalu mengayun
+    walk: { ms: [110, 110, 120, 120, 110, 130], loop: true, rigs: [
+      { h: 10, c: 14.6, k: 11.4, lean: -1.4, tip: -1, wob: 1 }, { h: 11, c: 14, k: 12, lean: 0.4, tip: -2, foot: 1.3 }, { h: 12, c: 13.6, k: 12.4, lean: 2.4, tip: -1, wob: -1 }, { h: 11, c: 14, k: 12, lean: 3, tip: 1.6, wob: -1, foot: 1.2 }, { h: 9.6, c: 15, k: 11, lean: 1.6, tip: 2.4, foot: 1.5 }, { h: 9.4, c: 15, k: 11, lean: -0.4, tip: 1, wob: 1, foot: 1.5 }] },
+    // kepul: menunduk, lalu tudung mengembung dan bergetar sampai penuh; frame ke-8 = tudung menghentak, awan spora melingkar
+    puff: { ms: [90, 100, 100, 100, 110, 100, 100, 100, 60, 70, 80, 90], parts: { windup: 8, recover: 4 }, rigs: [
+      { h: 9.4, c: 14, k: 11, brow: 1 }, { h: 7.4, c: 14.6, k: 9.4, brow: 1 }, { h: 7.4, c: 15, k: 10.6, eyes: 'shut' }, { h: 8, c: 15.8, k: 12.4, eyes: 'shut', wob: 0.8 }, { h: 8, c: 16.6, k: 14, eyes: 'shut', wob: -0.8 }, { h: 8.4, c: 17.4, k: 15.4, eyes: 'shut', wob: 1 }, { h: 8.4, c: 18.2, k: 16.6, eyes: 'shut', wob: -1 }, { h: 9, c: 19, k: 17.8, eyes: 'shut', wob: 1.2 },
+      { h: 5.4, c: 18, k: 7.4, eyes: 'wide', puff: 1 }, { h: 6.4, c: 17, k: 8, eyes: 'wide', puff: 2 }, { h: 11.6, c: 13.4, k: 11, tip: 0.6, eyes: 'half', puff: 3 }, { h: 9.6, c: 14.4, k: 10.4, eyes: 'half', puff: 4 }] },
+    // lempar: condong ke belakang membidik, tudung melecut ke depan; frame ke-5 (setengah tanda) = spora lepas, lalu ditatap sampai mendarat
+    toss: { ms: [100, 120, 120, 110, 60, 100, 140, 150, 90, 100, 110], off: 4, parts: { windup: 8, recover: 3 }, rigs: [
+      { h: 10, c: 14.4, k: 11.4, lean: -1.4, tip: -1, brow: 1 }, { h: 8.8, c: 14.6, k: 11, lean: -3, tip: -3, brow: 1 }, { h: 8, c: 15, k: 11.6, lean: -4, tip: -4.4, brow: 1, wob: 0.6 }, { h: 7.6, c: 15.4, k: 12, lean: -4.4, tip: -5, eyes: 'shut', wob: -0.6 },
+      { h: 12.4, c: 13, k: 13, lean: 3, tip: 4.4, eyes: 'wide', mouth: 'O', pop: 1 }, { h: 10.4, c: 14.2, k: 10.6, lean: 4, tip: 4, eyes: 'wide', mouth: 'O', pop: 2 }, { h: 10.4, c: 14.4, k: 11.4, lean: 2, tip: 1.4 }, { h: 11, c: 14, k: 12, lean: 1, tip: 0.6 },
+      { h: 10, c: 14.6, k: 11.2, lean: 0.4, eyes: 'blink' }, { h: 9.4, c: 15, k: 10.6, eyes: 'half' }, { h: 8.8, c: 15.2, k: 10, eyes: 'half' }] },
+    // lelah: tudung layu menutupi dahi, terengah; dua frame terakhir bangkit
+    tired: { ms: [170, 150, 170, 150, 170, 150, 90, 110], rigs: [
+      { h: 8, c: 15.4, k: 9.2, sag: 2, eyes: 'half', mouth: 'O', sweat: 1 }, { h: 7, c: 16, k: 8.4, sag: 2.6, eyes: 'half', mouth: 'o', sweat: 2 }, { h: 8, c: 15.4, k: 9.2, sag: 2, eyes: 'blink', mouth: 'O', wob: 0.6 }, { h: 7, c: 16, k: 8.4, sag: 2.6, eyes: 'blink', mouth: 'o', sweat: 1 }, { h: 8, c: 15.4, k: 9.2, sag: 2, eyes: 'half', mouth: 'O', wob: -0.6, sweat: 2 }, { h: 7, c: 16, k: 8.4, sag: 2.6, eyes: 'half', mouth: 'o' },
+      { h: 8.6, c: 14.8, k: 10.4, sag: 0.6 }, { h: 12, c: 13.4, k: 12.8, tip: 0.6 }] },
+    hurt: { ms: [50, 50, 50, 50], parts: { play: 4 }, rigs: [
+      { h: 9.4, c: 14.6, k: 10.4, lean: -5, tip: -4, eyes: 'shut', mouth: 'O' }, { h: 8.4, c: 15, k: 10, lean: -3.4, tip: -1, eyes: 'shut', mouth: 'O', pop: 2 }, { h: 11.4, c: 13.6, k: 12, lean: 1.4, tip: 2, eyes: 'shut' }, { h: 10.6, c: 14.2, k: 11.6, tip: 0.6 }] },
+    // mati: terhuyung, layu, lalu ambruk jadi tudung pipih di lantai
+    die: { ms: [60, 80, 80, 90, 100, 110, 130], parts: { play: 7 }, hold: true, rigs: [
+      { h: 9.4, c: 14.6, k: 10.4, lean: -5, tip: -4, eyes: 'shut', mouth: 'O' }, { h: 10, c: 14.2, k: 11, lean: -2, tip: 2, eyes: 'ko', mouth: 'O', pop: 2 }, { h: 7.4, c: 15.4, k: 9.4, lean: 1, tip: 3, sag: 1.6, eyes: 'ko', mouth: 'O' }, { h: 5.4, c: 16.4, k: 7.6, sag: 2, eyes: 'ko', wob: 1 },
+      { h: 2.4, c: 17.4, k: 6, sag: 1.4, eyes: 'none' }, { h: 1, c: 18, k: 4.8, sag: 1, eyes: 'none' }, { h: 1, c: 18.2, k: 4.2, sag: 1, eyes: 'none' }] }
+  };
+  // tempat spora lepas = pucuk tudung di frame toss.off; `spore` = lembar spora terbang, `pool` = genangan
+  var JW = 96, JH = 96, JX = 48, JY = 57, FUN = { body: '#9a4fb8', belly: '#efe0c4', accent: '#d8f07a', eye: '#2a2234' };
+  function fungus(pose, dir, f) {
+    var P = FUNGUS[pose]; if (!P) throw new Error('no real-time frames: fungus ' + pose);
+    var q = P.rigs[f % P.ms.length], cv = new SE.Canvas(JW, JH), side = dir === 'right' ? 1 : dir === 'left' ? -1 : 0, back = dir === 'up', depth = side ? 0 : back ? -0.45 : 0.45;
+    cv.def('body', FUN.body, { tint: '#3b2448' }).def('belly', FUN.belly).def('accent', FUN.accent).def('eye', FUN.eye).def('shine', '#fbf7ee').def('mouth', '#523040').def('cheek', '#e8a8a8').def('gill', '#bba999').def('spore', '#c9d874').def('sweat', '#a8dcec');
+    var s = 5.6, lean = (q.lean || 0) * side, tip = (q.tip || 0) * side + (q.wob || 0), cx = JX + lean + (q.wob || 0) * 0.6, rim = JY + 1 - q.h + (q.lean || 0) * depth, k = Math.max(3, q.k + (side ? 0 : (q.tip || 0) * -depth * 0.8)), sag = q.sag || 0, i, x, y;
+    cv.groundShadow(JX, JY + 1.3, q.c * 0.75, 1.7, 84);
+    cloud(false);
+    // tangkai: alas melebar, menempel di lantai
+    var w = s * Math.min(1.25, Math.sqrt(11 / Math.max(5, q.h))), ft = w * (q.foot || 1.15), dx = (ft - w * 1.15) * 0.6 * side;
+    var st = cv.mask().poly([[cx - w, rim - 2], [cx + w, rim - 2], [JX + w * 1.02 + dx, JY - 1.5], [JX + ft + dx, JY + 0.2], [JX + ft + dx - 1, JY + 1], [JX - ft + dx + 1, JY + 1], [JX - ft + dx, JY + 0.2], [JX - w * 1.02 + dx, JY - 1.5]]);
+    form(cv, cv.commit(st, 'belly', { hi: 'tl', sh: 'br' }));
+    // insang lalu tudung; pucuk condong (tip), bibir layu di kedua ujung (sag)
+    cv.commit(cv.mask().ell(cx, rim, q.c * 0.78, 2), 'gill', { lv: 2 });
+    var pts = [], n = 28;
+    for (i = 0; i <= n; i++) { var a = Math.PI * i / n, u = Math.cos(a), v = Math.pow(Math.sin(a), 0.86); pts.push([cx - u * q.c + tip * v, rim + 1.4 - v * k + sag * Math.pow(Math.abs(u), 4)]); }
+    for (i = 6; i >= -6; i--) pts.push([cx + i / 6 * q.c * 0.96, rim + 1.6 + sag * Math.pow(i / 6, 4) + (1 - Math.pow(i / 6, 2)) * (back ? 1.6 : 0.8)]);
+    var cap = cv.mask().poly(pts); cap.cut().rect(0, JY + 1, JW, JH); cap.add();
+    var cp = cv.commit(cap, 'body', { hi: 'top', sh: 'br', deep: true }); form(cv, cp);
+    each(cv, cp, function (x, y, i) { if (Math.pow((x + 0.5 - cx + q.c * 0.42 - tip * 0.6) / (q.c * 0.2), 2) + Math.pow((y + 0.5 - rim + k * 0.68) / Math.max(1, k * 0.13), 2) < 1) cv.l[i] = 4; });
+    // bintik tetap di tudung: letaknya bergeser menurut arah hadap
+    (back ? [[-0.56, 0.4, 1.8], [0.02, 0.62, 2], [0.56, 0.5, 1.6], [0.3, 0.2, 1.3], [-0.2, 0.16, 1.2]] : side ? [[-0.5 * side, 0.52, 1.8], [0.14 * side, 0.76, 1.7], [0.6 * side, 0.4, 1.6], [-0.1 * side, 0.26, 1.2], [-0.84 * side, 0.14, 1.1]] : [[-0.5, 0.55, 1.9], [0.12, 0.76, 1.7], [0.58, 0.45, 1.6], [-0.08, 0.28, 1.2], [0.84, 0.14, 1.1]]).forEach(function (S) {
+      cv.commit(cv.mask().ell(cx + S[0] * q.c + tip * S[1], rim + 1 - S[1] * k + sag * Math.pow(Math.abs(S[0]), 4), S[2] * q.c / 14, Math.max(0.7, S[2] * 0.85 * k / 12)), 'accent', { hi: 'tl', sh: 'none', over: true, cast: false });
+    });
+    if (!back && q.eyes !== 'none') {
+      var ey = Math.round(rim + 3), tall = JY - ey >= 5 ? 3 : 2, e = q.eyes || 'open', fx = Math.round(cx * 0.7 + JX * 0.3) + side, my = Math.min(JY - 1, ey + tall);
+      if (ey > JY - 2) ey = JY - 2;
+      [fx - 4, fx + 2].forEach(function (x, j) {
+        if (e === 'open' || e === 'wide') { for (y = 0; y < tall; y++) { cv.dot(x, ey + y, 'eye', 1); cv.dot(x + 1, ey + y, 'eye', y === tall - 1 ? 2 : 1); } cv.dot(x, ey, 'shine', 4); if (e === 'wide') cv.dot(x + 1, ey + 1, 'shine', 4); }
+        else if (e === 'half' || e === 'blink') { cv.hdots(x, x + 1, ey + tall - 1, 'eye', 1); if (e === 'half') cv.dot(x + (j ? 0 : 1), ey + tall - 2, 'eye', 1); }
+        else if (e === 'shut') { cv.dot(x + (j ? 1 : 0), ey, 'eye', 1); cv.dot(x + (j ? 0 : 1), ey + 1, 'eye', 1); if (tall > 2) cv.dot(x + (j ? 1 : 0), ey + 2, 'eye', 1); }
+        else { cv.dot(x - (j ? 0 : 1), ey, 'eye', 1); cv.dot(x + (j ? 2 : 1), ey, 'eye', 1); cv.dot(x + (j ? 1 : 0), ey + 1, 'eye', 1); if (tall > 2) { cv.dot(x - (j ? 0 : 1), ey + 2, 'eye', 1); cv.dot(x + (j ? 2 : 1), ey + 2, 'eye', 1); } }
+        if (q.brow) cv.dot(x + (j ? 0 : 1), ey - 1, 'eye', 1);
+        if (e !== 'ko' && tall > 2) cv.dot(j ? x + 2 : x - 1, my, 'cheek', 3, true);
+      });
+      if (q.mouth) { cv.hdots(fx - 1, fx, my, 'mouth', 1); if (q.mouth === 'O' && my < JY) cv.hdots(fx - 1, fx, my + 1, 'mouth', 2); }
+      else if (e !== 'ko') cv.hdots(fx - 1, fx, my, 'mouth', 1);
+    }
+    if (q.sweat && !back) { x = Math.round(cx + (side || 1) * (q.c - 2)); y = Math.round(rim + 3 + q.sweat * 2); cv.dot(x, y, 'sweat', 4); cv.dot(x, y + 1, 'sweat', 3); }
+    if (q.pop) [[-3, -2], [1, -4], [4, -1], [-5, -5], [6, -5]].slice(0, q.pop === 1 ? 3 : 5).forEach(function (d, j) { cv.commit(cv.mask().ell(cx + tip + d[0] * q.pop * 0.8, rim - k + d[1] * q.pop * 0.7, 1, 1), 'spore', { lv: j % 2 ? 3 : 4, line: false }); });
+    cloud(true);
+    // awan Kepul: gumpalan melingkar yang berhenti di radius 36 (tanda Kepul); separuh belakang di balik jamur
+    function cloud(front) {
+      if (!q.puff) return;
+      // tiap tahap: jarak, jari-jari gumpal, jumlah
+      var T = [[23, 7.6, 20], [27, 7.4, 22], [31, 4.4, 20], [33, 2, 16]][q.puff - 1];
+      for (var j = 0; j < T[2]; j++) {
+        var v = (j * 7 % 5) / 4, b = (j + v * 0.6) / T[2] * Math.PI * 2, r = T[1] * (0.62 + 0.38 * v), d = Math.min(36 - r, T[0] * (j % 2 ? 1 : 0.84)), px = JX + Math.cos(b) * d, py = JY + 1 + Math.sin(b) * d;
+        if (Math.sin(b) > 0 !== front) continue;
+        var id = cv.commit(cv.mask().ell(px, py, r, r), q.puff > 2 && j % 5 === 2 ? 'body' : 'spore', { lv: 3, cast: false, line: false });
+        each(cv, id, function (x, y, i) { var u = (x + 0.5 - px) / r, w = (y + 0.5 - py) / r; cv.l[i] = Math.hypot(u + 0.25, w + 0.4) < 0.45 ? 4 : w + u * 0.35 > 0.6 ? 2 : 3; });
+      }
+    }
+    return { w: JW, h: JH, data: cv.render(), anchor: { x: JX, y: JY + 1 }, crown: [Math.round(cx + tip), Math.round(rim + 1.4 - k)], oob: cv.oob, edge: !!cv.edgeTouch };
+  }
+
+  // spora terbang: bola berduri kecil yang berputar pelan, titik tengah = jangkar
+  var SPORE = { w: 16, h: 16, x: 8, y: 8, ms: [90, 90, 90, 90] };
+  function spore(f) {
+    var cv = new SE.Canvas(SPORE.w, SPORE.h), i, a, t = (f % 4) / 4 * Math.PI / 3;
+    cv.def('body', FUN.body, { tint: '#3b2448' }).def('accent', FUN.accent);
+    var mk = cv.mask().ell(8, 8, 3.6, 3.6); for (i = 0; i < 6; i++) { a = i * Math.PI / 3 + t; mk.seg(8, 8, 8 + Math.cos(a) * 4.5, 8 + Math.sin(a) * 4.5, 2); }
+    cv.commit(mk, 'body', { hi: 'tl', sh: 'br' });
+    [[0.4, 1.8, 1], [2.6, 1.9, 0.8], [4.6, 1.7, 0.8]].forEach(function (d) { cv.commit(cv.mask().ell(8 + Math.cos(d[0] + t * 2) * d[1], 8 + Math.sin(d[0] + t * 2) * d[1], d[2], d[2]), 'accent', { hi: 'tl', sh: 'none', over: true, cast: false }); });
+    return { w: SPORE.w, h: SPORE.h, data: cv.render(), anchor: { x: SPORE.x, y: SPORE.y } };
+  }
+
+  /* genangan racun: lingkaran penuh radius 24, satu lembar untuk Jamur dan Hujan Lumut. Hijau tua supaya tidak tertukar dengan tanda merah;
+   * tepinya putus-putus dan diam, hanya gelembung yang bergerak. Tiap gelembung: tumbuh, pecah jadi cincin, hilang; satu putaran = 8 frame. */
+  var POOL = { r: 24, w: 48, h: 48, x: 24, y: 24, ms: [60, 60, 70, 80, 130, 130, 130, 130, 130, 130, 130, 130, 80, 80, 90, 100], parts: { muncul: 4, loop: 8, hilang: 4 } };
+  function pool(f) {
+    if (!(Number.isInteger(f) && f >= 0 && f < POOL.ms.length)) throw new Error('no pool frame: ' + f + ' (0 to ' + (POOL.ms.length - 1) + ')');
+    var col = ['#12301f', '#1d4a2b', '#2a6334', '#4f9440', '#a6d65a', '#86bd4c'].map(SE.color.hex2rgb), data = new Uint8ClampedArray(POOL.w * POOL.h * 4), t = f - 4, x, y, b;
+    var size = f < 4 ? [0.35, 0.7, 0.94, 1][f] : 1, thin = f >= 12 ? [0.25, 0.5, 0.78, 1][f - 12] : 0;
+    function noise(x, y) { var v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); }
+    function put(x, y, lv) { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= POOL.w || y >= POOL.h) return; var i = (y * POOL.w + x) * 4; if (!data[i + 3]) return; data.set(col[lv], i); }
+    for (y = 0; y < POOL.h; y++) for (x = 0; x < POOL.w; x++) {
+      var u = x + 0.5 - POOL.x, v = y + 0.5 - POOL.y, d = Math.hypot(u, v), a = (Math.atan2(v, u) + Math.PI) / (Math.PI * 2), R = POOL.r * size;
+      if (d > R) continue;
+      // hilang: mengering per petak 3x3, dari tepi ke tengah
+      if (thin && noise(Math.floor(x / 3), Math.floor(y / 3)) * 0.6 + (1 - d / POOL.r) * 0.45 < thin * 1.06) continue;
+      var lv = 1 + (Math.sin(u * 0.32 + v * 0.12) + Math.sin(v * 0.41 - u * 0.1) > 0.7 ? 1 : 0);
+      if (d > R - 2.2) lv = Math.floor(a * 28) % 2 ? 0 : 5;  // tepi: 14 garis putus
+      else if (d > R - 3.4) lv = 0;
+      data.set(col[lv], (y * POOL.w + x) * 4); data[(y * POOL.w + x) * 4 + 3] = 255;
+    }
+    // gelembung: [x, y, jari-jari, mulai]
+    if (f >= 2 && f < 14) [[-11, -7, 3, 0], [6, -12, 2.6, 3], [12, 3, 3, 5], [-3, 3, 2.6, 6], [-13, 8, 2.6, 2], [3, 13, 3, 1], [1, -4, 2, 4]].forEach(function (B) {
+      var s = (((t + 8 + B[3]) % 8) + 8) % 8, r = B[2] * [0.4, 0.6, 0.8, 1, 1, 1.35, 1.6, 0][s], cx = POOL.x + B[0], cy = POOL.y + B[1] - (s < 5 ? s * 0.4 : 2);
+      if (!r) return;
+      for (b = 0; b < 40; b++) { var g = b / 40 * Math.PI * 2; if (s < 5 || s === 5 || b % 10 < 4) put(cx + Math.cos(g) * r - 0.5, cy + Math.sin(g) * r - 0.5, s < 5 ? 3 : s === 5 ? 4 : 3); }
+      if (s < 5 && r > 1) { for (y = -2; y <= 2; y++) for (x = -2; x <= 2; x++) if (Math.hypot(x, y) < r - 0.8) put(cx + x - 0.5, cy + y - 0.5, 2); put(cx - r * 0.5 - 0.5, cy - r * 0.5 - 0.5, 4); }
+    });
+    return { w: POOL.w, h: POOL.h, data: data, anchor: { x: POOL.x, y: POOL.y } };
+  }
+  Object.assign(RT, { FUNGUS: FUNGUS, fungus: fungus, SPORE: SPORE, spore: spore, POOL: POOL, pool: pool, BOAR: BOAR, KING: KING, SLIME: SLIME, boar: function (pose, dir, f) { return pig(BABI, BOAR, pose, dir, f); }, king: function (pose, dir, f, moss) { return pig(RAJA, KING, pose, dir, f, moss); }, kingMoss: kingMoss, slime: slime });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -172,8 +172,8 @@ await sheet('pose-warrior-atas.png', heroRows('up'), 104, 112, 72, 2);
 const strideRows = ['right', 'down', 'up'].flatMap((dir) => [0, 6].map((from) => ({ name: { right: 'samping', down: 'bawah', up: 'atas' }[dir], cells: heroSet('run', dir).ms.slice(from, from + 6).map((ms, i) => ({ ms, mark: i ? '' : 'MENAPAK', imgs: [heroImg('run', dir, from + i)] })) })));
 await sheet('semua-frame-jalan.png', strideRows, 64, 60, 54, 4);
 // musuh: satu baris per gerakan (paling banyak 10 frame), KENA = damage jatuh, KUNCI = arah seruduk terkunci
-const FOES = [['lendir-lumut', RT.SLIME, RT.slime, 64, 48, 40], ['babi-hutan', RT.BOAR, RT.boar, 72, 60, 52], ['babi-hutan-raja', RT.KING, (p, d, f) => RT.king(p, d, f, true), 92, 92, 82]];
-const FOE_NAME = { idle: 'diam', walk: 'jalan', windup: 'seruduk siap', dash: 'seruduk', gore: 'sabet', stomp: 'hentak', ring: 'cincin', rain: 'hujan', roar: 'raungan', leap: 'lompat', splash: 'cipratan', tired: 'istirahat', hurt: 'kena', die: 'mati' };
+const FOES = [['lendir-lumut', RT.SLIME, RT.slime, 64, 48, 40], ['jamur-racun', RT.FUNGUS, RT.fungus, 80, 86, 46], ['babi-hutan', RT.BOAR, RT.boar, 72, 60, 52], ['babi-hutan-raja', RT.KING, (p, d, f) => RT.king(p, d, f, true), 92, 92, 82]];
+const FOE_NAME = { idle: 'diam', walk: 'jalan', windup: 'seruduk siap', dash: 'seruduk', gore: 'sabet', stomp: 'hentak', ring: 'cincin', rain: 'hujan', roar: 'raungan', leap: 'lompat', splash: 'cipratan', puff: 'kepul', toss: 'lempar', tired: 'istirahat', hurt: 'kena', die: 'mati' };
 for (const [id, SET, draw, cw, ch, foot] of FOES) for (const [dir, way] of [['right', 'samping'], ['down', 'bawah'], ['up', 'atas']]) {
   const rows = Object.entries(SET).flatMap(([pose, P]) => { const hit = P.parts?.recover ? P.ms.length - P.parts.recover : -1, c = P.ms.map((ms, f) => ({ ms, mark: f === P.lock ? 'KUNCI' : f === hit ? 'KENA' : '', imgs: [draw(pose, dir, f)] })), out = []; for (let i = 0; i < c.length; i += 10) out.push({ name: FOE_NAME[pose], cells: c.slice(i, i + 10) }); return out; });
   await sheet(`pose-musuh-${id}-${way}.png`, rows, cw, ch, foot, 2);
@@ -214,7 +214,7 @@ if (!ONLY || ['pasang', 'warrior', 'jalan', 'musuh', 'lapisan'].includes(ONLY)) 
   { const u = units['farhan-warrior'], { phases, ...e } = u.actions.debu_jalan.new; delete u.actions.debu_jalan; u.debu = { ...e, steps: D.steps, phases }; }
   }
   if (!['warrior', 'jalan', 'lapisan'].includes(ONLY)) for (const [id, SET] of FOES) {
-    const king = SET === RT.KING, draw = { 'lendir-lumut': RT.slime, 'babi-hutan': RT.boar, 'babi-hutan-raja': RT.king }[id], every = (ms, from = 0) => ({ frames: ms.map((_, i) => from + i), ms });
+    const king = SET === RT.KING, draw = { 'lendir-lumut': RT.slime, 'jamur-racun': RT.fungus, 'babi-hutan': RT.boar, 'babi-hutan-raja': RT.king }[id], every = (ms, from = 0) => ({ frames: ms.map((_, i) => from + i), ms });
     // cells: [gerakan, frame]; lumut Raja jadi lembar kedua ("glow") dengan susunan yang sama
     const add = async (name, cells, phases) => {
       if (PICK && !PICK.includes(name)) return;
@@ -225,7 +225,7 @@ if (!ONLY || ['pasang', 'warrior', 'jalan', 'musuh', 'lapisan'].includes(ONLY)) 
     };
     const cells = (pose, a = 0, b) => SET[pose].ms.slice(a, b).map((_, i) => [pose, a + i]);
     for (const [pose, name] of [['idle', 'diam'], ['walk', 'jalan'], ['roar', 'raungan']]) if (SET[pose]) await add(name, cells(pose), { loop: every(SET[pose].ms) });
-    for (const [pose, name] of [['gore', 'sabet'], ['stomp', 'hentak'], ['ring', 'cincin'], ['rain', 'hujan'], ['leap', 'lompat'], ['splash', 'cipratan']]) if (SET[pose]) {
+    for (const [pose, name] of [['gore', 'sabet'], ['stomp', 'hentak'], ['ring', 'cincin'], ['rain', 'hujan'], ['leap', 'lompat'], ['splash', 'cipratan'], ['puff', 'kepul'], ['toss', 'lempar']]) if (SET[pose]) {
       const { ms, parts } = SET[pose]; let from = 0; const phases = Object.fromEntries(Object.entries(parts).map(([k, n]) => [k, phase(ms, from, from += n)]));
       if (pose === 'rain') phases.windup = every(ms.slice(0, parts.windup));  // berulang selama lumut turun
       await add(name, cells(pose), phases);
@@ -236,6 +236,15 @@ if (!ONLY || ['pasang', 'warrior', 'jalan', 'musuh', 'lapisan'].includes(ONLY)) 
     const T = SET.tired.ms, a = SET.dash ? 3 : 0, breath = T.slice(a, -2);
     await add('istirahat', cells('tired', a), { loop: every(breath), bangkit: { frames: [breath.length, breath.length + 1], at: share(T.slice(-2)) } });
     for (const [pose, name] of [['hurt', 'kena'], ['die', 'mati']]) await add(name, cells(pose), { play: { ...every(SET[pose].ms), loop: false } });
+  }
+  // efek Jamur, satu baris, tidak diputar: spora terbang (jangkar = tengahnya) dan genangan di lantai (jangkar = pusat). Entrinya sejajar dengan `actions`, seperti debu dan lantai
+  if (!['warrior', 'jalan', 'lapisan'].includes(ONLY)) for (const [name, D, draw] of [['spora', RT.SPORE, RT.spore], ['genangan', RT.POOL, RT.pool]]) {
+    if (PICK && !PICK.includes(name)) continue;
+    let from = 0; const T = RT.FUNGUS.toss, phases = Object.fromEntries(Object.entries(D.parts || { loop: D.ms.length }).map(([k, n]) => [k, { frames: D.ms.slice(from, from + n).map((_, i) => from + i), ms: D.ms.slice(from, from += n), ...(k !== 'loop' && { loop: false }) }]));
+    await put('jamur-racun', name, [{ dir: 'right', imgs: D.ms.map((_, f) => draw(f)) }], D, phases);
+    const u = units['jamur-racun'], { rows, phases: ph, ...e } = u.actions[name].new; delete u.actions[name];
+    // lepas: bagian windup `lempar` saat spora lepas, dan letak pucuk tudung saat itu
+    u[name] = { ...e, ...(name === 'genangan' ? { radius: D.r } : { lepas: { at: share(T.ms.slice(0, T.parts.windup))[T.off], ...Object.fromEntries(['right', 'down', 'up'].map((dir) => { const r = RT.fungus('toss', dir, T.off); return [dir, [r.crown[0] - r.anchor.x, r.crown[1] - r.anchor.y]]; })) } }), phases: ph };
   }
   // lapisan: satu PNG abu-abu 8 bit per pilihan, berisi semua gerakan RT.WARRIOR bersusun ke bawah (tiap gerakan tiga baris, kolom = frame)
   if (FULL || ONLY === 'lapisan') {

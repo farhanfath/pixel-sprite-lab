@@ -112,12 +112,12 @@ const { windup, dash, tired } = RT.BOAR;
 assert.deepEqual([sum(windup.ms) + sum(dash.ms), sum(dash.ms), sum(windup.ms.slice(windup.lock)) + sum(dash.ms), sum(tired.ms)], [850, 150, 350, 1500], 'babi: tanda, melesat, terkunci, istirahat');
 // musuh: lama fase dari prototipe-realtime-angka.md bagian 3
 { const K = RT.KING; assert.deepEqual([sum(K.windup.ms), sum(K.dash.ms), sum(K.windup.ms.slice(K.windup.lock)) + sum(K.dash.ms)], [650, 150, 300], 'raja: seruduk'); }
-for (const [SET, pose, want] of [[RT.BOAR, 'gore', [600, 300]], [RT.KING, 'stomp', [900, 300]], [RT.KING, 'ring', [700, 300]], [RT.KING, 'rain', [600, 150, 300]], [RT.SLIME, 'leap', [340, 410, 300]], [RT.SLIME, 'splash', [720, 180, 300]], ...[RT.BOAR, RT.KING, RT.SLIME].map((S) => [S, 'hurt', [200]])]) {
+for (const [SET, pose, want] of [[RT.BOAR, 'gore', [600, 300]], [RT.KING, 'stomp', [900, 300]], [RT.KING, 'ring', [700, 300]], [RT.KING, 'rain', [600, 150, 300]], [RT.SLIME, 'leap', [340, 410, 300]], [RT.SLIME, 'splash', [720, 180, 300]], [RT.FUNGUS, 'puff', [800, 300]], [RT.FUNGUS, 'toss', [900, 300]], ...[RT.BOAR, RT.KING, RT.SLIME, RT.FUNGUS].map((S) => [S, 'hurt', [200]])]) {
   let i = 0; const { ms, parts } = SET[pose]; assert.deepEqual(Object.values(parts).map((n) => sum(ms.slice(i, i += n))), want, pose); assert.equal(i, ms.length, pose);
 }
 // jalan: tapak mundur sejauh badan maju (60 dan 55 px/detik)
 for (const [SET, k, speed] of [[RT.BOAR, 1, 60], [RT.KING, 1.34, 55]]) { const { ms, rigs } = SET.walk, d = (rigs[0].feet[0] - rigs[1].feet[0]) * k; assert(Math.abs(d / ms[0] * 1000 - speed) < 1, `jalan ${speed}: ${d}`); }
-for (const [who, SET] of [['boar', RT.BOAR], ['king', RT.KING], ['slime', RT.SLIME]]) for (const [pose, Q] of Object.entries(SET)) for (const dir of ['left', 'right', 'down', 'up']) {
+for (const [who, SET] of [['boar', RT.BOAR], ['king', RT.KING], ['slime', RT.SLIME], ['fungus', RT.FUNGUS]]) for (const [pose, Q] of Object.entries(SET)) for (const dir of ['left', 'right', 'down', 'up']) {
   let prev = ''; assert.equal(Q.ms.length, Q.rigs.length, `${who} ${pose}`);
   // mati: tergeletak sebelum game memudarkannya (0,3-0,8 detik)
   if (pose === 'die') assert(sum(Q.ms.slice(0, 4)) <= 400);
@@ -129,7 +129,7 @@ for (const [who, SET] of [['boar', RT.BOAR], ['king', RT.KING], ['slime', RT.SLI
 // jangkar = titik kaki, sama di tiap frame; saat diam, piksel terbawah ada di situ (hadap bawah/atas: kaki depan sampai 4 px lebih rendah).
 // Arah: hadap kanan, tanda muka (mata, pipi, atau moncong) ada di kanan jangkar, kiri sebaliknya, bawah terlihat, atas tidak
 for (const [who, SET, draw, foot, mark] of [['warrior', RT.WARRIOR.side, (pose, dir, frame) => SE.renderCharacter(P, { rt: true, pose, dir, frame }), [48, 70], '#272233'],
-  ['slime', RT.SLIME, RT.slime, [40, 50], '#cfaebe'], ['boar', RT.BOAR, RT.boar, [44, 54], '#c08a78'], ['king', RT.KING, RT.king, [64, 84], '#a07070']]) for (const dir of ['right', 'left', 'down', 'up']) {
+  ['slime', RT.SLIME, RT.slime, [40, 50], '#cfaebe'], ['fungus', RT.FUNGUS, RT.fungus, [48, 58], '#e8a8a8'], ['boar', RT.BOAR, RT.boar, [44, 54], '#c08a78'], ['king', RT.KING, RT.king, [64, 84], '#a07070']]) for (const dir of ['right', 'left', 'down', 'up']) {
   for (const [pose, Q] of Object.entries(SET)) Q.ms.forEach((_, f) => { const { x, y } = draw(pose, dir, f).anchor; assert.deepEqual([x, y], foot, `${who} ${pose} ${dir} ${f}: jangkar`); });
   const r = draw('idle', dir, 0), rgb = parseInt(mark.slice(1), 16); let low = 0, n = 0, sum = 0;
   for (let i = 0; i < r.w * r.h; i++) if (r.data[i * 4 + 3] === 255) { low = Math.floor(i / r.w); if ((r.data[i * 4] << 16 | r.data[i * 4 + 1] << 8 | r.data[i * 4 + 2]) === rgb) { n++; sum += i % r.w - foot[0]; } }
@@ -137,6 +137,23 @@ for (const [who, SET, draw, foot, mark] of [['warrior', RT.WARRIOR.side, (pose, 
   if (process.argv.includes('--arah')) console.log(who, dir, low, n, sum / n);
   assert(dir === 'up' ? n === 0 : n > 0 && (dir === 'down' || (dir === 'right' ? sum > 0 : sum < 0)), `${who} ${dir}: tanda muka ${n} piksel, ${sum / n} px dari jangkar`);
 }
+// Jamur: alasnya di lantai di tiap frame (tidak melompat), warnanya jamur battle, awan Kepul berhenti di radius 36 dan mencapai tandanya, spora lepas di tengah tanda
+{ const at = (r, i) => [i % r.w - r.anchor.x + 0.5, Math.floor(i / r.w) - r.anchor.y + 0.5], F = JSON.parse(fs.readFileSync(new URL('./skills/pixel-sprite-lab/examples/foes.json', import.meta.url), 'utf8')).find((q) => q.id === 'jamur-racun');
+  for (const [pose, Q] of Object.entries(RT.FUNGUS)) for (const dir of ['right', 'left', 'down', 'up']) Q.ms.forEach((_, f) => {
+    const r = RT.fungus(pose, dir, f), k = `jamur ${pose} ${dir} ${f}`; let foot = 0, far = 0; const seen = new Set();
+    for (let i = 0; i < r.w * r.h; i++) { if (r.data[i * 4 + 3] !== 255) continue; const [x, y] = at(r, i); if (y > 0 && y < 1 && Math.abs(x) < 14) foot++; far = Math.max(far, Math.hypot(x, y)); seen.add('#' + [0, 1, 2].map((e) => r.data[i * 4 + e].toString(16).padStart(2, '0')).join('')); }
+    assert(foot >= 5, `${k}: alas ${foot} piksel di lantai`); assert(seen.has(F.colors.body), `${k}: warna tudung`);
+    if (Q.rigs[f].puff) { assert(far <= 36.8, `${k}: awan sampai ${far}`); if (Q.rigs[f].puff > 1) assert(far >= 33, `${k}: awan hanya sampai ${far}`); }
+  });
+  assert.equal(sum(RT.FUNGUS.toss.ms.slice(0, RT.FUNGUS.toss.off)), 450); }
+// genangan: lingkaran penuh radius 24 di fase loop, tepi putus-putus, tidak ada merah, putaran tidak meloncat (isi dan tepi diam), frame terakhir kosong
+{ const P = RT.POOL, get = (f) => RT.pool(f), full = []; for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) if (Math.hypot(x - 23.5, y - 23.5) <= 24) full.push(y * 48 + x);
+  assert.deepEqual([P.r, P.w, P.h, P.x, P.y, P.parts, P.ms.length], [24, 48, 48, 24, 24, { muncul: 4, loop: 8, hilang: 4 }, 16]);
+  for (const f of [-1, 16, 0.5, NaN]) assert.throws(() => get(f), /no pool frame/);
+  P.ms.forEach((_, f) => { const { data } = get(f); let n = 0; for (let i = 0; i < 48 * 48; i++) { const a = data[i * 4 + 3]; assert(a === 0 || a === 255); if (!a) continue; n++; assert(full.includes(i), `genangan ${f}: di luar radius`); assert(data[i * 4 + 1] > data[i * 4], `genangan ${f}: bukan hijau`); }
+    if (f >= 3 && f < 12) assert.equal(n, full.length, `genangan ${f}: bolong`); assert.equal(n === 0, f === 15, `genangan ${f}`); });
+  const rim = full.filter((i) => Math.hypot(i % 48 - 23.5, Math.floor(i / 48) - 23.5) > 22.5), a = get(4).data; for (let f = 5; f < 12; f++) { const b = get(f).data; assert(rim.every((i) => a[i * 4] === b[i * 4]), `genangan ${f}: tepi bergerak`); assert.notDeepEqual(a, b); }
+  const s = RT.SPORE.ms.map((_, f) => Buffer.from(RT.spore(f).data).toString('hex')); assert.equal(new Set(s).size, 4, 'spora: empat frame berbeda'); }
 // lumut Raja: Raja + lapisan lumut = Raja berlumut, dan lembar Raja sendiri tanpa warna lumut
 for (const [pose, Q] of Object.entries(RT.KING)) for (const dir of ['right', 'left', 'down', 'up']) Q.ms.forEach((_, f) => {
   const a = RT.king(pose, dir, f), m = RT.kingMoss(pose, dir, f), all = RT.king(pose, dir, f, true), at = `raja ${pose} ${dir} ${f}`; let green = 0;
