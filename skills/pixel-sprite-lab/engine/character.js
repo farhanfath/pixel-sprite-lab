@@ -3,6 +3,8 @@
  * renderCharacter(preset, {size:'L'|'S', pose, dir, frame}) -> {w,h,data,anchor,oob,edge}
  * bare: true = tanpa rambut dan wajah; bare: 'hair' = tanpa rambut; index: true = juga index, ao (Canvas.render) dan turn; turn = putaran
  * rebah dari render lain, supaya rambut lain jatuh di badan yang sama (rt-layers.js)
+ * part: 'legs' = celana dan sepatu saja, utuh sampai di balik badan; part: 'upper' = tanpa celana dan sepatu, yang tertutup kaki ikut terpotong
+   (real-time, badan atas dan kaki terpisah; tanpa garis luar di pinggang)
  * battle: true = frame gerakan battle kelas itu (Poses.BATTLE: idle, attack, hurt; tampak samping, L)
  */
 (function (g) {
@@ -77,6 +79,21 @@
     var PD = RT ? {} : BT || SE.Poses.POSES[pose]; frame = frame % (RT ? RT.count : PD.frames.length);
     var wp = W ? SE.Rpg.place(W, M, V, rig, pose, frame) : null, tip = null;
     function weapon(stage) { if (wp) tip = SE.Rpg.drawWeapon(cv, M, V, rig, W, wp, stage) || tip; }
+    // legs: kaki sendirian, dengan bayangan badan di atasnya. upper: gambar utuh tanpa piksel kaki; garis luar ikut bagian di sebelahnya
+    function cut(d) {
+      function leg(i) { return cv.m[i] >= 0 && cv.p[i] > leg0 && cv.p[i] <= leg1; }
+      function upper(i) { return cv.m[i] >= 0 && !leg(i); }
+      for (var i = 0; i < M.W * M.H; i++) {
+        if (o.part === 'legs') { if (leg(i)) for (var e = 0; e < 4; e++) alone[i * 4 + e] = d[i * 4 + e]; }
+        else if (!upper(i) && (leg(i) || ![i - M.W, i + M.W, i - 1, i + 1].some(upper))) d[i * 4 + 3] = 0;
+      }
+      // paha membulat di atas pinggul: tertutup badan searah, tetapi terlihat kalau badannya menghadap arah lain. Sisakan garis luar saja
+      if (o.part === 'legs') for (var y = 0, y0 = M.hipY + rig.hipDy; y < y0; y++) for (var x = 0; x < M.W; x++) {
+        var q = (y * M.W + x) * 4, u = (y0 * M.W + x) * 4, dark = cv.mats[cv.idx.pants].ramp[0];
+        alone[q + 3] = y === y0 - 1 && cv.m[u / 4] >= 0 && alone[u + 3] === 255 ? 255 : 0; for (var c = 0; c < 3; c++) alone[q + c] = alone[q + 3] ? dark[c] : 0;
+      }
+      return { w: M.W, h: M.H, data: o.part === 'legs' ? alone : d, anchor: { x: M.cx, y: M.footY + 1 }, tip: tip && [V.flip ? M.W - 1 - Math.round(tip[0]) : Math.round(tip[0]), Math.round(tip[1])], oob: cv.oob, edge: !!cv.edgeTouch };
+    }
     var top = SE.Outfit.tops[P.top.style], bot = SE.Outfit.bottoms[P.bottom.style];
     if (!top) throw new Error('unknown top.style: ' + P.top.style);
     if (!bot) throw new Error('unknown bottom.style: ' + P.bottom.style);
@@ -101,16 +118,19 @@
     // 1. bayangan tanah
     cv.groundShadow(M.cx, M.shadow.cy, V.side ? M.shadow.rx * 0.8 : M.shadow.rx, M.shadow.ry, 84);
     // 2. rambut belakang
-    onHead(); hair('behind');
+    if (o.part !== 'legs') { onHead(); hair('behind'); }
     // 3. lengan jauh / di belakang badan
-    off(0); arms('back'); weapon('behind');
-    if (RT && V.front) { off(rig.body, sh); SE.RT.tails(cv, V, rig); }  // dari depan: di belakang kaki, supaya sepatu tidak tertutup
+    if (o.part !== 'legs') { off(0); arms('back'); weapon('behind'); }
+    if (RT && V.front && o.part !== 'legs') { off(rig.body, sh); SE.RT.tails(cv, V, rig); }  // dari depan: di belakang kaki, supaya sepatu tidak tertutup
     // 4. kaki + sepatu (berselang: kaki jauh, sepatunya, kaki dekat, sepatunya)
     off(0, sh);
+    var leg0 = cv.np, alone;
     var shH = SE.Outfit.shoeH(P.shoes.style, M);
     rig.onLeg = function (lg) { SE.Outfit.drawShoe(cv, M, V, lg, P.shoes.style); };
     bot.draw(cv, M, V, rig, shH);
     if (bot.over) bot.over(cv, M, V, rig);
+    var leg1 = cv.np;
+    if (o.part === 'legs') { alone = cv.render(); onTorso(); top.base(cv, M, V, P.top); return cut(cv.render()); }
     if (RT && !V.front) { off(rig.body, sh); SE.RT.tails(cv, V, rig); }
     // 5. badan
     onTorso();
@@ -152,6 +172,7 @@
     if (rig.glint && tip) [[0, 0, 4], [-1, 0, 4], [1, 0, 4], [0, -1, 4], [0, 1, 4], [-2, 0, 3], [2, 0, 3], [0, -2, 3], [0, 2, 3]].forEach(function (g) { cv.dot(tip[0] + g[0], tip[1] + g[1], 'blade', g[2]); });  // kilat di ujung pedang: ancang-ancang berat
     var turn = rig.spin || rig.air ? SE.RT.settle(cv, rig.spin || 0, rig.air, M.footY, V.flip, o.turn) : null;
     var data = cv.render({ index: o.index });
+    if (o.part === 'upper') return cut(data);
     // event frame (mis. proyektil lepas dari tangan), koordinat fisik dari kiri-atas frame
     var events = [];
     function px(x) { x = Math.round(x); return V.flip ? M.W - 1 - x : x; }

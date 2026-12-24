@@ -185,21 +185,21 @@
     // kepala digambar dari pangkal leher (3.5,-15) dan menunduk sendiri; tidak menembus lantai
     var dip = Math.max(0, N[1] + (15 * sb + 9.5 * cb) * k - Y);
     function H(x, y) { var u = (x - 3.5) * k, v = (y + 15) * k; return [N[0] + u * cb - v * sb, N[1] + u * sb + v * cb - dip]; }
-    var D = { S: S, q: q, cv: cv, k: k, len: len, X: X, Y: Y, B: B, H: H, tx: tx, end: end, moss: moss };
+    var D = { S: S, q: q, cv: cv, k: k, len: len, X: X, Y: Y, B: B, H: H, tx: tx, end: end, moss: moss, dark: S.old ? 'hoof' : 'mane' };  // dark = garis mata dan alis
     var s0 = end ? endView(D) : sideView(D), data = cv.render();
     return { w: S.W, h: S.H, data: data, anchor: { x: X, y: Y + 1 }, snout: [left ? S.W - 1 - Math.round(s0[0]) : Math.round(s0[0]), Math.round(s0[1])], palette: cv.palette(), oob: cv.oob, edge: !!cv.edgeTouch };
   }
   function eyeDots(D, ey, s) {
-    var cv = D.cv, e = D.q.eye, dark = D.S.old ? 'hoof' : 'mane';
+    var cv = D.cv, e = D.q.eye, dark = D.dark;
     if (e === 'shut') { cv.dot(ey[0] - 1, ey[1], dark, 1, true); cv.dot(ey[0], ey[1] + 1, dark, 1, true); cv.dot(ey[0] + 1, ey[1], dark, 1, true); }
     else if (e === 'ko') [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]].forEach(function (p) { cv.dot(ey[0] + p[0], ey[1] + p[1], 'snout', 4, true); });
     else if (e === 'half') { cv.hdots(ey[0] - 1, ey[0] + 1, ey[1], dark, 1, true); cv.dot(ey[0], ey[1] + 1, 'eye', 3, true); }
     else { var em = e === 'glow' ? 'glow' : 'eye'; cv.dot(ey[0], ey[1], em, 4, true); cv.dot(ey[0] + s, ey[1], em, e === 'glow' ? 4 : 2, true); if (e === 'glow') cv.dot(ey[0] + s, ey[1] + 1, em, 3, true); if (D.S.king && e === 'glow') cv.dot(ey[0], ey[1] + 1, em, 4, true); }
   }
-  // duri surai: Raja lebih banyak, lebih tinggi, dan berujung pucat
+  // duri surai: Raja lebih banyak dan lebih tinggi; Raja dan Taring Tua berujung pucat
   function spike(D, base, hgt, back) {
     var cv = D.cv, k = D.k, mp = cv.commit(cv.mask().poly([[base[0] - 2 * k, base[1] + 2.5], [base[0] + 1.8 * k, base[1] + 2.5], [base[0] - back, base[1] - hgt]]), 'mane', { hi: 'none', sh: 'r' });
-    if (D.S.king) each(cv, mp, function (x, y, i) { if (y <= base[1] - hgt * 0.55) cv.l[i] = 4; });
+    if (D.S.king || D.S.old) each(cv, mp, function (x, y, i) { if (y <= base[1] - hgt * 0.55) cv.l[i] = 4; });
   }
   // gumpalan lumut di titik-titik punggung; lit: -1 padam, 0 redup, 1 biasa, 2 menyala dengan percik
   function lumps(D, at) {
@@ -268,7 +268,7 @@
     cv.commit(ground(cv.mask().path(all(H, king ? GREAT : D.S.old ? LONG : TUSK), king ? 2.3 : D.S.old ? 1.9 : 1.5)), 'tusk', { hi: 'tl', sh: 'br', cast: false });
     // mata di bawah alis tebal
     eyeDots(D, H(9.4, -14.4), 1);
-    if (q.eye !== 'half' && q.eye !== 'ko') [8, 9, 10, 11, 11.8].forEach(function (x, j) { var p = H(x, -16.4 + j * 0.35); cv.dot(p[0], p[1], D.S.old ? 'hoof' : 'mane', 1, true); });
+    if (q.eye !== 'half' && q.eye !== 'ko') [8, 9, 10, 11, 11.8].forEach(function (x, j) { var p = H(x, -16.4 + j * 0.35); cv.dot(p[0], p[1], D.dark, 1, true); });
     if (king) crown(D, all(H, [[5.4, -18.6], [11, -17.4], [11.8, -20.8], [10.4, -19.8], [9.8, -23.4], [8.4, -20.4], [7, -24], [6.4, -20.8], [4.8, -22]]), H(8.4, -19.2));
     return s0;
   }
@@ -318,7 +318,7 @@
       cv.commit(cv.mask().rrect(sn[0] - w, sn[1] - 2.2 * k, 2 * w + 1, Math.round(4.4 * k), 2), 'snout', { hi: 'tl', sh: 'br' });
       [-1, 1].forEach(function (d) { cv.dot(sn[0] + d * 1.6 * k, sn[1], 'snout', 1, true); });
       tusks();
-      [-1, 1].forEach(function (d) { var e = T(H(10, -14), d * 3.8); eyeDots(D, e, -d); if (q.eye !== 'half' && q.eye !== 'ko') [-1.6, 0, 1.6].forEach(function (x) { cv.dot(e[0] + d * x, e[1] - 2 * k - x * 0.5, D.S.old ? 'hoof' : 'mane', 1, true); }); });
+      [-1, 1].forEach(function (d) { var e = T(H(10, -14), d * 3.8); eyeDots(D, e, -d); if (q.eye !== 'half' && q.eye !== 'ko') [-1.6, 0, 1.6].forEach(function (x) { cv.dot(e[0] + d * x, e[1] - 2 * k - x * 0.5, D.dark, 1, true); }); });
     }
     if (s > 0) { var back = q.pitch < -20; if (back) moss(); legs(true); hips(); mane(8, 3); shoulders(); mane(3, -1); if (D.S.old) grey(D, [[-6.4, -17], [-3.8, -19.4], [0, -20], [3.8, -19.4], [6.4, -17]].map(function (p) { return E(B(1, p[1]), p[0]); }), 1.15); legs(false); if (back) lumps(D, [[-8.6, -3], [8.6, -3], [-8, -5.6], [8, -5.6]].map(function (p) { return [e3[0] + p[0] * k, e3[1] + p[1] * k]; })); else moss(); ears(); skull(); if (D.S.old) { grey(D, [T(H(7.4, -17.6), -1.6), T(H(7.4, -17.6), 1.6)], 0.9); var ch = T(H(12, -5)); cv.commit(cv.mask().poly([[ch[0] - 3, ch[1] - 1], [ch[0] + 3, ch[1] - 1], [ch[0], Math.min(Y + 2, ch[1] + 4.4)]]), 'mane', { hi: 'none', sh: 'br' }); } face(); goldTop(); }
     else {
