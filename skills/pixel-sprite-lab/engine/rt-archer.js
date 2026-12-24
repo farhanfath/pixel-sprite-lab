@@ -13,14 +13,14 @@
     side: [-8, -3, 2, 7, [11, 3], [13, 5], [13, 7], [11, 6], [8, 5], [-3, 5], [-9, 5], [-11, 3]],
     down: [[0, 1], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [3, 0], [4, 0], [4, 0], [3, 0], [3, 1], [2, 1]],
     up: [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 1], [2, 0], [3, 0], [4, 0], [4, 0], [4, 0], [2, -1]] } };
-  // langkah pelan: 3 px per frame, selalu ada kaki menapak (7 dari 12 frame), kaki lain cepat melewati kaki tumpu supaya kedua sepatu terlihat
-  var WALK = { px: 3, body: [2, 1, 1, 1, 1, 2], hip: [1, 1, 1, 1, 1, 1], legs: {
-    side: [-9, -6, -3, 0, 3, 6, 9, [10, 3], [9, 5], [5, 5], [-4, 4], [-9, 2]],
+  // langkah pelan: langkah pendek 15 px, kaki hampir lurus (soft); tiap kaki menapak 6 dari 12 frame, kaki lain rendah di atas tanah
+  var WALK = { px: 2.5, soft: true, body: [2, 1, 1, 1, 1, 2], hip: [1, 1, 1, 1, 1, 1], legs: {
+    side: [-6, -4, -1, 1, 4, 6, [8, 1], [7, 2], [3, 3], [-1, 3], [-5, 2], [-7, 1]],
     down: [[0, 1], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [2, 0], [3, 0], [4, 0], [3, 1], [2, 1]],
     up: [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 1], [2, 0], [3, 0], [4, 0], [3, 0], [2, -1]] } };
   function legs(G, view, k) {
     var a = G.legs[view][k], b = G.legs[view][(k + 6) % 12];
-    return { body: G.body[k % 6], hip: view === 'side' ? G.hip[k % 6] : 1, lean: 0, feet: view === 'side' ? [a, b] : [[-3.6].concat(a), [3.6].concat(b)], straight: view !== 'side', tuck: true, hand: [0, 7], far: [0, 7], blade: [-1, 0] };
+    return { body: G.body[k % 6], hip: view === 'side' ? G.hip[k % 6] : 1, lean: 0, feet: view === 'side' ? [a, b] : [[-3.6].concat(a), [3.6].concat(b)], straight: view !== 'side', soft: G.soft, tuck: true, hand: [0, 7], far: [0, 7], blade: [-1, 0] };
   }
   function twelve(fn) { var out = []; for (var k = 0; k < 12; k++) out.push(fn(k)); return out; }
   function run(view) {
@@ -35,7 +35,7 @@
   function idle(view) {
     return IDLE.map(function (y, i) {
       var q = { body: y, hip: 1, lean: view === 'side' ? -1 : 0, head: [0, [0, 1, 1, 0, -1, -1][i]], feet: [-4, 4], eyes: i === 4 ? 'blink' : 'open', tuck: true };
-      return Object.assign(q, view === 'side' ? { hand: [2, 7.4], far: [-8, 6], blade: [-1, 0.16] } : { hand: [-0.6, 8.2], far: [3.4, 7], blade: [-0.98, 0.16], wz: 'front' });
+      return Object.assign(q, view === 'side' ? { hand: [2, 7.4], far: [-8, 6], blade: [-1, 0.16] } : { straight: true, feet: [-3.6, 3.6], hand: [-0.6, 8.2], far: [3.4, 7], blade: [-0.98, 0.16], wz: 'front' });
     });
   }
 
@@ -64,14 +64,14 @@
       { lean: -1, far: [-12.4, 5.2], hand: [-6.8, 5.6], blade: [-1, 0.04], draw: { arrow: 1 }, brow: -1 }]),
     // dari depan: busur mendatar di depan kaki, ujungnya lewat dari kaki supaya terlihat di atas tanah
     down: set('down', [
-      { far: [-6, 12.8], farBend: [0.8, 6], hand: [6, 10], bend: [-1, 5], blade: [0, 1], draw: { arrow: 1 }, brow: -1 },
-      { far: [-6, 14], farBend: [0.8, 6], hand: [6, 8.4], bend: [-1.8, 4.4], blade: [0, 1], draw: { pull: 2.2, arrow: 1 }, brow: -1 },
-      { far: [-6, 15], farBend: [0.8, 6], hand: [6, 6], bend: [-2.6, 3.6], blade: [0, 1], draw: { pull: 5.6, arrow: 1 }, brow: -1 },
-      { far: [-6, 15], farBend: [0.8, 6], hand: [-1.4, 2.6], bend: [-2.8, 4], blade: [0, 1], brow: -1, mouth: 'open' },
-      { far: [-6, 14.4], farBend: [0.8, 6], hand: [-1.4, 3.6], bend: [-2.8, 4], blade: [0, 1], brow: -1 },
-      { far: [-6, 13.6], farBend: [0.8, 6], hand: [-0.6, 1.4], bend: [-2.4, 3.8], blade: [0, 1], brow: -1 },
-      { far: [-6, 13], farBend: [0.8, 6], hand: [2, 6], bend: [-1.6, 4.6], blade: [0, 1], brow: -1 },
-      { far: [-6, 12.8], farBend: [0.8, 6], hand: [6, 10], bend: [-1, 5], blade: [0, 1], draw: { arrow: 1 }, brow: -1 }]),
+      { far: [-6, 12.8], farBend: [0.8, 6], hand: [6, 10], bend: [-1, 5], blade: [0, 1], draw: { thick: true, arrow: 1 }, brow: -1 },
+      { far: [-6, 14], farBend: [0.8, 6], hand: [6, 8.4], bend: [-1.8, 4.4], blade: [0, 1], draw: { thick: true, pull: 2.2, arrow: 1 }, brow: -1 },
+      { far: [-6, 15], farBend: [0.8, 6], hand: [6, 6], bend: [-2.6, 3.6], blade: [0, 1], draw: { thick: true, pull: 5.6, arrow: 1 }, brow: -1 },
+      { far: [-6, 15], farBend: [0.8, 6], hand: [-1.4, 2.6], bend: [-2.8, 4], blade: [0, 1], draw: { thick: true }, brow: -1, mouth: 'open' },
+      { far: [-6, 14.4], farBend: [0.8, 6], hand: [-1.4, 3.6], bend: [-2.8, 4], blade: [0, 1], draw: { thick: true }, brow: -1 },
+      { far: [-6, 13.6], farBend: [0.8, 6], hand: [-0.6, 1.4], bend: [-2.4, 3.8], blade: [0, 1], draw: { thick: true }, brow: -1 },
+      { far: [-6, 13], farBend: [0.8, 6], hand: [2, 6], bend: [-1.6, 4.6], blade: [0, 1], draw: { thick: true }, brow: -1 },
+      { far: [-6, 12.8], farBend: [0.8, 6], hand: [6, 10], bend: [-1, 5], blade: [0, 1], draw: { thick: true, arrow: 1 }, brow: -1 }]),
     // dari belakang: busur di atas kepala (di balik kepala ia tidak terlihat), lengan busur naik di samping kepala
     up: set('up', [
       { head: [0, 1], far: [-3, -23.6], farBend: [4, -8], hand: [5, -17], bend: [-3.4, -8], blade: [0, -1], draw: { arrow: 1 } },
@@ -84,7 +84,7 @@
       { head: [0, 1], far: [-3, -23.6], farBend: [4, -8], hand: [5, -17], bend: [-3.4, -8], blade: [0, -1], draw: { arrow: 1 } }])
   };
   // lembar kaki: gerakan [set langkah, frame]; berdiri = kaki diam
-  function stand(view) { return Object.assign(legs(RUN, view, 0), { body: UPPER, hip: 1, feet: [-4, 4], straight: false }); }
+  function stand(view) { return Object.assign(legs(WALK, view, 0), { body: UPPER, hip: 1, feet: view === 'side' ? [-3.6, 3.6] : [-3.6, 3.6] }); }
   ['side', 'down', 'up'].forEach(function (view) {
     ARCHER[view].legsRun = { name: 'kaki_lari', part: 'legs', px: RUN.px, ms: RUN_MS, bow: true, rigs: twelve(function (k) { return legs(RUN, view, k); }) };
     ARCHER[view].legsWalk = { name: 'kaki_pelan', part: 'legs', px: WALK.px, stand: 1, ms: [58].concat(twelve(function () { return 58; })), bow: true, rigs: [stand(view)].concat(twelve(function (k) { return legs(WALK, view, k); })) };

@@ -591,7 +591,7 @@
     // kaki digambar bergeser bersama pinggul (shift), jadi tapaknya dikurangi shift supaya tetap menapak
     var hip = [M.legSideX, M.hipY + 2 + q.hip];
     function leg(who, z, x) {
-      var lift = x[1] || 0, ft = [M.legSideX + (lift ? x[0] : x) - r.shift, M.footY - lift], l = lift ? 5.2 : Math.min(5.2, Math.hypot(ft[0] - hip[0], ft[1] - hip[1]) * 0.55);
+      var lift = x[1] || 0, ft = [M.legSideX + (lift ? x[0] : x) - r.shift, M.footY - lift], l = lift && !q.soft ? 5.2 : Math.min(5.2, Math.hypot(ft[0] - hip[0], ft[1] - hip[1]) * (q.soft ? 0.51 : 0.55));  // soft: kaki hampir lurus, juga saat terangkat
       var k = joint(hip, ft, l, l, -1); k[1] = Math.min(k[1], M.footY - 4);
       r.legs.push({ who: who, z: z, dl: z === 'far' ? -1 : 0, pts: [hip, k, ft], foot: ft, lift: lift });
     }
