@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 const rq = createRequire(import.meta.url), SE = rq('./skills/pixel-sprite-lab/engine/node-load.cjs');
 rq('./skills/pixel-sprite-lab/engine/rt.js'); rq('./skills/pixel-sprite-lab/engine/rt-foes.js');
 const RT = SE.RT, sum = (a) => a.reduce((s, x) => s + x, 0), P = JSON.parse(fs.readFileSync(new URL('./skills/pixel-sprite-lab/examples/rpg.json', import.meta.url), 'utf8')).find((c) => c.id === 'farhan-warrior');
+const finite = (v) => typeof v === 'number' ? Number.isFinite(v) : !v || typeof v !== 'object' || Object.values(v).every(finite);
 const ACTIVE = 2;  // jumlah frame fase kena
 const LIGHT = { light1: [80, 80, 160], light2: [80, 80, 160], light3: [120, 100, 280], heavy: [350, 100, 350], spin: [150, 100, 300], thrust: [100, 100, 250], riposte: [50, 120, 200] };  // ancang-ancang, kena, pulih (ms)
 for (const [view, T] of Object.entries(RT.WARRIOR)) {
@@ -20,6 +21,7 @@ for (const [view, T] of Object.entries(RT.WARRIOR)) {
     Q.ms.forEach((_, frame) => {
       const r = SE.renderCharacter(P, { rt: true, pose, dir, frame }), at = `${pose} ${dir} ${frame}`, now = Buffer.from(r.data).toString('base64');
       assert(!r.oob && !r.edge, `${at}: keluar bingkai`); assert.notEqual(now, prev, `${at}: sama dengan frame sebelumnya`); prev = now;
+      assert(finite(RT.frame('warrior', pose, dir, frame).rig), `${at}: angka rangka tidak berhingga`);  // NaN = bagian badan hilang tanpa galat
     });
   }
 }

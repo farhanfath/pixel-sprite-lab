@@ -79,7 +79,7 @@
       light2: { ms: [40, 40, 40, 40, 40, 60, 60], hit: 2, rigs: [
         { body: 9, hip: 7, shift: 1, lean: -2, head: [-1, 1], feet: [-7, 7], hand: [4.4, 7], far: [-6, 4], blade: [0.86, 0.5], brow: -1, reach: 13, tail: [0, 0] },
         { body: 7, hip: 6, shift: -1, lean: -5, head: [0, 1], feet: [[-10, 1], 7], hand: [-3, 8.4], far: [-4, 5], blade: [-0.5, 0.86], brow: -1, mouth: 'open', reach: 11, tail: [2, 1] },
-        { body: 0, hip: 0, shift: -3, lean: -2, head: [1, -1], feet: [-9, [7, 0]], hand: [-8.8, -2.6], far: [6.6, 5], blade: [-0.8, -0.6], brow: -1, mouth: 'wide', reach: 15, hair: [1, 1], tail: [3, 2] },
+        { body: 0, hip: 0, shift: -3, lean: -2, head: [1, -1], feet: [-9, 7], hand: [-8.8, -2.6], far: [6.6, 5], blade: [-0.8, -0.6], brow: -1, mouth: 'wide', reach: 15, hair: [1, 1], tail: [3, 2] },
         { body: -4, hip: -3, shift: -3, lean: 2, head: [1, -1], feet: [[-6, 1], [7, 4]], hand: [-6, -8.4], far: [6.6, 5.4], blade: [-0.3, -0.95], brow: -1, mouth: 'wide', reach: 19, over: true, hair: [1, 1], tail: [2, 3] },
         { body: -4, hip: -3, shift: -2, lean: 3, head: [0, -1], feet: [[-6, 1], [6, 3]], hand: [-3.6, -9.4], far: [6, 6], blade: [0.14, -0.99], brow: -1, reach: 17, over: true, tail: [1, 1] },
         { body: -1, hip: 0, shift: -1, lean: 2, head: [-1, 0], feet: [-6, 6], hand: [-1, -9.4], far: [3, 6], blade: [0.5, -0.87], brow: -1, over: true, hair: [0, -1], tail: [0, -1] },
