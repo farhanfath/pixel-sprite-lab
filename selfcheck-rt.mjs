@@ -154,6 +154,12 @@ for (const [who, SET, draw, foot, mark] of [['warrior', RT.WARRIOR.side, (pose, 
     if (f >= 3 && f < 12) assert.equal(n, full.length, `genangan ${f}: bolong`); assert.equal(n === 0, f === 15, `genangan ${f}`); });
   const rim = full.filter((i) => Math.hypot(i % 48 - 23.5, Math.floor(i / 48) - 23.5) > 22.5), a = get(4).data; for (let f = 5; f < 12; f++) { const b = get(f).data; assert(rim.every((i) => a[i * 4] === b[i * 4]), `genangan ${f}: tepi bergerak`); assert.notDeepEqual(a, b); }
   const s = RT.SPORE.ms.map((_, f) => Buffer.from(RT.spore(f).data).toString('hex')); assert.equal(new Set(s).size, 4, 'spora: empat frame berbeda'); }
+// gambar Jamur, spora, dan genangan terkunci (disetujui 24 Des 2026), piksel penuh saja: tanpa bayangan, seperti lembar game. Sengaja diubah: ambil sidik baru dengan --sidik
+{ const FINAL = { idle: 'd2658181d8', walk: 'aabc1d6b44', puff: '1efe5449bf', toss: '860b1b593f', tired: 'bbcdcd2a62', hurt: 'b2eeb5151a', die: '7eb18547e2', spora: '3772251ced', genangan: '02bad932a0' };
+  const sha = (list) => { const h = createHash('sha1'); for (const { data } of list) h.update(data.map((v, i) => data[i | 3] === 255 ? v : 0)); return h.digest('hex').slice(0, 10); };
+  const got = { ...Object.fromEntries(Object.entries(RT.FUNGUS).map(([pose, Q]) => [pose, sha(['right', 'down', 'up'].flatMap((dir) => Q.ms.map((_, f) => RT.fungus(pose, dir, f))))])), spora: sha(RT.SPORE.ms.map((_, f) => RT.spore(f))), genangan: sha(RT.POOL.ms.map((_, f) => RT.pool(f))) };
+  if (process.argv.includes('--sidik')) console.log(JSON.stringify(got));
+  assert.deepEqual(got, FINAL, 'Jamur: gambar final berubah'); }
 // lumut Raja: Raja + lapisan lumut = Raja berlumut, dan lembar Raja sendiri tanpa warna lumut
 for (const [pose, Q] of Object.entries(RT.KING)) for (const dir of ['right', 'left', 'down', 'up']) Q.ms.forEach((_, f) => {
   const a = RT.king(pose, dir, f), m = RT.kingMoss(pose, dir, f), all = RT.king(pose, dir, f, true), at = `raja ${pose} ${dir} ${f}`; let green = 0;
