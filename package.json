@@ -7,7 +7,7 @@
   "type": "module",
   "engines": { "node": ">=18" },
   "scripts": {
-    "test": "node selfcheck.mjs",
+    "test": "node selfcheck.mjs && node selfcheck-rt.mjs",
     "export": "node skills/pixel-sprite-lab/export-sheet.mjs",
     "assets": "node scripts/make-assets.mjs",
     "avatar": "node scripts/make-avatar.mjs",

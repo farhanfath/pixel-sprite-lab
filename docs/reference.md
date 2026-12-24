@@ -62,7 +62,7 @@ node skills/pixel-sprite-lab/export-sheet.mjs --fx-sheets all --out out/game    
 node skills/pixel-sprite-lab/export-sheet.mjs --foes builtin --out out/game                            # add the non-human foes (slime, mushroom, boar, elite boar, cave bat, temple golem)
 node skills/pixel-sprite-lab/export-sheet.mjs --foes builtin,golem-penjaga --fx-sheets level-up --godot --floors --out out/game   # ELYVANE wave 1 (1.12): floor boss, level-up, stairs down
 node skills/pixel-sprite-lab/export-sheet.mjs --help
-npm test                                          # node selfcheck.mjs
+npm test                                          # node selfcheck.mjs, then selfcheck-rt.mjs
 ```
 
 `--chars` and `--out` are relative to the current directory, and `./export` is created in the current directory. Output of the first command:
@@ -539,6 +539,16 @@ How they are made (`npm run fx-sheets -- --pixelfx <clone>`, `scripts/render-fx-
 
 **Timing stays with the skill preset**: line the sheet's first `impact`/`tick` frame up with the preset's first hit; the preset's `hitStop` and `shake` win over the sheet's suggestions; pixelfx's poses are not used. Sheets hold alpha and glow, so they have their own rules in `npm test` (below) instead of the palette rule for characters, which is unchanged. Godot: `docs/godot-mapping.md` section 3b and the tested importer `docs/godot/fx_sheet.gd`.
 
+### Real-time frames (ELYVANE prototype)
+
+Frames for ELYVANE's real-time prototype, drawn for its phases (wind-up, blow, recovery) instead of the turn-based poses. They are **not** in the exporter, the pages or `manifest.json`: load `engine/rt.js` and then `engine/rt-foes.js` after `engine/node-load.cjs`.
+
+- Hero: `SE.renderCharacter(ch, { rt: true, pose, dir, frame })`, class `warrior` only. Poses `idle`, `run`, `light1` to `light3`, `heavy`, `spin`, `thrust`, `riposte` (the counter after a perfect dodge), `dodge`, `parry`, `cast`, `hurt`, `die` (`SE.RT.WARRIOR.side`, `.down`, `.up`). `SE.RT.slash(pose, f)` draws the sweep of a blow and `SE.RT.dust(dir, f)` the dust of a step, each a sheet of its own.
+- Foes: `SE.RT.slime`, `SE.RT.boar` and `SE.RT.king` `(pose, dir, frame)`, with their poses and times in `SE.RT.SLIME`, `.BOAR` and `.KING`. The Raja is drawn without his moss; `SE.RT.kingMoss(pose, dir, frame)` is the moss as a layer of the same size.
+- `ms` holds the time of every frame, `parts` how many frames each phase has. The times come from the game's design, and `selfcheck-rt.mjs` compares them.
+
+`node scripts/rt-contoh.mjs <out> [mode] [sheet names]` writes the game's sheets (`assets/realtime/<sprite>/<action>.png`: a column for each frame, rows right, down, up; left is the mirror; no shadow), the entries for the game's own `anim_realtime.json`, pose sheets and sample GIFs. Modes: `pasang` (the game's sheets only), `warrior`, `jalan` (walk and dust), `musuh` (foes), `pose`, or `1` to `4` for one sample scene. It needs `ffmpeg`; the labels on the pose sheets use the Arial of Windows.
+
 ## Manifest format
 
 `manifest.json` as written by `export-sheet.mjs`:
@@ -734,7 +744,10 @@ Everything the exporter needs lives in `skills/pixel-sprite-lab/` (the folder an
 | `skills/pixel-sprite-lab/examples/skills.json` | the seven built-in skill presets (equal to `Skills.BUILTIN`; `--skills` example) |
 | `skills/pixel-sprite-lab/examples/farhan.json` | `--chars` example: the author's mascot `farhan` (variant C with the `quiff` haircut), the earlier variants A, B and C, and C with the `frenchcrop` and `comma` haircuts |
 | `scripts/make-avatar.mjs` | `node scripts/make-avatar.mjs --chars <file> --out <dir>`: a larger bust portrait (avatar, logo, favicons) for characters in `flannel` or `tee`; hair `textured`, `crop`, `frenchcrop`, `quiff` or `comma`; optional `face` `v1` (closed smile as on the sprite, default), `v2` (wider smile, no teeth) or `v3` (bolder brows, lash flick) |
-| `selfcheck.mjs` | `npm test` |
+| `selfcheck.mjs` | `npm test` (followed by `selfcheck-rt.mjs`) |
+| `selfcheck-rt.mjs` | the real-time frames: the length of every phase, frames inside their box and unlike the one before, planted feet that move back as fast as the body goes, both shoes in every walk frame, sweeps within reach, the Raja's moss layer |
+| `scripts/rt-contoh.mjs` | sheets, manifest entries, pose sheets and sample GIFs of the real-time frames; needs `ffmpeg` |
+| `skills/pixel-sprite-lab/engine/rt.js`, `rt-foes.js` | the real-time frames of ELYVANE's prototype: Warrior; Lendir, Babi Hutan and Babi Hutan Raja |
 | `fixtures/manifest-v1.0.json` to `manifest-v1.27.json` | one sample manifest per minor version, which `npm test` validates. 1.0 to 1.7 were written by those exporters (one character each) and stay as they are: today's exporter writes 1.8 or higher. From 1.8 on, a sample is what today's exporter writes with that version's options, and it is regenerated when an export changes on purpose, so `fixtures/keys.json` watches its keys. 1.8: the A1 foes; 1.9: `--foes builtin` (the boss's phase 2); 1.10: `--env cave --map-foes builtin`; 1.11: `--godot`; 1.12: `--godot --floors`, `level-up` and the floor bosses; 1.13: the advanced Thief; 1.14: `--map-foes builtin --godot --body`; 1.15: `--icons all`; 1.16: every icon group and `--village`; 1.17: `--battle-bg`; 1.18: `--godot --hutan`; 1.19: `--map-foes chapter1 --godot`; 1.20: `--godot --hutan --lights`; 1.21: `--godot --hutan --lights --ambient`; 1.22: `--npcs`; 1.23: `--npcs --portraits`, `--moss` and the boss on the map; 1.24: `--battle-bg-hutan --battle-ui`; 1.25: `--fx-basic --icons hud`; 1.26: `--battle-poses` with the Thief and the mossy Babi Hutan Raja; 1.27: the advanced skill effects against one Jamur Racun |
 | `fixtures/keys.json` | every manifest key of the samples from 1.8 on, per version; it may only grow |
 | `selfcheck-keys.mjs` | fails when a sample has lost a key of `fixtures/keys.json` or has one that is not in it yet; run by `selfcheck.mjs`. `--add` adds the new keys and never removes one; `--since <older keys.json>` also refuses a list that lost a key (CI compares with the one on `main`) |
