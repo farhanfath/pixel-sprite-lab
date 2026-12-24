@@ -122,7 +122,7 @@ for (const [who, SET] of [['boar', RT.BOAR], ['elder', RT.BOAR], ['king', RT.KIN
   // mati: tergeletak sebelum game memudarkannya (0,3-0,8 detik)
   if (pose === 'die') assert(sum(Q.ms.slice(0, 4)) <= 400);
   Q.ms.forEach((_, f) => {
-    const r = RT[who](pose, dir, f), at = `${who} ${pose} ${dir} ${f}`, now = Buffer.from(r.data).toString('base64'); assert(!r.oob && !r.edge, `${at}: keluar bingkai`); assert.notEqual(now, prev, `${at}: sama`); prev = now;
+    const r = RT[who](pose, dir, f), at = `${who} ${pose} ${dir} ${f}`, now = Buffer.from(r.data).toString('base64'); assert(!r.oob && (!r.edge || Q.rigs[f].puff && who === 'fungus'), `${at}: keluar bingkai`); assert.notEqual(now, prev, `${at}: sama`); prev = now;  // awan Kepul memang sampai tepi bingkai
     if (who === 'king') { const m = RT.kingMoss(pose, dir, f); let n = 0; for (let i = 3; i < m.data.length; i += 4) { assert(m.data[i] === 0 || m.data[i] === 255); if (m.data[i]) n++; } assert(m.w === r.w && m.h === r.h && n >= 12, `${at}: lumut ${n} piksel`); }
   });
 }
@@ -137,13 +137,14 @@ for (const [who, SET, draw, foot, mark] of [['warrior', RT.WARRIOR.side, (pose, 
   if (process.argv.includes('--arah')) console.log(who, dir, low, n, sum / n);
   assert(dir === 'up' ? n === 0 : n > 0 && (dir === 'down' || (dir === 'right' ? sum > 0 : sum < 0)), `${who} ${dir}: tanda muka ${n} piksel, ${sum / n} px dari jangkar`);
 }
-// Jamur: alasnya di lantai di tiap frame (tidak melompat), warnanya jamur battle, awan Kepul berhenti di radius 36 dan mencapai tandanya, spora lepas di tengah tanda
+// Jamur: alasnya di lantai di tiap frame (tidak melompat), warnanya jamur battle, awan Kepul = bentuk tandanya di game: 36 px dari tepi kotak kaki 24x21 (tengahnya 9,5 px di atas jangkar), penuh sampai tepi sejak frame kena, spora lepas di tengah tanda
 { const at = (r, i) => [i % r.w - r.anchor.x + 0.5, Math.floor(i / r.w) - r.anchor.y + 0.5], F = JSON.parse(fs.readFileSync(new URL('./skills/pixel-sprite-lab/examples/foes.json', import.meta.url), 'utf8')).find((q) => q.id === 'jamur-racun');
   for (const [pose, Q] of Object.entries(RT.FUNGUS)) for (const dir of ['right', 'left', 'down', 'up']) Q.ms.forEach((_, f) => {
-    const r = RT.fungus(pose, dir, f), k = `jamur ${pose} ${dir} ${f}`; let foot = 0, far = 0; const seen = new Set();
-    for (let i = 0; i < r.w * r.h; i++) { if (r.data[i * 4 + 3] !== 255) continue; const [x, y] = at(r, i); if (y > 0 && y < 1 && Math.abs(x) < 14) foot++; far = Math.max(far, Math.hypot(x, y)); seen.add('#' + [0, 1, 2].map((e) => r.data[i * 4 + e].toString(16).padStart(2, '0')).join('')); }
+    const r = RT.fungus(pose, dir, f), k = `jamur ${pose} ${dir} ${f}`; let foot = 0, far = 0, rim = 0, full = 0; const seen = new Set();
+    for (let i = 0; i < r.w * r.h; i++) { const [x, y] = at(r, i), d = Math.hypot(Math.max(0, Math.abs(x) - 12), Math.max(0, Math.abs(y + 9.5) - 10.5)), on = r.data[i * 4 + 3] === 255; if (d > 34 && d <= 36) { rim++; if (on) full++; } if (!on) continue; if (y > 0 && y < 1 && Math.abs(x) < 14) foot++; far = Math.max(far, d); seen.add('#' + [0, 1, 2].map((e) => r.data[i * 4 + e].toString(16).padStart(2, '0')).join('')); }
     assert(foot >= 5, `${k}: alas ${foot} piksel di lantai`); assert(seen.has(F.colors.body), `${k}: warna tudung`);
-    if (Q.rigs[f].puff) { assert(far <= 36.8, `${k}: awan sampai ${far}`); if (Q.rigs[f].puff > 1) assert(far >= 33, `${k}: awan hanya sampai ${far}`); }
+    if (Q.rigs[f].puff) { assert(f >= Q.parts.windup && far <= 36, `${k}: awan sampai ${far}`); if (f === Q.parts.windup) assert(far > 35.4 && full / rim > 0.85, `${k}: tepi awan ${full} dari ${rim}`); }
+    else assert(pose !== 'puff' || f < Q.parts.windup, `${k}: tanpa awan`);
   });
   assert.equal(sum(RT.FUNGUS.toss.ms.slice(0, RT.FUNGUS.toss.off)), 450); }
 // genangan: lingkaran penuh radius 24 di fase loop, tepi putus-putus, tidak ada merah, putaran tidak meloncat (isi dan tepi diam), frame terakhir kosong
@@ -155,7 +156,7 @@ for (const [who, SET, draw, foot, mark] of [['warrior', RT.WARRIOR.side, (pose, 
   const rim = full.filter((i) => Math.hypot(i % 48 - 23.5, Math.floor(i / 48) - 23.5) > 22.5), a = get(4).data; for (let f = 5; f < 12; f++) { const b = get(f).data; assert(rim.every((i) => a[i * 4] === b[i * 4]), `genangan ${f}: tepi bergerak`); assert.notDeepEqual(a, b); }
   const s = RT.SPORE.ms.map((_, f) => Buffer.from(RT.spore(f).data).toString('hex')); assert.equal(new Set(s).size, 4, 'spora: empat frame berbeda'); }
 // gambar Jamur, spora, dan genangan terkunci (disetujui 24 Des 2026), piksel penuh saja: tanpa bayangan, seperti lembar game. Sengaja diubah: ambil sidik baru dengan --sidik
-{ const FINAL = { idle: 'd2658181d8', walk: 'aabc1d6b44', puff: '1efe5449bf', toss: '860b1b593f', tired: 'bbcdcd2a62', hurt: 'b2eeb5151a', die: '7eb18547e2', spora: '3772251ced', genangan: '02bad932a0' };
+{ const FINAL = { idle: 'd2658181d8', walk: 'aabc1d6b44', puff: '50c756de3f', toss: '860b1b593f', tired: 'bbcdcd2a62', hurt: 'b2eeb5151a', die: '7eb18547e2', spora: '3772251ced', genangan: '02bad932a0' };
   const sha = (list) => { const h = createHash('sha1'); for (const { data } of list) h.update(data.map((v, i) => data[i | 3] === 255 ? v : 0)); return h.digest('hex').slice(0, 10); };
   const got = { ...Object.fromEntries(Object.entries(RT.FUNGUS).map(([pose, Q]) => [pose, sha(['right', 'down', 'up'].flatMap((dir) => Q.ms.map((_, f) => RT.fungus(pose, dir, f))))])), spora: sha(RT.SPORE.ms.map((_, f) => RT.spore(f))), genangan: sha(RT.POOL.ms.map((_, f) => RT.pool(f))) };
   if (process.argv.includes('--sidik')) console.log(JSON.stringify(got));

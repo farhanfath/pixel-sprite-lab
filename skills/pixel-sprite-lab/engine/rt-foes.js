@@ -466,6 +466,20 @@
   };
   // tempat spora lepas = pucuk tudung di frame toss.off; `spore` = lembar spora terbang, `pool` = genangan
   var JW = 96, JH = 96, JX = 48, JY = 57, FUN = { body: '#9a4fb8', belly: '#efe0c4', accent: '#d8f07a', eye: '#2a2234' };
+  // tanda Kepul di game: 36 px dari tepi kotak kaki Jamur (24x21, tengahnya 9,5 px di atas jangkar), jadi x -48..48 dan y -56..37 dari jangkar
+  var PUFF = { r: 36, w: 24, h: 21, y: -9.5 };
+  function puffDist(x, y) { return Math.hypot(Math.max(0, Math.abs(x) - PUFF.w / 2), Math.max(0, Math.abs(y - PUFF.y) - PUFF.h / 2)); }
+  // titik di garis berjarak R dari kotak itu; u 0..1 = sekali keliling, mulai dari sudut kiri atas
+  function puffEdge(u, R) {
+    var arc = R * Math.PI / 2, t = (u % 1 + 1) % 1 * (2 * (PUFF.w + PUFF.h) + 4 * arc), W = PUFF.w / 2, H = PUFF.h / 2, side = 0, x, y, a;
+    for (;; side++) {
+      var L = side % 2 ? PUFF.h : PUFF.w; if (t < L) { x = t - L / 2; y = -(side % 2 ? W : H) - R; break; }
+      t -= L; if (t < arc || side === 3) { a = t / R; x = L / 2 + Math.sin(a) * R; y = -(side % 2 ? W : H) - Math.cos(a) * R; break; }
+      t -= arc;
+    }
+    for (; side > 0; side--) { a = x; x = -y; y = a; }
+    return [x, y + PUFF.y];
+  }
   function fungus(pose, dir, f) {
     var P = FUNGUS[pose]; if (!P) throw new Error('no real-time frames: fungus ' + pose);
     var q = P.rigs[f % P.ms.length], cv = new SE.Canvas(JW, JH), side = dir === 'right' ? 1 : dir === 'left' ? -1 : 0, back = dir === 'up', depth = side ? 0 : back ? -0.45 : 0.45;
@@ -506,16 +520,22 @@
     if (q.sweat && !back) { x = Math.round(cx + (side || 1) * (q.c - 2)); y = Math.round(rim + 3 + q.sweat * 2); cv.dot(x, y, 'sweat', 4); cv.dot(x, y + 1, 'sweat', 3); }
     if (q.pop) [[-3, -2], [1, -4], [4, -1], [-5, -5], [6, -5]].slice(0, q.pop === 1 ? 3 : 5).forEach(function (d, j) { cv.commit(cv.mask().ell(cx + tip + d[0] * q.pop * 0.8, rim - k + d[1] * q.pop * 0.7, 1, 1), 'spore', { lv: j % 2 ? 3 : 4, line: false }); });
     cloud(true);
-    // awan Kepul: gumpalan melingkar yang berhenti di radius 36 (tanda Kepul); separuh belakang di balik jamur
+    // awan Kepul: gumpalan di sepanjang tepi tanda, menyentuhnya sejak frame kena, lalu menipis di tempat; separuh belakang di balik jamur
     function cloud(front) {
       if (!q.puff) return;
-      // tiap tahap: jarak, jari-jari gumpal, jumlah
-      var T = [[23, 7.6, 20], [27, 7.4, 22], [31, 4.4, 20], [33, 2, 16]][q.puff - 1];
-      for (var j = 0; j < T[2]; j++) {
-        var v = (j * 7 % 5) / 4, b = (j + v * 0.6) / T[2] * Math.PI * 2, r = T[1] * (0.62 + 0.38 * v), d = Math.min(36 - r, T[0] * (j % 2 ? 1 : 0.84)), px = JX + Math.cos(b) * d, py = JY + 1 + Math.sin(b) * d;
-        if (Math.sin(b) > 0 !== front) continue;
-        var id = cv.commit(cv.mask().ell(px, py, r, r), q.puff > 2 && j % 5 === 2 ? 'body' : 'spore', { lv: 3, cast: false, line: false });
-        each(cv, id, function (x, y, i) { var u = (x + 0.5 - px) / r, w = (y + 0.5 - py) / r; cv.l[i] = Math.hypot(u + 0.25, w + 0.4) < 0.45 ? 4 : w + u * 0.35 > 0.6 ? 2 : 3; });
+      // tiap tahap: jari-jari gumpal, jumlah di tepi, jumlah di dalam. Besar dan urutan tumpuknya diacak tetap supaya tidak seperti rantai
+      var T = [[9.6, 47, 20], [7.6, 40, 13], [4.2, 29, 6], [2, 22, 0]][q.puff - 1];
+      for (var j = 0; j < T[1] + T[2]; j++) {
+        // yang di dalam lebih dulu, di bawah gumpalan tepi
+        var inner = j < T[2], o = inner ? j * 7 % T[2] : (j - T[2]) * 13 % T[1], v = (o * 7 % 5) / 4, h = Math.abs(Math.sin(o * 12.9898 + 4) * 43758.5453) % 1;
+        var r = T[0] * (inner ? 0.3 + 0.32 * h : 0.6 + 0.4 * v), c = puffEdge((o + (h - 0.5) * (inner ? 0.9 : 0.3)) / (inner ? T[2] : T[1]), inner ? 13 + v * 9 + q.puff * 1.5 : PUFF.r - r - (q.puff > 2 ? v * 3 : 0)), px = JX + c[0], py = JY + 1 + c[1];
+        if (c[1] > 0 !== front) continue;
+        var id = cv.commit(cv.mask().ell(px, py, r, r), q.puff > 2 && o % 5 === 2 ? 'body' : 'spore', { lv: 3, cast: false, line: false });
+        each(cv, id, function (x, y, i) {
+          var u = (x + 0.5 - px) / r, w = (y + 0.5 - py) / r, gap = PUFF.r - puffDist(x + 0.5 - JX, y + 0.5 - JY - 1);
+          if (gap < 0) { cv.m[i] = cv.p[i] = -1; return; }
+          cv.l[i] = q.puff < 3 && gap < 1.2 ? 1 : Math.hypot(u + 0.25, w + 0.4) < 0.45 ? 4 : w + u * 0.35 > 0.6 ? 2 : 3;
+        });
       }
     }
     return { w: JW, h: JH, data: cv.render(), anchor: { x: JX, y: JY + 1 }, crown: [Math.round(cx + tip), Math.round(rim + 1.4 - k)], oob: cv.oob, edge: !!cv.edgeTouch };
@@ -560,5 +580,5 @@
     });
     return { w: POOL.w, h: POOL.h, data: data, anchor: { x: POOL.x, y: POOL.y } };
   }
-  Object.assign(RT, { FUNGUS: FUNGUS, fungus: fungus, SPORE: SPORE, spore: spore, POOL: POOL, pool: pool, BOAR: BOAR, KING: KING, SLIME: SLIME, boar: function (pose, dir, f) { return pig(BABI, BOAR, pose, dir, f); }, elder: function (pose, dir, f) { return pig(TUA, BOAR, pose, dir, f); }, king: function (pose, dir, f, moss) { return pig(RAJA, KING, pose, dir, f, moss); }, kingMoss: kingMoss, FLAKES: FLAKES, flakes: flakes, slime: slime });
+  Object.assign(RT, { FUNGUS: FUNGUS, fungus: fungus, SPORE: SPORE, spore: spore, POOL: POOL, pool: pool, BOAR: BOAR, KING: KING, SLIME: SLIME, boar: function (pose, dir, f) { return pig(BABI, BOAR, pose, dir, f); }, elder: function (pose, dir, f) { return pig(TUA, BOAR, pose, dir, f); }, king: function (pose, dir, f, moss) { return pig(RAJA, KING, pose, dir, f, moss); }, kingMoss: kingMoss, PUFF: PUFF, puffDist: puffDist, FLAKES: FLAKES, flakes: flakes, slime: slime });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
