@@ -1,4 +1,4 @@
-// node scripts/rt-contoh.mjs <folder hasil> [1|2|3|4|pose|pasang|warrior|jalan|musuh|lapisan] (lapisan = badan, wajah, rambut, dan tabel warna Warrior saja, warrior = lembar pose dan lembar game Warrior saja, jalan = jalan dan debu saja, musuh = Lendir, Babi Hutan, Raja) [nama lembar, mis. tangkis,api: hanya itu yang dibuat untuk game]: GIF 1x dan 3x (480x270, 50 fps) dan lembar pose kunci dari engine/rt.js. Butuh ffmpeg.
+// node scripts/rt-contoh.mjs <folder hasil> [1|2|3|4|pose|pasang|warrior|jalan|musuh|lapisan] (lapisan = badan, wajah, rambut, dan tabel warna Warrior saja, warrior = lembar pose dan lembar game Warrior saja, jalan = jalan dan debu saja, musuh = Lendir, Babi Hutan, Raja) [nama lembar, mis. tangkis,api: hanya itu yang dibuat untuk game, tanpa lapisan]. Selain pasang penuh, entrinya ditambahkan ke anim_realtime.usulan.json yang sudah ada. Hasil: GIF 1x dan 3x (480x270, 50 fps) dan lembar pose kunci dari engine/rt.js. Butuh ffmpeg.
 // Contoh gaya saja: debu, uap, keringat, bayangan gerak, dan tanda lantai di sini menggantikan yang nanti digambar game.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -7,7 +7,8 @@ import { createRequire } from 'node:module';
 const rq = createRequire(import.meta.url), SE = rq('../skills/pixel-sprite-lab/engine/node-load.cjs');
 rq('../skills/pixel-sprite-lab/engine/rt.js'); rq('../skills/pixel-sprite-lab/engine/rt-foes.js'); rq('../skills/pixel-sprite-lab/engine/rt-layers.js');
 const RT = SE.RT, OUT = process.argv[2], ONLY = process.argv[3], PICK = process.argv[4]?.split(','), W = 480, H = 270, TICK = 20;
-if (!OUT) throw new Error('usage: node scripts/rt-contoh.mjs <out dir> [scene]');
+const MODES = ['1', '2', '3', '4', 'pose', 'pasang', 'warrior', 'jalan', 'musuh', 'lapisan'], FULL = !PICK && (!ONLY || ONLY === 'pasang');
+if (!OUT || ONLY && !MODES.includes(ONLY)) throw new Error(`usage: node scripts/rt-contoh.mjs <out dir> [${MODES.join('|')}] [sheet names]${ONLY ? `; no mode ${ONLY}` : ''}`);
 fs.mkdirSync(OUT, { recursive: true });
 const HERO = JSON.parse(fs.readFileSync(new URL('../skills/pixel-sprite-lab/examples/rpg.json', import.meta.url), 'utf8')).find((c) => c.id === 'farhan-warrior');
 // angka dari prototipe-realtime-angka.md
@@ -237,7 +238,7 @@ if (!ONLY || ['pasang', 'warrior', 'jalan', 'musuh', 'lapisan'].includes(ONLY)) 
     for (const [pose, name] of [['hurt', 'kena'], ['die', 'mati']]) await add(name, cells(pose), { play: { ...every(SET[pose].ms), loop: false } });
   }
   // lapisan: satu PNG abu-abu 8 bit per pilihan, berisi semua gerakan RT.WARRIOR bersusun ke bawah (tiap gerakan tiga baris, kolom = frame)
-  if (!ONLY || ONLY === 'pasang' || ONLY === 'lapisan') {
+  if (FULL || ONLY === 'lapisan') {
     const L = RT.layers, ROWS = ['right', 'down', 'up'], { W: w, H: h, cx, footY } = RT.M, acts = Object.entries(RT.WARRIOR.side), wide = Math.max(...acts.map(([, a]) => a.ms.length)) * w;
     const sheets = {}, actions = {}, blit = (id, m, col, row) => { const b = sheets[id] ??= Buffer.alloc(wide * h * ROWS.length * acts.length); for (let y = 0; y < h; y++) b.set(m.subarray(y * w, y * w + w), (row * h + y) * wide + col * w); };
     acts.forEach(([pose, { name, ms }], i) => {
@@ -259,5 +260,8 @@ if (!ONLY || ['pasang', 'warrior', 'jalan', 'musuh', 'lapisan'].includes(ONLY)) 
       alis_gelap: L.DARK_BROW, bahan: C.base.map(hex), warna: { kulit: group(C.skin), rambut: group(C.hair), rambut_alis_gelap: group(C.hairDarkBrow), mata: group(C.eye), baju: group(C.top) }
     };
   }
-  fs.writeFileSync(path.join(OUT, 'anim_realtime.usulan.json'), JSON.stringify({ units }, null, 1).replace(/\[[^[\]{}]*\]/g, (s) => s.replace(/\s+/g, ' ')) + '\n');
+  // sebagian saja: entri lain di manifes yang sudah ada tetap
+  const file = path.join(OUT, 'anim_realtime.usulan.json'), all = !FULL && fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).units : {};
+  for (const [id, u] of Object.entries(units)) { const was = all[id] || {}; all[id] = { ...was, ...u, actions: { ...was.actions, ...u.actions }, sapuan: (was.sapuan || u.sapuan) && { ...was.sapuan, ...u.sapuan } }; }
+  fs.writeFileSync(file, JSON.stringify({ units: all }, null, 1).replace(/\[[^[\]{}]*\]/g, (s) => s.replace(/\s+/g, ' ')) + '\n');
 }

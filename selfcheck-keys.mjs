@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 
 const DIR = new URL('./fixtures/', import.meta.url), FILE = new URL('keys.json', DIR), FIRST = 8;
 const isObj = (v) => v !== null && typeof v === 'object';
-// the keys below v as a tree, added to T; the items of an array share one place
+// the keys below v as a tree, added to T; the items of an array share one place. So this does not see a key that only some items lose, a list that
+// became one object (or the other way round), or a list that got shorter or empty while another item in the same place still has the keys
 const keys = (v, T = {}) => { if (Array.isArray(v)) v.forEach((x) => keys(x, T)); else if (isObj(v)) for (const k of Object.keys(v)) keys(v[k], T[k] ??= {}); return T; };
 // in the file, keys without any below them stand together: { "": "sheet loop", "frames": "x y w h" }
 const pack = (T) => { const deep = Object.keys(T).filter((k) => Object.keys(T[k]).length), flat = Object.keys(T).filter((k) => !deep.includes(k)).join(' '); return deep.length ? { ...(flat && { '': flat }), ...Object.fromEntries(deep.map((k) => [k, pack(T[k])])) } : flat; };
