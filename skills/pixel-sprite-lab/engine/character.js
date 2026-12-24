@@ -1,6 +1,8 @@
 /* Sprite Lab — character.js
  * Menyusun satu frame karakter: material dari preset, urutan lapisan, lalu render RGBA.
  * renderCharacter(preset, {size:'L'|'S', pose, dir, frame}) -> {w,h,data,anchor,oob,edge}
+ * bare: true = tanpa rambut dan wajah; bare: 'hair' = tanpa rambut; index: true = juga index, ao (Canvas.render) dan turn; turn = putaran
+ * rebah dari render lain, supaya rambut lain jatuh di badan yang sama (rt-layers.js)
  * battle: true = frame gerakan battle kelas itu (Poses.BATTLE: idle, attack, hurt; tampak samping, L)
  */
 (function (g) {
@@ -92,10 +94,14 @@
     function layer(name) { accs.forEach(function (a) { if (a.layer === name) a.draw(cv, M, V, rig, P); }); }
     function arms(z) { rig.arms.forEach(function (a) { if (a.z === z) SE.Body.drawArm(cv, M, a, sleeve); }); }
 
+    // rambut memakai koordinat bingkai L (beberapa model menulisnya langsung); bingkai real-time lebih lapang, jadi kanvasnya yang digeser
+    var HM = RT ? SE.METRICS.L : M;
+    function hair(stage) { if (o.bare) return; var x = M.cx - HM.cx, y = M.head.y - HM.head.y; cv.ox += x; cv.oy += y; SE.Hair.draw(cv, HM, V, P, stage); cv.ox -= x; cv.oy -= y; }
+
     // 1. bayangan tanah
     cv.groundShadow(M.cx, M.shadow.cy, V.side ? M.shadow.rx * 0.8 : M.shadow.rx, M.shadow.ry, 84);
     // 2. rambut belakang
-    onHead(); SE.Hair.draw(cv, M, V, P, 'behind');
+    onHead(); hair('behind');
     // 3. lengan jauh / di belakang badan
     off(0); arms('back'); weapon('behind');
     if (RT && V.front) { off(rig.body, sh); SE.RT.tails(cv, V, rig); }  // dari depan: di belakang kaki, supaya sepatu tidak tertutup
@@ -125,9 +131,9 @@
     onHead();
     layer('neck');
     SE.Body.drawHead(cv, M, V);
-    SE.Body.drawFace(cv, M, V, rig, P);
+    if (o.bare !== true) SE.Body.drawFace(cv, M, V, rig, P);
     if (RT) { var hd = rig.body + rig.head[1]; cv.oy += rig.hair[1]; cv.skew = ramp(M.head.y - 3 + hd, M.head.y + 6 + hd, rig.hair[0]); }  // rambut tertinggal dari kepala
-    SE.Hair.draw(cv, M, V, P, 'front');
+    hair('front');
     if (RT) onHead();
     layer('head');
     // 7b. lengan terangkat di depan kepala (sorak/peregangan tampak samping)
@@ -144,8 +150,8 @@
     if (rig.knife) tip = SE.Rpg.drawKnife(cv, M, rig);
     cv.ox = 0; cv.oy = 0;
     if (rig.glint && tip) [[0, 0, 4], [-1, 0, 4], [1, 0, 4], [0, -1, 4], [0, 1, 4], [-2, 0, 3], [2, 0, 3], [0, -2, 3], [0, 2, 3]].forEach(function (g) { cv.dot(tip[0] + g[0], tip[1] + g[1], 'blade', g[2]); });  // kilat di ujung pedang: ancang-ancang berat
-    if (rig.spin || rig.air) SE.RT.settle(cv, rig.spin || 0, rig.air, M.footY, V.flip);
-    var data = cv.render();
+    var turn = rig.spin || rig.air ? SE.RT.settle(cv, rig.spin || 0, rig.air, M.footY, V.flip, o.turn) : null;
+    var data = cv.render({ index: o.index });
     // event frame (mis. proyektil lepas dari tangan), koordinat fisik dari kiri-atas frame
     var events = [];
     function px(x) { x = Math.round(x); return V.flip ? M.W - 1 - x : x; }
@@ -170,9 +176,11 @@
       }
     }
     if (pose === 'jump' && (frame === PD.takeoff || frame === PD.land)) ev(frame === PD.takeoff ? 'takeoff' : 'land', [M.cx, M.footY + 1]);
-    return { w: M.W, h: M.H, data: data, anchor: { x: M.cx, y: M.footY + 1 }, events: events, palette: cv.palette(), oob: cv.oob, edge: !!cv.edgeTouch };
+    return { w: M.W, h: M.H, data: data, anchor: { x: M.cx, y: M.footY + 1 }, events: events, palette: cv.palette(), index: cv.ix, ao: cv.ao, turn: turn, oob: cv.oob, edge: !!cv.edgeTouch };
   }
 
+  // ramp tiap bahan, urut seperti di index
+  SE.characterMats = function (P) { var cv = new SE.Canvas(1, 1); defMats(cv, P.class && !P.gear ? SE.Rpg.applyClass(P, P.class) : P); return cv.mats; };
   SE.renderCharacter = renderCharacter;
   SE.mixHex = mix;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
