@@ -486,7 +486,7 @@
     [-1, 1].forEach(function (s0, i) {
       var s = s0 * m, tuck = q.tuck, from = [M.cx + s * ((tuck ? 6.6 : 7.5) - Math.abs(tw) * 0.3) + sh + lean, M.shoulderY + q.body + (i ? -tw : tw) * 0.5], h = i ? q.far : q.hand, w = [from[0] + h[0] * m, from[1] + h[1]];
       // tuck: lengan rapat, siku lurus di bawah bahu, tangan naik di depan badan atau turun di sampingnya (dari belakang: terayun ke depan = tertutup badan)
-      var elbow = tuck ? [from[0] + s * 0.3, from[1] + 4.2] : mid(from, w, 4.6, s);
+      var bend = i ? q.farBend : q.bend, elbow = bend ? [from[0] + bend[0] * m, from[1] + bend[1]] : tuck ? [from[0] + s * 0.3, from[1] + 4.2] : mid(from, w, 4.6, s);
       r.arms.push({ who: i ? 'L' : 'R', z: back ? (q.over ? 'over' : tuck && h[1] > 6 ? 'front' : 'back') : h[1] < -3 ? 'over' : 'front', pts: [from, elbow, w] });
     });
     r.hold = r.arms[0]; r.pads = [r.arms[0].pts[0], r.arms[1].pts[0]]; if (back) r.pads.reverse();
@@ -497,19 +497,21 @@
 
   // satu frame untuk character.js: { M, dir (tampak yang digambar), rig, reach, count }
   function frame(cls, pose, dir, f) {
-    var side = dir === 'left' || dir === 'right', T = cls === 'warrior' && WARRIOR[side ? 'side' : dir], P = T && T[pose];
+    var side = dir === 'left' || dir === 'right', S = SE.RT.SETS[cls], T = S && S[side ? 'side' : dir], P = T && T[pose];
     if (!P) throw new Error('no real-time frames: ' + cls + ' ' + pose + ' ' + dir);
     f = f % P.ms.length;
     // satu frame boleh memakai tampak lain (tebas putar); hadap kiri = cermin hadap kanan
     var q = P.rigs[f];
     if (q.view) { dir = dir === 'left' && (q.view === 'left' || q.view === 'right') ? (q.view === 'left' ? 'right' : 'left') : q.view; side = dir === 'left' || dir === 'right'; }
     var r = side ? SE.Poses.battleRig(M, P2B(P), dir, f) : frontRig(q, dir === 'up');
-    if (!side) { r.body = q.body; r.hipDy = q.hip; r.tilt = 0; r.eyes = q.eyes || 'open'; r.mouth = q.mouth || 'closed'; r.brow = q.brow || 0; r.draw = {}; }
+    if (!side) { r.body = q.body; r.hipDy = q.hip; r.tilt = 0; r.eyes = q.eyes || 'open'; r.mouth = q.mouth || 'closed'; r.brow = q.brow || 0; r.draw = {}; if (P.bow) r.hold = r.arms[1]; }
     else { r.hair = q.hair || [0, 0]; r.tail = q.tail || [0, 0]; }
+    if (P.bow) r.draw = Object.assign({}, WOOD, q.draw);
     r.wz = q.wz; r.grim = q.brow < 0; r.spin = q.spin; r.air = q.air || 0; r.glint = q.glint;
     return { M: M, dir: dir, rig: r, reach: q.reach || REACH, count: P.ms.length };
   }
-  function P2B(P) { return { frames: P.ms, rigs: P.rigs }; }
+  function P2B(P) { return { frames: P.ms, rigs: P.rigs, swap: P.bow }; }
+  var WOOD = { big: true, wood: 'staff' };  // busur battle dengan kayu terang: di depan celana gelap yang gelap tidak terbaca
 
   // ujung flanel di bawah zirah: bagian baju sendiri, tertinggal dari gerak badan (rig.tail = geser ujungnya)
   function tails(cv, V, rig) {
@@ -692,5 +694,5 @@
     return done();
   }
 
-  SE.RT = { CRACK: CRACK, crack: crack, DUST: DUST, dust: dust, tails: tails, M: M, WARRIOR: WARRIOR, FX: FX, frame: frame, settle: settle, mid: mid, slash: slash };
+  SE.RT = { SETS: { warrior: WARRIOR }, CRACK: CRACK, crack: crack, DUST: DUST, dust: dust, tails: tails, M: M, WARRIOR: WARRIOR, FX: FX, frame: frame, settle: settle, mid: mid, slash: slash };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

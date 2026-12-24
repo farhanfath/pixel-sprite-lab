@@ -101,7 +101,7 @@
           cv.commit(cv.mask().seg(nock[0], nock[1], head[0], head[1], 1), 'paper', { lv: 4, cast: false });
           cv.dot(head[0], head[1], 'blade', 4); cv.dot(nock[0], nock[1], 'red', 3);
         }
-        cv.commit(cv.mask().path([at(9.4, 2.6), at(8, 2.8), at(4.4, 0.6), h, at(-4.4, 0.6), at(-8, 2.8), at(-9.4, 2.6)], 1.5), 'belt', { hi: 'l', sh: 'br', cast: false });
+        cv.commit(cv.mask().path([at(9.4, 2.6), at(8, 2.8), at(4.4, 0.6), h, at(-4.4, 0.6), at(-8, 2.8), at(-9.4, 2.6)], 1.5), st.wood || 'belt', { hi: 'l', sh: 'br', cast: false });
         return add(h, d, 2);
       }
     }
