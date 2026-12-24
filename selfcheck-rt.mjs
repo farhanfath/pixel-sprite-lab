@@ -1,9 +1,10 @@
 // node selfcheck-rt.mjs : gerakan real-time contoh (engine/rt.js, rt-foes.js): lama tiap fase sama dengan prototipe-realtime-angka.md, gambar di dalam bingkai, tiap frame berbeda.
 import assert from 'node:assert';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 const rq = createRequire(import.meta.url), SE = rq('./skills/pixel-sprite-lab/engine/node-load.cjs');
-rq('./skills/pixel-sprite-lab/engine/rt.js'); rq('./skills/pixel-sprite-lab/engine/rt-foes.js');
+rq('./skills/pixel-sprite-lab/engine/rt.js'); rq('./skills/pixel-sprite-lab/engine/rt-foes.js'); rq('./skills/pixel-sprite-lab/engine/rt-layers.js');
 const RT = SE.RT, sum = (a) => a.reduce((s, x) => s + x, 0), P = JSON.parse(fs.readFileSync(new URL('./skills/pixel-sprite-lab/examples/rpg.json', import.meta.url), 'utf8')).find((c) => c.id === 'farhan-warrior');
 const finite = (v) => typeof v === 'number' ? Number.isFinite(v) : !v || typeof v !== 'object' || Object.values(v).every(finite);
 const ACTIVE = 2;  // jumlah frame fase kena
@@ -106,5 +107,40 @@ for (const [who, SET] of [['boar', RT.BOAR], ['king', RT.KING], ['slime', RT.SLI
     const r = RT[who](pose, dir, f), at = `${who} ${pose} ${dir} ${f}`, now = Buffer.from(r.data).toString('base64'); assert(!r.oob && !r.edge, `${at}: keluar bingkai`); assert.notEqual(now, prev, `${at}: sama`); prev = now;
     if (who === 'king') { const m = RT.kingMoss(pose, dir, f); let n = 0; for (let i = 3; i < m.data.length; i += 4) { assert(m.data[i] === 0 || m.data[i] === 255); if (m.data[i]) n++; } assert(m.w === r.w && m.h === r.h && n >= 12, `${at}: lumut ${n} piksel`); }
   });
+}
+// lapisan (rt-layers.js): badan + wajah + rambut + tabel warna = gambar utuh, 0 piksel beda, di tiap gerakan RT.WARRIOR. Pilihan lain bergilir tiap frame;
+// node selfcheck-rt.mjs --lapisan mencoba semua rambut x wajah (sekitar satu menit)
+{
+  const L = RT.layers, ALL = process.argv.includes('--lapisan'), HAIR = SE.Hair.list, FACE = Object.keys(L.FACES), C = L.colors(P), sha = {}; let turn = 0;
+  const solid = (r) => r.data.map((v, i) => r.data[i | 3] === 255 ? v : 0);  // tanpa bayangan lantai
+  const paint = (index, c = {}) => {
+    const ramp = [...C.base]; for (const [k, id] of Object.entries(c)) for (const [m, v] of Object.entries(C[k][id])) ramp[m] = v;
+    const d = new Uint8ClampedArray(index.length * 4); index.forEach((v, i) => { if (v) d.set([...ramp[Math.floor((v - 1) / 5)][(v - 1) % 5], 255], i * 4); }); return d;
+  };
+  const same = (a, b, at) => assert(Buffer.compare(Buffer.from(a.buffer), Buffer.from(b.buffer)) === 0, `${at}: lapisan tidak sama dengan gambar utuh`);
+  assert(C.base.length * 5 < L.DARK);
+  const names = Object.values(RT.WARRIOR.side).map((Q) => Q.name); assert(names.every(Boolean) && new Set(names).size === names.length, 'tiap gerakan punya nama lembar sendiri');
+  for (const [view, T] of Object.entries(RT.WARRIOR)) for (const [pose, Q] of Object.entries(T)) Q.ms.forEach((_, frame) => {
+    const dir = view === 'side' ? 'right' : view, at = { pose, dir, frame }, b = L.body(P, at), whole = solid(SE.renderCharacter(P, { rt: true, ...at })), own = L.hair(P, at, P.hair.style, b);
+    same(paint(L.compose(b.index, L.face(P, at, 'senyum', b), own)), whole, `${pose} ${dir} ${frame} bawaan`);
+    (sha[RT.WARRIOR.side[pose].name] ??= createHash('sha1')).update(whole);
+    turn++;
+    for (const [i, hair] of HAIR.entries()) { if (!ALL && (i + turn) % 5) continue; const h = L.hair(P, at, hair, b);
+      for (const [j, face] of FACE.entries()) { if (!ALL && (i + j + turn) % 4) continue;
+        const r = SE.renderCharacter(L.wear(P, { hair, face }), { rt: true, index: true, ...at, turn: b.turn }), k = `${pose} ${dir} ${frame} ${hair} ${face}`;
+        assert(!r.oob && !r.edge, `${k}: keluar bingkai`); assert.deepEqual(L.compose(b.index, L.face(P, at, face, b), h), r.index, k);
+      } }
+  });
+  // warna: tiap pilihan lewat tabel = digambar langsung; alis rambut 'buzz' dan 'hijab' punya tabel sendiri
+  const at = { pose: 'idle', dir: 'down', frame: 0 }, b = L.body(P, at);
+  for (const hair of ['quiff', ...L.DARK_BROW]) for (let i = 0; i < Object.keys(C.top).length; i++) {
+    const pick = (k) => Object.keys(C[k])[i % Object.keys(C[k]).length], hk = L.DARK_BROW.includes(hair) ? 'hairDarkBrow' : 'hair', c = { skin: pick('skin'), [hk]: pick('hair'), eye: pick('eye'), top: pick('top') };
+    same(paint(L.compose(b.index, L.face(P, at, 'merona', b), L.hair(P, at, hair, b)), c), solid(SE.renderCharacter(L.wear(P, { ...c, hair, face: 'merona', hairColor: c[hk] }), { rt: true, ...at })), `warna ${hair} ${JSON.stringify(c)}`);
+  }
+  // gerakan yang sudah disetujui Farhan (24 Des 2026): gambarnya terkunci. Gerakan baru tidak perlu masuk sini.
+  const FINAL = { diam: '10796b2676', jalan: '38c68be1e0', ringan_1: '143a0b8c25', ringan_2: '5e70a0f557', ringan_3: '23e40eccd2', berat: '8ce36ccf50', tebas_putar: 'c02ac3260b', tusukan: 'e7c8091f4f', balas_kilat: '8f81d6f4ec', hindar: '13cd90ce4e', tangkis: '5c78bc2d45', api: 'e92f9c56cf', kena: 'e9ba5d4c6b', mati: '8660d374cb' };
+  const got = Object.fromEntries(Object.entries(sha).map(([k, v]) => [k, v.digest('hex').slice(0, 10)]));
+  if (process.argv.includes('--sidik')) console.log(JSON.stringify(got));
+  for (const [name, want] of Object.entries(FINAL)) assert.equal(got[name], want, `${name}: gambar final berubah`);
 }
 console.log('selfcheck-rt OK');

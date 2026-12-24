@@ -449,18 +449,20 @@
   }
 
   // putar gambar (bahan + tingkat, sebelum garis luar) di tengah kotaknya, lalu turunkan sampai piksel terbawah di lantai: garis tetap 1 px
-  function settle(cv, deg, air, floor, flip) {
+  function settle(cv, deg, air, floor, flip, turn) {
     var w = cv.w, h = cv.h, x0 = w, x1 = 0, y0 = h, y1 = 0, x, y, i;
     for (y = 0; y < h; y++) for (x = 0; x < w; x++) if (cv.m[y * w + x] >= 0) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-    var cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, a = (flip ? 1 : -1) * deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), low = 0;
+    var cx = turn ? turn.cx : (x0 + x1) / 2, cy = turn ? turn.cy : (y0 + y1) / 2, a = (flip ? 1 : -1) * deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), low = 0;
     var m = cv.m.slice(), l = cv.l.slice(), p = cv.p.slice(), at = new Int32Array(w * h).fill(-1);
     for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
       var dx = x - cx, dy = y - cy, u = Math.round(cx + c * dx + s * dy), v = Math.round(cy - s * dx + c * dy);
       if (u >= 0 && v >= 0 && u < w && v < h && m[v * w + u] >= 0) { at[y * w + x] = v * w + u; low = y; }
     }
+    if (turn) low = turn.low;
     var d = floor - air - low;
     cv.m.fill(-1); cv.p.fill(-1);
     for (y = 0; y < h; y++) for (x = 0; x < w; x++) { i = (y - d) * w + x; if (y - d >= 0 && y - d < h && at[i] >= 0) { var o = y * w + x, k = at[i]; cv.m[o] = m[k]; cv.l[o] = l[k]; cv.p[o] = p[k]; } }
+    return { cx: cx, cy: cy, low: low };
   }
 
   /* ---------- sapuan pedang: lembar efek sendiri (format-animasi-realtime.md bagian 10), frame ke-0 = frame kena ----------

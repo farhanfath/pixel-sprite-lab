@@ -250,7 +250,7 @@
     opt = opt || {};
     var w = this.w, h = this.h, n = w * h, m = this.m, p = this.p, l = this.l;
     var lv = new Int8Array(l);
-    var self = this;
+    var self = this, ix = opt.index ? new Uint8Array(n) : null, ao = opt.index ? new Uint8Array(n) : null;  // opt.index: juga simpan bahan * 5 + tingkat + 1 (0 = kosong) dan piksel yang kena AO
     // AO: piksel yang bersebelahan (atas/kiri/kanan) dengan bagian yang digambar sesudahnya jadi lebih gelap
     if (opt.ao !== false) {
       for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
@@ -260,6 +260,7 @@
         if (y > 0) hit = cast(i - w, i);
         if (!hit && x > 0) hit = cast(i - 1, i);
         if (!hit && x < w - 1) hit = cast(i + 1, i);
+        if (hit && ao) ao[i] = 1;
         if (hit && lv[i] > 1) lv[i] = lv[i] - 1;
       }
     }
@@ -268,6 +269,7 @@
     for (var k = 0; k < n; k++) {
       if (m[k] >= 0) {
         var c = this.mats[m[k]].ramp[lv[k]];
+        if (ix) ix[k] = m[k] * 5 + lv[k] + 1;
         out[k * 4] = c[0]; out[k * 4 + 1] = c[1]; out[k * 4 + 2] = c[2]; out[k * 4 + 3] = 255;
       }
     }
@@ -280,6 +282,7 @@
         for (var t = 0; t < 4; t++) { var j = nb[t]; if (j >= 0 && m[j] >= 0 && p[j] > bp && !this.noLine[p[j]]) { bp = p[j]; best = j; } }
         if (best >= 0) {
           var oc = this.mats[m[best]].ramp[0];
+          if (ix) ix[q] = m[best] * 5 + 1;
           out[q * 4] = oc[0]; out[q * 4 + 1] = oc[1]; out[q * 4 + 2] = oc[2]; out[q * 4 + 3] = 255;
         }
       }
@@ -290,6 +293,7 @@
     for (var s = 0; s < n; s++) {
       if (out[s * 4 + 3] === 0 && this.gs[s]) { out[s * 4] = SHADOW[0]; out[s * 4 + 1] = SHADOW[1]; out[s * 4 + 2] = SHADOW[2]; out[s * 4 + 3] = this.gs[s]; }
     }
+    if (ix) { this.ix = ix; this.ao = ao; }
     return out;
   };
 

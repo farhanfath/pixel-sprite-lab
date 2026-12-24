@@ -1,11 +1,11 @@
-// node scripts/rt-contoh.mjs <folder hasil> [1|2|3|4|pose|pasang|warrior|jalan|musuh] (warrior = lembar pose dan lembar game Warrior saja, jalan = jalan dan debu saja, musuh = Lendir, Babi Hutan, Raja) [nama lembar, mis. tangkis,api: hanya itu yang dibuat untuk game]: GIF 1x dan 3x (480x270, 50 fps) dan lembar pose kunci dari engine/rt.js. Butuh ffmpeg.
+// node scripts/rt-contoh.mjs <folder hasil> [1|2|3|4|pose|pasang|warrior|jalan|musuh|lapisan] (lapisan = badan, wajah, rambut, dan tabel warna Warrior saja, warrior = lembar pose dan lembar game Warrior saja, jalan = jalan dan debu saja, musuh = Lendir, Babi Hutan, Raja) [nama lembar, mis. tangkis,api: hanya itu yang dibuat untuk game]: GIF 1x dan 3x (480x270, 50 fps) dan lembar pose kunci dari engine/rt.js. Butuh ffmpeg.
 // Contoh gaya saja: debu, uap, keringat, bayangan gerak, dan tanda lantai di sini menggantikan yang nanti digambar game.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 const rq = createRequire(import.meta.url), SE = rq('../skills/pixel-sprite-lab/engine/node-load.cjs');
-rq('../skills/pixel-sprite-lab/engine/rt.js'); rq('../skills/pixel-sprite-lab/engine/rt-foes.js');
+rq('../skills/pixel-sprite-lab/engine/rt.js'); rq('../skills/pixel-sprite-lab/engine/rt-foes.js'); rq('../skills/pixel-sprite-lab/engine/rt-layers.js');
 const RT = SE.RT, OUT = process.argv[2], ONLY = process.argv[3], PICK = process.argv[4]?.split(','), W = 480, H = 270, TICK = 20;
 if (!OUT) throw new Error('usage: node scripts/rt-contoh.mjs <out dir> [scene]');
 fs.mkdirSync(OUT, { recursive: true });
@@ -179,7 +179,7 @@ for (const [id, SET, draw, cw, ch, foot] of FOES) for (const [dir, way] of [['ri
 }
 
 // lembar untuk game (fath-game-design/format-animasi-realtime.md): kolom = frame, baris = arah, tanpa bayangan dan tanpa sapuan (sapuan punya lembar sendiri)
-if (!ONLY || ['pasang', 'warrior', 'jalan', 'musuh'].includes(ONLY)) {
+if (!ONLY || ['pasang', 'warrior', 'jalan', 'musuh', 'lapisan'].includes(ONLY)) {
   const share = (ms) => { const all = sum(ms); let t = 0; return ms.map((d) => { const a = Math.round(t / all * 1000) / 1000; t += d; return a; }); };
   const phase = (ms, from, to) => ({ frames: ms.slice(from, to).map((_, i) => from + i), at: share(ms.slice(from, to)) });
   const units = {};
@@ -193,7 +193,7 @@ if (!ONLY || ['pasang', 'warrior', 'jalan', 'musuh'].includes(ONLY)) {
     else (u.sapuan ??= {})[action.replace('sapuan_', '')] = { ...entry, reach: group.r, ...(group.width ? { width: group.width } : { arc: group.arc }), phases };
   }
   for (const [pose, { name }] of Object.entries(RT.WARRIOR.side)) {
-    if (ONLY === 'musuh' || ONLY === 'jalan' && pose !== 'run' || PICK && !PICK.includes(name)) continue;
+    if (ONLY === 'musuh' || ONLY === 'lapisan' || ONLY === 'jalan' && pose !== 'run' || PICK && !PICK.includes(name)) continue;
     const { ms, hit, move, parts, hold } = heroSet(pose, 'right'), F = RT.FX[pose], rows = ['right', 'down', 'up'].map((dir) => ({ dir, imgs: ms.map((_, f) => heroImg(pose, dir, f)) }));
     let from = 0; const split = parts && Object.fromEntries(Object.entries(parts).map(([k, n]) => [k, hold ? { frames: ms.map((_, i) => i), ms, loop: false } : phase(ms, from, from += n)]));
     await put('farhan-warrior', name, rows, rows[0].imgs[0].anchor, split ? split : hit ? { windup: phase(ms, 0, hit), active: phase(ms, hit, hit + 2), recover: phase(ms, hit + 2, ms.length) }
@@ -201,12 +201,12 @@ if (!ONLY || ['pasang', 'warrior', 'jalan', 'musuh'].includes(ONLY)) {
     if (F) { const after = phase(ms, hit + 2, hit + F.frames); await put('farhan-warrior', 'sapuan_' + name, [{ imgs: Array.from({ length: F.frames }, (_, f) => RT.slash(pose, f)) }], RT.slash(pose, 0).anchor, { active: { frames: [0, 1] }, recover: { frames: after.frames.map((f) => f - hit), at: after.at } }, F); }
   }
   // debu langkah (format bagian 11): satu kepulan tiap kaki menapak, tinggal di lantai
-  if (!PICK && ONLY !== 'musuh') {
+  if (!PICK && ONLY !== 'musuh' && ONLY !== 'lapisan') {
   const D = RT.DUST, ROWS = ['right', 'down', 'up'];
   await put('farhan-warrior', 'debu_jalan', ROWS.map((dir) => ({ dir, imgs: D.ms.map((_, f) => RT.dust(dir, f)) })), { x: D.x, y: D.y }, { play: { frames: D.ms.map((_, f) => f), ms: D.ms } });
   { const u = units['farhan-warrior'], { phases, ...e } = u.actions.debu_jalan.new; delete u.actions.debu_jalan; u.debu = { ...e, steps: D.steps, phases }; }
   }
-  if (ONLY !== 'warrior' && ONLY !== 'jalan') for (const [id, SET] of FOES) {
+  if (!['warrior', 'jalan', 'lapisan'].includes(ONLY)) for (const [id, SET] of FOES) {
     const king = SET === RT.KING, draw = { 'lendir-lumut': RT.slime, 'babi-hutan': RT.boar, 'babi-hutan-raja': RT.king }[id], every = (ms, from = 0) => ({ frames: ms.map((_, i) => from + i), ms });
     // cells: [gerakan, frame]; lumut Raja jadi lembar kedua ("glow") dengan susunan yang sama
     const add = async (name, cells, phases) => {
@@ -229,6 +229,29 @@ if (!ONLY || ['pasang', 'warrior', 'jalan', 'musuh'].includes(ONLY)) {
     const T = SET.tired.ms, a = SET.dash ? 3 : 0, breath = T.slice(a, -2);
     await add('istirahat', cells('tired', a), { loop: every(breath), bangkit: { frames: [breath.length, breath.length + 1], at: share(T.slice(-2)) } });
     for (const [pose, name] of [['hurt', 'kena'], ['die', 'mati']]) await add(name, cells(pose), { play: { ...every(SET[pose].ms), loop: false } });
+  }
+  // lapisan: satu PNG abu-abu 8 bit per pilihan, berisi semua gerakan RT.WARRIOR bersusun ke bawah (tiap gerakan tiga baris, kolom = frame)
+  if (!ONLY || ONLY === 'pasang' || ONLY === 'lapisan') {
+    const L = RT.layers, ROWS = ['right', 'down', 'up'], { W: w, H: h, cx, footY } = RT.M, acts = Object.entries(RT.WARRIOR.side), wide = Math.max(...acts.map(([, a]) => a.ms.length)) * w;
+    const sheets = {}, actions = {}, blit = (id, m, col, row) => { const b = sheets[id] ??= Buffer.alloc(wide * h * ROWS.length * acts.length); for (let y = 0; y < h; y++) b.set(m.subarray(y * w, y * w + w), (row * h + y) * wide + col * w); };
+    acts.forEach(([pose, { name, ms }], i) => {
+      actions[name] = { row: i * ROWS.length, frames: ms.length };
+      ROWS.forEach((dir, j) => ms.forEach((_, frame) => {
+        const at = { pose, dir, frame }, body = L.body(HERO, at), put = (id, m) => blit(id, m, frame, i * ROWS.length + j);
+        put('badan', body.index);
+        for (const id in L.FACES) put('wajah_' + id, L.face(HERO, at, id, body));
+        for (const id of SE.Hair.list) put('rambut_' + id, L.hair(HERO, at, id, body));
+      }));
+    });
+    const dir = 'farhan-warrior/lapisan', file = (id) => `${dir}/${id}.png`; fs.mkdirSync(path.join(OUT, 'assets/realtime', dir), { recursive: true });
+    for (const [id, b] of Object.entries(sheets)) await ff(['-f', 'rawvideo', '-pix_fmt', 'gray', '-s', `${wide}x${b.length / wide}`, '-i', '-', '-frames:v', '1', '-pix_fmt', 'gray', '-compression_level', '9', path.join(OUT, 'assets/realtime', file(id))], [b]);
+    const C = L.colors(HERO), hex = (r) => r.map((c) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('')), group = (g) => Object.fromEntries(Object.entries(g).map(([id, o]) => [id, Object.fromEntries(Object.entries(o).map(([m, r]) => [m, hex(r)]))]));
+    (units['farhan-warrior'] ??= { actions: {} }).lapisan = {
+      size: [w, h], anchor: [cx, footY + 1], rows: ROWS, order: ['badan', 'wajah', 'rambut'], dark: L.DARK, actions,
+      badan: file('badan'), wajah: Object.fromEntries(Object.keys(L.FACES).map((id) => [id, file('wajah_' + id)])), rambut: Object.fromEntries(SE.Hair.list.map((id) => [id, file('rambut_' + id)])),
+      bawaan: { wajah: 'senyum', rambut: HERO.hair.style, warna: { kulit: HERO.skin, rambut: HERO.hair.color, mata: HERO.eye, baju: HERO.top.color } },
+      alis_gelap: L.DARK_BROW, bahan: C.base.map(hex), warna: { kulit: group(C.skin), rambut: group(C.hair), rambut_alis_gelap: group(C.hairDarkBrow), mata: group(C.eye), baju: group(C.top) }
+    };
   }
   fs.writeFileSync(path.join(OUT, 'anim_realtime.usulan.json'), JSON.stringify({ units }, null, 1).replace(/\[[^[\]{}]*\]/g, (s) => s.replace(/\s+/g, ' ')) + '\n');
 }
