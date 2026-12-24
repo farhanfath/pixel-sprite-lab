@@ -7,7 +7,7 @@
  * hand = tangan pedang (kiri layar), tw = bahu kiri layar turun dan bahu kanan naik.
  * Tambahan: spin = seluruh badan berputar (derajat, + = ke depan) lalu diturunkan ke lantai, air = tinggi dari lantai,
  * reach = panjang bilah (memendek saat mengarah ke/menjauhi kamera), wz = 'behind' | 'front', hair = [geser puncak rambut, turun], tail = geser ujung flanel.
- * Badan, kulit, wajah, rambut, baju, dan senjata tetap digambar sebagai bagian terpisah oleh character.js, jadi ekspor lapisan bisa menyusul.
+ * name (di tampak side) = nama gerakan di game. Itu satu-satunya daftar gerakan: lembar, lapisan (rt-lapis.js), dan tes membacanya dari sini.
  */
 (function (g) {
   'use strict';
@@ -59,16 +59,16 @@
 
   var WARRIOR = {
     side: {
-      idle: { ms: [160, 120, 160, 160, 120, 160], loop: true, rigs: [
+      idle: { name: 'diam', ms: [160, 120, 160, 160, 120, 160], loop: true, rigs: [
         { body: 3, hip: 2, lean: -1, feet: [-4, 4], hand: [-4.4, 5.6], far: [2, 7], blade: [-0.86, -0.5] },
         { body: 2, hip: 2, lean: -1, head: [0, 1], feet: [-4, 4], hand: [-4.6, 5.2], far: [2.2, 7.2], blade: [-0.83, -0.56] },
         { body: 1, hip: 1, lean: -1, head: [0, 1], feet: [-4, 4], hand: [-4.8, 4.8], far: [2.6, 7.4], blade: [-0.78, -0.62] },
         { body: 1, hip: 1, lean: -1, feet: [-4, 4], hand: [-4.8, 4.4], far: [2.8, 7.4], blade: [-0.74, -0.67] },
         { body: 2, hip: 1, lean: -1, head: [0, -1], feet: [-4, 4], hand: [-4.6, 4.8], far: [2.4, 7.2], blade: [-0.78, -0.62], eyes: 'blink' },
         { body: 3, hip: 2, lean: -1, head: [0, -1], feet: [-4, 4], hand: [-4.4, 5.4], far: [2, 7], blade: [-0.83, -0.56] }] },
-      run: { ms: STRIDE_MS, loop: true, rigs: stride('side') },
+      run: { name: 'jalan', ms: STRIDE_MS, loop: true, rigs: stride('side') },
       // tiga jenis: 1 sabetan mendatar rendah, 2 tebasan naik dengan badan meregang, 3 lompat lalu hantam ke tanah dengan dua tangan
-      light1: { ms: [40, 40, 40, 40, 40, 60, 60], hit: 2, rigs: [
+      light1: { name: 'ringan_1', ms: [40, 40, 40, 40, 40, 60, 60], hit: 2, rigs: [
         { body: 6, hip: 5, shift: 2, lean: 2, head: [-2, 1], feet: [-6, 6], hand: [3, 1], far: [-6.4, 2], blade: [0.92, -0.38], brow: -1, wz: 'behind', reach: 17, tail: [-1, 0] },
         { body: 7, hip: 6, shift: -1, lean: -3, feet: [[-10, 1], 7], hand: [-4.4, 0], far: [-3, 4], blade: [-0.5, -0.5], brow: -1, mouth: 'open', reach: 9, tail: [2, -1] },
         { body: 8, hip: 6, shift: -3, lean: -7, head: [0, 1], feet: [-13, 9], hand: [-9, 2], far: [7.4, -1], blade: [-1, 0.06], brow: -1, mouth: 'wide', reach: 16, hair: [2, 0], tail: [5, -3] },
@@ -76,7 +76,7 @@
         { body: 8, hip: 6, shift: -3, lean: -6, head: [0, 1], feet: [-13, 9], hand: [0, 8], far: [6, 2], blade: [0.7, 0.6], brow: -1, reach: 13, hair: [-1, 0], tail: [-1, 0] },
         { body: 7, hip: 6, shift: -2, lean: -4, feet: [-11, 8], hand: [4.4, 6.4], far: [4, 4], blade: [0.93, 0.36], brow: -1, tail: [0, 0] },
         { body: 7, hip: 6, shift: -1, lean: -3, feet: [-9, 7], hand: [5, 6], far: [0, 6], blade: [0.95, 0.3], brow: -1, tail: [1, 0] }] },
-      light2: { ms: [40, 40, 40, 40, 40, 60, 60], hit: 2, rigs: [
+      light2: { name: 'ringan_2', ms: [40, 40, 40, 40, 40, 60, 60], hit: 2, rigs: [
         { body: 9, hip: 7, shift: 1, lean: -2, head: [-1, 1], feet: [-7, 7], hand: [4.4, 7], far: [-6, 4], blade: [0.86, 0.5], brow: -1, reach: 13, tail: [0, 0] },
         { body: 7, hip: 6, shift: -1, lean: -5, head: [0, 1], feet: [[-10, 1], 7], hand: [-3, 8.4], far: [-4, 5], blade: [-0.5, 0.86], brow: -1, mouth: 'open', reach: 11, tail: [2, 1] },
         { body: 0, hip: 0, shift: -3, lean: -2, head: [1, -1], feet: [-9, 7], hand: [-8.8, -2.6], far: [6.6, 5], blade: [-0.8, -0.6], brow: -1, mouth: 'wide', reach: 15, hair: [1, 1], tail: [3, 2] },
@@ -84,7 +84,7 @@
         { body: -4, hip: -3, shift: -2, lean: 3, head: [0, -1], feet: [[-6, 1], [6, 3]], hand: [-3.6, -9.4], far: [6, 6], blade: [0.14, -0.99], brow: -1, reach: 17, over: true, tail: [1, 1] },
         { body: -1, hip: 0, shift: -1, lean: 2, head: [-1, 0], feet: [-6, 6], hand: [-1, -9.4], far: [3, 6], blade: [0.5, -0.87], brow: -1, over: true, hair: [0, -1], tail: [0, -1] },
         { body: 1, hip: 1, lean: 2, head: [-1, 0], feet: [-5, 6], hand: [1.6, -9], far: [-1, 6], blade: [0.76, -0.65], brow: -1, over: true, tail: [0, 0] }] },
-      light3: { ms: [60, 60, 40, 60, 60, 80, 80, 60], hit: 2, rigs: [
+      light3: { name: 'ringan_3', ms: [60, 60, 40, 60, 60, 80, 80, 60], hit: 2, rigs: [
         { body: 5, hip: 5, shift: 2, lean: 3, head: [-1, 1], feet: [-4, 7], hand: [3, -8.6], far: [1, -8], blade: [0.94, -0.34], brow: -1, over: true, tail: [0, 1] },
         { body: -7, hip: -8, shift: -2, lean: 2, head: [-1, -1], feet: [[-7, 12], [6, 9]], hand: [0.6, -9.6], far: [-1, -9], blade: [0.5, -0.87], brow: -1, mouth: 'open', over: true, reach: 17, hair: [1, 0], tail: [2, -1] },
         { body: 9, hip: 7, shift: -3, lean: -8, head: [1, 2], feet: [-13, 9], hand: [-8, 4.6], far: [-7.6, 5.4], blade: [-0.84, 0.54], brow: -1, mouth: 'wide', reach: 19, hair: [1, -1], tail: [4, -4] },
@@ -94,7 +94,7 @@
         { body: 6, hip: 4, shift: -2, lean: -3, feet: [-8, 6], hand: [-3, 7.6], far: [3, 7], blade: [-0.98, 0.2], brow: -1 },
         { body: 4, hip: 3, shift: 0, lean: -2, feet: [-5, 5], hand: [-4, 6.4], far: [2.4, 7], blade: [-0.94, -0.34] }] },
       // berat: pedang ditarik jauh ke belakang dan ditahan (kilat di ujungnya), kaki depan terangkat, lalu menghentak dan menebas penuh
-      heavy: { ms: [60, 70, 70, 90, 60, 40, 60, 70, 90, 100, 90], hit: 5, rigs: [
+      heavy: { name: 'berat', ms: [60, 70, 70, 90, 60, 40, 60, 70, 90, 100, 90], hit: 5, rigs: [
         { body: 5, hip: 4, shift: 1, head: [-1, 1], lean: 0, feet: [-5, 6], hand: [2, 3], far: [-1, 5], blade: [0.6, -0.8], brow: -1, reach: 14, tail: [-1, 0] },
         { body: 7, hip: 6, shift: 3, lean: 3, head: [-2, 1], feet: [[-5, 3], 8], hand: [4.4, 0], far: [1, 3], blade: [0.93, -0.36], brow: -1, wz: 'behind', reach: 17, hair: [-1, 0], tail: [-2, 0] },
         { body: 8, hip: 7, shift: 4, lean: 4, head: [-3, 1], feet: [[-6, 6], 9], hand: [5.4, -1], far: [2.4, 2], blade: [0.98, 0.17], brow: -1, wz: 'behind', reach: 18, tail: [-1, 1] },
@@ -107,13 +107,13 @@
         { body: 7, hip: 5, shift: -2, lean: -4, head: [0, 1], feet: [-9, 7], hand: [-1, 7.6], far: [3, 6.6], blade: [-0.64, 0.77], brow: -1, reach: 12, tail: [1, 0] },
         { body: 4, hip: 3, lean: -2, feet: [-5, 5], hand: [-4.4, 6], far: [2.2, 7], blade: [-0.9, -0.44] }] },
       // tebas putar: gulung badan ke arah berlawanan, lalu satu putaran penuh (turn() mengisi empat tampak), pedang terentang
-      spin: { ms: [75, 75, 50, 50, 50, 50, 80, 120], hit: 2, rigs: turn('right', [
+      spin: { name: 'tebas_putar', ms: [75, 75, 50, 50, 50, 50, 80, 120], hit: 2, rigs: turn('right', [
         { body: 6, hip: 5, shift: 1, lean: 1, feet: [-5, 6], hand: [2, 4], far: [-4, 5], blade: [0.95, 0.3], brow: -1, reach: 13, tail: [-1, 0] },
         { body: 9, hip: 8, shift: 2, lean: 2, head: [-1, 2], feet: [-7, 8], hand: [4.4, 2.6], far: [-5, 4], blade: [0.97, -0.24], brow: -1, reach: 17, wz: 'behind', hair: [-1, 0], tail: [-2, 0] }], [
         { body: 8, hip: 7, shift: -1, lean: -3, head: [0, 1], feet: [-9, 8], hand: [1, 7.4], far: [3, 5.6], blade: [-0.5, 0.86], brow: -1, reach: 12, hair: [-1, 0], tail: [-2, 1] },
         { body: 4, hip: 3, lean: -1, feet: [-5, 5], hand: [-4.4, 6], far: [2.2, 7], blade: [-0.88, -0.48] }]) },
       // tusukan: badan di belakang pedang, lengan lurus; ujung bilah 21 px dari poros (jangkauan kena)
-      thrust: { ms: [40, 60, 50, 50, 60, 70, 120], hit: 2, rigs: [
+      thrust: { name: 'tusukan', ms: [40, 60, 50, 50, 60, 70, 120], hit: 2, rigs: [
         { body: 6, hip: 5, shift: 3, lean: 0, head: [-1, 1], feet: [-5, 7], hand: [5, 3.4], far: [-5, 3], blade: [-0.98, 0.17], brow: -1, reach: 13, tail: [-1, 0] },
         { body: 8, hip: 7, shift: 4, lean: -1, head: [-1, 2], feet: [[-7, 3], 9], hand: [6.6, 1.6], far: [-6, 2], blade: [-1, 0.05], brow: -1, reach: 13, hair: [-1, 0], tail: [-1, 0] },
         { body: 8, hip: 6, shift: 4, lean: -6, head: [0, 2], feet: [[-7, 5], [15, 4]], hand: [-7.4, -0.6], far: [7, 3], blade: [-1, 0], brow: -1, mouth: 'wide', reach: 10, hair: [3, 0], tail: [6, -4] },
@@ -122,7 +122,7 @@
         { body: 8, hip: 6, shift: 1, lean: -4, head: [0, 1], feet: [-8, 8], hand: [-6, 3.6], far: [4, 6], blade: [-0.98, 0.2], brow: -1, reach: 13, tail: [-1, 0] },
         { body: 4, hip: 3, lean: -2, feet: [-5, 5], hand: [-4.4, 6], far: [2.2, 7], blade: [-0.88, -0.48] }] },
       // balas kilat: melesat di udara, tebas dari bahu ke bawah, berhenti berlutut dengan pedang terangkat di belakang
-      riposte: { ms: [50, 60, 60, 60, 60, 80], hit: 1, rigs: [
+      riposte: { name: 'balas_kilat', ms: [50, 60, 60, 60, 60, 80], hit: 1, rigs: [
         { body: 10, hip: 9, shift: 3, lean: 1, head: [-1, 2], feet: [-6, [9, 2]], hand: [1, -4], far: [-4, 1], blade: [0.8, -0.6], brow: -1, over: true, reach: 15, hair: [-1, 0], tail: [-2, 1] },
         { body: 4, hip: 2, shift: -1, lean: -3, head: [2, 0], feet: [[-13, 6], [13, 9]], hand: [-6, 1], far: [6, -3], blade: [-0.8, 0.6], brow: -1, mouth: 'wide', reach: 11, hair: [3, 0], tail: [7, -5] },
         { body: 8, hip: 6, shift: -1, lean: -4, head: [2, 1], feet: [-13, [12, 3]], hand: [-4, 7], far: [-6, 3], blade: [-0.4, 0.92], brow: -1, mouth: 'wide', reach: 13, hair: [2, 0], tail: [6, -3] },
@@ -130,7 +130,7 @@
         { body: 12, hip: 10, shift: -2, lean: -5, head: [0, 1], feet: [-9, 10], hand: [7, 1], far: [-5, 5], blade: [0.78, -0.62], brow: -1, reach: 17, wz: 'behind', tail: [-1, 0] },
         { body: 6, hip: 5, lean: -2, feet: [-6, 6], hand: [1, 6], far: [1, 7], blade: [0.5, 0.86], brow: -1, reach: 11, tail: [0, 0] }] },
       // berguling: 5 frame = 0,22 detik perpindahan, 2 frame = 0,10 pulih
-      dodge: { ms: [40, 40, 40, 40, 60, 40, 60], move: 5, rigs: [
+      dodge: { name: 'hindar', ms: [40, 40, 40, 40, 60, 40, 60], move: 5, rigs: [
         { body: 7, hip: 5, shift: -3, lean: -8, head: [-1, 2], feet: [-7, [9, 1]], hand: [2, 8], far: [-7, 5.6], blade: [0.98, 0.2], brow: -1 },
         { body: 8, hip: 7, lean: -6, head: [1, 3], feet: [[-4, 3], [3, 3]], hand: [-5, 6], far: [-5.6, 6], blade: [0.8, 0.6], eyes: 'blink', spin: 65, air: 2, reach: 12 },
         { body: 9, hip: 8, lean: -6, head: [2, 4], feet: [[-5, 4], [-1, 4]], hand: [-5, 6], far: [-5.6, 6], blade: [0.8, 0.6], eyes: 'blink', spin: 150, reach: 12 },
@@ -139,7 +139,7 @@
         { body: 9, hip: 7, shift: 1, lean: -3, head: [0, 1], feet: [-7, 7], hand: [4, 7], far: [-6, 5], blade: [0.98, -0.2], brow: -1 },
         { body: 5, hip: 4, shift: 1, lean: -1, feet: [-5, 5], hand: [0, 8], far: [-2, 7], blade: [-0.6, 0.8], brow: -1 }] },
       // tangkis: pedang tegak di depan badan sejak frame pertama (menangkis sejak tombol ditekan); parts = jumlah frame tiap fase
-      parry: { ms: [40, 60, 80, 60, 80, 80, 80], parts: { window: 3, recover: 4 }, rigs: [
+      parry: { name: 'tangkis', ms: [40, 60, 80, 60, 80, 80, 80], parts: { window: 3, recover: 4 }, rigs: [
         { body: 5, hip: 4, shift: 1, lean: -1, head: [1, 1], feet: [-5, 6], hand: [-7.4, 2], far: [-3, 4], blade: [-0.5, -0.87], brow: -1, reach: 15, tail: [1, 0] },
         { body: 7, hip: 6, shift: 2, lean: -1, head: [3, 1], feet: [-7, 8], hand: [-9, 0.4], far: [-8.4, 3.6], blade: [-0.1, -0.99], brow: -1, reach: 17, glint: true, hair: [1, 0], tail: [2, -1] },
         { body: 8, hip: 7, shift: 3, lean: -1, head: [3, 1], feet: [-7, 8], hand: [-9, 0], far: [-8.4, 3.4], blade: [-0.06, -1], brow: -1, reach: 17, hair: [0, 1], tail: [0, -3] },
@@ -148,7 +148,7 @@
         { body: 6, hip: 5, shift: 0, lean: -3, head: [0, 1], feet: [-7, 6], hand: [-3.6, 7], far: [2.4, 7], blade: [-0.96, 0.28], brow: -1, reach: 13, tail: [-1, -1] },
         { body: 4, hip: 3, lean: -2, feet: [-5, 5], hand: [-4.4, 6], far: [2.2, 7], blade: [-0.9, -0.44] }] },
       // api: tangan kosong terangkat memanggil api, lalu dihantamkan ke depan tepat saat ledakan jatuh (frame pertama recover); pedang tetap di belakang
-      cast: { ms: [50, 60, 60, 80, 70, 60, 60, 60], parts: { windup: 4, recover: 4 }, rigs: [
+      cast: { name: 'api', ms: [50, 60, 60, 80, 70, 60, 60, 60], parts: { windup: 4, recover: 4 }, rigs: [
         { body: 5, hip: 4, lean: -1, head: [0, 1], feet: [-5, 5], hand: [-1, 7], far: [-4, 5], blade: [-0.5, 0.86], brow: -1, reach: 12, tail: [0, 0] },
         { body: 7, hip: 6, shift: 2, lean: 1, head: [-1, 1], feet: [-5, 7], hand: [3, 6], far: [-7, 2], blade: [0.8, 0.6], brow: -1, reach: 13, tail: [-1, -2] },
         { body: 3, hip: 3, shift: 2, lean: -1, head: [3, 0], feet: [[-6, 2], 7], hand: [5, 5], far: [-11, -3.6], blade: [0.95, 0.3], brow: -1, mouth: 'open', reach: 15, hair: [0, 1], tail: [0, 2] },
@@ -158,13 +158,13 @@
         { body: 7, hip: 5, shift: -1, lean: -4, head: [0, 1], feet: [-9, 7], hand: [1, 7.4], far: [-5, 5], blade: [-0.3, 0.95], brow: -1, reach: 11, hair: [-1, 0], tail: [0, -1] },
         { body: 4, hip: 3, lean: -2, feet: [-5, 5], hand: [-4.4, 6], far: [2.2, 7], blade: [-0.9, -0.44], tail: [0, 0] }] },
       // kena: frame pertama = badan tersentak (game berhenti sebentar di sini), kaki dan lengan masih di tempat pose dasar
-      hurt: { ms: [50, 50, 70, 80], parts: { play: 4 }, rigs: [
+      hurt: { name: 'kena', ms: [50, 50, 70, 80], parts: { play: 4 }, rigs: [
         { body: 4, hip: 3, shift: 1, lean: 4, head: [2, 0], feet: [[-6, 2], 5], hand: [-4, 5], far: [-3, 5], blade: [-0.8, 0.6], eyes: 'hurt', mouth: 'wide', reach: 12, hair: [-2, 0], tail: [-3, 0] },
         { body: 7, hip: 6, shift: 2, lean: 2, head: [1, 1], feet: [[-6, 3], 9], hand: [-3, 7], far: [-4, 6], blade: [-0.6, 0.8], eyes: 'hurt', mouth: 'wide', reach: 12, hair: [-1, -1], tail: [-3, -1] },
         { body: 8, hip: 6, shift: 1, lean: -4, head: [-1, 2], feet: [-5, 8], hand: [-3, 7], far: [-2, 6], blade: [-0.8, 0.6], eyes: 'hurt', reach: 12, hair: [1, 1], tail: [2, -2] },
         { body: 5, hip: 4, lean: -2, head: [0, 1], feet: [-5, 5], hand: [-4.4, 6], far: [2, 7], blade: [-0.96, -0.2], brow: -1, reach: 14, tail: [1, 0] }] },
       // mati: tersentak, terhuyung, lutut menyerah, bertumpu pada pedang, lalu roboh ke depan; frame terakhir ditahan
-      die: { ms: [70, 90, 110, 130, 140, 80, 60, 80, 140], parts: { play: 9 }, hold: true, rigs: [
+      die: { name: 'mati', ms: [70, 90, 110, 130, 140, 80, 60, 80, 140], parts: { play: 9 }, hold: true, rigs: [
         { body: 4, hip: 3, shift: 1, lean: 5, head: [2, -1], feet: [[-6, 2], 5], hand: [-4, 5], far: [-3, 5], blade: [-0.8, 0.6], eyes: 'hurt', mouth: 'wide', reach: 12, hair: [-2, 0], tail: [-3, 0] },
         { body: 7, hip: 6, shift: 3, lean: 2, head: [1, 1], feet: [-4, 10], hand: [-2, 8], far: [-4, 6], blade: [-0.5, 0.87], eyes: 'hurt', mouth: 'wide', reach: 11, hair: [-1, 0], tail: [-3, -1] },
         { body: 10, hip: 8, shift: 1, lean: -3, head: [1, 2], feet: [-6, 9], hand: [-9, 2], far: [-8, 3], blade: [-0.1, 0.99], eyes: 'hurt', mouth: 'open', reach: 11, hair: [1, -1], tail: [2, -4] },
