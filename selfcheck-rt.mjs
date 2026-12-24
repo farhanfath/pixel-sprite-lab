@@ -1,8 +1,12 @@
 // node selfcheck-rt.mjs : gerakan real-time contoh (engine/rt.js, rt-foes.js): lama tiap fase sama dengan prototipe-realtime-angka.md, gambar di dalam bingkai, tiap frame berbeda.
 import assert from 'node:assert';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 const rq = createRequire(import.meta.url), SE = rq('./skills/pixel-sprite-lab/engine/node-load.cjs');
 rq('./skills/pixel-sprite-lab/engine/rt.js'); rq('./skills/pixel-sprite-lab/engine/rt-foes.js'); rq('./skills/pixel-sprite-lab/engine/rt-layers.js');
 const RT = SE.RT, sum = (a) => a.reduce((s, x) => s + x, 0), P = JSON.parse(fs.readFileSync(new URL('./skills/pixel-sprite-lab/examples/rpg.json', import.meta.url), 'utf8')).find((c) => c.id === 'farhan-warrior');
@@ -122,6 +126,28 @@ for (const [who, SET] of [['boar', RT.BOAR], ['king', RT.KING], ['slime', RT.SLI
     if (who === 'king') { const m = RT.kingMoss(pose, dir, f); let n = 0; for (let i = 3; i < m.data.length; i += 4) { assert(m.data[i] === 0 || m.data[i] === 255); if (m.data[i]) n++; } assert(m.w === r.w && m.h === r.h && n >= 12, `${at}: lumut ${n} piksel`); }
   });
 }
+// jangkar = titik kaki, sama di tiap frame; saat diam, piksel terbawah ada di situ (hadap bawah/atas: kaki depan sampai 4 px lebih rendah).
+// Arah: hadap kanan, tanda muka (mata, pipi, atau moncong) ada di kanan jangkar, kiri sebaliknya, bawah terlihat, atas tidak
+for (const [who, SET, draw, foot, mark] of [['warrior', RT.WARRIOR.side, (pose, dir, frame) => SE.renderCharacter(P, { rt: true, pose, dir, frame }), [48, 70], '#272233'],
+  ['slime', RT.SLIME, RT.slime, [40, 50], '#cfaebe'], ['boar', RT.BOAR, RT.boar, [44, 54], '#c08a78'], ['king', RT.KING, RT.king, [64, 84], '#a07070']]) for (const dir of ['right', 'left', 'down', 'up']) {
+  for (const [pose, Q] of Object.entries(SET)) Q.ms.forEach((_, f) => { const { x, y } = draw(pose, dir, f).anchor; assert.deepEqual([x, y], foot, `${who} ${pose} ${dir} ${f}: jangkar`); });
+  const r = draw('idle', dir, 0), rgb = parseInt(mark.slice(1), 16); let low = 0, n = 0, sum = 0;
+  for (let i = 0; i < r.w * r.h; i++) if (r.data[i * 4 + 3] === 255) { low = Math.floor(i / r.w); if ((r.data[i * 4] << 16 | r.data[i * 4 + 1] << 8 | r.data[i * 4 + 2]) === rgb) { n++; sum += i % r.w - foot[0]; } }
+  assert(low >= foot[1] && low <= foot[1] + (dir === 'down' || dir === 'up' ? 4 : 0), `${who} ${dir}: kaki di baris ${low}, jangkar ${foot[1]}`);
+  if (process.argv.includes('--arah')) console.log(who, dir, low, n, sum / n);
+  assert(dir === 'up' ? n === 0 : n > 0 && (dir === 'down' || (dir === 'right' ? sum > 0 : sum < 0)), `${who} ${dir}: tanda muka ${n} piksel, ${sum / n} px dari jangkar`);
+}
+// lumut Raja: Raja + lapisan lumut = Raja berlumut, dan lembar Raja sendiri tanpa warna lumut
+for (const [pose, Q] of Object.entries(RT.KING)) for (const dir of ['right', 'left', 'down', 'up']) Q.ms.forEach((_, f) => {
+  const a = RT.king(pose, dir, f), m = RT.kingMoss(pose, dir, f), all = RT.king(pose, dir, f, true), at = `raja ${pose} ${dir} ${f}`; let green = 0;
+  assert.deepEqual(m.anchor, a.anchor, `${at}: jangkar lumut`);
+  for (let i = 0; i < a.data.length; i += 4) {
+    const top = m.data[i + 3] ? m : a; if (m.data[i + 3] && m.data[i] === 0x4f && m.data[i + 1] === 0x8a && m.data[i + 2] === 0x3a) green++;
+    assert(!(a.data[i] === 0x4f && a.data[i + 1] === 0x8a && a.data[i + 2] === 0x3a), `${at}: lumut di lembar Raja`);
+    if (all.data[i + 3] === 255 || top.data[i + 3] === 255) for (let e = 0; e < 4; e++) assert(top.data[i + e] === all.data[i + e], `${at}: Raja + lumut berbeda dari Raja berlumut`);
+  }
+  assert(green > 0, `${at}: tanpa hijau lumut`);
+});
 // lapisan (rt-layers.js): badan + wajah + rambut + tabel warna = gambar utuh, 0 piksel beda, di tiap gerakan RT.WARRIOR. Pilihan lain bergilir tiap frame;
 // node selfcheck-rt.mjs --lapisan mencoba semua rambut x wajah (sekitar satu menit)
 {
@@ -132,6 +158,25 @@ for (const [who, SET] of [['boar', RT.BOAR], ['king', RT.KING], ['slime', RT.SLI
     const d = new Uint8ClampedArray(index.length * 4); index.forEach((v, i) => { if (v) d.set([...ramp[Math.floor((v - 1) / 5)][(v - 1) % 5], 255], i * 4); }); return d;
   };
   const same = (a, b, at) => assert(Buffer.compare(Buffer.from(a.buffer), Buffer.from(b.buffer)) === 0, `${at}: lapisan tidak sama dengan gambar utuh`);
+  // harapan yang ditulis tangan, supaya mesin tidak memeriksa dirinya sendiri
+  assert.deepEqual([L.DARK, L.CLEAR, L.DARK_BROW], [255, 254, ['buzz', 'hijab']]);
+  // bahan 2 tingkat 0-4 (11-15) digelapkan: hanya tingkat 2, 3, 4 yang turun; wajah menang atas badan; 0 tetap 0
+  assert.deepEqual(L.compose([11, 12, 13, 14, 15, 9, 9, 9, 0], [0, 0, 0, 0, 0, 14, 14, 0, 0], [255, 255, 255, 255, 255, 254, 255, 0, 255]), [11, 12, 12, 13, 14, 0, 13, 9, 0], 'susunan: aturan 255 dan 254');
+  // isi wajah saat diam hadap bawah, dari (41, 38): b alis, e mata, w putih mata, s hidung, p pipi, m mulut
+  { const LETTER = { 0: 's', 1: 'p', 3: 'b', 4: 'e', 5: 'w', 6: 'm' }, eyes = ['.bbb......bbb.', '..............', '.eee......eee.', '.wwe......wew.', '.wee......eew.'], nose = '.......s......', smile = ['.....m..m.....', '......mm......'];
+    const WANT = { senyum: [...eyes, nose, ...smile], tenang: [...eyes, nose, '..............', smile[1]], merona: [...eyes, '.pp....s...pp.', ...smile], lentik: [...eyes.map((q, i) => i === 2 ? 'eeee......eeee' : q), nose, ...smile] };
+    assert.deepEqual(Object.keys(L.FACES), Object.keys(WANT));
+    for (const [id, want] of Object.entries(WANT)) { const at = { pose: 'idle', dir: 'down', frame: 0 }, f = L.face(P, at, id, L.body(P, at)), cell = (y, x) => { const v = f[(38 + y) * 96 + 41 + x]; return v ? LETTER[Math.floor((v - 1) / 5)] : '.'; };
+      assert.deepEqual(want.map((q, y) => [...q].map((_, x) => cell(y, x)).join('')), want, `wajah ${id}`); assert.equal(f.filter(Boolean).length, want.join('').replaceAll('.', '').length, `wajah ${id}: piksel di luar wajah`);
+      const up = { ...at, dir: 'up' }; assert(L.face(P, up, id, L.body(P, up)).every((v) => !v), `wajah ${id}: terlihat dari belakang`); } }
+  // tabel warna: nada dasar ada di tingkat 3. Bahan 2 rambut, 3 alis, 4 mata, 7 baju; alis buzz dan hijab = 40% rambut + 60% #2b2026
+  { const hex = (m) => Object.fromEntries(Object.entries(m).map(([k, r]) => [k, '#' + r[3].map((v) => v.toString(16).padStart(2, '0')).join('')])), each = (g) => Object.fromEntries(Object.entries(C[g]).map(([k, m]) => [k, hex(m)]));
+    const HAIRS = { hitam: ['#2f2a33', '#2d242b'], cokelatTua: ['#4e3326', '#392826'], cokelat: ['#7a4b2e', '#4b3129'], pirang: ['#d9a45a', '#71553b'], merah: ['#9c3f2c', '#582c28'], abu: ['#8d8a92', '#524a51'], biru: ['#33456e', '#2e2f43'], ungu: ['#5c3f6e', '#3f2c43'] }, pair = (f) => Object.fromEntries(Object.entries(HAIRS).map(([k, v]) => [k, f(v)]));
+    assert.deepEqual(each('hair'), pair(([h]) => ({ 2: h, 3: h })), 'warna rambut'); assert.deepEqual(each('hairDarkBrow'), pair(([h, b]) => ({ 2: h, 3: b })), 'alis gelap');
+    assert.deepEqual(each('eye'), { cokelat: { 4: '#4a2f22' }, hitam: { 4: '#272233' }, hijau: { 4: '#2f5a44' }, biru: { 4: '#2c4a78' } }, 'warna mata');
+    assert.deepEqual([Object.keys(C.top)[0], hex(C.top['#a3262c']), Object.keys(C.top).length], ['#a3262c', { 7: '#a3262c' }, 21], 'baju bawaan'); assert.deepEqual([hex(C.base)[2], hex(C.base)[4], hex(C.base)[7]], ['#2f2a33', '#272233', '#a3262c'], 'warna bawaan'); }
+  // jumlah bagian yang terpisah (bersentuhan sudut = satu)
+  const parts = (on) => { const seen = new Uint8Array(on.length); let n = 0; on.forEach((v, s) => { if (!v || seen[s]) return; n++; const todo = [s]; seen[s] = 1; while (todo.length) { const i = todo.pop(); for (const d of [-97, -96, -95, -1, 1, 95, 96, 97]) if (on[i + d] && !seen[i + d]) { seen[i + d] = 1; todo.push(i + d); } } }); return n; };
   assert(C.base.length * 5 < L.CLEAR);  // nomor bahan tidak menyentuh dua nilai khusus
   assert.deepEqual(L.compose([9, 9, 9, 9, 0], [0, 14, 14, 0, 0], [L.CLEAR, L.CLEAR, L.DARK, 0, L.CLEAR]), [0, 0, 13, 9, 0], 'susunan: kosongkan dan gelapkan');
   const names = Object.values(RT.WARRIOR.side).map((Q) => Q.name); assert(names.every(Boolean) && new Set(names).size === names.length, 'tiap gerakan punya nama lembar sendiri');
@@ -142,6 +187,7 @@ for (const [who, SET] of [['boar', RT.BOAR], ['king', RT.KING], ['slime', RT.SLI
     (sha[RT.WARRIOR.side[pose].name] ??= createHash('sha1')).update(whole);
     turn++;
     for (const [i, hair] of HAIR.entries()) { if (!ALL && (i + turn) % 5) continue; const h = L.hair(P, at, hair, b);
+      assert(parts(L.compose(b.index, new Uint8Array(h.length), h)) <= parts(b.index), `${pose} ${dir} ${frame} ${hair}: rambut lepas dari kepala`);
       for (const [j, face] of FACE.entries()) { if (!ALL && (i + j + turn) % 4) continue;
         const r = SE.renderCharacter(L.wear(P, { hair, face }), { rt: true, index: true, ...at, turn: b.turn }), k = `${pose} ${dir} ${frame} ${hair} ${face}`;
         assert(!r.oob && !r.edge, `${k}: keluar bingkai`); assert.deepEqual(L.compose(b.index, L.face(P, at, face, b), h), r.index, k);
@@ -159,5 +205,37 @@ for (const [who, SET] of [['boar', RT.BOAR], ['king', RT.KING], ['slime', RT.SLI
   const got = Object.fromEntries(Object.entries(sha).map(([k, v]) => [k, v.digest('hex').slice(0, 10)]));
   if (process.argv.includes('--sidik')) console.log(JSON.stringify(got));
   for (const [name, want] of Object.entries(FINAL)) assert.equal(got[name], want, `${name}: gambar final berubah`);
+}
+// scripts/rt-contoh.mjs: 19 PNG lapisan dan entrinya dibaca seperti game membacanya; sebagian lembar tidak menulis lapisan dan tidak merusak manifes lengkap; mode salah ketik ditolak
+if (spawnSync('ffmpeg', ['-version']).status !== 0) { assert(!process.env.CI, 'CI butuh ffmpeg'); console.log('selfcheck-rt: tanpa ffmpeg, keluaran rt-contoh.mjs dilewati'); }
+else {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rt-contoh-')), L = RT.layers, U = 'farhan-warrior', dir = (d) => path.join(tmp, d), json = (d) => JSON.parse(fs.readFileSync(path.join(dir(d), 'anim_realtime.usulan.json'), 'utf8')).units;
+  const walk = (p) => fs.readdirSync(p, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(p, e.name)) : [e.name]), list = (d) => walk(path.join(dir(d), 'assets/realtime')).sort();
+  const run = (d, ...args) => new Promise((ok) => { const p = spawn(process.execPath, [fileURLToPath(new URL('./scripts/rt-contoh.mjs', import.meta.url)), dir(d), ...args], { stdio: ['ignore', 'ignore', 'pipe'] }); let err = ''; p.stderr.on('data', (c) => { err += c; }); p.on('close', (code) => ok({ code, err })); });
+  try {
+    const OLD = { [U]: { actions: { diam: { new: 'lama' }, tangkis: { new: 'lama' } }, sapuan: { berat: 'lama' }, lantai: 'lama', lapisan: 'lama' }, 'babi-hutan': { actions: { jalan: 'lama' } } };
+    fs.mkdirSync(dir('satu')); fs.writeFileSync(path.join(dir('satu'), 'anim_realtime.usulan.json'), JSON.stringify({ units: OLD }));
+    const [all, one, typo] = await Promise.all([run('lapisan', 'lapisan'), run('satu', 'pasang', 'tangkis'), run('salah', 'pasnag')]);
+    assert.equal(all.code, 0, all.err); assert.equal(one.code, 0, one.err);
+    assert(typo.code !== 0 && /no mode pasnag/.test(typo.err) && !fs.existsSync(dir('salah')), 'mode salah ketik ditolak sebelum menulis');
+    assert.deepEqual(list('satu'), ['tangkis.png'], 'pasang tangkis: hanya lembar itu');
+    { const got = json('satu'), { sheet } = got[U].actions.tangkis.new; assert.equal(sheet, U + '/tangkis.png'); got[U].actions.tangkis.new = 'lama'; assert.deepEqual(got, OLD, 'manifes lengkap: entri lain tetap'); }
+    const M = json('lapisan')[U].lapisan, FACE = ['senyum', 'tenang', 'merona', 'lentik'], HAIR = ['crop', 'sidepart', 'spiky', 'bob', 'long', 'ponytail', 'bun', 'curly', 'buzz', 'textured', 'frenchcrop', 'quiff', 'comma', 'hijab'], file = (id) => `${U}/lapisan/${id}.png`, files = (k, ids) => Object.fromEntries(ids.map((id) => [id, file(k + '_' + id)]));
+    const { actions, bahan, warna, ...rest } = M;
+    assert.deepEqual(rest, { size: [96, 88], anchor: [48, 70], rows: ['right', 'down', 'up'], order: ['badan', 'wajah', 'rambut'], dark: 255, clear: 254, badan: file('badan'), wajah: files('wajah', FACE), rambut: files('rambut', HAIR), bawaan: { wajah: 'senyum', rambut: 'quiff', warna: { kulit: 'sawo', rambut: 'hitam', mata: 'hitam', baju: '#a3262c' } }, alis_gelap: ['buzz', 'hijab'] }, 'entri lapisan');
+    assert.deepEqual(Object.entries(warna).map(([k, v]) => [k, Object.keys(v).length]), [['kulit', 6], ['rambut', 8], ['rambut_alis_gelap', 8], ['mata', 4], ['baju', 21]]); assert.equal(warna.rambut_alis_gelap.pirang[3][3], '#71553b'); assert.equal(warna.mata.biru[4][3], '#2c4a78');
+    assert.deepEqual(list('lapisan'), ['badan', ...FACE.map((f) => 'wajah_' + f), ...HAIR.map((h) => 'rambut_' + h)].map((f) => f + '.png').sort(), '19 PNG');
+    const poses = Object.entries(RT.WARRIOR.side), wide = 96 * Math.max(...poses.map(([, Q]) => Q.ms.length)), high = 88 * 3 * poses.length;
+    const read = (f) => { const p = path.join(dir('lapisan'), 'assets/realtime', f), b = fs.readFileSync(p); assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20), b[24], b[25]], [wide, high, 8, 0], `${f}: abu-abu 8 bit`); return spawnSync('ffmpeg', ['-v', 'error', '-i', p, '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], { maxBuffer: 1e8 }).stdout; };
+    const cell = (b, row, col) => { const c = new Uint8Array(96 * 88); for (let y = 0; y < 88; y++) c.set(b.subarray((row * 88 + y) * wide + col * 96, (row * 88 + y) * wide + col * 96 + 96), y * 96); return c; };
+    const badan = read(M.badan), wajah = Object.fromEntries(FACE.map((k) => [k, read(M.wajah[k])])), rambut = Object.fromEntries(HAIR.map((k) => [k, read(M.rambut[k])])); let turn = 0;
+    for (const [pose, { name, ms }] of poses) { const A = actions[name]; assert.equal(A.frames, ms.length, name);
+      M.rows.forEach((to, j) => { for (let f = 0; f < A.frames; f++) {
+        const at = { pose, dir: to, frame: f }, k = `berkas ${name} ${to} ${f}`, row = A.row + j, r = SE.renderCharacter(P, { rt: true, ...at }), v = L.compose(cell(badan, row, f), cell(wajah.senyum, row, f), cell(rambut.quiff, row, f));
+        v.forEach((q, i) => { const want = r.data[i * 4 + 3] === 255 ? '#' + [0, 1, 2].map((e) => r.data[i * 4 + e].toString(16).padStart(2, '0')).join('') : undefined; if ((q ? bahan[Math.floor((q - 1) / 5)][(q - 1) % 5] : undefined) !== want) assert.fail(`${k}: piksel ${i % 96},${Math.floor(i / 96)}`); });
+        if (f) continue;  // berkas lain: satu frame tiap baris, bergilir
+        const b = L.body(P, at), face = FACE[turn % 4], hair = HAIR[turn++ % 14]; assert(Buffer.from(L.face(P, at, face, b)).equals(cell(wajah[face], row, f)) && Buffer.from(L.hair(P, at, hair, b)).equals(cell(rambut[hair], row, f)), `${k}: ${face} ${hair}`);
+      } }); }
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 console.log('selfcheck-rt OK');

@@ -46,13 +46,15 @@ for (const [w, h, c] of [[1, 1, 1], [1, 1, 2], [3, 1, 2], [9, 7, 1], [9, 7, 2], 
   assert(r.w === w && r.h === h && Buffer.from(r.data).equals(Buffer.from(d)), `${w} x ${h}, ${c} colours: other pixels`);
   if (c === 3000) last = b;
 }
-// at the limits of the format: the widest picture (its runs longer than one copy), a red channel whose rarest values need codes past 15 bits,
-// and a block that comes back at the farthest distance there is (2^20, 120 of them the short codes)
+// at the limits of the format: the widest picture (two colours, so packed eight to a word: no copy in it comes near the limit of 4096), a red channel
+// whose rarest values need codes past 15 bits, a block that comes back at the farthest distance there is (2^20, 120 of them the short codes; the plain
+// ground between holds the copies of 4096), and the same block one pixel farther, which may not be copied
 { const same = (what, w, h, px) => { const d = new Uint8Array(px.buffer), r = decodeWebP(encodeWebP(w, h, d)); n++; assert(r.w === w && r.h === h && Buffer.from(r.data).equals(Buffer.from(d)), `${what}: other pixels`); }, r = rng(7);
   const wide = new Uint32Array(16384 * 2).fill(0xff102030); wide.fill(0xff405060, 9000, 20000); same('16384 wide', 16384, 2, wide);
   const reds = []; for (let i = 0, a = 1, b = 1; i < 20; i++, [a, b] = [b, a + b]) for (let k = 0; k < a; k++) reds.push(i);
   same('codes past 15 bits', 1771, 10, Uint32Array.from(reds, (v) => (0xff000000 | (r() * 65536) << 8 | v) >>> 0));
-  const far = new Uint32Array(1024 * 1025).fill(0xff102030), FAR = 2 ** 20 - 120; for (let i = 0; i < 300; i++) far[i] = far[i + FAR] = (0xff000000 | r() * 2 ** 24) >>> 0; same('the farthest copy', 1024, 1025, far); }
+  const far = new Uint32Array(1024 * 1025).fill(0xff102030), FAR = 2 ** 20 - 120; for (let i = 0; i < 300; i++) far[i] = far[i + FAR] = (0xff000000 | r() * 2 ** 24) >>> 0; same('the farthest copy', 1024, 1025, far);
+  far.copyWithin(FAR + 1, FAR, FAR + 300); far[FAR] = 0xff102030; same('one past it', 1024, 1025, far); }
 assert.throws(() => encodeWebP(16385, 1, new Uint8Array(16385 * 4)), /no WebP/);
 // the colour under a clear pixel goes; one long run; a wrong size is refused
 { const d = new Uint8ClampedArray(20000 * 4); d.set([9, 9, 9, 0]); assert(decodeWebP(encodeWebP(200, 100, d)).data.every((v) => v === 0)); assert(encodeWebP(200, 100, d).length < 60); }
