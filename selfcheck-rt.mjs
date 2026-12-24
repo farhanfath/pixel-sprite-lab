@@ -243,8 +243,29 @@ else {
   try {
     const OLD = { [U]: { actions: { diam: { new: 'lama' }, tangkis: { new: 'lama' } }, sapuan: { berat: 'lama' }, lantai: 'lama', lapisan: 'lama' }, 'babi-hutan': { actions: { jalan: 'lama' } } };
     fs.mkdirSync(dir('satu')); fs.writeFileSync(path.join(dir('satu'), 'anim_realtime.usulan.json'), JSON.stringify({ units: OLD }));
-    const [all, one, typo] = await Promise.all([run('lapisan', 'lapisan'), run('satu', 'pasang', 'tangkis'), run('salah', 'pasnag')]);
-    assert.equal(all.code, 0, all.err); assert.equal(one.code, 0, one.err);
+    fs.mkdirSync(dir('penuh')); fs.writeFileSync(path.join(dir('penuh'), 'anim_realtime.usulan.json'), JSON.stringify({ units: { ...OLD, 'unit-basi': { actions: {} } } }));
+    const [all, one, typo, whole] = await Promise.all([run('lapisan', 'lapisan'), run('satu', 'pasang', 'tangkis'), run('salah', 'pasnag'), run('penuh', 'pasang')]);
+    assert.equal(all.code, 0, all.err); assert.equal(whole.code, 0, whole.err);
+    // pasang tanpa nama lembar: manifes basi diganti seluruhnya, dan tiap PNG disebut manifes, tidak kurang dan tidak lebih
+    { const got = json('penuh'), text = JSON.stringify(got), base = path.join(dir('penuh'), 'assets/realtime'), files = fs.readdirSync(base, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => f.endsWith('.png')).sort();
+      assert.deepEqual(Object.keys(got).sort(), ['babi-hutan', 'babi-hutan-raja', 'farhan-archer', U, 'jamur-racun', 'lendir-lumut'], 'pasang: unit'); assert(!text.includes('"lama"'), 'pasang: entri basi tertinggal');
+      assert.deepEqual([...new Set(text.match(/[\w/-]+\.png/g))].sort(), files, 'pasang: berkas dan manifes');
+      // entri ditulis tangan, dan sidik piksel tiap PNG sesudah dibaca lagi (ukuran + RGBA; --sidik mencetak yang baru). at = mulai tiap frame, 0..1 dari lama fasenya
+      const n = (a, b) => Array.from({ length: b - a }, (_, i) => a + i), foe = (id, size, anchor) => (name, phases) => [name, { new: { sheet: `${id}/${name}.png`, size, anchor, rows: ['right', 'down', 'up'], phases } }], jamur = foe('jamur-racun', [96, 96], [48, 58]);
+      const WANT = { 'jamur-racun': {
+        actions: Object.fromEntries([
+          jamur('diam', { loop: { frames: n(0, 6), ms: [200, 180, 200, 200, 180, 200] } }), jamur('jalan', { loop: { frames: n(0, 6), ms: [110, 110, 120, 120, 110, 130] } }),
+          jamur('kepul', { windup: { frames: n(0, 8), at: [0, 0.113, 0.238, 0.363, 0.488, 0.625, 0.75, 0.875] }, recover: { frames: n(8, 12), at: [0, 0.2, 0.433, 0.7] } }),
+          jamur('lempar', { windup: { frames: n(0, 8), at: [0, 0.111, 0.244, 0.378, 0.5, 0.567, 0.678, 0.833] }, recover: { frames: n(8, 11), at: [0, 0.3, 0.633] } }),
+          jamur('istirahat', { loop: { frames: n(0, 6), ms: [170, 150, 170, 150, 170, 150] }, bangkit: { frames: [6, 7], at: [0, 0.45] } }),
+          jamur('kena', { play: { frames: n(0, 4), ms: [50, 50, 50, 50], loop: false } }), jamur('mati', { play: { frames: n(0, 7), ms: [60, 80, 80, 90, 100, 110, 130], loop: false } })]),
+        spora: { sheet: 'jamur-racun/spora.png', size: [16, 16], anchor: [8, 8], lepas: { at: 0.5, right: [7, -24], down: [0, -21], up: [0, -27] }, phases: { loop: { frames: n(0, 4), ms: [90, 90, 90, 90] } } },
+        genangan: { sheet: 'jamur-racun/genangan.png', size: [48, 48], anchor: [24, 24], radius: 24, phases: { muncul: { frames: n(0, 4), ms: [60, 60, 70, 80], loop: false }, loop: { frames: n(4, 12), ms: Array(8).fill(130) }, hilang: { frames: n(12, 16), ms: [80, 80, 90, 100], loop: false } } }
+      } };
+      for (const [id, want] of Object.entries(WANT)) assert.deepEqual(got[id], want, `pasang: entri ${id}`);
+      const PNG = { 'jamur-racun/diam.png': 'af92e59988', 'jamur-racun/genangan.png': 'cf7b30b8e3', 'jamur-racun/istirahat.png': 'ba069984f8', 'jamur-racun/jalan.png': 'b052d7f4ac', 'jamur-racun/kena.png': 'afcf9d6292', 'jamur-racun/kepul.png': '2b44e52ed1', 'jamur-racun/lempar.png': 'f60bb9d724', 'jamur-racun/mati.png': '01b0fe0d50', 'jamur-racun/spora.png': '250b92ef66' }, look = Object.fromEntries(files.filter((f) => f.startsWith('jamur-racun/')).map((f) => { const p = path.join(base, f), b = fs.readFileSync(p); return [f, createHash('sha1').update(`${b.readUInt32BE(16)}x${b.readUInt32BE(20)}`).update(spawnSync('ffmpeg', ['-v', 'error', '-i', p, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { maxBuffer: 1e8 }).stdout).digest('hex').slice(0, 10)]; }));
+      if (process.argv.includes('--sidik')) console.log(JSON.stringify(look));
+      assert.deepEqual(look, PNG, 'pasang: piksel lembar berubah'); } assert.equal(one.code, 0, one.err);
     assert(typo.code !== 0 && /no mode pasnag/.test(typo.err) && !fs.existsSync(dir('salah')), 'mode salah ketik ditolak sebelum menulis');
     assert.deepEqual(list('satu'), ['tangkis.png'], 'pasang tangkis: hanya lembar itu');
     { const got = json('satu'), { sheet } = got[U].actions.tangkis.new; assert.equal(sheet, U + '/tangkis.png'); got[U].actions.tangkis.new = 'lama'; assert.deepEqual(got, OLD, 'manifes lengkap: entri lain tetap'); }
