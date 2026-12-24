@@ -3,8 +3,9 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 const rq = createRequire(import.meta.url), SE = rq('./skills/pixel-sprite-lab/engine/node-load.cjs');
 rq('./skills/pixel-sprite-lab/engine/rt.js'); rq('./skills/pixel-sprite-lab/engine/rt-archer.js');
@@ -57,11 +58,17 @@ for (const pose of ['idle', 'run', 'quick']) for (const dir of ['right', 'down',
 for (const legs of ['legsRun', 'legsWalk']) for (const to of Object.keys(VIEW)) A.side[legs].rigs.forEach((_, f) => { const low = draw(legs, to, f), bob = RT.bob(legs)[f];
   for (const aim of Object.keys(VIEW)) A.side.quick.rigs.forEach((_, k) => { const top = draw('quick', aim, k); for (let y = 48; y < 60; y++) for (let x = 45; x <= 50; x++) assert(on(low, x, y) || on(top, x, y - bob), `${legs} ${to} ${f} + panah_cepat ${aim} ${k}: lubang di ${x},${y}`); }); });
 say('lepas', ['right', 'down', 'up'].map((d) => { const r = draw('quick', d, 3); return [d, r.tip[0] - 48, r.tip[1] - 70].join(' '); }).join('; '));
+// gambar yang disetujui Farhan (24 Des 2026) terkunci; kalau diubah dengan sengaja, ambil sidik baru dengan --sidik
+const FINAL = { diam: '7cb6fa3fbd', jalan: 'bedcdcf1ca', panah_cepat: '8be5fb37df', kaki_lari: 'c3645a4192', kaki_pelan: 'a5e7f14284' };
+const got = Object.fromEntries(Object.entries(A.side).map(([pose, Q]) => { const sha = createHash('sha1'); for (const dir of ['right', 'down', 'up']) Q.ms.forEach((_, f) => { const { data } = draw(pose, dir, f); sha.update(data.map((v, i) => data[i | 3] === 255 ? v : 0)); }); return [Q.name, sha.digest('hex').slice(0, 10)]; }));
+if (process.argv.includes('--sidik')) console.log(JSON.stringify(got));
+assert.deepEqual(got, FINAL, 'gambar final Archer berubah');
 // berkas: rt-contoh.mjs archer menulis lima lembar, entri format bagian 14, dan gambar yang sama dengan mesin
 if (spawnSync('ffmpeg', ['-version']).status !== 0) { assert(!process.env.CI, 'CI butuh ffmpeg'); console.log('selfcheck-archer: tanpa ffmpeg, keluaran rt-contoh.mjs dilewati'); }
 else { const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rt-archer-'));
   try {
-    const run = spawnSync(process.execPath, [fileURLToPath(new URL('./scripts/rt-contoh.mjs', import.meta.url)), tmp, 'archer']); assert.equal(run.status, 0, String(run.stderr));
+    const run = (dir, ...args) => new Promise((ok) => { const p = spawn(process.execPath, [fileURLToPath(new URL('./scripts/rt-contoh.mjs', import.meta.url)), dir, ...args], { stdio: ['ignore', 'ignore', 'pipe'] }); let err = ''; p.stderr.on('data', (c) => { err += c; }); p.on('close', (code) => ok({ code, err })); });
+    const names = Object.values(A.side).map((Q) => Q.name), game = path.join(tmp, 'pasang'); for (const r of await Promise.all([run(tmp, 'archer'), run(game, 'pasang', names.join())])) assert.equal(r.code, 0, r.err);
     const U = 'farhan-archer', { units } = JSON.parse(fs.readFileSync(path.join(tmp, 'anim_realtime.usulan.json'), 'utf8')), M = units[U].actions, n = (a, b) => Array.from({ length: b - a }, (_, i) => a + i);
     const e = (name, phases, rest = {}) => ({ sheet: `${U}/${name}.png`, size: [96, 88], anchor: [48, 70], rows: ['right', 'down', 'up'], ...rest, phases });
     assert.deepEqual(units, { [U]: { actions: {
@@ -70,6 +77,9 @@ else { const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rt-archer-'));
       kaki_pelan: { part: 'legs', new: e('kaki_pelan', { stand: { frames: [0] }, walk: { frames: n(1, 13) } }, { stride_px: 2.5, bob: [1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1] }) },
       panah_cepat: { part: 'upper', like: 'ringan_1', new: e('panah_cepat', { windup: { frames: [0, 1, 2], at: [0, 0.33, 0.66] }, active: { frames: [3], at: [0] }, recover: { frames: [4, 5, 6, 7], at: [0, 0.2, 0.45, 0.75] } }, { lepas: { right: [15, -18], down: [1, -4], up: [-4, -49] } }) }
     } } }, 'entri manifes');
+    // pasang (yang disalin ke game) membawa entri dan lembar yang sama
+    { const sheets = path.join('assets/realtime', U), read = (d, f) => fs.readFileSync(path.join(d, sheets, f)), all = JSON.parse(fs.readFileSync(path.join(game, 'anim_realtime.usulan.json'), 'utf8')).units;
+      assert.deepEqual(all[U], units[U], 'pasang: entri Archer'); for (const d of [tmp, game]) assert.deepEqual(fs.readdirSync(path.join(d, sheets)).sort(), names.map((f) => f + '.png').sort()); for (const f of names) assert(read(tmp, f + '.png').equals(read(game, f + '.png')), `pasang: ${f}`); }
     for (const [pose, Q] of Object.entries(A.side)) { const w = W * Q.ms.length, b = spawnSync('ffmpeg', ['-v', 'error', '-i', path.join(tmp, 'assets/realtime', M[Q.name].new.sheet), '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { maxBuffer: 1e8 }).stdout; assert.equal(b.length, w * H * 3 * 4, Q.name);
       ['right', 'down', 'up'].forEach((dir, j) => Q.ms.forEach((_, f) => { const r = draw(pose, dir, f); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = ((j * H + y) * w + f * W + x) * 4, q = (y * W + x) * 4, solid = on(r, x, y); assert(solid ? b.readUInt32BE(k) === Buffer.from(r.data.buffer, r.data.byteOffset + q, 4).readUInt32BE() : !b[k + 3], `${Q.name} ${dir} ${f}: piksel ${x},${y}`); } })); }
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); } }

@@ -1,4 +1,4 @@
-// node scripts/rt-contoh.mjs <folder hasil> [1|2|3|4|pose|pasang|warrior|jalan|musuh|lapisan|archer] (archer = lembar Archer saja, belum ikut pasang; lapisan = badan, wajah, rambut, dan tabel warna Warrior saja, warrior = lembar pose dan lembar game Warrior saja, jalan = jalan dan debu saja, musuh = Lendir, Babi Hutan, Raja) [nama lembar, mis. tangkis,api: hanya itu yang dibuat untuk game, tanpa lapisan]. Selain pasang penuh, entrinya ditambahkan ke anim_realtime.usulan.json yang sudah ada. Hasil: GIF 1x dan 3x (480x270, 50 fps) dan lembar pose kunci dari engine/rt.js. Butuh ffmpeg.
+// node scripts/rt-contoh.mjs <folder hasil> [1|2|3|4|pose|pasang|warrior|jalan|musuh|lapisan|archer] (archer = lembar Archer saja; lapisan = badan, wajah, rambut, dan tabel warna Warrior saja, warrior = lembar pose dan lembar game Warrior saja, jalan = jalan dan debu saja, musuh = Lendir, Babi Hutan, Raja) [nama lembar, mis. tangkis,api: hanya itu yang dibuat untuk game, tanpa lapisan]. Selain pasang penuh, entrinya ditambahkan ke anim_realtime.usulan.json yang sudah ada. Hasil: GIF 1x dan 3x (480x270, 50 fps) dan lembar pose kunci dari engine/rt.js. Butuh ffmpeg.
 // Contoh gaya saja: debu, uap, keringat, bayangan gerak, dan tanda lantai di sini menggantikan yang nanti digambar game.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -193,15 +193,6 @@ if (!ONLY || ['pasang', 'warrior', 'jalan', 'musuh', 'lapisan', 'archer'].includ
     if (group === 'actions') u.actions[action] = { new: { ...entry, rows: rows.map((r) => r.dir), phases } };
     else (u.sapuan ??= {})[action.replace('sapuan_', '')] = { ...entry, reach: group.r, ...(group.width ? { width: group.width } : { arc: group.arc }), phases };
   }
-  // Archer (format bagian 14): badan utuh, badan atas saja, atau kaki saja; game menumpuk dua yang terakhir
-  if (ONLY === 'archer') for (const [pose, { name, part, ms, loop, parts, px, stand = 0, hit }] of Object.entries(RT.ARCHER.side)) {
-    if (PICK && !PICK.includes(name)) continue;
-    const A = CAST.find((c) => c.id === 'farhan-archer'), rows = ['right', 'down', 'up'].map((dir) => ({ dir, imgs: ms.map((_, frame) => SE.renderCharacter(A, { rt: true, pose, dir, frame, part })) })), all = ms.map((_, i) => i);
-    let from = 0; const phases = loop ? { loop: { frames: all, ms } } : px ? { ...(stand && { stand: { frames: all.slice(0, stand) } }), walk: { frames: all.slice(stand) } } : Object.fromEntries(Object.entries(parts).map(([k, n]) => [k, phase(ms, from, from += n)]));
-    await put('farhan-archer', name, rows, rows[0].imgs[0].anchor, phases);
-    const u = units['farhan-archer'].actions, { phases: ph, ...e } = u[name].new;
-    if (part) u[name] = { part, ...(part === 'upper' && { like: 'ringan_1' }), new: { ...e, ...(px ? { stride_px: px, bob: RT.bob(pose).slice(stand) } : { lepas: Object.fromEntries(rows.map((r) => [r.dir, [r.imgs[hit].tip[0] - r.imgs[hit].anchor.x, r.imgs[hit].tip[1] - r.imgs[hit].anchor.y]])) }), phases: ph } };
-  }
   for (const [pose, { name }] of Object.entries(RT.WARRIOR.side)) {
     if (ONLY === 'archer' || ONLY === 'musuh' || ONLY === 'lapisan' || ONLY === 'jalan' && pose !== 'run' || PICK && !PICK.includes(name)) continue;
     const { ms, hit, move, parts, hold } = heroSet(pose, 'right'), F = RT.FX[pose], rows = ['right', 'down', 'up'].map((dir) => ({ dir, imgs: ms.map((_, f) => heroImg(pose, dir, f)) }));
@@ -245,6 +236,15 @@ if (!ONLY || ['pasang', 'warrior', 'jalan', 'musuh', 'lapisan', 'archer'].includ
     const T = SET.tired.ms, a = SET.dash ? 3 : 0, breath = T.slice(a, -2);
     await add('istirahat', cells('tired', a), { loop: every(breath), bangkit: { frames: [breath.length, breath.length + 1], at: share(T.slice(-2)) } });
     for (const [pose, name] of [['hurt', 'kena'], ['die', 'mati']]) await add(name, cells(pose), { play: { ...every(SET[pose].ms), loop: false } });
+  }
+  // Archer (format bagian 14): badan utuh, badan atas saja, atau kaki saja; game menumpuk dua yang terakhir
+  if (FULL || ['pasang', 'archer'].includes(ONLY)) for (const [pose, { name, part, ms, loop, parts, px, stand = 0, hit }] of Object.entries(RT.ARCHER.side)) {
+    if (PICK && !PICK.includes(name)) continue;
+    const A = CAST.find((c) => c.id === 'farhan-archer'), rows = ['right', 'down', 'up'].map((dir) => ({ dir, imgs: ms.map((_, frame) => SE.renderCharacter(A, { rt: true, pose, dir, frame, part })) })), all = ms.map((_, i) => i);
+    let from = 0; const phases = loop ? { loop: { frames: all, ms } } : px ? { ...(stand && { stand: { frames: all.slice(0, stand) } }), walk: { frames: all.slice(stand) } } : Object.fromEntries(Object.entries(parts).map(([k, n]) => [k, phase(ms, from, from += n)]));
+    await put('farhan-archer', name, rows, rows[0].imgs[0].anchor, phases);
+    const u = units['farhan-archer'].actions, { phases: ph, ...e } = u[name].new;
+    if (part) u[name] = { part, ...(part === 'upper' && { like: 'ringan_1' }), new: { ...e, ...(px ? { stride_px: px, bob: RT.bob(pose).slice(stand) } : { lepas: Object.fromEntries(rows.map((r) => [r.dir, [r.imgs[hit].tip[0] - r.imgs[hit].anchor.x, r.imgs[hit].tip[1] - r.imgs[hit].anchor.y]])) }), phases: ph } };
   }
   // lapisan: satu PNG abu-abu 8 bit per pilihan, berisi semua gerakan RT.WARRIOR bersusun ke bawah (tiap gerakan tiga baris, kolom = frame)
   if (FULL || ONLY === 'lapisan') {

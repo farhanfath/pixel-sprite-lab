@@ -104,11 +104,11 @@ node skills/pixel-sprite-lab/export-sheet.mjs --map-foes chapter1 --godot --out 
 # every flag
 node skills/pixel-sprite-lab/export-sheet.mjs --help
 
-# ELYVANE's real-time prototype (source repository, needs ffmpeg; not part of the exporter): Warrior, Lendir, Babi Hutan and Babi Hutan Raja in three views
+# ELYVANE's real-time prototype (source repository, needs ffmpeg; not part of the exporter): Warrior, the first Archer actions, Lendir, Babi Hutan and Babi Hutan Raja in three views
 node scripts/rt-contoh.mjs out/realtime pasang
 # only the Warrior as layers (body, faces, hair styles) with a colour table, for a character creator
 node scripts/rt-contoh.mjs out/realtime lapisan
-# the first Archer sheets: idle, run, and a shot as an upper body over separate legs
+# only the Archer: idle, run, and a shot as an upper body over separate legs
 node scripts/rt-contoh.mjs out/archer archer
 ```
 
