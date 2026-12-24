@@ -16,6 +16,7 @@ jobs:
           git fetch --depth=1 origin main
           if git cat-file -e FETCH_HEAD:fixtures/keys.json; then git show FETCH_HEAD:fixtures/keys.json > "$RUNNER_TEMP/keys.json"; else echo '{}' > "$RUNNER_TEMP/keys.json"; fi
           node selfcheck-keys.mjs --since "$RUNNER_TEMP/keys.json"
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg  # selfcheck-rt.mjs reads back what scripts/rt-contoh.mjs writes
       - run: npm test
       - name: skill CLI runs from outside the repository
         run: |
