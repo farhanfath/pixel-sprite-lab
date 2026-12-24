@@ -350,7 +350,7 @@
       if (!end) x -= 6 * k;
       if (down && f === 5 && j % 2) return;
       var big = (j % 3 ? 2 : 2.7) * (f === 5 ? 0.7 : 1), flat = down ? 0.5 : (j + f) % 2 ? 0.7 : 1.1; y = Math.min(y, floor);
-      cv.commit(cv.mask().ell(x, y, big * (down ? 1.2 : 1.5 - flat * 0.4), Math.max(1, big * flat)), 'moss', { hi: 'tl', sh: 'br' });
+      cv.commit(cv.mask().ell(x, y, big * (down ? 1.2 : 1.5 - flat * 0.4), Math.max(1, big * flat)), j % 3 === 1 ? 'mossGlow' : 'moss', { hi: 'tl', sh: 'br', line: !down });
       if (f < 5) { cv.dot(x, y - 0.4, 'mossGlow', f < 3 ? 4 : 3, true); if (f < 3 || j % 2) cv.dot(x - 1, y - 0.4, 'mossGlow', f < 3 ? 4 : 2, true); }
       // percik cahaya yang tertinggal di punggung
       if (f < 3 && j % 2 === 0) cv.dot(x + (j % 4 - 1) * 3, y - 5 - f * 3, 'mossGlow', 4 - f, true);
