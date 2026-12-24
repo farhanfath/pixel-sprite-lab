@@ -197,6 +197,10 @@ for (const [pose, Q] of Object.entries(RT.KING)) for (const dir of ['right', 'le
     const HAIRS = { hitam: ['#2f2a33', '#2d242b'], cokelatTua: ['#4e3326', '#392826'], cokelat: ['#7a4b2e', '#4b3129'], pirang: ['#d9a45a', '#71553b'], merah: ['#9c3f2c', '#582c28'], abu: ['#8d8a92', '#524a51'], biru: ['#33456e', '#2e2f43'], ungu: ['#5c3f6e', '#3f2c43'] }, pair = (f) => Object.fromEntries(Object.entries(HAIRS).map(([k, v]) => [k, f(v)]));
     assert.deepEqual(each('hair'), pair(([h]) => ({ 2: h, 3: h })), 'warna rambut'); assert.deepEqual(each('hairDarkBrow'), pair(([h, b]) => ({ 2: h, 3: b })), 'alis gelap');
     assert.deepEqual(each('eye'), { cokelat: { 4: '#4a2f22' }, hitam: { 4: '#272233' }, hijau: { 4: '#2f5a44' }, biru: { 4: '#2c4a78' } }, 'warna mata');
+    const SKIN = { porselen: ['#f6d2b8', '#f9aca5'], terang: ['#efc19d', '#f5a294'], kuning: ['#e7b88a', '#f09c88'], sawo: ['#c98d5f', '#de826e'], cokelat: ['#a8693f', '#c96b5a'], gelap: ['#7a4a2c', '#ad584e'] };  // kulit, pipi; bahan 11 = kulit juga
+    const TOP = { '#a3262c': '#a3262c', navy: '#2e3a5c', arang: '#3b3a42', putih: '#eeeae2', krem: '#e6d6b8', merah: '#c0453c', bata: '#b4583a', oranye: '#e08a3c', kuning: '#e7c04f', hijau: '#4f9a62', toska: '#2f9a96', biru: '#3f78c0', denim: '#4a6a9a', ungu: '#7a54a8', pink: '#e07a98', maroon: '#7d2f3f', zaitun: '#7a7f3e', abu: '#8e8c94', cokelat: '#8a5a3a', khaki: '#b89a6a', hitam: '#2b2830' };
+    assert.deepEqual(each('skin'), Object.fromEntries(Object.entries(SKIN).map(([k, [a, b]]) => [k, { 0: a, 1: b, 11: a }])), 'warna kulit');
+    assert.deepEqual(each('top'), Object.fromEntries(Object.entries(TOP).map(([k, v]) => [k, { 7: v }])), 'warna baju');
     assert.deepEqual([Object.keys(C.top)[0], hex(C.top['#a3262c']), Object.keys(C.top).length], ['#a3262c', { 7: '#a3262c' }, 21], 'baju bawaan'); assert.deepEqual([hex(C.base)[2], hex(C.base)[4], hex(C.base)[7]], ['#2f2a33', '#272233', '#a3262c'], 'warna bawaan'); }
   // jumlah bagian yang terpisah (bersentuhan sudut = satu)
   const parts = (on) => { const seen = new Uint8Array(on.length); let n = 0; on.forEach((v, s) => { if (!v || seen[s]) return; n++; const todo = [s]; seen[s] = 1; while (todo.length) { const i = todo.pop(); for (const d of [-97, -96, -95, -1, 1, 95, 96, 97]) if (on[i + d] && !seen[i + d]) { seen[i + d] = 1; todo.push(i + d); } } }); return n; };
@@ -252,6 +256,14 @@ else {
     const read = (f) => { const p = path.join(dir('lapisan'), 'assets/realtime', f), b = fs.readFileSync(p); assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20), b[24], b[25]], [wide, high, 8, 0], `${f}: abu-abu 8 bit`); return spawnSync('ffmpeg', ['-v', 'error', '-i', p, '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], { maxBuffer: 1e8 }).stdout; };
     const cell = (b, row, col) => { const c = new Uint8Array(96 * 88); for (let y = 0; y < 88; y++) c.set(b.subarray((row * 88 + y) * wide + col * 96, (row * 88 + y) * wide + col * 96 + 96), y * 96); return c; };
     const badan = read(M.badan), wajah = Object.fromEntries(FACE.map((k) => [k, read(M.wajah[k])])), rambut = Object.fromEntries(HAIR.map((k) => [k, read(M.rambut[k])])); let turn = 0;
+    // satu sidik per wajah dan per gaya rambut: seluruh berkasnya, semua gerakan dan arah (--sidik mencetak yang baru)
+    const LOOK = { senyum: 'cd91df98c9', tenang: 'd1c2899380', merona: 'd7b4d996d6', lentik: '9da1b7a14c', crop: 'dbcf97de5a', sidepart: '97829471b5', spiky: '6b2e7d895b', bob: 'e6b16d94d4', long: '18c7cd2d39', ponytail: '68ae3059ae', bun: 'bc1b0b2021', curly: 'd0566379ae', buzz: 'a37742dcb7', textured: 'b183992ab2', frenchcrop: 'e8e7d72042', quiff: '63d2396e13', comma: '6015fb8f57', hijab: '225ef74f38' };
+    const look = Object.fromEntries([...Object.entries(wajah), ...Object.entries(rambut)].map(([k, b]) => [k, createHash('sha1').update(b).digest('hex').slice(0, 10)]));
+    if (process.argv.includes('--sidik')) console.log(JSON.stringify(look));
+    assert.deepEqual(look, LOOK, 'gambar wajah atau rambut berubah');
+    // tabel warna di manifes = tabel mesin, semua tingkat
+    { const C = L.colors(P), hex = (m) => Object.fromEntries(Object.entries(m).map(([k, r]) => [k, r.map((c) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join(''))])), each = (g) => Object.fromEntries(Object.entries(C[g]).map(([k, m]) => [k, hex(m)]));
+      assert.deepEqual(warna, { kulit: each('skin'), rambut: each('hair'), rambut_alis_gelap: each('hairDarkBrow'), mata: each('eye'), baju: each('top') }, 'warna manifes'); assert.deepEqual(bahan, Object.values(hex(C.base)), 'bahan manifes'); }
     for (const [pose, { name, ms }] of poses) { const A = actions[name]; assert.equal(A.frames, ms.length, name);
       M.rows.forEach((to, j) => { for (let f = 0; f < A.frames; f++) {
         const at = { pose, dir: to, frame: f }, k = `berkas ${name} ${to} ${f}`, row = A.row + j, r = SE.renderCharacter(P, { rt: true, ...at }), v = L.compose(cell(badan, row, f), cell(wajah.senyum, row, f), cell(rambut.quiff, row, f));
