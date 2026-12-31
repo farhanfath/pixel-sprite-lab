@@ -1,0 +1,13 @@
+{
+  "disableClaudeAiConnectors": true,
+  "skillListingMaxDescChars": 96,
+  "skillListingBudgetFraction": 0.001,
+  "permissions": {
+    "deny": [
+      "Workflow",
+      "ScheduleWakeup",
+      "ReportFindings",
+      "ListAgents"
+    ]
+  }
+}
